@@ -401,7 +401,7 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .nv-graph-code {
@@ -420,7 +420,7 @@
 }
 
 .nv-graph-excerpt {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--nv-muted);
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -728,3 +728,33 @@
     padding: 16px;
   }
 }
+
+.nv-workbench{color:var(--nv-ink);background:#f6f2e9}
+.nv-body-textarea{background:#fffdf7;color:var(--nv-ink);font-family:var(--nv-serif);font-size:17px;line-height:1.85}
+.nv-workbench.is-focused{display:block}.nv-workbench.is-focused>.nv-col-left,.nv-workbench.is-focused>.nv-col-right{display:none}
+.nv-workbench.is-focused>.nv-col-center{width:min(100%,780px);margin:auto;min-height:76vh}
+.nv-candidate-head,.nv-canvas-bar,.nv-editor-actions,.nv-node-inspector-head{flex-wrap:wrap}.nv-candidate-head strong{width:100%}
+.nv-col-center,.nv-canvas-panel,.nv-graph-viewport{min-width:0}.nv-modal{max-height:90dvh;overflow:auto}
+.nv-graph-node.is-selected{outline:2px solid var(--nv-green);outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){.nv-graph-edge{stroke-dasharray:6 5;animation:nv-flow 3s linear infinite}@keyframes nv-flow{to{stroke-dashoffset:-44}}.nv-graph-node.is-running::after{content:'';position:absolute;inset:-3px;border:2px solid var(--nv-green);border-radius:inherit;animation:nv-glow 1.4s ease-in-out infinite alternate}@keyframes nv-glow{from{opacity:.3}to{opacity:1}}}
+@media(max-width:760px){.nv-workbench{grid-template-columns:minmax(0,1fr)}.nv-col-center,.nv-col-right,.nv-col-left{width:100%;min-width:0}.nv-workbench.is-focused>.nv-col-center{padding-inline:12px}.studio-shell .studio-topbar{flex-wrap:wrap}.nv-canvas-zoom{flex-wrap:wrap}}
+
+/* Give the workflow its own drawing space while keeping the project and assistant accessible. */
+@media (min-width: 761px) {
+  .nv-workbench[data-view="canvas"] {
+    grid-template-columns: clamp(180px, 17vw, 240px) minmax(0, 1fr);
+  }
+  .nv-workbench[data-view="canvas"] > .nv-col-center {
+    width: 100%;
+    padding: 20px clamp(12px, 1.8vw, 28px);
+  }
+  .nv-workbench[data-view="canvas"] > .nv-col-right {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--nv-line);
+  }
+  .nv-workbench.is-focused[data-view="canvas"] > .nv-col-center {
+    max-width: 1100px;
+  }
+}
+.nv-graph-viewport { display: block; }
+.nv-graph-size { margin-inline: auto; }

@@ -68,12 +68,14 @@ test('capacity validation accounts for existing keys before confirmation',async(
   assert.throws(()=>validateBackupValues(large),/2 MiB/);
 });
 
-test('all catalog modules can round-trip in one unified backup',async()=>{
-  const {modules}=load('catalog');
-  const entries=[...modules.map(item=>({moduleId:item.id,values:{sample:'saved'}})),{moduleId:'hub-preferences',values:{favorites:'[]'}}];
+test('every server-supported state including calendar and archived apps round-trips in one unified backup',async()=>{
+  const { HUB_MODULES }=load('state-modules');
+  const entries=Array.from(HUB_MODULES,id=>({moduleId:id,values:{sample:'saved'}}));
   const parsed=parseBackup(envelope(entries));
   const preview=await prepareBackupPreview(parsed.entries,async()=>({values:{},revision:0}));
-  assert.equal(preview.length,16);
+  assert.deepEqual(plain(preview.map(item=>item.moduleId)),entries.map(item=>item.moduleId));
+  assert.ok(entries.some(item=>item.moduleId==='hub-workspace-calendar'));
+  assert.throws(()=>parseBackup(envelope([{moduleId:'jlu-campus',values:{sample:'saved'}}])),/不支持统一存档/);
   assert.ok(preview.every(item=>item.expectedRevision===0));
   assert.deepEqual(plain(preview.map(({moduleId,values})=>({moduleId,values}))),entries);
 });

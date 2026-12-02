@@ -1,796 +1,165 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import {
-  CalendarDays,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Circle,
-  Clock3,
-  Edit3,
-  Flame,
-  Layers,
-  LoaderCircle,
-  Plus,
-  RefreshCw,
-  ShieldCheck,
-  Sparkles,
-  Trash2,
-  X,
-} from 'lucide-react';
-import {
-  buildMonthGrid,
-  formatDateHeading,
-  formatMonthHeading,
-  getAllPlans,
-  getAllRecords,
-  getDayItems,
-  type PlanStatus,
-  type WorkPlan,
-  type WorkRecord,
-} from '@/lib/hub/workspace-calendar';
+import { useState, type FormEvent } from 'react';
+import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Circle, Clock3, History, Pencil, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { buildMonthGrid, formatDateHeading, formatMonthHeading, getAllPlans, getAllRecords, getDayItems, type PlanStatus, type WorkPlan } from '@/lib/hub/workspace-calendar';
 import type { useWorkspaceCalendar } from '@/lib/hub/use-workspace-calendar';
 import styles from './WorkspaceCalendar.module.css';
 
-type CalendarController = ReturnType<typeof useWorkspaceCalendar>;
+type Controller = ReturnType<typeof useWorkspaceCalendar>;
+type EntryKind = 'plan' | 'record';
+const statusText = { todo: '待办', in_progress: '进行中', done: '已完成' };
+const nextStatus: Record<PlanStatus, PlanStatus> = { todo: 'in_progress', in_progress: 'done', done: 'todo' };
+const weekdays = ['一', '二', '三', '四', '五', '六', '日'];
 
-type Props = {
-  calendar: CalendarController;
+export default function WorkspaceCalendar({ calendar, authenticated, onSignIn }: {
+  calendar: Controller;
   authenticated: boolean;
   onSignIn: () => void;
-};
-
-const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
-const STATUS_LABELS: Record<PlanStatus, string> = {
-  todo: '待办',
-  in_progress: '进行中',
-  done: '已完成',
-};
-
-export default function WorkspaceCalendar({ calendar, authenticated, onSignIn }: Props) {
-  const [confirmDelete, setConfirmDelete] = useState<{
-    kind: 'record' | 'plan';
-    item: WorkRecord | WorkPlan;
-  } | null>(null);
-  const [mobileTimelineOpen, setMobileTimelineOpen] = useState(false);
-  const [clockText, setClockText] = useState<string>('--:--:--');
-
-  const {
-    today,
-    selectedDate,
-    currentMonth,
-    months,
-    loading,
-    saving,
-    error,
-    saveNotice,
-    draft,
-    conflict,
-    timelineTab,
-    setTimelineTab,
-    setDraft,
-    selectDate,
-    goToday,
-    stepMonth,
-    openNewRecord,
-    openEditRecord,
-    openNewPlan,
-    openEditPlan,
-    submitDraft,
-    removeRecord,
-    removePlan,
-    cyclePlanStatus,
-    resolveConflictOverwrite,
-    resolveConflictAdoptCloud,
-  } = calendar;
-
-  useEffect(() => {
-    const updateClock = () => {
-      try {
-        const formatted = new Intl.DateTimeFormat('zh-CN', {
-          timeZone: 'Asia/Shanghai',
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: false,
-        }).format(new Date());
-        setClockText(formatted);
-      } catch {
-        setClockText(new Date().toTimeString().slice(0, 8));
-      }
-    };
-    updateClock();
-    const timer = setInterval(updateClock, 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const grid = buildMonthGrid(currentMonth);
-  const { records: dayRecords, plans: dayPlans } = getDayItems(months, selectedDate);
-  const { records: todayRecords, plans: todayPlans } = getDayItems(months, today);
-  const allRecords = getAllRecords(months);
+}) {
+  const [kind, setKind] = useState<EntryKind>('plan');
+  const [monthOpen, setMonthOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [options, setOptions] = useState(false);
+  const { today, currentMonth, selectedDate, months, draft, saving, loading, conflict, error, saveNotice } = calendar;
+  const locked = !authenticated || saving || loading || !!conflict;
   const allPlans = getAllPlans(months);
-  const upcomingPlans = allPlans
-    .filter(plan => plan.status !== 'done')
-    .sort((a, b) => a.date.localeCompare(b.date));
-  const donePlans = allPlans.filter(plan => plan.status === 'done');
-  const todayOpenPlans = todayPlans.filter(plan => plan.status !== 'done');
-  const currentFocusPlan =
-    todayOpenPlans.find(p => p.status === 'in_progress') ||
-    todayOpenPlans[0] ||
-    upcomingPlans[0] ||
-    null;
+  const allRecords = getAllRecords(months);
+  const day = getDayItems(months, selectedDate);
+  const todayPlans = getDayItems(months, today).plans;
+  const focus = todayPlans.find(p => p.status === 'in_progress') || todayPlans.find(p => p.status !== 'done')
+    || allPlans.filter(p => p.status !== 'done').sort((a, b) => a.date.localeCompare(b.date))[0];
+  const addDraft = draft?.mode === 'create' ? draft : null;
+  const editDraft = draft?.mode === 'edit' ? draft : null;
+  const history = [
+    ...allPlans.map(item => ({ item, kind: 'plan' as const })),
+    ...allRecords.map(item => ({ item, kind: 'record' as const })),
+  ].sort((a,b) => b.item.date.localeCompare(a.item.date) || b.item.updatedAt.localeCompare(a.item.updatedAt));
+  const filteredHistory = history.filter(({ item }) => calendar.timelineTab === 'recent' ? !('status' in item) :
+    'status' in item && (calendar.timelineTab === 'done' ? item.status === 'done' : item.status !== 'done'));
 
-  const [, todayM, todayD] = today.split('-').map(Number);
-  const monthShort = `${todayM || 1}月`;
-  const totalPlansCount = allPlans.length || 1;
-  const doneRatio = Math.round((donePlans.length / totalPlansCount) * 100);
+  function selectDay(date: string) {
+    if (date === selectedDate) return true;
+    if (editDraft && !confirm('放弃当前编辑并切换日期？')) return false;
+    if (editDraft) calendar.setDraft(null);
+    if (addDraft && addDraft.date === selectedDate) calendar.setDraft({ ...addDraft, date });
+    calendar.selectDate(date);
+    return true;
+  }
 
-  return (
-    <section className={styles.workspace} aria-label="个人工作台与日历">
-      {/* 顶部 Bento 状态舱：日历矩阵徽章 + 今日脉搏 + 实时时钟 + 快捷主操作 */}
-      <div className={styles.commandDeck} data-calendar-surface="true">
-        <div className={styles.dateBadgeGroup}>
-          <div className={styles.miniMatrixCard} aria-hidden="true">
-            <div className={styles.miniMatrixTop}>
-              <i />
-              <i />
-            </div>
-            <div className={styles.miniMatrixDots}>
-              {Array.from({ length: 14 }).map((_, idx) => (
-                <span
-                  key={idx}
-                  className={idx === (todayD % 14) ? styles.miniDotActive : ''}
-                />
-              ))}
-            </div>
+  function startQuick(next: EntryKind) {
+    if (locked || editDraft) return;
+    setKind(next);
+    if (addDraft?.kind === next) return;
+    const date = addDraft?.date || selectedDate;
+    if (next === 'plan') calendar.openNewPlan(date);
+    else calendar.openNewRecord(date);
+    if (addDraft) calendar.setDraft(fresh => fresh ? { ...fresh, title: addDraft.title, note: addDraft.note } : fresh);
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!locked) void calendar.submitDraft();
+  }
+
+  function fields() {
+    if (!draft) return null;
+    return <div className={styles.fields}>
+      <label>日期<input type="date" required value={draft.date} onChange={e => calendar.setDraft({ ...draft, date: e.target.value })} /></label>
+      {draft.kind === 'plan' && <label>状态<select value={draft.status} onChange={e => calendar.setDraft({ ...draft, status: e.target.value as PlanStatus })}>
+        {Object.entries(statusText).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+      </select></label>}
+      <label className={styles.wide}>备注<textarea rows={2} maxLength={1000} value={draft.note} onChange={e => calendar.setDraft({ ...draft, note: e.target.value })} /></label>
+    </div>;
+  }
+
+  function renderItems(entryKind: EntryKind) {
+    const entries = entryKind === 'plan' ? day.plans : day.records;
+    return <section className={styles.items}>
+      <h4>{entryKind === 'plan' ? '工作计划' : '工作记录'}</h4>
+      {!entries.length && <p className={styles.empty}>{entryKind === 'plan' ? '当天暂无计划。' : '当天暂无记录。'}</p>}
+      <ul>{entries.map(item => {
+        const plan = entryKind === 'plan' ? item as WorkPlan : null;
+        if (editDraft?.id === item.id && editDraft.kind === entryKind) return <li key={item.id}>
+          <form className={styles.edit} onSubmit={submit}>
+            <label>标题<input autoFocus required maxLength={120} value={editDraft.title} onChange={e => calendar.setDraft({ ...editDraft, title: e.target.value })}/></label>
+            {fields()}<div className={styles.actions}><button type="button" disabled={saving} onClick={() => calendar.setDraft(null)}>取消</button><button className="hub-button primary" disabled={locked}>保存</button></div>
+          </form>
+        </li>;
+        return <li className={styles.entry} key={item.id}>
+          {plan && <button type="button" className={styles.check} disabled={locked} title={statusText[plan.status]} aria-label={`将 ${item.title} 标为${statusText[nextStatus[plan.status]]}`} onClick={() => void calendar.cyclePlanStatus(plan,nextStatus[plan.status])}>
+            {plan.status === 'done' ? <Check/> : plan.status === 'in_progress' ? <Clock3/> : <Circle/>}
+          </button>}
+          <div className={styles.entryBody}><strong data-done={plan?.status === 'done'}>{item.title}</strong>
+            {plan && <small>{statusText[plan.status]}</small>}
+            {item.note && <details><summary>备注</summary><p>{item.note}</p></details>}
           </div>
-          <div className={styles.datePillReadout}>
-            <div className={styles.dateMonthDay}>
-              <span className={styles.dateMonthTag}>{monthShort}</span>
-              <strong className={styles.dateDayNum}>{String(todayD).padStart(2, '0')}</strong>
-            </div>
-            <span className={styles.dateDivider} aria-hidden="true" />
-            <div className={styles.dateTextBlock}>
-              <span className={styles.todayHeading}>今日 · {formatDateHeading(today)}</span>
-              <div className={styles.telemetryPills}>
-                <span className={styles.telemetryPill}>
-                  <i className={styles.orbBlue} />
-                  待办 {upcomingPlans.length}
-                </span>
-                <span className={styles.telemetryPill}>
-                  <i className={styles.orbEmerald} />
-                  已完成 {donePlans.length}
-                </span>
-                <span className={styles.telemetryPill}>
-                  <i className={styles.orbAmber} />
-                  记录 {allRecords.length}
-                </span>
-              </div>
-            </div>
+          <div className={styles.tools}>
+            <button type="button" disabled={locked} aria-label={`改期或编辑 ${item.title}`} onClick={() => {
+              const content = addDraft && (addDraft.title.trim() || addDraft.note.trim() || addDraft.date !== selectedDate || (addDraft.kind === 'plan' && addDraft.status !== 'todo'));
+              if ((content || editDraft) && !confirm('放弃当前草稿并编辑这条日程？')) return;
+              if (plan) calendar.openEditPlan(plan); else calendar.openEditRecord(item);
+            }}><Pencil/></button>
+            <button type="button" disabled={locked} aria-label={`删除 ${item.title}`} onClick={() => {
+              if (confirm(`确认删除「${item.title}」？`)) void (plan ? calendar.removePlan(plan) : calendar.removeRecord(item));
+            }}><Trash2/></button>
           </div>
+        </li>;
+      })}</ul>
+    </section>;
+  }
+
+  return <section className={styles.workspace} aria-label="个人工作台与日历" id="workspace-calendar">
+    <header className={styles.header}><div className={styles.heading}><CalendarDays/><h2>工作空间日历</h2></div>
+      <div className={styles.actions}>
+        <span role="status" className={styles.status}>{loading ? '同步中…' : saving ? '保存中…' : saveNotice}</span>
+        <button type="button" onClick={() => selectDay(today)}>今天</button>
+        <button type="button" aria-expanded={historyOpen} aria-controls="calendar-history" onClick={() => setHistoryOpen(!historyOpen)}><History size={16}/>历史总览</button>
+      </div>
+    </header>
+    {error && <div className={styles.alert} role="alert"><p>{error}</p><div className={styles.actions}>
+      {conflict ? <><button type="button" onClick={calendar.resolveConflictAdoptCloud} disabled={saving}>重新载入云端</button>
+        <button type="button" onClick={() => void calendar.resolveConflictOverwrite()} disabled={saving}>在最新版上重新应用本次修改</button></> :
+        calendar.retryFailedOperation && <button type="button" disabled={locked} onClick={() => void calendar.retryFailedOperation?.()}>重试</button>}
+    </div></div>}
+    <div className={styles.grid}>
+      <div className={styles.left}>
+        <div className={styles.month} data-calendar-surface="true" data-expanded={monthOpen}>
+          <div className={styles.monthNav}><h3>{formatMonthHeading(currentMonth)}</h3>
+            <button className={styles.monthToggle} type="button" aria-expanded={monthOpen} aria-controls="calendar-days" onClick={() => setMonthOpen(!monthOpen)}>{monthOpen ? '收起月历' : '展开月历'}<ChevronDown size={15}/></button>
+            <div className={styles.arrows}><button type="button" aria-label="上一月" onClick={() => calendar.stepMonth(-1)}><ChevronLeft/></button><button type="button" aria-label="下一月" onClick={() => calendar.stepMonth(1)}><ChevronRight/></button></div>
+          </div>
+          <div className={styles.monthBody} id="calendar-days"><div className={styles.days}>{weekdays.map(w => <span key={w}>{w}</span>)}
+            {buildMonthGrid(currentMonth).map(cell => {
+              const items = getDayItems(months,cell.date);
+              return <button type="button" key={cell.date} data-outside={!cell.inCurrentMonth} aria-current={cell.date===today?'date':undefined} aria-pressed={cell.date===selectedDate} aria-label={`${formatDateHeading(cell.date)}，${items.plans.length}项计划，${items.records.length}条记录`} onClick={() => selectDay(cell.date)}>
+                {cell.day}<i data-plan={!!items.plans.length} data-record={!!items.records.length}/></button>;
+            })}</div></div>
         </div>
-
-        <div className={styles.clockAndStatus}>
-          <div className={styles.digitalClock} aria-label="当前时间">
-            <Clock3 size={15} />
-            <span>{clockText}</span>
-          </div>
-          {loading && (
-            <span className={styles.statusChip}>
-              <LoaderCircle size={15} className="hub-spin" />
-              同步中
-            </span>
-          )}
-          {saving && (
-            <span className={styles.statusChip}>
-              <LoaderCircle size={15} className="hub-spin" />
-              保存中
-            </span>
-          )}
-          {!saving && saveNotice && (
-            <span className={`${styles.statusChip} ${styles.savedChip}`} role="status">
-              <Check size={15} />
-              {saveNotice}
-            </span>
-          )}
-        </div>
-
-        <div className={styles.todayActions}>
-          <button
-            type="button"
-            className="hub-button primary"
-            onClick={() => {
-              selectDate(today);
-              openNewRecord(today);
-            }}
-            disabled={!authenticated || saving}
-          >
-            <Plus size={18} />
-            记录今天
-          </button>
-          <button
-            type="button"
-            className="hub-button"
-            onClick={() => {
-              selectDate(today);
-              openNewPlan(today);
-            }}
-            disabled={!authenticated || saving}
-          >
-            <Plus size={18} />
-            添加计划
-          </button>
-          {selectedDate !== today && (
-            <button type="button" className="hub-button" onClick={goToday}>
-              回到今天
-            </button>
-          )}
+        <div className={styles.focus} data-calendar-surface="true"><h3>今日重点</h3>
+          {focus ? <div><button type="button" className={styles.focusTitle} onClick={() => selectDay(focus.date)}>{focus.title}</button><small>{focus.date} · {statusText[focus.status]}</small>
+            <button type="button" disabled={locked} onClick={() => void calendar.cyclePlanStatus(focus,'done')}><Check size={16}/>标为完成</button></div> : <p className={styles.empty}>暂无待推进的计划。</p>}
         </div>
       </div>
-
-      {!authenticated && (
-        <div className={styles.guestNotice} data-calendar-surface="true">
-          <div className={styles.guestIconWrap}>
-            <ShieldCheck size={20} />
+      <div className={styles.agenda} data-calendar-surface="true">
+        <h3>{formatDateHeading(selectedDate)}</h3>
+        {authenticated ? <form onSubmit={submit} className={styles.quick}>
+          <div className={styles.kinds} role="group" aria-label="新增类型">
+            {(['plan','record'] as const).map(k => <button type="button" disabled={locked || !!editDraft} aria-pressed={(addDraft?.kind || kind) === k} key={k} onClick={() => startQuick(k)}>{k === 'plan' ? '计划' : '记录'}</button>)}
           </div>
-          <p>登录私人空间后，即可记录每日进展、规划未来日程并在多端实时同步。</p>
-          <button type="button" className="hub-button primary" onClick={onSignIn}>
-            立即登录
-          </button>
-        </div>
-      )}
-
-      {error && (
-        <div className={styles.errorBanner} role="alert">
-          <p>{error}</p>
-          {conflict ? (
-            <div className={styles.conflictActions}>
-              <button
-                type="button"
-                className="hub-button primary"
-                disabled={saving}
-                onClick={() => void resolveConflictOverwrite()}
-              >
-                保留我的修改并覆盖
-              </button>
-              <button
-                type="button"
-                className="hub-button"
-                disabled={saving}
-                onClick={resolveConflictAdoptCloud}
-              >
-                <RefreshCw size={15} />
-                读取云端最新内容
-              </button>
-            </div>
-          ) : null}
-        </div>
-      )}
-
-      {/* 三栏 Bento 工作台网格：左月历矩阵 + 中选中日操作舱 + 右当前焦点与时间线 */}
-      <div className={styles.bentoGrid}>
-        {/* 1. 月历矩阵卡 */}
-        <div className={styles.calendarCard} data-calendar-surface="true">
-          <div className={styles.cardEyebrow}>
-            <span><CalendarDays size={15} /> 月历视图</span>
-            <span className={styles.monthTag}>{currentMonth}</span>
-          </div>
-          <div className={styles.monthHeader}>
-            <h2>{formatMonthHeading(currentMonth)}</h2>
-            <div className={styles.monthNav}>
-              <button
-                type="button"
-                className={styles.navIconBtn}
-                onClick={() => stepMonth(-1)}
-                aria-label="上一月"
-              >
-                <ChevronLeft size={18} />
-              </button>
-              <button type="button" className={styles.todayBtn} onClick={goToday}>
-                今天
-              </button>
-              <button
-                type="button"
-                className={styles.navIconBtn}
-                onClick={() => stepMonth(1)}
-                aria-label="下一月"
-              >
-                <ChevronRight size={18} />
-              </button>
-            </div>
-          </div>
-
-          <div className={styles.weekdayRow} aria-hidden="true">
-            {WEEKDAYS.map(day => (
-              <span key={day}>{day}</span>
-            ))}
-          </div>
-
-          <div className={styles.dayGrid} role="grid" aria-label={formatMonthHeading(currentMonth)}>
-            {grid.map(cell => {
-              const items = getDayItems(months, cell.date);
-              const recordCount = items.records.length;
-              const openPlanCount = items.plans.filter(p => p.status !== 'done').length;
-              const donePlanCount = items.plans.filter(p => p.status === 'done').length;
-              const isToday = cell.date === today;
-              const isSelected = cell.date === selectedDate;
-              const labelParts = [
-                formatDateHeading(cell.date),
-                isToday ? '今天' : '',
-                recordCount ? `${recordCount}条工作记录` : '',
-                openPlanCount ? `${openPlanCount}项待办计划` : '',
-                donePlanCount ? `${donePlanCount}项已完成` : '',
-              ].filter(Boolean);
-
-              return (
-                <button
-                  key={cell.date}
-                  type="button"
-                  className={`${styles.dayCell} ${cell.inCurrentMonth ? '' : styles.outsideMonth} ${isToday ? styles.isToday : ''} ${isSelected ? styles.isSelected : ''}`}
-                  onClick={() => selectDate(cell.date)}
-                  aria-pressed={isSelected}
-                  aria-label={labelParts.join('，')}
-                >
-                  <span className={styles.dayNumber}>{cell.day}</span>
-                  <span className={styles.dayMarkers} aria-hidden="true">
-                    {recordCount > 0 && <i className={styles.markerRecord} />}
-                    {openPlanCount > 0 && <i className={styles.markerPlan} />}
-                    {openPlanCount === 0 && donePlanCount > 0 && <i className={styles.markerDone} />}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className={styles.calendarLegend} aria-hidden="true">
-            <span><i className={styles.markerRecord} /> 工作记录</span>
-            <span><i className={styles.markerPlan} /> 待办计划</span>
-            <span><i className={styles.markerDone} /> 已完成</span>
-          </div>
-        </div>
-
-        {/* 2. 选中日期详情与编辑舱 */}
-        <div className={styles.detailCard} data-calendar-surface="true" aria-label="选中日期详情">
-          <div className={styles.detailHeader}>
-            <div>
-              <div className={styles.cardEyebrow}>
-                <span>
-                  <Layers size={15} />
-                  {selectedDate === today ? '今日工作焦点' : '单日档案'}
-                </span>
-              </div>
-              <h3>{formatDateHeading(selectedDate)}</h3>
-              <p className={styles.detailMeta}>
-                {dayRecords.length} 条记录 · {dayPlans.length} 项计划
-              </p>
-            </div>
-            <div className={styles.detailActions}>
-              <button
-                type="button"
-                className="hub-button"
-                disabled={!authenticated || saving}
-                onClick={() => openNewRecord(selectedDate)}
-              >
-                <Plus size={16} />
-                新增记录
-              </button>
-              <button
-                type="button"
-                className="hub-button"
-                disabled={!authenticated || saving}
-                onClick={() => openNewPlan(selectedDate)}
-              >
-                <Plus size={16} />
-                新建计划
-              </button>
-            </div>
-          </div>
-
-          {draft && (
-            <form
-              className={styles.editorForm}
-              onSubmit={event => {
-                event.preventDefault();
-                void submitDraft();
-              }}
-            >
-              <div className={styles.editorHeader}>
-                <strong>
-                  {draft.mode === 'create'
-                    ? draft.kind === 'record'
-                      ? '新增工作记录'
-                      : '新建计划'
-                    : draft.kind === 'record'
-                      ? '编辑工作记录'
-                      : '编辑计划'}
-                </strong>
-                <button
-                  type="button"
-                  className={styles.closeBtn}
-                  onClick={() => setDraft(null)}
-                  aria-label="取消编辑"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              <div className={styles.formFields}>
-                <label>
-                  <span>日期</span>
-                  <input
-                    type="date"
-                    value={draft.date}
-                    onChange={event => setDraft({ ...draft, date: event.target.value })}
-                    required
-                  />
-                </label>
-
-                {draft.kind === 'plan' && (
-                  <label>
-                    <span>状态</span>
-                    <select
-                      value={draft.status}
-                      onChange={event =>
-                        setDraft({ ...draft, status: event.target.value as PlanStatus })
-                      }
-                    >
-                      <option value="todo">待办</option>
-                      <option value="in_progress">进行中</option>
-                      <option value="done">已完成</option>
-                    </select>
-                  </label>
-                )}
-
-                <label className={styles.fullWidth}>
-                  <span>标题</span>
-                  <input
-                    type="text"
-                    placeholder={
-                      draft.kind === 'record' ? '今天完成了什么' : '接下来要推进的事'
-                    }
-                    value={draft.title}
-                    onChange={event => setDraft({ ...draft, title: event.target.value })}
-                    maxLength={120}
-                    required
-                  />
-                </label>
-
-                <label className={styles.fullWidth}>
-                  <span>备注</span>
-                  <textarea
-                    rows={3}
-                    placeholder="补充细节、关键结论或下一步（可选）"
-                    value={draft.note}
-                    onChange={event => setDraft({ ...draft, note: event.target.value })}
-                    maxLength={1000}
-                  />
-                </label>
-              </div>
-
-              <div className={styles.formActions}>
-                <button type="button" className="hub-button" onClick={() => setDraft(null)}>
-                  取消
-                </button>
-                <button type="submit" className="hub-button primary" disabled={saving}>
-                  {saving ? <LoaderCircle size={16} className="hub-spin" /> : <Check size={16} />}
-                  {saving ? '保存中…' : '保存'}
-                </button>
-              </div>
-            </form>
-          )}
-
-          {confirmDelete && (
-            <div className={styles.deleteConfirm} role="alertdialog" aria-label="确认删除">
-              <p>确认删除「{confirmDelete.item.title}」？</p>
-              <div>
-                <button
-                  type="button"
-                  className="hub-button"
-                  onClick={() => setConfirmDelete(null)}
-                >
-                  取消
-                </button>
-                <button
-                  type="button"
-                  className="hub-button primary"
-                  disabled={saving}
-                  onClick={async () => {
-                    const target = confirmDelete;
-                    setConfirmDelete(null);
-                    if (target.kind === 'record') await removeRecord(target.item as WorkRecord);
-                    else await removePlan(target.item as WorkPlan);
-                  }}
-                >
-                  确认删除
-                </button>
-              </div>
-            </div>
-          )}
-
-          <div className={styles.detailLists}>
-            <div className={styles.subSection}>
-              <div className={styles.subSectionHeader}>
-                <h4>工作记录</h4>
-                <span>{dayRecords.length}</span>
-              </div>
-              {dayRecords.length === 0 ? (
-                <div className={styles.emptyBox}>
-                  <p className={styles.emptyText}>这一天还没有工作记录。</p>
-                </div>
-              ) : (
-                <ul className={styles.entryList}>
-                  {dayRecords.map(record => (
-                    <li key={record.id} className={styles.entryItem}>
-                      <span className={styles.entryAccentBar} aria-hidden="true" />
-                      <div className={styles.entryBody}>
-                        <strong>{record.title}</strong>
-                        {record.note && <p>{record.note}</p>}
-                      </div>
-                      <div className={styles.entryActions}>
-                        <button
-                          type="button"
-                          aria-label={`编辑记录 ${record.title}`}
-                          disabled={!authenticated || saving}
-                          onClick={() => openEditRecord(record)}
-                        >
-                          <Edit3 size={16} />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`删除记录 ${record.title}`}
-                          disabled={!authenticated || saving}
-                          onClick={() => setConfirmDelete({ kind: 'record', item: record })}
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <div className={styles.subSection}>
-              <div className={styles.subSectionHeader}>
-                <h4>计划安排</h4>
-                <span>{dayPlans.length}</span>
-              </div>
-              {dayPlans.length === 0 ? (
-                <div className={styles.emptyBox}>
-                  <p className={styles.emptyText}>这一天还没有安排计划。</p>
-                </div>
-              ) : (
-                <ul className={styles.entryList}>
-                  {dayPlans.map(plan => (
-                    <li key={plan.id} className={styles.entryItem}>
-                      <button
-                        type="button"
-                        className={styles.statusToggle}
-                        disabled={!authenticated || saving}
-                        aria-label={
-                          plan.status === 'done'
-                            ? `将 ${plan.title} 标为待办`
-                            : `将 ${plan.title} 标为已完成`
-                        }
-                        onClick={() =>
-                          void cyclePlanStatus(plan, plan.status === 'done' ? 'todo' : 'done')
-                        }
-                      >
-                        {plan.status === 'done' ? (
-                          <CheckCircle2 size={20} />
-                        ) : plan.status === 'in_progress' ? (
-                          <Clock3 size={20} />
-                        ) : (
-                          <Circle size={20} />
-                        )}
-                      </button>
-                      <div className={styles.entryBody}>
-                        <div className={styles.planTitleRow}>
-                          <strong className={plan.status === 'done' ? styles.doneTitle : ''}>
-                            {plan.title}
-                          </strong>
-                          <span className={styles.planBadge} data-status={plan.status}>
-                            {STATUS_LABELS[plan.status]}
-                          </span>
-                        </div>
-                        {plan.note && <p>{plan.note}</p>}
-                      </div>
-                      <div className={styles.entryActions}>
-                        <button
-                          type="button"
-                          aria-label={`编辑或改期计划 ${plan.title}`}
-                          disabled={!authenticated || saving}
-                          onClick={() => openEditPlan(plan)}
-                        >
-                          <Edit3 size={16} />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`删除计划 ${plan.title}`}
-                          disabled={!authenticated || saving}
-                          onClick={() => setConfirmDelete({ kind: 'plan', item: plan })}
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* 3. 右侧：当前焦点计划卡 + 纵向时间线轨 */}
-        <aside className={styles.timelineColumn} aria-label="近期时间线与未来计划">
-          {/* 当前焦点卡片（借鉴参考站计划列表卡片的网格底纹与分段进度条） */}
-          <div className={styles.focusPlanCard} data-calendar-surface="true">
-            <div className={styles.focusPlanTop}>
-              <span className={styles.focusTitle}>
-                <Flame size={16} />
-                当前焦点
-              </span>
-              <span className={styles.focusLeftBadge}>
-                {upcomingPlans.length} 项待推进
-              </span>
-            </div>
-
-            {currentFocusPlan ? (
-              <button
-                type="button"
-                className={styles.focusHighlightBox}
-                onClick={() => selectDate(currentFocusPlan.date)}
-              >
-                <span className={styles.focusPulseDot} aria-hidden="true" />
-                <div className={styles.focusHighlightText}>
-                  <strong>{currentFocusPlan.title}</strong>
-                  <span>{currentFocusPlan.date} · {STATUS_LABELS[currentFocusPlan.status]}</span>
-                </div>
-              </button>
-            ) : (
-              <div className={styles.focusEmptyBox}>
-                <Sparkles size={17} />
-                <span>今天还没有待办焦点，点击上方「添加计划」开启新目标。</span>
-              </div>
-            )}
-
-            <div className={styles.segmentedBar} aria-hidden="true">
-              {Array.from({ length: 7 }).map((_, idx) => {
-                const active = idx < Math.max(1, Math.round((doneRatio / 100) * 7));
-                return (
-                  <span
-                    key={idx}
-                    className={active ? styles.segmentActive : styles.segmentIdle}
-                  />
-                );
-              })}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            className={styles.mobileCollapseBtn}
-            aria-expanded={mobileTimelineOpen}
-            onClick={() => setMobileTimelineOpen(prev => !prev)}
-          >
-            <span>近期时间线与计划列表（{upcomingPlans.length} 项待办）</span>
-            <ChevronDown size={18} className={mobileTimelineOpen ? styles.rotated : ''} />
-          </button>
-
-          <div
-            className={`${styles.timelinePanel} ${mobileTimelineOpen ? styles.mobileOpen : ''}`}
-            data-calendar-surface="true"
-          >
-            <div className={styles.timelineWatermark} aria-hidden="true">
-              {currentMonth.slice(0, 4)}
-            </div>
-
-            <div className={styles.timelineTabs} role="tablist" aria-label="时间线视图">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={timelineTab === 'upcoming'}
-                className={timelineTab === 'upcoming' ? styles.activeTab : ''}
-                onClick={() => setTimelineTab('upcoming')}
-              >
-                待完成 ({upcomingPlans.length})
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={timelineTab === 'done'}
-                className={timelineTab === 'done' ? styles.activeTab : ''}
-                onClick={() => setTimelineTab('done')}
-              >
-                已完成 ({donePlans.length})
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={timelineTab === 'recent'}
-                className={timelineTab === 'recent' ? styles.activeTab : ''}
-                onClick={() => setTimelineTab('recent')}
-              >
-                近期记录 ({allRecords.length})
-              </button>
-            </div>
-
-            <div className={styles.timelineBody}>
-              {timelineTab === 'upcoming' &&
-                (upcomingPlans.length === 0 ? (
-                  <p className={styles.emptyText}>暂无待完成计划。</p>
-                ) : (
-                  <ul className={styles.timelineList}>
-                    {upcomingPlans.slice(0, 12).map(plan => (
-                      <li key={plan.id}>
-                        <button
-                          type="button"
-                          className={styles.timelineItemBtn}
-                          onClick={() => selectDate(plan.date)}
-                        >
-                          <span className={styles.timelineNodeDot} data-node="plan" />
-                          <span className={styles.timelineDate}>{plan.date.slice(5)}</span>
-                          <strong>{plan.title}</strong>
-                          <span className={styles.planBadge} data-status={plan.status}>
-                            {STATUS_LABELS[plan.status]}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ))}
-
-              {timelineTab === 'done' &&
-                (donePlans.length === 0 ? (
-                  <p className={styles.emptyText}>还没有已完成的计划。</p>
-                ) : (
-                  <ul className={styles.timelineList}>
-                    {donePlans.slice(0, 12).map(plan => (
-                      <li key={plan.id}>
-                        <button
-                          type="button"
-                          className={styles.timelineItemBtn}
-                          onClick={() => selectDate(plan.date)}
-                        >
-                          <span className={styles.timelineNodeDot} data-node="done" />
-                          <span className={styles.timelineDate}>{plan.date.slice(5)}</span>
-                          <strong className={styles.doneTitle}>{plan.title}</strong>
-                          <span className={styles.planBadge} data-status="done">
-                            已完成
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ))}
-
-              {timelineTab === 'recent' &&
-                (allRecords.length === 0 ? (
-                  <p className={styles.emptyText}>还没有工作记录。</p>
-                ) : (
-                  <ul className={styles.timelineList}>
-                    {allRecords.slice(0, 12).map(record => (
-                      <li key={record.id}>
-                        <button
-                          type="button"
-                          className={styles.timelineItemBtn}
-                          onClick={() => selectDate(record.date)}
-                        >
-                          <span className={styles.timelineNodeDot} data-node="record" />
-                          <span className={styles.timelineDate}>{record.date.slice(5)}</span>
-                          <strong>{record.title}</strong>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ))}
-            </div>
-          </div>
-        </aside>
+          <div className={styles.quickLine}><input data-calendar-quick-add aria-label="快速新增标题" placeholder="写下标题，回车即存…" required maxLength={120} disabled={loading || !!editDraft} value={addDraft?.title || ''}
+              onFocus={() => startQuick(kind)} onChange={e => {const title=e.target.value; if (!addDraft) startQuick(kind); calendar.setDraft(prev => prev?.mode === 'create' ? {...prev,title} : prev);}}/>
+            <button type="button" aria-label="更多选项" aria-expanded={options} disabled={locked || !!editDraft} onClick={() => {startQuick(kind);setOptions(!options);}}><SlidersHorizontal/></button>
+            <button className="hub-button primary" disabled={locked || !!editDraft}><Plus size={16}/>添加</button>
+          </div>{addDraft && options && fields()}
+        </form> : <div className={styles.guest}><p>登录后可记录日程并同步到云端。</p><button type="button" className="hub-button primary" data-calendar-quick-add onClick={onSignIn}>登录工作空间</button></div>}
+        {renderItems('plan')}{renderItems('record')}
       </div>
-    </section>
-  );
+    </div>
+    {historyOpen && <section id="calendar-history" className={styles.history} data-calendar-surface="true"><h3>历史总览</h3>
+      <div className={styles.kinds} role="group" aria-label="历史筛选">{(['upcoming','done','recent'] as const).map((tab,i) =>
+        <button key={tab} onClick={() => calendar.setTimelineTab(tab)} aria-pressed={calendar.timelineTab===tab}>{['待完成','已完成','工作记录'][i]}</button>)}</div>
+      {filteredHistory.length ? <ul>{filteredHistory.map(({item,kind:entryKind}) => <li key={entryKind+item.id}><button onClick={() => {if(selectDay(item.date)) setHistoryOpen(false);}}>{item.date}　{item.title}</button></li>)}</ul> : <p className={styles.empty}>暂无对应条目。</p>}
+    </section>}
+  </section>;
 }

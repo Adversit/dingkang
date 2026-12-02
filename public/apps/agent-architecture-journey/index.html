@@ -550,6 +550,16 @@
         grid-template-columns: 1fr;
       }
     }
+    .ag-shell{max-width:1380px}.ag-card,.ag-right-stack,.ag-sandbox-row select{min-width:0;max-width:100%}
+    .ag-pipeline-card,.ag-card{border-radius:18px}.ag-section-block summary{cursor:pointer;font-weight:650}.ag-section-block a{color:var(--ag-primary)}
+    .ag-trace-step{width:100%;text-align:left}.ag-bento-main p,.ag-principle-item p,.ag-trace-step p{font-size:16px;line-height:1.65}
+    #flow-graph svg{width:100%;display:block;overflow:visible}#flow-graph .flow-wire{fill:none;stroke:#809692;stroke-width:2}
+    #flow-graph .flow-wire.current{stroke:#087e79;stroke-width:3}#flow-graph .flow-node{cursor:pointer}
+    .flow-node rect{fill:#f0f7f5;stroke:#adcac4}.flow-node text{font:600 16px var(--ag-font);fill:#214440}
+    .flow-node[aria-pressed=true] rect{fill:#175e58;stroke:#0c5650}.flow-node[aria-pressed=true] text{fill:white}.flow-node:focus-visible rect{stroke:#185db0;stroke-width:3}
+    @media(prefers-reduced-motion:no-preference){#flow-graph .flow-wire.current{stroke-dasharray:5 3;animation:ag-packet .9s linear infinite}@keyframes ag-packet{to{stroke-dashoffset:-16}}}
+    @media(max-width:960px){.ag-bento-main{grid-template-columns:minmax(0,1fr)}.ag-right-stack{grid-row:1}.ag-sandbox-row select{width:100%}.ag-sandbox-row{flex-wrap:wrap}}
+    @media(max-width:680px){.ag-shell{padding:12px}.ag-card,.ag-pipeline-card{padding:14px}.ag-node-grid{display:flex;overflow:auto}.ag-node-btn{flex:0 0 140px}.ag-progress-box{flex-wrap:wrap}.ag-progress-bar{width:68px}.ag-code-wrap pre{white-space:pre;overflow:auto}}
   </style>
 </head>
 <body>
@@ -561,9 +571,9 @@
         <div>
           <div class="ag-title-row">
             <h1>Agent 架构实验室</h1>
-            <span class="ag-pill">5 大核心模块 + 实时推演沙盘</span>
+
           </div>
-          <p class="ag-subtitle">用可交互的工程蓝图与状态流沙盘，真正看懂生产级 AI Agent 是如何循环运转的</p>
+
         </div>
       </div>
 
@@ -587,23 +597,27 @@
     <!-- 5 Core Architecture Modules Pipeline -->
     <section class="ag-pipeline-card" aria-label="Agent 五大核心架构模块">
       <div class="ag-pipeline-top">
-        <h2>Agent 核心架构五步闭环（点击任意模块深入架构原理与代码实现）</h2>
-        <span>Input Spec → Context & Memory → Plan & Tasks → Tool Use / MCP → Eval & Reflection</span>
+        <h2>架构模块</h2>
+
       </div>
       <div class="ag-node-grid" id="module-tabs"></div>
     </section>
 
+    <section class="ag-pipeline-card">
+      <div class="ag-pipeline-top"><h2>运行数据流</h2><span id="flow-status" aria-live="polite"></span></div>
+      <div id="flow-graph" aria-label="Agent 数据流图"></div>
+    </section>
     <!-- Main Content Bento: Left Architecture Deep Dive + Right Execution Sandbox -->
     <div class="ag-bento-main">
       <!-- Left: Module Deep Dive & Code Blueprint -->
       <section class="ag-card">
         <div class="ag-card-head">
           <div>
-            <span class="ag-pill" id="mod-badge">MODULE 01</span>
+
             <h3 id="mod-title">规格与上下文窗口 (Spec & Context)</h3>
             <p id="mod-summary"></p>
           </div>
-          <button class="ag-btn is-primary" id="toggle-mastered-btn" type="button">
+          <button class="ag-btn" id="toggle-mastered-btn" type="button">
             标记为已掌握
           </button>
         </div>
@@ -613,8 +627,7 @@
           <div class="ag-principle-grid" id="mod-principles"></div>
         </div>
 
-        <div class="ag-section-block">
-          <h4>极简生产级代码蓝图 (TypeScript / Python 核心循环)</h4>
+        <details class="ag-section-block"><summary>代码与配套教材</summary><p><a href="stage/01/index.html">工具调用教材</a> · <a href="stage/02/index.html">记忆与上下文教材</a> · <a href="architecture/index.html">架构图谱</a></p>
           <div class="ag-code-wrap">
             <div class="ag-code-bar">
               <span id="mod-code-title">agent-loop.ts</span>
@@ -622,10 +635,9 @@
             </div>
             <pre><code id="mod-code-body"></code></pre>
           </div>
-        </div>
+        </details>
 
-        <div class="ag-section-block">
-          <h4>我的架构学习笔记（自动持久化到云端工作台）</h4>
+        <details class="ag-section-block"><summary>我的学习笔记</summary>
           <textarea
             id="module-note-input"
             class="ag-note-area"
@@ -636,7 +648,7 @@
             <span style="font-size: 14px; color: var(--ag-muted);" id="save-status">已自动同步到你的工作区</span>
             <button class="ag-btn is-primary" type="button" id="save-note-btn">保存当前模块笔记</button>
           </div>
-        </div>
+        </details>
       </section>
 
       <!-- Right: Live Agent Execution Trace Sandbox -->
@@ -644,7 +656,7 @@
         <section class="ag-card">
           <div class="ag-card-head">
             <div>
-              <h3>Agent 运行推演沙盘 (Live Trace)</h3>
+              <h3>场景推演</h3>
               <p>选择真实工程场景，单步推演 Agent 从接收任务到工具调用与自我验证的完整 JSON 状态流</p>
             </div>
           </div>
@@ -659,7 +671,7 @@
             </div>
             <div class="ag-sandbox-row">
               <button class="ag-btn" type="button" id="prev-step-btn">← 上一步</button>
-              <button class="ag-btn is-primary" type="button" id="next-step-btn">下一步推演 →</button>
+              <button class="ag-btn is-primary" type="button" id="next-step-btn">运行一步 →</button>
               <button class="ag-btn" type="button" id="auto-play-btn">自动播放</button>
             </div>
           </div>
@@ -667,7 +679,7 @@
           <div class="ag-trace-steps" id="trace-steps-list"></div>
 
           <div class="ag-section-block" style="margin-bottom: 0;">
-            <h4>当前步骤实时协议载荷 (Wire JSON Payload)</h4>
+            <h4>当前步骤的状态数据</h4>
             <div class="ag-payload-viewer" id="trace-payload-box"></div>
           </div>
         </section>
@@ -1156,13 +1168,12 @@ export async function dispatchToolSafely(
           const isActive = m.id === state.activeModuleId;
           const isDone = state.mastered.includes(m.id);
           return `
-            <button type="button" class="ag-node-btn ${isActive ? 'is-active' : ''}" data-mod-id="${m.id}">
+            <button type="button" class="ag-node-btn ${isActive ? 'is-active' : ''}" aria-pressed="${isActive}" data-mod-id="${m.id}">
               <div class="ag-node-head">
-                <span class="ag-node-num">STAGE ${m.num}</span>
+                <span class="ag-node-num">模块 ${Number(m.num)}</span>
                 ${isDone ? '<span class="ag-node-done">✓ 已掌握</span>' : ''}
               </div>
-              <strong>${m.title}</strong>
-              <p>${m.short}</p>
+              <strong>${m.title.split(' (')[0]}</strong>
             </button>
           `;
         }).join('');
@@ -1180,13 +1191,13 @@ export async function dispatchToolSafely(
         const mod = MODULES.find((m) => m.id === state.activeModuleId) || MODULES[0];
         const isMastered = state.mastered.includes(mod.id);
 
-        document.getElementById('mod-badge').textContent = `STAGE ${mod.num} · 核心架构模块`;
+
         document.getElementById('mod-title').textContent = mod.title;
         document.getElementById('mod-summary').textContent = mod.summary;
 
         const masterBtn = document.getElementById('toggle-mastered-btn');
         masterBtn.textContent = isMastered ? '✓ 已掌握（点击取消）' : '标记为已掌握';
-        masterBtn.className = isMastered ? 'ag-btn' : 'ag-btn is-primary';
+        masterBtn.className = 'ag-btn';
 
         document.getElementById('mod-principles').innerHTML = mod.principles
           .map(
@@ -1206,23 +1217,72 @@ export async function dispatchToolSafely(
         noteInput.value = state.notes[mod.id] || '';
       }
 
-      function renderSandbox() {
+
+      const compactFlow = matchMedia('(max-width: 680px)');
+      const flowLabels = ['用户意图','规划器','记忆检索','工具调用','反思校验','最终输出'];
+      const stageToNode = { '01':0, '02':2, '03':1, '04':3, '05':4 };
+      const nodeModule = [0,2,1,3,4,4];
+      let exploredNode = null;
+      function renderFlow(steps) {
+        const current = stageToNode[steps[state.traceIndex].stage.slice(0,2)] ?? 0;
+        const active = exploredNode ?? current;
+        const small = compactFlow.matches;
+        const cols = small ? 2 : 6;
+        const width = small ? 284 : 960;
+        const colWidth = width / cols, rowHeight = 66, boxWidth = colWidth - 28;
+        const points = flowLabels.map((_,i) => {
+          const row = Math.floor(i/cols);
+          const col = row % 2 ? cols - 1 - i % cols : i % cols;
+          return [col * colWidth + colWidth/2, row * rowHeight + 27];
+        });
+        const lines = points.slice(1).map(([x,y],i) => {
+          const [px,py] = points[i], vertical = y !== py, direction = Math.sign(x-px);
+          const path = vertical ? `M ${px} ${py+18} L ${x} ${y-18}` : `M ${px+direction*boxWidth/2} ${py} L ${x-direction*boxWidth/2} ${y}`;
+          return `<path class="flow-wire ${i===Math.max(0,active-1)?'current':''}" d="${path}" marker-end="url(#flow-tip)"/>`;
+        }).join('');
+        const nodes = flowLabels.map((label,i) => {
+          const [x,y]=points[i];
+          return `<g role="button" tabindex="0" class="flow-node" aria-label="${i+1} ${label}" aria-pressed="${i===active}" data-flow-node="${i}" transform="translate(${x} ${y})"><rect x="-${boxWidth/2}" y="-18" width="${boxWidth}" height="36" rx="12"/><text text-anchor="middle" dominant-baseline="central">${i+1} ${label}</text></g>`;
+        }).join('');
+        document.getElementById('flow-graph').innerHTML = `<svg viewBox="0 0 ${width} ${Math.ceil(6/cols)*rowHeight-8}" aria-label="运行数据流" role="group"><defs><marker id="flow-tip" orient="auto" refX="6" refY="3" markerWidth="6" markerHeight="6"><path d="M0 0 L6 3 L0 6" fill="#397d78"/></marker></defs>${lines}${nodes}</svg>`;
+        const exact = steps.findIndex(s => stageToNode[s.stage.slice(0,2)] === active);
+        document.getElementById('flow-status').textContent = active === 5 ? '最终输出 · ' + steps.at(-1).title :
+          exact < 0 ? flowLabels[active] + ' · 本场景无独立步骤' : flowLabels[active] + ' · ' + steps[exact].title;
+      }
+      function inspectFlow(btn) {
+        const idx = Number(btn.dataset.flowNode);
+        const steps=SCENARIOS[state.scenario] || SCENARIOS.bugfix;
+        const match = idx === 5 ? steps.length-1 : steps.findIndex(s => stageToNode[s.stage.slice(0,2)] === idx);
+        if (match >= 0) state.traceIndex = match;
+        state.activeModuleId = MODULES[nodeModule[idx]].id;
+        exploredNode = idx;
+        renderPipelineTabs(); renderActiveModule(); renderSandbox(true);
+        document.querySelector(`[data-flow-node="${idx}"]`)?.focus({preventScroll:true});
+      }
+      const graph=document.getElementById('flow-graph');
+      graph.addEventListener('click',e=>{const btn=e.target.closest('[data-flow-node]');if(btn)inspectFlow(btn);});
+      graph.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const btn=e.target.closest('[data-flow-node]');if(btn){e.preventDefault();inspectFlow(btn);}}});
+      compactFlow.addEventListener('change',()=>renderFlow(SCENARIOS[state.scenario] || SCENARIOS.bugfix));
+
+      function renderSandbox(keepNode=false) {
+        if (!keepNode) exploredNode=null;
         const steps = SCENARIOS[state.scenario] || SCENARIOS.bugfix;
         if (state.traceIndex >= steps.length) state.traceIndex = 0;
 
         document.getElementById('scenario-select').value = state.scenario;
+        renderFlow(steps);
 
         const listEl = document.getElementById('trace-steps-list');
         listEl.innerHTML = steps
           .map(
             (s, idx) => `
-            <div class="ag-trace-step ${idx === state.traceIndex ? 'is-current' : ''}" data-step-idx="${idx}">
+            <button type="button" aria-pressed="${idx === state.traceIndex}" class="ag-trace-step ${idx === state.traceIndex ? 'is-current' : ''}" data-step-idx="${idx}">
               <div class="ag-trace-step-top">
-                <strong>Step ${idx + 1}: ${s.title}</strong>
+                <strong>步骤 ${idx + 1} · ${s.title}</strong>
                 <span>${s.stage}</span>
               </div>
               <p>${s.desc}</p>
-            </div>
+            </button>
           `
           )
           .join('');
@@ -1231,6 +1291,7 @@ export async function dispatchToolSafely(
           item.addEventListener('click', () => {
             state.traceIndex = Number(item.getAttribute('data-step-idx')) || 0;
             renderSandbox();
+            listEl.querySelector(`[data-step-idx="${state.traceIndex}"]`)?.focus({preventScroll:true});
           });
         });
 
@@ -1313,6 +1374,12 @@ export async function dispatchToolSafely(
         }, 2200);
       });
 
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && autoPlayTimer) {
+          clearInterval(autoPlayTimer); autoPlayTimer=null;
+          document.getElementById('auto-play-btn').textContent='自动播放';
+        }
+      });
       loadState();
       renderAll();
     })();

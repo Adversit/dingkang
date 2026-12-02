@@ -1,13 +1,8 @@
 import { env } from 'cloudflare:workers';
 
-export const HUB_MODULES = [
-  'evopm-workbench', 'zhizheng-research', 'wandeng-evening', 'zhiliu-radar',
-  'aipm-studio-dk', 'cloudrush-runner', 'starfall-creature-isles',
-  'roommate-housekeeper', 'pocket-arcade-ten', 'yourwar-battle-forge',
-  'mistbound-letters', 'moonlit-immortal-chronicle', 'yunque-sanguo',
-  'agent-architecture-journey', 'ai-dev-collaboration-workbench', 'novel-studio', 'hub-preferences', 'hub-workspace-calendar',
-] as const;
-const allowedModules = new Set<string>(HUB_MODULES);
+import { isHubStateModule } from './state-modules';
+export { HUB_MODULES } from './state-modules';
+
 export const MAX_STATE_BYTES = 2 * 1024 * 1024;
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_VALUE_BYTES = 512 * 1024;
@@ -50,7 +45,7 @@ export function requireMutation(req: Request) {
   if (req.headers.get('origin') !== new URL(req.url).origin) throw new HubError('请求来源不匹配。', 403);
 }
 export function moduleId(value: unknown): string {
-  if (typeof value !== 'string' || !allowedModules.has(value)) throw new HubError('未知模块。', 404);
+  if (typeof value !== 'string' || !isHubStateModule(value)) throw new HubError('未知模块。', 404);
   return value;
 }
 export function database(): D1Database {
@@ -198,7 +193,7 @@ export async function deleteFile(owner: string, id: string) {
 }
 export async function exportStates(owner: string) {
   const rows = await database().prepare('SELECT owner_id,module_id,values_json,revision,updated_at FROM hub_states WHERE owner_id=? ORDER BY module_id').bind(owner).all<StateRow>();
-  const selected = rows.results.filter(row => allowedModules.has(row.module_id));
+  const selected = rows.results.filter(row => isHubStateModule(row.module_id));
   // Emit one module at a time to avoid constructing a second complete backup
   // object; file bytes and native module business tables are not part of this export.
   let position = -1;

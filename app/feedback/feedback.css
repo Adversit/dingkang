@@ -97,3 +97,14 @@
 @keyframes feedback-spin{to{transform:rotate(360deg)}}
 @media(max-width:620px){.feedback-page{padding:20px 16px 72px}.feedback-page-nav{margin-bottom:25px}.feedback-page-header{gap:12px}.feedback-page-header .feedback-button{padding:8px 12px;font-size:14px}.feedback-panel{padding:20px 17px}.feedback-dialog{padding:22px 18px;max-height:calc(100dvh - 24px);width:calc(100% - 20px);border-radius:14px}.feedback-heading h2{font-size:23px}.feedback-field-grid{grid-template-columns:1fr;gap:16px}.feedback-float{right:14px;bottom:max(14px,env(safe-area-inset-bottom));padding:9px 13px}.feedback-card-top time{width:100%;margin-left:0}.feedback-analysis{padding:16px}.review-actions{justify-content:stretch}.review-actions button{flex:1;padding:9px 10px;white-space:nowrap}.feedback-filters{gap:5px}.feedback-filters button{font-size:14px;padding:8px 10px}}
 @media(prefers-reduced-motion:reduce){.feedback-spin{animation:none}}
+
+/* Catalogs and immersive workbenches expose feedback in their own navigation.
+   The island has a reserved corner and standalone pages keep their launcher. */
+body:has(.hub-shell:not(.cozy-space-open), .hub-shell.cozy-directory-open) .feedback-float {display:none}
+html[data-theme='cozy'] .feedback-float {
+  background:#fff8ec;
+  color:#493423;
+  border-color:#bca484;
+}
+.hub-footer {flex-wrap:wrap}
+.hub-footer-name {margin-inline-end:auto}

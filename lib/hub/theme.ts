@@ -17,33 +17,52 @@ export type HubTheme = {
   name:string;
   description:string;
   identity:string;
-  colors:{background:string;surface:string;raised:string;text:string;muted:string;accent:string;accentText:string;line:string};
+  colors:{
+    background:string;surface:string;raised:string;text:string;muted:string;accent:string;accentText:string;line:string;
+    surfaceStrong:string;surfaceHover:string;accent2:string;borderStrong:string;specular:string;shadowCard:string;shadowFloat:string;
+  };
   scene:{src:string|null;position:string;shade:string};
   motion:{supported:boolean;durationSeconds:number};
 };
 
 export const hubThemes:readonly HubTheme[] = [
   {
-    id:'classic',name:'经典工作台',description:'清晰有序，专注手头的事。',identity:'工作空间',
-    colors:{background:'#F8FAFC',surface:'#FFFFFF',raised:'#EAF0F6',text:'#24384D',muted:'#62768A',accent:'#365F83',accentText:'#FFFFFF',line:'#D8E2EB'},
+    id:'classic',name:'澄明手札',description:'清晰有序，专注手头的事。',identity:'澄明手札',
+    colors:{
+      background:'#F6F8FB',surface:'rgba(255, 255, 255, 0.84)',raised:'#EDF2F7',text:'#0F172A',muted:'#475569',
+      accent:'#1D4ED8',accentText:'#FFFFFF',line:'rgba(15, 23, 42, 0.09)',surfaceStrong:'rgba(255, 255, 255, 0.96)',surfaceHover:'rgba(255, 255, 255, 0.98)',
+      accent2:'#0284C7',borderStrong:'rgba(29, 78, 216, 0.28)',specular:'inset 0 1px 0 rgba(255,255,255,0.92)',shadowCard:'0 8px 24px -10px rgba(15,23,42,0.08)',shadowFloat:'0 20px 48px -16px rgba(15,23,42,0.16)',
+    },
     scene:{src:null,position:'center',shade:'transparent'},
-    motion:{supported:false,durationSeconds:26},
+    motion:{supported:true,durationSeconds:26},
   },
   {
-    id:'night-harbor',name:'夜航实验室',description:'山海夜色，留一盏灯。',identity:'夜航实验室',
-    colors:{background:'#0E1718',surface:'#172325',raised:'#1F2D2F',text:'#F6F4EE',muted:'#B9C5C4',accent:'#DFFD56',accentText:'#17210B',line:'#344345'},
+    id:'night-harbor',name:'夜航港湾',description:'山海夜色，留一盏灯。',identity:'夜航港湾',
+    colors:{
+      background:'#071014',surface:'rgba(12, 24, 30, 0.74)',raised:'#0D191E',text:'#ECF6F8',muted:'#9BB4BE',
+      accent:'#D7F957',accentText:'#081214',line:'rgba(226, 245, 250, 0.12)',surfaceStrong:'rgba(16, 31, 39, 0.90)',surfaceHover:'rgba(22, 41, 51, 0.86)',
+      accent2:'#38BDF8',borderStrong:'rgba(215, 249, 87, 0.36)',specular:'inset 0 1px 0 rgba(255,255,255,0.11)',shadowCard:'0 16px 38px -14px rgba(0,0,0,0.58)',shadowFloat:'0 24px 60px -16px rgba(0,0,0,0.72)',
+    },
     scene:{src:'/assets/hub/night-harbor.webp',position:'center 56%',shade:'rgba(5,16,18,.78)'},
     motion:{supported:true,durationSeconds:26},
   },
   {
-    id:'kinetic',name:'灵感轨道',description:'让想法相遇，让灵感流动。',identity:'灵感轨道',
-    colors:{background:'#F1F4FA',surface:'#FFFFFF',raised:'#E4EAF6',text:'#1E2944',muted:'#5B687F',accent:'#3549C5',accentText:'#FFFFFF',line:'#CFD7E5'},
+    id:'kinetic',name:'脉冲轨道',description:'让想法相遇，让灵感流动。',identity:'脉冲轨道',
+    colors:{
+      background:'#080B14',surface:'rgba(17, 23, 41, 0.74)',raised:'#0E1324',text:'#EEF2FF',muted:'#A2AED1',
+      accent:'#818CF8',accentText:'#090D1A',line:'rgba(165, 180, 252, 0.16)',surfaceStrong:'rgba(23, 30, 54, 0.90)',surfaceHover:'rgba(30, 39, 68, 0.86)',
+      accent2:'#22D3EE',borderStrong:'rgba(129, 140, 248, 0.42)',specular:'inset 0 1px 0 rgba(199,210,254,0.16)',shadowCard:'0 18px 42px -14px rgba(4,6,18,0.62)',shadowFloat:'0 26px 64px -16px rgba(6,8,24,0.76)',
+    },
     scene:{src:null,position:'center',shade:'transparent'},
     motion:{supported:true,durationSeconds:28},
   },
   {
-    id:'cozy',name:'暖居小镇',description:'在自己的小天地，慢慢生长。',identity:'暖居小镇',
-    colors:{background:'#F5F0E5',surface:'#FFFCF4',raised:'#E9E6D7',text:'#4B4435',muted:'#726B58',accent:'#65734C',accentText:'#FFFFFF',line:'#D4CFBA'},
+    id:'cozy',name:'暖居海岛',description:'在自己的小天地，慢慢生长。',identity:'暖居海岛',
+    colors:{
+      background:'#F5EFE4',surface:'rgba(255, 251, 244, 0.86)',raised:'#ECE2D1',text:'#2B2118',muted:'#6B5846',
+      accent:'#B45309',accentText:'#FFFDF9',line:'rgba(74, 52, 33, 0.12)',surfaceStrong:'rgba(255, 252, 247, 0.96)',surfaceHover:'rgba(255, 248, 238, 0.98)',
+      accent2:'#0F766E',borderStrong:'rgba(180, 83, 9, 0.32)',specular:'inset 0 1px 0 rgba(255,255,255,0.85)',shadowCard:'0 12px 28px -12px rgba(74,52,33,0.16)',shadowFloat:'0 22px 50px -16px rgba(61,40,22,0.24)',
+    },
     scene:{src:'/assets/hub/cozy/island-v2.webp',position:'69% center',shade:'transparent'},
     motion:{supported:true,durationSeconds:30},
   },
@@ -80,7 +99,10 @@ export function themeVariables(theme:HubTheme):Record<string,string> {
     '--hub-raised':theme.colors.raised,'--hub-text':theme.colors.text,
     '--hub-muted':theme.colors.muted,'--hub-accent':theme.colors.accent,
     '--hub-accent-text':theme.colors.accentText,'--hub-line':theme.colors.line,
-    '--hub-scene-shade':theme.scene.shade,'--hub-motion-duration':theme.motion.durationSeconds+'s',
+    '--hub-bg-subtle':theme.colors.raised,'--hub-surface-strong':theme.colors.surfaceStrong,'--hub-surface-hover':theme.colors.surfaceHover,
+    '--hub-accent-2':theme.colors.accent2,'--hub-accent-ink':theme.colors.accentText,'--hub-border':theme.colors.line,
+    '--hub-border-strong':theme.colors.borderStrong,'--hub-specular':theme.colors.specular,'--hub-shadow-card':theme.colors.shadowCard,
+    '--hub-shadow-float':theme.colors.shadowFloat,'--hub-scene-shade':theme.scene.shade,'--hub-motion-duration':theme.motion.durationSeconds+'s',
   };
 }
 export type HubArtwork={src:string;position?:string;label:string};
@@ -94,10 +116,4 @@ export const moduleArtwork:Record<string,HubArtwork> = {
   'moonlit-immortal-chronicle':{src:'/assets/moonlit-immortal-chronicle/moonlit-mountains.webp',position:'50% 47%',label:'月下问仙录山水场景'},
   'yunque-sanguo':{src:'/assets/yunque-sanguo/art/optimized/citadel.webp',position:'50% 42%',label:'云阙三国城池场景'},
   'cloudrush-runner':{src:'/apps/cloudrush-runner/assets/v2/world-night.webp',position:'50% 50%',label:'逐风奇旅夜间世界'},
-};
-export const categoryPresentation:Record<ModuleCategory,{title:string;description:string}> = {
-  research:{title:'沿着好奇，向前一步。',description:'发现信息，整理研究，把理解慢慢变深。'},
-  product:{title:'让想法，成为作品。',description:'从产品判断，到一次完整的交付。'},
-  life:{title:'生活里，也留一点温度。',description:'照顾共同的日常，收好属于自己的片刻。'},
-  games:{title:'现在，去另一个世界。',description:'不同的旅程，随时接着上次出发。'},
 };

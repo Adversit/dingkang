@@ -31,6 +31,8 @@
   let draftBody = '';
   let centerMode = 'editor'; // 'editor' | 'canvas'
   let canvasZoom = 1;
+  let focusWriting = false;
+  let selection = null;
   let inspectedNodeId = 'prepare';
   let activeRightTab = 'assistant'; // 'assistant' | 'canon' | 'review'
 
@@ -77,6 +79,7 @@
     draftTitle = s?.title || '';
     draftBody = s?.draft ?? s?.revisions?.at(-1)?.body ?? '';
     dirty = false;
+    selection = null;
     aiPreview = null;
     aiCandidate = '';
     aiIssues = [];
@@ -293,20 +296,20 @@
     }
   }
 
+  function chapterStatus() {
+    const state = busy ? '正在同步…' : dirty ? '有未保存修改' : '已同步';
+    return `${state} · 本章 ${Array.from(draftBody).length.toLocaleString('zh-CN')} 字`;
+  }
+
   function studioShell(content) {
     const p = getProject();
     const s = getScene();
-    const wordCount = Array.from(draftBody || '').length;
-    const statusHtml = `
-      <span class="nv-top-status">
-        ${busy ? '正在同步…' : dirty ? '● 有未保存修改' : '✓ 已同步'}
-        · 本章 ${wordCount.toLocaleString('zh-CN')} 字
-      </span>
-    `;
+    const statusHtml = account && archive && s
+      ? `<span class="nv-top-status">${chapterStatus()}</span>`
+      : '';
     const actionsHtml = `
-      <a class="nv-top-link" href="consistency.html?view=records">设定档案库</a>
-      <a class="nv-top-link" href="prompt-library.html">提示词库</a>
-      <a class="nv-top-link" href="model-settings.html">模型设置</a>
+      ${p ? `<button type="button" class="nv-btn" data-nv-act="focus-writing" aria-pressed="${focusWriting}">${focusWriting ? '退出专注' : '专注写作'}</button>` : ''}
+
     `;
     return window.NovelStudio?.shell
       ? window.NovelStudio.shell({
@@ -350,7 +353,7 @@
     const isRevisionSynced = !!rev && rev.body === draftBody && rev.title === draftTitle;
 
     return studioShell(`
-      <div class="nv-workbench">
+      <div data-view="${centerMode}" class="nv-workbench${focusWriting ? ' is-focused' : ''}">
         <!-- Column 1: Works & Chapters Directory -->
         <aside class="nv-col-left" aria-label="作品与章节目录">
           <div class="nv-panel-block">
@@ -404,7 +407,7 @@
                         return `
                           <button type="button" class="nv-chapter-item ${active ? 'is-active' : ''}" data-nv-act="select-scene" data-scene-id="${E(item.id)}">
                             <div class="nv-chapter-item-top">
-                              <span class="nv-chapter-num">CH.${String(idx + 1).padStart(2, '0')}</span>
+                              <span class="nv-chapter-num">第 ${idx + 1} 章</span>
                               <span class="nv-chapter-words">${chars} 字</span>
                             </div>
                             <strong>${E(item.title || '未命名章节')}</strong>
@@ -590,8 +593,10 @@
                           <div class="nv-candidate-head">
                             <strong>AI 候选正文</strong>
                             <button type="button" class="nv-btn is-small is-primary" data-nv-act="append-candidate">
-                              一键追加到正文末尾
+                              采纳并追加
                             </button>
+                            <button type="button" class="nv-btn is-small" data-nv-act="replace-selection"${selection ? '' : ' disabled'}>替换选区</button>
+                            <button type="button" class="nv-btn is-small" data-nv-act="ai-draft"${busy ? ' disabled' : ''}>重新生成</button>
                           </div>
                           <div class="nv-candidate-prose">${E(aiCandidate)}</div>
                         </div>
@@ -682,7 +687,7 @@
     const nodes = [
       {
         id: 'prepare',
-        code: '01 · IDEA',
+        code: '01 构思',
         title: '创作构思',
         state: hasBrief ? 'complete' : 'idle',
         stateText: hasBrief ? '构思已就绪' : '等待输入',
@@ -692,7 +697,7 @@
       },
       {
         id: 'plan',
-        code: '02 · PLAN',
+        code: '02 章纲',
         title: '章节规划',
         state: hasPlan ? 'complete' : 'idle',
         stateText: hasPlan ? `已规划 ${p.scenes.length} 章` : '待规划',
@@ -704,7 +709,7 @@
       },
       {
         id: 'draft',
-        code: '03 · DRAFT',
+        code: '03 起草',
         title: '正文生成',
         state: busy ? 'running' : hasDraft ? 'complete' : 'idle',
         stateText: busy ? '生成中' : aiCandidate ? '候选待采用' : hasDraft ? '已有正文' : '待起草',
@@ -716,7 +721,7 @@
       },
       {
         id: 'extract',
-        code: '04 · CANON',
+        code: '04 设定',
         title: '事实与设定锚定',
         state: hasFacts ? 'complete' : 'idle',
         stateText: hasFacts ? `${facts.length} 条设定` : '可添加设定',
@@ -726,7 +731,7 @@
       },
       {
         id: 'review',
-        code: '05 · REVIEW',
+        code: '05 审阅',
         title: '独立一致性审阅',
         state: hasReview ? 'complete' : 'idle',
         stateText: aiIssues.length ? `${aiIssues.length} 条提醒` : hasReview ? '审阅通过' : '待审阅',
@@ -736,7 +741,7 @@
       },
       {
         id: 'save',
-        code: '06 · SAVE',
+        code: '06 定稿',
         title: '定稿与版本入库',
         state: isRevisionSynced ? 'complete' : dirty ? 'ready' : 'idle',
         stateText: isRevisionSynced ? `已定稿 v${s.revisions?.length || 1}` : '待定稿保存',
@@ -752,13 +757,13 @@
       <div class="nv-canvas-panel">
         <div class="nv-canvas-bar">
           <div>
-            <strong>6 节点小说创作执行画布 (Directed Execution Graph)</strong>
+            <strong>小说创作流程</strong>
             <span>点击任意节点查看该阶段输入/输出，或一键触发对应动作</span>
           </div>
           <div class="nv-canvas-zoom">
-            <button type="button" class="nv-btn is-small" data-nv-act="zoom-out">−</button>
+            <button type="button" class="nv-btn is-small" aria-label="缩小画布" data-nv-act="zoom-out">−</button>
             <span>${Math.round(canvasZoom * 100)}%</span>
-            <button type="button" class="nv-btn is-small" data-nv-act="zoom-in">+</button>
+            <button type="button" class="nv-btn is-small" aria-label="放大画布" data-nv-act="zoom-in">+</button>
             <button type="button" class="nv-btn is-small" data-nv-act="zoom-reset">100%</button>
           </div>
         </div>
@@ -787,6 +792,7 @@
                     class="nv-graph-node is-${n.state} ${inspected.id === n.id ? 'is-selected' : ''}"
                     style="left:${n.x}px;top:${n.y}px"
                     data-nv-act="inspect-node"
+                    aria-pressed="${inspected.id === n.id}"
                     data-node-id="${n.id}"
                   >
                     <div class="nv-graph-node-top">
@@ -928,7 +934,17 @@
     const selStart = activeEl?.selectionStart;
     const selEnd = activeEl?.selectionEnd;
 
+    const viewport = root.querySelector?.('.nv-graph-viewport');
+    const scroll = viewport ? [viewport.scrollLeft, viewport.scrollTop] : null;
+    const oldControl = activeEl?.closest('[data-nv-act]');
     root.innerHTML = renderView();
+    const nextViewport = root.querySelector?.('.nv-graph-viewport');
+    if (scroll && nextViewport) nextViewport.scrollTo(...scroll);
+    if (oldControl && !activeId) {
+      const match = Array.from(root.querySelectorAll('[data-nv-act]')).find(el =>
+        Object.keys(oldControl.dataset).every(key => el.dataset[key] === oldControl.dataset[key]));
+      match?.focus({preventScroll:true});
+    }
 
     if (activeId) {
       const nextEl = document.getElementById(activeId);
@@ -944,6 +960,14 @@
   }
 
   // Event Delegation
+  document.addEventListener?.('selectionchange', () => {
+    const editor = document.activeElement;
+    if (editor?.id !== 'nv-draft-body') return;
+    selection = editor.selectionEnd > editor.selectionStart ? [editor.selectionStart,editor.selectionEnd] : null;
+    const button = root.querySelector('[data-nv-act="replace-selection"]');
+    if (button) button.disabled = !selection;
+  });
+
   root.addEventListener('input', (e) => {
     const t = e.target;
     if (t.id === 'nv-draft-title') {
@@ -954,6 +978,10 @@
       dirty = true;
     } else if (t.id === 'nv-ai-instruction') {
       aiInstruction = t.value;
+    }
+    if (t.id === 'nv-draft-title' || t.id === 'nv-draft-body') {
+      const status = root.querySelector?.('.nv-top-status');
+      if (status) status.textContent = chapterStatus();
     }
   });
 
@@ -1047,6 +1075,20 @@
     }
     if (act === 'ai-review') {
       await handleRunAIAssistant('review');
+      return;
+    }
+    if (act === 'focus-writing') {
+      focusWriting = !focusWriting;
+      render();
+      return;
+    }
+    if (act === 'replace-selection') {
+      if (!aiCandidate || !selection) return;
+      draftBody = draftBody.slice(0,selection[0]) + aiCandidate + draftBody.slice(selection[1]);
+      dirty = true;
+      aiCandidate = '';
+      selection = null;
+      render();
       return;
     }
     if (act === 'append-candidate') {

@@ -96,6 +96,19 @@ const initialEvidence = (paperId: string, file?: SourceFile, page = 1): Evidence
   unit: '',
 });
 
+function TagChips({ label, values, onChange }: {label: string; values: string[]; onChange: (values:string[]) => void}) {
+  const [input, setInput] = useState('');
+  function commit() {
+    if (!input.trim()) return;
+    onChange(splitTerms([...values,input].join(','))); setInput('');
+  }
+  return <div className="zz-chip-field"><span>{label}</span><div>
+    {values.map(term => <button key={term} type="button" aria-label={`移除${term}`} onClick={() => onChange(values.filter(t => t !== term))}>{term} ×</button>)}
+    <input aria-label={`添加${label}`} placeholder="输入后按回车" value={input} onChange={e=>setInput(e.target.value)} onBlur={commit}
+      onKeyDown={e=>{if(!e.nativeEvent.isComposing && ['Enter',',','，'].includes(e.key)){e.preventDefault();commit();}}}/>
+  </div></div>;
+}
+
 export default function Workbench() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('library');
   const [projects, setProjects] = useState<any[]>([]);
@@ -122,9 +135,11 @@ export default function Workbench() {
 
   // Reading & Evidence state
   const [cardDraft, setCardDraft] = useState<ReadingCard | null>(null);
-  const [cardTopicsText, setCardTopicsText] = useState('');
-  const [cardMethodsText, setCardMethodsText] = useState('');
-  const [cardDatasetsText, setCardDatasetsText] = useState('');
+  const queuedProject = useRef<string | null>(null);
+  const queuedCards = useRef(new Map<string, ReadingCard>());
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [draftStatus, setDraftStatus] = useState('');
+  const [notesOpen, setNotesOpen] = useState(true);
   const [evidenceDraft, setEvidenceDraft] = useState<Evidence | null>(null);
   const [readingPaneMode, setReadingPaneMode] = useState<'card' | 'evidence'>('card');
 
@@ -176,11 +191,8 @@ export default function Workbench() {
       setCardDraft(null);
       return;
     }
-    const existing = state.readingCards.find((c) => c.paperId === selectedPaper.id) ?? blankCard(selectedPaper.id);
+    const existing = (queuedProject.current === project?.id ? queuedCards.current.get(selectedPaper.id) : undefined) ?? state.readingCards.find((c) => c.paperId === selectedPaper.id) ?? blankCard(selectedPaper.id);
     setCardDraft({ ...existing });
-    setCardTopicsText((existing.topics ?? []).join(', '));
-    setCardMethodsText((existing.methods ?? []).join(', '));
-    setCardDatasetsText((existing.datasets ?? []).join(', '));
     setPage(existing.lastPage ?? 1);
   }, [selectedPaper?.id, project?.id]);
 
@@ -213,6 +225,7 @@ export default function Workbench() {
   }
 
   async function loadProject(id: string, force = false) {
+    if (!force && queuedCards.current.size && !await flushCards()) return;
     if (!force && (busy || inFlight.current)) {
       notify('正在保存，请稍候切换课题');
       return;
@@ -220,6 +233,7 @@ export default function Workbench() {
     setBusy(true);
     try {
       const data = await request('/api/m/zhizheng-research/workspace?id=' + id);
+      setDraftStatus('');
       setProject(data.project);
       setFiles(data.files || []);
       setVersions(data.versions || []);
@@ -236,8 +250,10 @@ export default function Workbench() {
     }
   }
 
-  function openDemo() {
+  async function openDemo() {
+    if (queuedCards.current.size && !await flushCards()) return;
     const s = demoState();
+    setDraftStatus('');
     setProject({ id: 'demo', revision: 1, updatedAt: now(), state: s });
     setFiles(demoFiles);
     setDemo(true);
@@ -352,26 +368,54 @@ export default function Workbench() {
     notify(`已绑定 PDF 全文（共 ${meta.pages} 页）`);
   }
 
-  async function saveReadingCard() {
-    if (!selectedPaper || !cardDraft) return;
-    const nextCard: ReadingCard = {
-      ...cardDraft,
-      paperId: selectedPaper.id,
-      id: selectedPaper.id,
-      topics: splitTerms(cardTopicsText),
-      methods: splitTerms(cardMethodsText),
-      datasets: splitTerms(cardDatasetsText),
-      lastPage: page,
-      updatedAt: now(),
-    };
-    const others = state.readingCards.filter((c) => c.paperId !== selectedPaper.id);
-    await persist({
-      ...state,
-      readingCards: [...others, nextCard],
-    });
-    setCardDraft(nextCard);
-    notify('精读笔记卡已保存');
+  async function flushCards(): Promise<boolean> {
+    const target = projectRef.current;
+    if (!queuedCards.current.size) return true;
+    if (!target || queuedProject.current !== target.id) return false;
+    if (inFlight.current) return false;
+    const pending = new Map(queuedCards.current);
+    try {
+      await persist({ ...target.state, readingCards: [
+        ...target.state.readingCards.filter(card => !pending.has(card.paperId)),
+        ...pending.values(),
+      ]});
+      for (const [id,card] of pending) if (queuedCards.current.get(id) === card) queuedCards.current.delete(id);
+      setDraftStatus(queuedCards.current.size ? '草稿待保存' : target.id === 'demo' ? '示例草稿已更新' : '草稿已自动保存');
+      return !queuedCards.current.size;
+    } catch (cause) {
+      setError((cause as Error).message); setDraftStatus('草稿待重试'); return false;
+    }
   }
+
+  function editReadingCard(patch: Partial<ReadingCard>) {
+    if (!cardDraft || !selectedPaper) return;
+    const next = { ...cardDraft, lastPage:page, ...patch, id:selectedPaper.id, paperId:selectedPaper.id, updatedAt:now() };
+    setCardDraft(next);
+    if (queuedProject.current !== projectRef.current?.id) {
+      queuedCards.current.clear();
+      queuedProject.current = projectRef.current?.id ?? null;
+    }
+    queuedCards.current.set(selectedPaper.id,next);
+    setDraftStatus('草稿待保存');
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    const saveWhenReady = () => {
+      if (inFlight.current) {saveTimer.current = setTimeout(saveWhenReady,240);return;}
+      void flushCards();
+    };
+    saveTimer.current = setTimeout(saveWhenReady,650);
+  }
+
+  useEffect(() => {
+    const canLeave = async () => !inFlight.current && await flushCards();
+    const warn = (event: BeforeUnloadEvent) => {if(queuedCards.current.size){event.preventDefault();event.returnValue='';}};
+    window.HubBeforeLeave = canLeave;
+    window.addEventListener('beforeunload',warn);
+    return () => {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      if(window.HubBeforeLeave===canLeave) delete window.HubBeforeLeave;
+      window.removeEventListener('beforeunload',warn);
+    };
+  },[]);
 
   async function saveEvidence() {
     if (!selectedPaper || !evidenceDraft) return;
@@ -488,9 +532,9 @@ export default function Workbench() {
           <div>
             <div className="zz-brand-title">
               <h1>知证</h1>
-              <span className="zz-badge">学术文献精读与证据综述工作台</span>
+
             </div>
-            <p className="zz-brand-sub">检索导入文献 → 结构化精读与原文证据锚定 → 跨论文对比综述</p>
+
           </div>
         </div>
 
@@ -550,7 +594,7 @@ export default function Workbench() {
           >
             <span className="zz-step-num">01</span>
             <BookOpen size={17} />
-            <span>文献库与检索</span>
+            <span>选题与检索</span>
             <em className="zz-count">{state.papers.length}</em>
           </button>
 
@@ -562,7 +606,7 @@ export default function Workbench() {
           >
             <span className="zz-step-num">02</span>
             <FilePenLine size={17} />
-            <span>精读与证据笔记</span>
+            <span>文献精读与摘录</span>
             <em className="zz-count">{state.evidence.length}</em>
           </button>
 
@@ -574,7 +618,7 @@ export default function Workbench() {
           >
             <span className="zz-step-num">03</span>
             <Files size={17} />
-            <span>跨论文综述与 AI 问答</span>
+            <span>证据矩阵与成稿</span>
             <em className="zz-count">{state.syntheses.length}</em>
           </button>
         </div>
@@ -678,7 +722,7 @@ export default function Workbench() {
               <Plus size={16} /> 新建研究课题
             </button>
             <button className="zz-btn" onClick={openDemo}>
-              <FlaskConical size={16} /> 一键体验完整示例课题
+              <FlaskConical size={16} /> 载入示例研究课题
             </button>
           </div>
         </div>
@@ -959,7 +1003,8 @@ export default function Workbench() {
                   </button>
                 </div>
               ) : (
-                <div className="zz-reading-split">
+                <div className={'zz-reading-split' + (notesOpen ? '' : ' zz-notes-closed')}>
+                  <div className="zz-reading-tools"><span role="status">{saving ? '正在保存…' : draftStatus}</span><button type="button" className="zz-btn is-small" aria-expanded={notesOpen} onClick={() => setNotesOpen(!notesOpen)}>{notesOpen?'收起笔记栏':'展开笔记栏'}</button></div>
                   {/* Left Pane: Paper Metadata, Abstract, or PDF Reader */}
                   <section className="zz-card zz-reader-pane">
                     <div className="zz-card-header">
@@ -1038,7 +1083,7 @@ export default function Workbench() {
                   </section>
 
                   {/* Right Pane: Structured Reading Card & Evidence Notes */}
-                  <section className="zz-card zz-notes-pane">
+                  <section className="zz-card zz-notes-pane" hidden={!notesOpen}>
                     <div className="zz-subtabs">
                       <button
                         className={readingPaneMode === 'card' ? 'is-active' : ''}
@@ -1064,7 +1109,7 @@ export default function Workbench() {
                             <select
                               value={cardDraft.status}
                               onChange={(e) =>
-                                setCardDraft({ ...cardDraft, status: e.target.value as ReadingCard['status'] })
+                                editReadingCard({ status: e.target.value as ReadingCard['status'] })
                               }
                             >
                               {Object.entries(readingStatus).map(([k, v]) => (
@@ -1081,7 +1126,11 @@ export default function Workbench() {
                               min={1}
                               max={5000}
                               value={page}
-                              onChange={(e) => setPage(Number(e.target.value) || 1)}
+                              onChange={(e) => {
+                                const nextPage = Math.min(5000,Math.max(1,Math.trunc(Number(e.target.value)) || 1));
+                                setPage(nextPage);
+                                editReadingCard({ lastPage:nextPage });
+                              }}
                             />
                           </label>
                         </div>
@@ -1094,7 +1143,7 @@ export default function Workbench() {
                                 rows={fieldKey === 'summary' ? 2 : 3}
                                 value={cardDraft[fieldKey] || ''}
                                 onChange={(e) =>
-                                  setCardDraft({ ...cardDraft, [fieldKey]: e.target.value })
+                                  editReadingCard({ [fieldKey]: e.target.value })
                                 }
                                 placeholder={`记录该论文的${label}…`}
                               />
@@ -1102,38 +1151,13 @@ export default function Workbench() {
                           ),
                         )}
 
-                        <div className="zz-form-row-three">
-                          <label className="zz-field">
-                            <span>主题标签（逗号分隔）</span>
-                            <input
-                              value={cardTopicsText}
-                              onChange={(e) => setCardTopicsText(e.target.value)}
-                              placeholder="如：Multi-Agent, 评估基准"
-                            />
-                          </label>
-                          <label className="zz-field">
-                            <span>核心方法（逗号分隔）</span>
-                            <input
-                              value={cardMethodsText}
-                              onChange={(e) => setCardMethodsText(e.target.value)}
-                              placeholder="如：对抗评审, 证据锚定"
-                            />
-                          </label>
-                          <label className="zz-field">
-                            <span>涉及数据集（逗号分隔）</span>
-                            <input
-                              value={cardDatasetsText}
-                              onChange={(e) => setCardDatasetsText(e.target.value)}
-                              placeholder="如：FinEval, SWE-bench"
-                            />
-                          </label>
-                        </div>
-
+                        <div className="zz-tag-list">{([['topics','主题标签'],['methods','核心方法'],['datasets','涉及数据集']] as const).map(([key,label]) =>
+                          <TagChips key={selectedPaper.id+key} label={label} values={cardDraft[key] || []} onChange={values=>editReadingCard({[key]:values})}/>)}</div>
                         <div className="zz-form-footer">
                           <button
                             className="zz-btn is-primary"
                             disabled={busy || saving}
-                            onClick={() => runAction(saveReadingCard)}
+                            onClick={() => void flushCards()}
                           >
                             <Save size={16} /> 保存精读笔记卡
                           </button>
@@ -1504,6 +1528,7 @@ export default function Workbench() {
                 const f = new FormData(e.currentTarget);
                 runAction(async () => {
                   if (!auth) throw new Error('请先登录账号后再创建持久化课题');
+                  if (queuedCards.current.size && !await flushCards()) return;
                   const d = await request('/api/m/zhizheng-research/workspace', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -1519,6 +1544,7 @@ export default function Workbench() {
                     }),
                   });
                   createRequest.current = uid();
+                  setDraftStatus('');
                   setProject(d.project);
                   setFiles([]);
                   setVersions([]);

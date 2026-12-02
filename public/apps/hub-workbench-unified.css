@@ -1,108 +1,13 @@
-/* Unified Spatial Bento & Dynamic Enhancement System for all 17 Sub-Workbenches */
-html {
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
-  scrollbar-width: thin;
-}
+/* Shared paint and focus defaults. Native games own their control positions and transforms. */
+html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+:where(button,a,input,select,textarea,summary,[tabindex]):focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){:where(*,*::before,*::after){animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
-/* Smooth spring micro-interactions across all interactive controls */
-:where(button, [role="button"], a, input, select, textarea, summary) {
-  transition:
-    transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
-    box-shadow 0.22s ease,
-    border-color 0.18s ease,
-    background-color 0.18s ease,
-    color 0.18s ease,
-    opacity 0.18s ease;
-}
+html[data-hub-motion=off] :where(.flow-wire,.sk-canvas-edge,.nv-graph-edge,.nv-graph-node::after,.avatar-stage::before,.zl-skeleton){animation:none!important}
+html[data-hub-motion=off] :where(.sk-stage-tab::after,.zl-tabs button::after,.ag-node-btn,.nv-btn){transition:none!important}
 
-:where(button, [role="button"]):hover:not(:disabled) {
-  transform: translateY(-1px);
-}
-
-:where(button, [role="button"]):active:not(:disabled) {
-  transform: translateY(0) scale(0.98);
-}
-
-:where(button, a, input, select, textarea, summary):focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
-}
-
-/* Elevated Bento Card & Panel Surfaces across Sub-Workbenches */
-:where(
-  .card,
-  .panel,
-  .event-card,
-  .source-card,
-  .stat-card,
-  .journal-card,
-  .memory-record,
-  .evidence-note,
-  .stage-card,
-  .delivery-card,
-  .method-card,
-  .tool-card,
-  .game-card,
-  .room-card
-) {
-  border-radius: 16px;
-  box-shadow: 0 10px 28px -12px rgba(15, 23, 42, 0.08);
-  transition:
-    transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1),
-    box-shadow 0.24s ease,
-    border-color 0.22s ease;
-}
-
-:where(
-  .card,
-  .event-card,
-  .source-card,
-  .stat-card,
-  .journal-card,
-  .memory-record,
-  .evidence-note,
-  .stage-card,
-  .delivery-card,
-  .method-card,
-  .tool-card,
-  .game-card,
-  .room-card
-):hover {
-  transform: translateY(-3px);
-  box-shadow: 0 18px 38px -14px rgba(15, 23, 42, 0.14);
-}
-
-/* Glassmorphic Topbars & Floating HUD Headers */
-:where(.topbar, .main-navigation, .studio-topbar, .app-header, .hud-topbar) {
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-}
-
-/* Dialog & Modal Spring Entrance */
-dialog[open],
-:where(.modal, .modal-card) {
-  animation: hubUnifiedDialogIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-@keyframes hubUnifiedDialogIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-    transform: none !important;
-  }
+/* Embedded workbench headers leave room for the parent workspace menu. */
+html[data-hub-embedded="true"] :is(.zl-brand-group,.zz-brand,.sk-brand,.ag-brand) {
+  margin-inline-start: clamp(18px, calc(70px - 4vw), 55px);
+  min-width: 0;
 }

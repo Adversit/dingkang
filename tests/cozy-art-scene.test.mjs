@@ -42,8 +42,9 @@ async function sceneHarness(t, {width = 1440, height = 660, motion = false, redu
   const host = {clientWidth: width, clientHeight: height, children: [], appendChild(child) { this.children.push(child); }};
   const document = new Events(); document.hidden = false;
   const media = new Events(); media.matches = reducedMotion;
+  const coarse = new Events(); coarse.matches = false;
   const frames = new Map(), deferredTextures = new Map(), requestedTextures = [];
-  let nextFrame = 0, renderer, observer;
+  let nextFrame = 0, renderer, observer, intersection;
   const captureRenderer = value => { renderer = value; };
   const captureObserver = value => { observer = value; };
   class Canvas extends Events {
@@ -61,7 +62,7 @@ async function sceneHarness(t, {width = 1440, height = 660, motion = false, redu
     domElement = new Canvas(); capabilities = {getMaxAnisotropy: () => 4};
     draws = 0; disposed = false; contextLost = false;
     constructor() { captureRenderer(this); }
-    setPixelRatio() {} setClearColor() {} setSize() {}
+    setPixelRatio(value) { this.dpr = value; } setClearColor() {} setSize() {}
     render(scene, camera) {
       scene.updateMatrixWorld(true); camera.updateMatrixWorld(true);
       this.scene = scene; this.camera = camera; this.draws++;
@@ -77,8 +78,9 @@ async function sceneHarness(t, {width = 1440, height = 660, motion = false, redu
     }
   }
   const environment = {
-    console, document, window: {devicePixelRatio: 2, matchMedia: () => media},
+    console, document, window: {innerWidth: width, devicePixelRatio: 2, matchMedia: query => query.includes('coarse') ? coarse : media},
     ResizeObserver: class { constructor(callback) { this.callback = callback; captureObserver(this); } observe() {} disconnect() { this.disconnected = true; } },
+    IntersectionObserver: class { constructor(callback) { this.callback = callback; intersection=this; } observe() {} disconnect() { this.disconnected=true; } },
     requestAnimationFrame(callback) { frames.set(++nextFrame, callback); return nextFrame; },
     cancelAnimationFrame(id) { frames.delete(id); },
   };
@@ -94,11 +96,12 @@ async function sceneHarness(t, {width = 1440, height = 660, motion = false, redu
     vm.compileFunction(compiled, ['require', 'module', 'exports'], {parsingContext: context})(load, loadedModule, loadedModule.exports);
     return loadedModule.exports;
   };
-  const state = {motion, disabled: false}, calls = {preview: [], select: [], launch: [], transition: [], fail: 0, hover: [], hoverModule: []};
+  const state = {motion, disabled: false}, calls = {preview: [], select: [], launch: [], transition: [], context: [], fail: 0, hover: [], hoverModule: []};
   const controller = await load('./cozy-scene').createCozyScene(host, {
     state: () => state, preview: value => calls.preview.push(value), select: value => calls.select.push(value),
     launch: value => calls.launch.push(value), fail: () => calls.fail++,
     transition: value => calls.transition.push(value),
+    context: value => calls.context.push(value),
     hover: value => calls.hover.push(value), hoverModule: value => calls.hoverModule.push(value),
   });
   t.after(() => controller.dispose());
@@ -118,7 +121,7 @@ async function sceneHarness(t, {width = 1440, height = 660, motion = false, redu
     texture.addEventListener('dispose', () => { pending.disposed = true; });
     deferredTextures.set(path, pending); return pending;
   }
-  return {controller, state, calls, host, document, media, frames, renderer, observer, requestedTextures, click, pointer, projected, advance, defer};
+  return {controller, state, calls, host, document, media, coarse, frames, renderer, observer, intersection, requestedTextures, click, pointer, projected, advance, defer};
 }
 
 test('finished room art covers every catalog application once with valid, nonempty polygons', () => {
@@ -251,4 +254,27 @@ test('reduced motion, hidden pages and disposal stop frame scheduling and releas
   h.controller.dispose(); assert.equal(h.frames.size, 0); assert.equal(h.renderer.disposed, true);
   assert.equal(h.renderer.contextLost, true); assert.equal(h.document.listenerCount, 0); assert.equal(h.media.listenerCount, 0);
   assert.equal(h.renderer.domElement.listenerCount, 0); assert.equal(h.host.children.length, 0); assert.equal(h.observer.disconnected, true);
+});
+
+test('cozy pauses offscreen, restores a lost room context and caps display density', async t => {
+  const h = await sceneHarness(t, {motion: true});
+  assert.equal(h.renderer.dpr, 1.5);
+  h.coarse.matches = true; h.coarse.dispatch('change');
+  assert.equal(h.renderer.dpr, 1.25);
+  h.controller.enter('research', true); await settle();
+  h.intersection.callback([{isIntersecting:false}]);
+  const draws = h.renderer.draws;
+  assert.equal(h.frames.size, 0);
+  h.renderer.domElement.dispatch('webglcontextlost');
+  h.intersection.callback([{isIntersecting:true}]);
+  assert.equal(h.frames.size, 0); assert.equal(h.renderer.draws, draws);
+  assert.equal(h.controller.contextAvailable, false);
+  h.renderer.domElement.dispatch('webglcontextrestored');
+  assert.equal(h.controller.contextAvailable, true);
+  assert.deepEqual(h.calls.context, [false, true]);
+  assert.equal(h.frames.size, 1);
+  h.click(objectPoints['zhiliu-radar']);
+  assert.equal(h.calls.launch.at(-1)?.id, 'zhiliu-radar');
+  h.controller.dispose();
+  assert.equal(h.coarse.listenerCount, 0); assert.ok(h.intersection.disconnected);
 });

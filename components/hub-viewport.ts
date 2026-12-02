@@ -33,9 +33,24 @@ export function installImmersiveViewport(shell: HTMLElement, view: Window = wind
 }
 
 /** Do not steal typing or native shortcuts, or focus a field behind an open dialog. */
-export function canFocusHubSearch(event: KeyboardEvent, doc: Document = document) {
-  if (event.key !== '/' || event.defaultPrevented || event.isComposing || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return false;
+export function canOpenHubCommands(event: KeyboardEvent, doc: Document = document) {
+  if (event.defaultPrevented || event.isComposing || event.repeat || event.altKey || event.shiftKey) return false;
+  const modifier = event.ctrlKey || event.metaKey;
+  if (!(event.key === '/' && !modifier) && !(event.key.toLowerCase() === 'k' && modifier)) return false;
   const target = event.target as HTMLElement | null;
-  if (target?.isContentEditable || target?.closest?.('input,textarea,select,[role="textbox"]')) return false;
+  if (target?.isContentEditable || target?.closest?.('input,textarea,select,[role="textbox"],[role="combobox"]')) return false;
   return !doc.querySelector('dialog[open],[aria-modal="true"]');
+}
+
+/** During an iframe navigation Chrome can expose a new Document before its html
+ * element exists. Frame load and the embedded React-ready message retry this. */
+export function applyFrameAppearance(frame: HTMLIFrameElement | null, appearance: {theme: string; motion: boolean}) {
+  if (!frame?.contentWindow) return;
+  const doc = frame.contentDocument;
+  const root = doc?.documentElement;
+  if (!doc || !root || doc.URL === 'about:blank') return;
+  if (doc.location.pathname.startsWith('/m/') && !root.dataset.hubPresentationReady) return;
+  root.dataset.hubEmbedded = 'true';
+  root.dataset.hubMotion = appearance.motion ? 'on' : 'off';
+  root.dataset.hubTheme = appearance.theme;
 }

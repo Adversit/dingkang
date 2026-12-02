@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect,useRef,useState,type FormEvent} from 'react';
+import {createContext,useContext,useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {Check,LoaderCircle,MessageSquare,ShieldCheck,X} from 'lucide-react';
 import {modules} from '@/lib/hub/catalog';
 
@@ -55,7 +55,17 @@ export function FeedbackForm({initialModule='hub',pagePath,onClose}:{initialModu
   </form>;
 }
 
-export default function FeedbackEntry(){
+const FeedbackDialogContext = createContext<((opener: HTMLButtonElement) => void) | null>(null);
+
+export function FeedbackTrigger() {
+  const open = useContext(FeedbackDialogContext);
+  if (!open) return null;
+  return <button type="button" aria-haspopup="dialog" onClick={event => open(event.currentTarget)}>
+    <MessageSquare size={18} aria-hidden="true"/>反馈
+  </button>;
+}
+
+export default function FeedbackEntry({children}:{children:ReactNode}){
   const [visible,setVisible]=useState(false),[isOwner,setIsOwner]=useState(false),[opened,setOpened]=useState(false);
   const [context,setContext]=useState({moduleId:'hub',pagePath:'/'});
   const dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null);
@@ -66,15 +76,19 @@ export default function FeedbackEntry(){
     void fetch('/api/hub/feedback/session',{cache:'no-store'}).then(async response=>response.ok?await response.json() as {isOwner?:boolean}:null).then(data=>{if(!disposed)setIsOwner(data?.isOwner===true);}).catch(()=>{});
     return()=>{disposed=true;};
   },[]);
-  function open(){setContext(currentContext());setOpened(true);dialog.current?.showModal();}
-  function close(){if(dialog.current?.querySelector('[aria-busy="true"]'))return;dialog.current?.close();setOpened(false);trigger.current?.focus();}
-  if(!visible)return null;
-  return <div className="feedback-entry">
-    <button className="feedback-float" ref={trigger} onClick={open} aria-haspopup="dialog" aria-expanded={opened}><MessageSquare size={19}/><span>反馈</span></button>
-    <dialog className="feedback-dialog" ref={dialog} aria-labelledby="feedback-title" onCancel={event=>{if(dialog.current?.querySelector('[aria-busy="true"]'))event.preventDefault();}} onClose={()=>{setOpened(false);trigger.current?.focus();}} onClick={event=>{if(event.target===event.currentTarget){const box=event.currentTarget.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)close();}}}>
+  function open(opener:HTMLButtonElement){trigger.current=opener;setContext(currentContext());setOpened(true);dialog.current?.showModal();}
+  function restoreFocus(){
+    const target=trigger.current;
+    if(target?.isConnected&&target.getClientRects().length)target.focus();
+    else document.querySelector<HTMLButtonElement>('.hub-mobile-menu-trigger, .hub-module-launcher')?.focus();
+  }
+  function close(){if(!dialog.current?.querySelector('[aria-busy="true"]'))dialog.current?.close();}
+  return <FeedbackDialogContext.Provider value={visible ? open : null}>{children}{visible&&<div className="feedback-entry">
+    <button type="button" className="feedback-float" onClick={event=>open(event.currentTarget)} aria-haspopup="dialog" aria-expanded={opened}><MessageSquare size={19}/><span>反馈</span></button>
+    <dialog className="feedback-dialog" ref={dialog} aria-labelledby="feedback-title" onCancel={event=>{if(dialog.current?.querySelector('[aria-busy="true"]'))event.preventDefault();}} onClose={()=>{setOpened(false);restoreFocus();}} onClick={event=>{if(event.target===event.currentTarget){const box=event.currentTarget.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)close();}}}>
       <div className="feedback-heading"><h2 id="feedback-title">发送反馈</h2><button className="feedback-icon-button" aria-label="关闭反馈" onClick={close}><X size={22}/></button></div>
       {opened&&<FeedbackForm initialModule={context.moduleId} pagePath={context.pagePath} onClose={close}/>}
       {isOwner&&<a className="feedback-review-link" href="/feedback/review" target="_blank" rel="noopener noreferrer"><ShieldCheck size={17}/>查看反馈与需求审阅</a>}
     </dialog>
-  </div>;
+  </div>}</FeedbackDialogContext.Provider>;
 }

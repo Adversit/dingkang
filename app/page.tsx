@@ -1,22 +1,23 @@
 'use client';
 
-import {useEffect,useRef,useState,type ChangeEvent,type CSSProperties} from 'react';
-import {BookOpen,Layers,Heart,Gamepad2,Search,Star,ArrowUpRight,ArrowRight,ChevronLeft,CloudCheck,CloudOff,LoaderCircle,RefreshCw,Upload,Download,File,FileText,Image as ImageIcon,Music2,ShieldCheck,X,Code2,Radar,Microscope,Lightbulb,ChartNoAxesCombined,LampDesk,House,Wind,Sparkles,Swords,Mail,Moon,Flag,Clock3,ExternalLink,Check,AlertCircle,FolderOpen,SlidersHorizontal,Maximize2,Minimize2,LogOut,Grid2X2,Menu,CalendarDays} from 'lucide-react';
-import {modules,categories,moduleById,type HubModule,type ModuleCategory} from '@/lib/hub/catalog';
-import {hubThemes,defaultAppearance,parseAppearance,themeById,themeVariables,moduleArtwork,categoryPresentation,parseThemeId,appearanceForRoute,buildHubUrl,type HubThemeId,type HubAppearance} from '@/lib/hub/theme';
+import {use,useEffect,useRef,useState,type ChangeEvent,type CSSProperties} from 'react';
+import {ArrowUpRight,ChevronLeft,CloudCheck,CloudOff,LoaderCircle,RefreshCw,Upload,Download,File,FileText,Image as ImageIcon,Music2,ShieldCheck,X,Sparkles,Pause,ExternalLink,Check,AlertCircle,FolderOpen,SlidersHorizontal,Maximize2,Minimize2,LogOut,Menu,Search} from 'lucide-react';
+import {moduleById,type HubModule,type ModuleCategory} from '@/lib/hub/catalog';
+import {hubThemes,defaultAppearance,parseAppearance,themeById,themeVariables,parseThemeId,appearanceForRoute,buildHubUrl,type HubThemeId,type HubAppearance} from '@/lib/hub/theme';
 import {GAME_IMPORT_METADATA} from '@/lib/hub/legacy-import';
 import {parseBackup,prepareBackupPreview,type BackupPreview} from '@/lib/hub/backup-preview';
 import {useWorkspaceCalendar} from '@/lib/hub/use-workspace-calendar';
+import {WORKSPACE_CALENDAR_MODULE_ID} from '@/lib/hub/workspace-calendar';
 import WorkspaceCalendar from '@/components/WorkspaceCalendar';
-import GameHall from '@/components/GameHall';
+import HubThemeSwitcher from '@/components/HubThemeSwitcher';
+import HubCommandPalette from '@/components/HubCommandPalette';
+import HubLaunchpad,{HubArchive} from '@/components/HubLaunchpad';
 import HubStoragePanel,{flushHubModule} from '@/components/HubStoragePanel';
 import {findModuleStorage,hubStorageMode,cancelHubModuleLeave} from '@/lib/hub/storage-panel';
-import {installNavigationModal} from '@/lib/hub/navigation-focus';
 import {moduleNavigationAction} from '@/lib/hub/module-navigation';
-import {canFocusHubSearch,installImmersiveViewport} from '@/components/hub-viewport';
+import {applyFrameAppearance,canOpenHubCommands,installImmersiveViewport} from '@/components/hub-viewport';
 import BackupPasteInput from '@/components/BackupPasteInput';
-import KineticScene from '@/components/KineticScene';
-import KineticBackdrop from '@/components/KineticBackdrop';
+import {FeedbackTrigger} from '@/components/FeedbackEntry';
 import KineticMotion from '@/components/KineticMotion';
 import CozyBaseScene from '@/components/CozyBaseScene';
 
@@ -26,7 +27,6 @@ type FileItem={id:string;name:string;size:number;mimeType:string;createdAt:strin
 type PreferencePatch={favorites?:string[];recents?:string[];appearance?:HubAppearance};
 type Health='checking'|'ready'|'unavailable'|'signed-out';
 type CatalogView={section:string;search:string;scrollY:number};
-const icons:Record<string,typeof BookOpen>={book:BookOpen,layers:Layers,heart:Heart,game:Gamepad2,radar:Radar,research:Microscope,idea:Lightbulb,evolve:ChartNoAxesCombined,code:Code2,lamp:LampDesk,home:House,wind:Wind,sparkles:Sparkles,swords:Swords,mail:Mail,moon:Moon,flag:Flag};
 const parseList=(raw?:string):string[]=>{try{const value:unknown=JSON.parse(raw||'[]');return Array.isArray(value)?[...new Set(value.filter((item):item is string=>typeof item==='string'&&!!moduleById(item)))]:[];}catch{return [];}};
 const sizeLabel=(size=0)=>size<1024?size+' B':size<1024*1024?(size/1024).toFixed(1)+' KB':(size/1024/1024).toFixed(1)+' MB';
 const friendly=(error:unknown)=>error instanceof Error?error.message:'操作暂时没有完成，请重试。';
@@ -36,38 +36,43 @@ async function result<T=Stored>(response:Response):Promise<T>{
   if(!response.ok)throw Error(response.status===401?'请先登录私人空间。':response.status===409?'另一处更新了这份数据，请重新连接后再试。':typeof data.error==='string'?data.error:data.error?.message||data.message||'操作暂时没有完成，请重试。');
   return data as T;
 }
-function AppIcon({module,size=23}:{module:HubModule;size?:number}){
-  const Icon=icons[module.icon]||Layers;
-  return <span className="hub-app-icon"><Icon size={size} strokeWidth={1.65}/></span>;
-}
+type RouteParams=Record<string,string|string[]|undefined>;
+const firstRouteValue=(value:RouteParams[string])=>Array.isArray(value)?value[0]:value;
 
-export default function Hub(){
-  const [section,setSection]=useState('all'),[search,setSearch]=useState(''),[open,setOpen]=useState<HubModule|null>(null),[sidebarOpen,setSidebarOpen]=useState(false),[mobileNavigation,setMobileNavigation]=useState(false);
+export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
+  const params=use(searchParams);
+  const initialTheme=parseThemeId(firstRouteValue(params.style)),initialAppId=firstRouteValue(params.app);
+  const initialModule=initialAppId?moduleById(initialAppId)||null:null;
+  const [section,setSection]=useState('all'),[search,setSearch]=useState(''),[open,setOpen]=useState<HubModule|null>(initialModule);
+  const [commandsOpen,setCommandsOpen]=useState(false),[appleKeys,setAppleKeys]=useState(false);
+  const [calendarFocusRequest,setCalendarFocusRequest]=useState(0);
   const [cozyDirectoryOpen,setCozyDirectoryOpen]=useState(false),[catalogRequest,setCatalogRequest]=useState(0);
   const [session,setSession]=useState<Session|null>(null),[favorites,setFavorites]=useState<string[]>([]),[recents,setRecents]=useState<string[]>([]);
-  const [appearance,setAppearance]=useState<HubAppearance>(defaultAppearance),[reducedMotion,setReducedMotion]=useState(true),[pageVisible,setPageVisible]=useState(true);
+  const [appearance,setAppearance]=useState<HubAppearance>(()=>appearanceForRoute(defaultAppearance,initialTheme)),[reducedMotion,setReducedMotion]=useState(true),[pageVisible,setPageVisible]=useState(true);
   const [saving,setSaving]=useState(false),[ready,setReady]=useState(false),[error,setError]=useState(''),[toast,setToast]=useState('');
   const [health,setHealth]=useState<Health>('checking'),[healthError,setHealthError]=useState('');
   const [files,setFiles]=useState<FileItem[]>([]),[filesMore,setFilesMore]=useState(false),[fileError,setFileError]=useState(''),[fileLoading,setFileLoading]=useState(false),[uploading,setUploading]=useState(false);
   const [backup,setBackup]=useState<BackupPreview[]|null>(null),[backupWarnings,setBackupWarnings]=useState<string[]>([]),[legacyGame,setLegacyGame]=useState('auto'),[readingBackup,setReadingBackup]=useState(false),[importing,setImporting]=useState(false);
-  const [frameLoading,setFrameLoading]=useState(false),[navigating,setNavigating]=useState(false),[fullscreen,setFullscreen]=useState(false),[canFullscreen,setCanFullscreen]=useState(false);
+  const [frameLoading,setFrameLoading]=useState(!!initialModule),[navigating,setNavigating]=useState(false),[fullscreen,setFullscreen]=useState(false),[canFullscreen,setCanFullscreen]=useState(false);
   const [moduleToolsOpen,setModuleToolsOpen]=useState(false);
   const [legacyNovelPage,setLegacyNovelPage]=useState(false);
   const readyRef=useRef(false);readyRef.current=ready;
-  const explicitTheme=useRef<HubThemeId|null>(null),routeSearch=useRef('');
+  const frameAppearanceRef=useRef({theme:appearance.theme,motion:false});
+  frameAppearanceRef.current={theme:appearance.theme,motion:appearance.motion&&!reducedMotion};
+  const explicitTheme=useRef<HubThemeId|null>(initialTheme),routeSearch=useRef('');
   const cozyRoom=useRef<ModuleCategory|null>(null),catalogFocusRequested=useRef(false);
   const catalogViewRef=useRef({section,search});catalogViewRef.current={section,search};
   const catalogReturn=useRef<CatalogView|null>(null),pendingCatalogScroll=useRef<number|null>(null);
   const stored=useRef<Stored>({values:{},revision:0}),sessionRef=useRef<Session|null>(null),preferencesReady=useRef(false);
   const preferenceSaveError=useRef<string|null>(null);
   const queue=useRef(Promise.resolve()),pendingSaves=useRef(0),favRef=useRef<string[]>([]),recentRef=useRef<string[]>([]),appearanceRef=useRef<HubAppearance>(defaultAppearance);
-  const openRef=useRef<HubModule|null>(null),navigationLock=useRef(false),acceptedUrl=useRef('/'),initializationId=useRef(0);
+  const openRef=useRef<HubModule|null>(initialModule),navigationLock=useRef(false),acceptedUrl=useRef('/'),initializationId=useRef(0);
   const backupOwner=useRef<string|undefined>(undefined),previewLock=useRef(false),importLock=useRef(false);
   const frameRef=useRef<HTMLIFrameElement>(null),shellRef=useRef<HTMLDivElement>(null),searchRef=useRef<HTMLInputElement>(null);
-  const sidebarRef=useRef<HTMLElement>(null),sidebarTriggerRef=useRef<HTMLButtonElement>(null);
   const moduleToolsRef=useRef<HTMLElement>(null),moduleToolsButtonRef=useRef<HTMLButtonElement>(null),moduleBackRef=useRef<HTMLButtonElement>(null);
   const uploadRef=useRef<HTMLInputElement>(null),importRef=useRef<HTMLInputElement>(null),settingsRef=useRef<HTMLDialogElement>(null),backupDialogRef=useRef<HTMLDialogElement>(null);
   const toastTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+  const calendarFocusHandled=useRef(0);
 
   function notify(message:string){setToast(message);if(toastTimer.current)clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(''),4200);}
   function assertOwner(owner:string|undefined){if(!owner||owner!==sessionRef.current?.userId||!sessionRef.current?.authenticated)throw Error('账号已变化，请重新连接后再试。');}
@@ -137,7 +142,7 @@ export default function Hub(){
       if(mode==='push')history.pushState({hubSection:destinationSection},'',url);
       else if(location.pathname+location.search!==url)history.replaceState({hubSection:destinationSection},'',url);
       acceptedUrl.current=url;routeSearch.current=new URL(url,location.origin).search;explicitTheme.current=nextTheme;
-      setAppearance(appearanceForRoute(appearanceRef.current,nextTheme));setSidebarOpen(false);
+      setAppearance(appearanceForRoute(appearanceRef.current,nextTheme));
       if(target&&target.id!==previous?.id)persist({recents:[target.id,...recentRef.current.filter(id=>id!==target.id)].slice(0,8)});
       return true;
     }catch(cause){cancelHubModuleLeave(frameRef.current?.contentWindow??null,window.location.origin);if((cause as {name?:string})?.name!=='AbortError'){setError(friendly(cause));if(openRef.current)setModuleToolsOpen(true);}if(mode==='pop')history.replaceState({},'',acceptedUrl.current);return false;}
@@ -168,7 +173,7 @@ export default function Hub(){
     explicitTheme.current=id;
     const url=moduleUrl(openRef.current,id,routeSearch.current);
     history.replaceState({...history.state},'',url);acceptedUrl.current=url;routeSearch.current=new URL(url,location.origin).search;
-    setAppearance(appearanceForRoute(appearanceRef.current,id));setSidebarOpen(false);
+    setAppearance(appearanceForRoute(appearanceRef.current,id));
     persist({appearance:{...appearanceRef.current,theme:id}});
   }
   function rememberCozyRoom(room:ModuleCategory|null){cozyRoom.current=room;}
@@ -179,12 +184,24 @@ export default function Hub(){
   function launch(module:HubModule){void navigateTo(module);}
   function selectSection(next:string){void navigateTo(null,next);}
   function toggleFavorite(id:string){persist({favorites:favRef.current.includes(id)?favRef.current.filter(item=>item!==id):[...favRef.current,id]});}
+  function frameLoaded(){
+    setFrameLoading(false);
+    setLegacyNovelPage(openRef.current?.id==='novel-studio'&&hubStorageMode('novel-studio',frameRef.current?.contentWindow)==='bridge');
+    synchronizeFrameAppearance();
+  }
+  function synchronizeFrameAppearance(){
+    applyFrameAppearance(frameRef.current,frameAppearanceRef.current);
+  }
+  useEffect(synchronizeFrameAppearance,[appearance.theme,appearance.motion,reducedMotion,open]);
 
   useEffect(()=>{
     const initialUrl=new URL(location.href),initial=initialUrl.searchParams.get('app'),selected=initial?moduleById(initial)||null:null;
     explicitTheme.current=parseThemeId(initialUrl.searchParams.get('style'));routeSearch.current=initialUrl.search;
     setAppearance(appearanceForRoute(appearanceRef.current,explicitTheme.current));
-    openRef.current=selected;setOpen(selected);setFrameLoading(!!selected);acceptedUrl.current=location.pathname+location.search;
+    openRef.current=selected;setOpen(selected);acceptedUrl.current=location.pathname+location.search;
+    // A deep-linked iframe may have finished before React attached its load listener.
+    const initialDocument=frameRef.current?.contentDocument;
+    if(selected&&initialDocument?.readyState==='complete'&&initialDocument.URL!=='about:blank')frameLoaded();
     void initialize();
     const pop=(event:PopStateEvent)=>{const url=new URL(location.href),id=url.searchParams.get('app');void navigateTo(id?moduleById(id)||null:null,event.state?.hubSection||'all','pop',parseThemeId(url.searchParams.get('style')),url.search);};
     const unload=(event:BeforeUnloadEvent)=>{if(pendingSaves.current||preferenceSaveError.current){event.preventDefault();event.returnValue='';return;}const current=openRef.current;if(!current||hubStorageMode(current.id,frameRef.current?.contentWindow)==='native')return;const found=findModuleStorage(frameRef.current?.contentWindow??null,current.id,location.origin);if(found&&found.bridge.status.state!=='saved'){event.preventDefault();event.returnValue='';}};
@@ -195,9 +212,12 @@ export default function Hub(){
     return()=>{removeEventListener('popstate',pop);removeEventListener('beforeunload',unload);motion.removeEventListener('change',syncMotion);document.removeEventListener('visibilitychange',visibility);document.removeEventListener('fullscreenchange',syncFullscreen);if(toastTimer.current)clearTimeout(toastTimer.current);};
   },[]);
   useEffect(()=>{
-    const shortcut=(event:KeyboardEvent)=>{if(!open&&section!=='data'&&canFocusHubSearch(event)){event.preventDefault();exploreCatalog();}};
+    setAppleKeys(/Mac|iPhone|iPad/.test(navigator.platform));
+    const shortcut=(event:KeyboardEvent)=>{
+      if(!open && canOpenHubCommands(event)){event.preventDefault();setCommandsOpen(true);}
+    };
     addEventListener('keydown',shortcut);return()=>removeEventListener('keydown',shortcut);
-  },[open,section]);
+  },[open]);
   useEffect(()=>{
     if(!catalogFocusRequested.current||open||section==='data'||!searchRef.current)return;
     catalogFocusRequested.current=false;
@@ -209,17 +229,33 @@ export default function Hub(){
     const top=pendingCatalogScroll.current,frame=requestAnimationFrame(()=>{if(!openRef.current){window.scrollTo({top,behavior:'instant'});pendingCatalogScroll.current=null;}});
     return()=>cancelAnimationFrame(frame);
   },[open,section,search]);
-  useEffect(()=>{
-    const media=matchMedia('(max-width: 900px)'),sync=()=>{setMobileNavigation(media.matches);if(!media.matches)setSidebarOpen(false);};
-    sync();media.addEventListener('change',sync);return()=>media.removeEventListener('change',sync);
-  },[]);
-  useEffect(()=>{
-    if(!sidebarOpen||!mobileNavigation||appearance.theme!=='classic'||open||!sidebarRef.current)return;
-    return installNavigationModal(sidebarRef.current,sidebarTriggerRef.current,()=>setSidebarOpen(false));
-  },[sidebarOpen,mobileNavigation,appearance.theme,open]);
   useEffect(()=>{if(moduleToolsOpen)moduleBackRef.current?.focus({preventScroll:true});},[moduleToolsOpen]);
   useEffect(()=>{
+    const root=document.documentElement, previous=root.dataset.theme, previousBackground=root.style.getPropertyValue('--hub-document-bg');
+    root.dataset.theme=appearance.theme;
+    root.style.setProperty('--hub-document-bg',themeById(appearance.theme).colors.background);
+    return ()=>{
+      if(previous)root.dataset.theme=previous;else delete root.dataset.theme;
+      if(previousBackground)root.style.setProperty('--hub-document-bg',previousBackground);else root.style.removeProperty('--hub-document-bg');
+    };
+  },[appearance.theme]);
+  useEffect(()=>{
+    if(!calendarFocusRequest || calendarFocusHandled.current===calendarFocusRequest || open || section!=='all' || search.trim())return;
+    const frame=requestAnimationFrame(()=>{
+      const control=document.querySelector<HTMLElement>('#hub-workspace-calendar [data-calendar-quick-add]');
+      if(!control)return;
+      calendarFocusHandled.current=calendarFocusRequest;
+      control.scrollIntoView({block:'center',behavior:'instant'});
+      control.focus({preventScroll:true});
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[calendarFocusRequest,open,section,search,ready]);
+  useEffect(()=>{
     const message=(event:MessageEvent)=>{
+      if(event.origin===location.origin&&event.source===frameRef.current?.contentWindow&&event.data?.type==='hub:presentation-ready'){
+        synchronizeFrameAppearance();
+        return;
+      }
       const action=moduleNavigationAction(event,frameRef.current?.contentWindow??null,window.location.origin,openRef.current?.id??null);
       if(action==='hub:open-menu')setModuleToolsOpen(true);
       else if(action==='hub:return')void navigateTo(null);
@@ -272,78 +308,92 @@ export default function Hub(){
     catch(cause){setError(friendly(cause));}
   }
   async function importBackup(){
-    if(!backup||importLock.current)return;importLock.current=true;setImporting(true);let completed=0,importedPreferences=false;
+    if(!backup||importLock.current)return;importLock.current=true;setImporting(true);
+    let completed=0,importedPreferences=false,importedCalendar=false;
+    const owner=backupOwner.current;
     try{
-      const owner=backupOwner.current;assertOwner(owner);await queue.current;assertOwner(owner);if(preferenceSaveError.current)throw Error('工作空间偏好尚未保存，请重新连接后再导入。'+preferenceSaveError.current);
+      assertOwner(owner);await queue.current;assertOwner(owner);if(preferenceSaveError.current)throw Error('工作空间偏好尚未保存，请重新连接后再导入。'+preferenceSaveError.current);
       for(const item of backup){
-        assertOwner(owner);await result<Stored>(await fetch('/api/hub/import',{method:'POST',headers:{'Content-Type':'application/json','X-Hub-User-Id':owner!},body:JSON.stringify({moduleId:item.moduleId,values:item.mergedValues,expectedRevision:item.expectedRevision})}));assertOwner(owner);completed++;if(item.moduleId==='hub-preferences')importedPreferences=true;
+        assertOwner(owner);await result<Stored>(await fetch('/api/hub/import',{method:'POST',headers:{'Content-Type':'application/json','X-Hub-User-Id':owner!},body:JSON.stringify({moduleId:item.moduleId,values:item.mergedValues,expectedRevision:item.expectedRevision})}));assertOwner(owner);completed++;
+        if(item.moduleId==='hub-preferences')importedPreferences=true;
+        if(item.moduleId===WORKSPACE_CALENDAR_MODULE_ID)importedCalendar=true;
       }
       setBackup(null);if(importedPreferences)await loadPreferences();notify('已导入 '+completed+' 项存档。');
     }catch(cause){
       let recoveryNote='';
-      if(importedPreferences){try{assertOwner(backupOwner.current);await loadPreferences();}catch{preferencesReady.current=false;recoveryNote=' 工作空间偏好需要重新连接后才能继续保存。';}}
+      if(importedPreferences){try{assertOwner(owner);await loadPreferences();}catch{preferencesReady.current=false;recoveryNote=' 工作空间偏好需要重新连接后才能继续保存。';}}
       setError('已完成 '+completed+' 项。'+friendly(cause)+' 请取消并重新选择备份以更新预览。'+recoveryNote);setBackup(current=>current?.slice(completed)||null);
     }
-    finally{importLock.current=false;setImporting(false);}
+    finally{
+      try{if(importedCalendar&&owner===sessionRef.current?.userId&&sessionRef.current?.authenticated)await calendar.reloadAfterImport();}
+      catch(cause){if(owner===sessionRef.current?.userId)setError(message=>[message,'已导入的日历需要重新读取。'+friendly(cause)].filter(Boolean).join(' '));}
+      finally{importLock.current=false;setImporting(false);}
+    }
   }
   async function toggleFullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else await shellRef.current?.requestFullscreen();}catch{setError('当前浏览器无法进入全屏，请使用新窗口打开。');setModuleToolsOpen(true);}}
 
   const theme=themeById(appearance.theme),moving=appearance.motion&&!reducedMotion&&pageVisible&&!open&&theme.motion.supported;
-  const query=search.trim().toLowerCase(),activeCategory=categories.find(category=>category.id===section);
-  const activeModules=modules.filter(module=>!module.archived);
-  const archivedModules=modules.filter(module=>module.archived);
-  const visible=activeModules.filter(module=>(section==='all'||module.category===section||section==='favorites'&&favorites.includes(module.id))&&(!query||(module.name+module.subtitle+module.description).toLowerCase().includes(query)));
   const recentModules=recents.map(moduleById).filter((m):m is HubModule=>Boolean(m&&!m.archived));
   const calendar=useWorkspaceCalendar(session,ready);
-  const gameModules=activeModules.filter(module=>module.category==='games');
-  const nonGameModules=activeModules.filter(module=>module.category!=='games');
-  const recentGameModules=recentModules.filter(module=>module.category==='games');
+  async function openToday(){
+    if(section!=='all'||search.trim())if(!await navigateTo(null,'all'))return;
+    calendar.goToday();
+    setCalendarFocusRequest(value=>value+1);
+  }
+  function toggleMotion(){persist({appearance:{...appearanceRef.current,motion:!appearanceRef.current.motion}});}
   const hasIssue=!!(error||healthError||fileError);
   const status=!ready||health==='checking'?'正在连接':saving?'正在保存偏好':hasIssue?'连接需要留意':session?.authenticated&&health==='ready'?'私人空间已连接':session?.authenticated?'保存服务待确认':'尚未登录';
   const controlsDisabled=!ready||navigating||importing;
-  const showHero=!open&&section==='all'&&!query;
   const cozyHome=!open&&theme.id==='cozy'&&section==='all';
   const sceneProps={motion:moving,recentModules,onLaunch:launch,onExplore:exploreCatalog,onSelectCategory:selectSection,onOpenData:()=>selectSection('data'),disabled:controlsDisabled};
 
-  return <div ref={shellRef} className={'hub-shell theme-'+theme.id+(open?' module-open':'')+(open?.id==='novel-studio'&&!legacyNovelPage?' module-native-navigation':'')+(cozyHome?' cozy-space-open':'')+(cozyHome&&cozyDirectoryOpen?' cozy-directory-open':'')} style={themeVariables(theme) as CSSProperties} data-motion={moving?'on':'off'}>
+  return <div ref={shellRef} className={'hub-shell theme-'+theme.id+(open?' module-open':'')+(open?.id==='novel-studio'&&!legacyNovelPage?' module-native-navigation':'')+(cozyHome?' cozy-space-open':'')+(cozyHome&&cozyDirectoryOpen?' cozy-directory-open':'')} style={themeVariables(theme) as CSSProperties} data-theme={theme.id} data-motion={moving?'on':'off'}>
     <a className="hub-skip" href="#hub-main">跳到主要内容</a>
-    {theme.id==='kinetic'&&!open&&<><KineticBackdrop motion={moving} view={section}/><KineticMotion motion={moving} viewKey={section+'|'+search+'|'+favorites.join(',')}/><div className="hub-kinetic-progress" aria-hidden="true"/></>}
-    {theme.id==='classic'&&<>
-      {sidebarOpen&&<button className="hub-sidebar-scrim" aria-label="关闭导航" onClick={()=>setSidebarOpen(false)}/>}
-      <aside ref={sidebarRef} id="hub-sidebar" className={'hub-sidebar '+(sidebarOpen?'is-open':'')} aria-label="工作空间导航" role={mobileNavigation&&sidebarOpen?'dialog':undefined} aria-modal={mobileNavigation&&sidebarOpen?true:undefined} tabIndex={-1}>
-        <button className="hub-sidebar-close hub-icon-button" onClick={()=>setSidebarOpen(false)} aria-label="关闭导航"><X size={22}/></button>
-        <button className="hub-sidebar-brand" onClick={()=>selectSection('all')} disabled={navigating}><span className="hub-classic-mark" aria-hidden="true"><i/><i/><i/><i/></span><span>丁康的工作空间</span></button>
-        <nav><button className={section==='all'&&!open?'active':''} onClick={()=>selectSection('all')} disabled={navigating}><Grid2X2 size={21}/>工作台<span>{modules.length}</span></button><button className={section==='favorites'&&!open?'active':''} onClick={()=>selectSection('favorites')} disabled={navigating}><Star size={21}/>我的收藏</button>{categories.map(category=>{const Icon=icons[category.icon];return <button key={category.id} className={section===category.id&&!open?'active':''} onClick={()=>selectSection(category.id)} disabled={navigating}><Icon size={21}/>{category.id==='games'?'游戏大厅':category.name}</button>;})}</nav>
-        <div className="hub-sidebar-rule"/><button className={'hub-sidebar-data '+(section==='data'&&!open?'active':'')} onClick={()=>selectSection('data')} disabled={navigating}><FolderOpen size={21}/>数据中心</button>
-        <div className="hub-sidebar-bottom"><ShieldCheck size={21}/><div><strong>{session?.displayName||'私人空间'}</strong>{!session?.authenticated&&<p>登录后保存个人偏好</p>}</div></div>
-      </aside>
-    </>}
-    <header className="hub-header">
-      {theme.id==='classic'&&<button ref={sidebarTriggerRef} className="hub-classic-menu hub-icon-button" onClick={()=>setSidebarOpen(!sidebarOpen)} aria-label={sidebarOpen?'关闭导航':'打开导航'} aria-expanded={sidebarOpen} aria-controls="hub-sidebar"><Menu size={23}/></button>}
-      {theme.id==='classic'&&<div className="hub-classic-breadcrumb"><span>工作空间</span><span>/</span><strong>{open?.name|| (section==='data'?'数据中心':section==='favorites'?'我的收藏':activeCategory?.name||'全部应用')}</strong></div>}
-      <button className="hub-brand" onClick={()=>selectSection('all')} disabled={navigating} aria-label="丁康的工作空间，返回工作台"><span className="hub-brand-sign" aria-hidden="true"/><span>丁康<span className="hub-brand-divider">/</span><span className="hub-brand-name">{theme.identity}</span></span></button>
-      <nav className="hub-primary-nav" aria-label="主导航">
-        <button className={section!=='data'&&section!=='favorites'&&!open?'active':''} onClick={()=>selectSection('all')} disabled={navigating}>{theme.id==='cozy'?'基地':'工作台'}</button>
-        <button className={section==='favorites'&&!open?'active':''} onClick={()=>selectSection('favorites')} disabled={navigating}>收藏</button>
-        <button className={section==='data'&&!open?'active':''} onClick={()=>selectSection('data')} disabled={navigating}>数据中心</button>
+    {theme.id==='kinetic'&&!open&&<KineticMotion motion={moving} viewKey={section+'|'+search+'|'+favorites.join(',')}/>}
+    {!open&&<header className="hub-topbar">
+      <button className="hub-wordmark" onClick={()=>{selectSection('all');window.scrollTo({top:0,behavior:moving?'smooth':'instant'});}} disabled={navigating} aria-label="丁康的工作空间，返回工作台">
+        <span className="hub-monogram" aria-hidden="true">D</span><span>丁康<span className="hub-wordmark-long">工作空间</span></span>
+      </button>
+      <nav className="hub-topnav" aria-label="主导航">
+        {[{id:'all',name:'工作台'},{id:'favorites',name:'收藏'},{id:'data',name:'数据中心'}].map(item=>{
+          const selected=item.id==='all'? !['favorites','data'].includes(section) : section===item.id;
+          return <button type="button" key={item.id} aria-current={selected?'page':undefined} onClick={()=>selectSection(item.id)} disabled={navigating}>{item.name}</button>;
+        })}
       </nav>
-      <div className="hub-header-actions">
-        <span className={'hub-connection '+(hasIssue?'warning':'')} title={status}>{!ready||saving||health==='checking'?<LoaderCircle size={17} className="hub-spin"/>:health==='ready'&&!hasIssue?<CloudCheck size={17}/>:<CloudOff size={17}/>}<span>{status}</span></span>
-        <button className="hub-icon-button" onClick={()=>settingsRef.current?.showModal()} aria-label="外观与账号" title="外观与账号"><SlidersHorizontal size={21}/></button>
+      <div className="hub-top-actions">
+        <button type="button" className="hub-command-trigger" aria-haspopup="dialog" aria-label="打开命令面板" title="搜索应用和操作" onClick={()=>setCommandsOpen(true)}>
+          <Search size={17}/><span>搜索应用或操作</span><kbd>{appleKeys?'⌘ K':'Ctrl K'}</kbd>
+        </button>
+        <HubThemeSwitcher theme={theme} disabled={controlsDisabled||readingBackup} onSelect={item=>changeTheme(item.id)}/>
+        <button type="button" className="hub-motion-trigger" title="动效开关" aria-label="场景动效开关" aria-pressed={appearance.motion&&!reducedMotion}
+          disabled={controlsDisabled||reducedMotion} onClick={toggleMotion}>{moving?<Pause size={16}/>:<Sparkles size={16}/>}</button>
+        <button type="button" className="hub-account-trigger" aria-label={'外观与账号，'+status} title={status+' · 外观与账号'} onClick={()=>settingsRef.current?.showModal()}>
+          <span className="hub-health-dot" data-state={hasIssue?'unavailable':saving?'checking':health} role="status" aria-label={status}/>
+          <span className="hub-account-label">{session?.displayName||'账号'}</span><SlidersHorizontal size={17}/>
+        </button>
+        <button type="button" className="hub-mobile-menu-trigger" popoverTarget="hub-mobile-nav" aria-label="导航与账号"><Menu size={17}/>
+          <span className="hub-health-dot" data-state={hasIssue?'unavailable':saving?'checking':health} aria-label={status}/></button>
       </div>
-    </header>
-    <div className="hub-style-bar"><div className="hub-style-switcher" role="group" aria-label="选择工作空间风格">{hubThemes.map(item=><button key={item.id} aria-pressed={appearance.theme===item.id} aria-label={'切换为'+item.name} disabled={!ready||navigating||importing||readingBackup} onClick={()=>changeTheme(item.id)}>{item.id==='classic'?<Grid2X2 size={17}/>:item.id==='night-harbor'?<Moon size={17}/>:item.id==='kinetic'?<Sparkles size={17}/>:<House size={17}/>}<span>{{classic:'经典','night-harbor':'夜航',kinetic:'动态',cozy:'基地'}[item.id]}</span></button>)}</div></div>
-
+      <nav id="hub-mobile-nav" className="hub-mobile-nav" popover="auto" aria-label="移动导航">
+        {[{id:'all',name:'工作台'},{id:'favorites',name:'我的收藏'},{id:'data',name:'数据中心'}].map(item=>
+          <button type="button" key={item.id} popoverTarget="hub-mobile-nav" popoverTargetAction="hide" onClick={()=>selectSection(item.id)}>{item.name}</button>)}
+        <button type="button" popoverTarget="hub-mobile-nav" popoverTargetAction="hide" onClick={()=>settingsRef.current?.showModal()}>外观与账号</button>
+        <FeedbackTrigger/>
+      </nav>
+    </header>}
+    {!open&&commandsOpen&&<HubCommandPalette disabled={controlsDisabled} recentIds={recents} currentTheme={theme.id} onTheme={changeTheme}
+      onToday={()=>void openToday()} onMotion={toggleMotion} motionDisabled={reducedMotion} onClose={()=>setCommandsOpen(false)} onLaunch={launch} onSection={selectSection}/>}
     {!open&&(error||healthError)&&<div className="hub-error" role="alert"><AlertCircle size={21}/><p>{error||healthError}</p><button onClick={()=>void initialize()} disabled={!ready}><RefreshCw size={16}/>重新连接</button>{error&&<button className="hub-icon-button" onClick={()=>setError('')} aria-label="关闭提示"><X size={18}/></button>}</div>}
 
     <main id="hub-main">
       {open?<div className="hub-app-stage">
-        {(open.id!=='novel-studio'||legacyNovelPage)&&<button ref={moduleToolsButtonRef} type="button" className={'hub-module-launcher'+(hasIssue?' has-issue':'')} onClick={toggleModuleTools} aria-label={moduleToolsOpen?'收起工作台菜单':hasIssue?'打开工作台菜单，连接需要留意':'打开工作台菜单'} aria-expanded={moduleToolsOpen} aria-controls="hub-module-tools" title="工作台菜单"><Menu size={21}/>{hasIssue&&<span className="hub-module-alert-dot" aria-hidden="true"/>}</button>}
+        {(open.id!=='novel-studio'||legacyNovelPage)&&<button ref={moduleToolsButtonRef} type="button" className={'hub-module-launcher'+(hasIssue?' has-issue':'')} onClick={toggleModuleTools} disabled={!ready||navigating} aria-label={moduleToolsOpen?'收起工作台菜单':hasIssue?'打开工作台菜单，连接需要留意':'打开工作台菜单'} aria-expanded={moduleToolsOpen} aria-controls="hub-module-tools" title="工作台菜单"><Menu size={21}/>{hasIssue&&<span className="hub-module-alert-dot" aria-hidden="true"/>}</button>}
         <section ref={moduleToolsRef} id="hub-module-tools" className="hub-module-tools" hidden={!moduleToolsOpen} aria-label="工作台菜单" onKeyDown={event=>{if(event.key==='Escape'&&!(event.target as HTMLElement).closest('dialog[open]')){event.preventDefault();event.stopPropagation();closeModuleTools();}}}>
           <div className="hub-module-tools-heading"><div><h1>{open.id==='novel-studio'?'工作空间':open.name}</h1></div><button className="hub-icon-button" onClick={closeModuleTools} aria-label="收起工作台菜单"><X size={21}/></button></div>
           <button ref={moduleBackRef} className="hub-module-return" onClick={()=>void navigateTo(null)} disabled={navigating}>{navigating?<LoaderCircle size={20} className="hub-spin"/>:<ChevronLeft size={21}/>}<span>{theme.id==='cozy'?(cozyRoom.current?'返回房间':'返回基地'):'返回工作台'}</span></button>
           <div className="hub-module-controls">
             <button onClick={()=>settingsRef.current?.showModal()}><SlidersHorizontal size={19}/>外观与账号</button>
+            <FeedbackTrigger/>
             {canFullscreen&&<button onClick={()=>void toggleFullscreen()}>{fullscreen?<Minimize2 size={19}/>:<Maximize2 size={19}/>}<span>{fullscreen?'退出浏览器全屏':'浏览器全屏'}</span></button>}
             <a href={moduleUrl(open,appearance.theme,routeSearch.current)} target="_blank" rel="noopener noreferrer"><ExternalLink size={19}/>新窗口打开</a>
             <button onClick={()=>void navigateTo(null,'data')} disabled={navigating}><FolderOpen size={19}/>文件与存档</button>
@@ -352,9 +402,9 @@ export default function Hub(){
           {(error||healthError)&&<div className="hub-error hub-module-error" role="alert"><AlertCircle size={20}/><p>{error||healthError}</p><button onClick={()=>void initialize()} disabled={!ready}><RefreshCw size={16}/>重新连接</button>{error&&<button className="hub-icon-button" onClick={()=>setError('')} aria-label="关闭提示"><X size={18}/></button>}</div>}
           <HubStoragePanel key={open.id} moduleId={open.id} iframeRef={frameRef} className="hub-module-storage"/>
         </section>
-        <div className="hub-frame-wrap">{frameLoading&&<div className="hub-frame-loading" role="status"><LoaderCircle size={28} className="hub-spin"/><p>正在打开{open.name}…</p></div>}<iframe key={open.id} ref={frameRef} src={open.path} title={open.name} allow="fullscreen; clipboard-write; autoplay" onLoad={()=>{setFrameLoading(false);setLegacyNovelPage(openRef.current?.id==='novel-studio'&&hubStorageMode('novel-studio',frameRef.current?.contentWindow)==='bridge');}}/></div>
+        <div className="hub-frame-wrap">{frameLoading&&<div className="hub-frame-loading" role="status"><LoaderCircle size={28} className="hub-spin"/><p>正在打开{open.name}…</p></div>}<iframe key={open.id} ref={frameRef} src={open.path} title={open.name} allow="fullscreen; clipboard-write; autoplay" onLoad={frameLoaded}/></div>
       </div>:<>
-        {cozyHome&&<div className="hub-cozy-space"><CozyBaseScene {...sceneProps} initialRoom={cozyRoom.current} onRoomChange={rememberCozyRoom} onOpenCalendar={()=>{document.getElementById('hub-workspace-calendar')?.scrollIntoView({behavior:reducedMotion?'instant':'smooth',block:'start'});}} onOpenGameHall={()=>selectSection('games')}/></div>}
+        {cozyHome&&<div className="hub-cozy-space"><CozyBaseScene {...sceneProps} initialRoom={cozyRoom.current} onRoomChange={rememberCozyRoom} onQuickLaunch={()=>setCommandsOpen(true)} onOpenCalendar={()=>{document.getElementById('hub-workspace-calendar')?.scrollIntoView({behavior:reducedMotion?'instant':'smooth',block:'start'});}} onOpenGameHall={()=>selectSection('games')}/></div>}
 
         {section==='data'?<div className="hub-content hub-data-content">
           <div className="hub-page-heading"><div><h1>数据中心</h1></div><button className="hub-button" onClick={()=>void refreshData()} disabled={fileLoading||!session?.authenticated}><RefreshCw size={18} className={fileLoading?'hub-spin':''}/>刷新</button></div>
@@ -370,118 +420,13 @@ export default function Hub(){
             <details className="hub-paste-disclosure"><summary>或粘贴 JSON 存档</summary><BackupPasteInput key={session?.userId||'signed-out'} onSubmitRaw={previewBackupRaw} disabled={!session?.authenticated||!ready||!preferencesReady.current||importing} busy={readingBackup} disabledReason={!session?.authenticated?'请先登录私人空间。':undefined}/></details>
           </section>
         </div>:<>
-          {/* Next.js 极简空间首屏舞台：左工作台矩阵 + 右场景/最近使用 */}
-          {showHero&&theme.id!=='cozy'&&<section className="hub-spatial-hero hub-content" data-kinetic-hero="true">
-            <div className="hub-spatial-hero-head">
-              <div>
-                <div className="hub-spatial-status-pill">
-                  <span className="hub-status-dot-blue" aria-hidden="true"/><span>研究 3</span>
-                  <span className="hub-status-dot-emerald" aria-hidden="true"/><span>创造 2</span>
-                  <span className="hub-status-dot-amber" aria-hidden="true"/><span>生活 1</span>
-                  <span className="hub-status-sep" aria-hidden="true"/>
-                  <strong>{theme.name}</strong>
-                </div>
-                <h1 className="hub-spatial-title">丁康的私人工作台</h1>
-              </div>
-              {recentModules.length>0&&<div className="hub-spatial-recents">
-                <span>接着上次</span>
-                {recentModules.slice(0,3).map(mod=><button key={mod.id} type="button" disabled={controlsDisabled} onClick={()=>launch(mod)}><AppIcon module={mod} size={18}/><strong>{mod.name}</strong><ArrowUpRight size={15}/></button>)}
-              </div>}
-            </div>
-
-            {/* 6 大核心工作台 + 1 游戏大厅 首屏 Bento 矩阵 */}
-            <div className="hub-core-bento-grid">
-              {nonGameModules.map(module=><article key={module.id} className="hub-core-bento-card" style={{'--app-accent':module.color} as CSSProperties} data-kinetic-interactive="true">
-                <button type="button" className="hub-core-bento-launch" disabled={controlsDisabled} onClick={()=>launch(module)}>
-                  <div className="hub-core-bento-top">
-                    <AppIcon module={module} size={24}/>
-                    <span className="hub-core-bento-cat">{categories.find(c=>c.id===module.category)?.name}</span>
-                    <ArrowUpRight size={19} className="hub-core-bento-arrow"/>
-                  </div>
-                  <h3>{module.name}</h3>
-                  <p>{module.description}</p>
-                </button>
-                <button type="button" className={'hub-favorite '+(favorites.includes(module.id)?'selected':'')} onClick={()=>toggleFavorite(module.id)} disabled={!ready||importing} aria-label={(favorites.includes(module.id)?'取消收藏':'收藏')+module.name} aria-pressed={favorites.includes(module.id)}><Star size={18} fill={favorites.includes(module.id)?'currentColor':'none'}/></button>
-              </article>)}
-
-              <article className="hub-core-bento-card hub-core-games-portal" data-kinetic-interactive="true">
-                <button type="button" className="hub-core-bento-launch" disabled={controlsDisabled} onClick={()=>selectSection('games')}>
-                  <div className="hub-core-bento-top">
-                    <span className="hub-app-icon"><Gamepad2 size={24}/></span>
-                    <span className="hub-core-bento-cat">8 个独立世界</span>
-                    <ArrowRight size={19} className="hub-core-bento-arrow"/>
-                  </div>
-                  <h3>游戏大厅</h3>
-                  <p>吉大校园漫游、云阙三国、星屿同行等 {gameModules.length} 款作品，统一存档</p>
-                </button>
-              </article>
-            </div>
-          </section>}
-
-          {!open&&section==='all'&&!query&&<div id="hub-workspace-calendar" data-kinetic-section="true"><WorkspaceCalendar calendar={calendar} authenticated={!!session?.authenticated} onSignIn={()=>void leaveFor('/signin-with-chatgpt?return_to=/')}/></div>}
-
-          {cozyHome&&cozyDirectoryOpen&&<div className="hub-cozy-directory-toggle hub-content"><button className="hub-button" aria-expanded={cozyDirectoryOpen} aria-controls="hub-catalog" onClick={()=>setCozyDirectoryOpen(false)}><Search size={19}/>收起列表</button><span>全部 {activeModules.length} 个核心应用</span></div>}
-          <div className="hub-content hub-catalog" id="hub-catalog" hidden={cozyHome&&!cozyDirectoryOpen}>
-          <div className="hub-catalog-heading"><div><h2>{section==='favorites'?'我的收藏':activeCategory?.name||'工作台索引'}</h2></div><label className="hub-search"><Search size={21}/><input ref={searchRef} aria-label="搜索应用" placeholder="搜索工作台或游戏" value={search} onChange={event=>setSearch(event.target.value)}/>{search?<button onClick={()=>setSearch('')} aria-label="清除搜索"><X size={19}/></button>:<kbd>/</kbd>}</label></div>
-          {section!=='favorites'&&<nav className="hub-category-filter" aria-label="应用分类"><button className={section==='all'?'active':''} onClick={()=>selectSection('all')}>全部</button>{categories.map(category=><button key={category.id} className={section===category.id?'active':''} onClick={()=>selectSection(category.id)}>{category.id==='games'?'游戏大厅':category.name}</button>)}</nav>}
-          {section==='games'&&!query?<GameHall favorites={favorites} recentIds={recents} disabled={controlsDisabled} onLaunch={launch} onToggleFavorite={toggleFavorite} onBack={()=>selectSection('all')}/>:visible.length===0?<div className="hub-empty hub-no-apps">{section==='favorites'?<Star size={38}/>:<Search size={38}/>}<h3>{query?'没有找到这个应用':'还没有收藏应用'}</h3><p>{query?'试试名称，例如“知证”或“SpecKit”。':'应用旁的星标，会把它留在这里。'}</p><button className="hub-button" onClick={()=>selectSection('all')}>查看全部应用</button></div>:categories.filter(category=>visible.some(module=>module.category===category.id)).map(category=>{
-            const presentation=categoryPresentation[category.id],scenic=theme.id!=='classic'&&(category.id==='games'||category.id==='life');
-            if(category.id==='games'&&section==='all'&&!query){
-              return <section className="hub-collection hub-game-hall-section" data-category="games" key="games" aria-labelledby="category-games" data-kinetic-section="true">
-                <div className="hub-collection-heading"><h3 id="category-games">游戏大厅</h3></div>
-                <div className="hub-game-hall-card" data-kinetic-interactive="true">
-                  <div className="hub-game-hall-info">
-                    <span className="hub-game-hall-icon"><Gamepad2 size={28}/></span>
-                    <div>
-                      <h4>游戏大厅</h4>
-                      <p>聚合 {gameModules.length} 款互动作品，支持统一进度保存与继续游玩。</p>
-                    </div>
-                  </div>
-                  <div className="hub-game-hall-actions">
-                    {recentGameModules.slice(0,2).map(game=><button key={game.id} type="button" className="hub-button" disabled={controlsDisabled} onClick={()=>launch(game)}>继续 · {game.name}<ArrowUpRight size={16}/></button>)}
-                    <button type="button" className="hub-button primary" disabled={controlsDisabled} onClick={()=>selectSection('games')}>进入游戏大厅<ArrowRight size={17}/></button>
-                  </div>
-                </div>
-              </section>;
-            }
-            return <section className={'hub-collection '+(scenic?'scenic':'editorial')} data-category={category.id} key={category.id} aria-labelledby={'category-'+category.id}>
-              <div className="hub-collection-heading"><h3 id={'category-'+category.id}>{category.name}</h3></div>
-              <div className={scenic?'hub-art-grid':'hub-editorial-grid'}>{visible.filter(module=>module.category===category.id).map(module=>{
-                const art=moduleArtwork[module.id];
-                return <article className={'hub-application '+(art?'has-art':'type-art')} key={module.id} style={{'--app-accent':module.color} as CSSProperties} data-kinetic-interactive="true">
-                  <button className="hub-app-launch" onClick={()=>launch(module)} disabled={controlsDisabled}>
-                    {theme.id==='kinetic'&&!scenic&&<div className={'hub-kinetic-glyph glyph-'+module.category} aria-hidden="true"><i/><i/><i/><i/><span><AppIcon module={module} size={35}/></span></div>}
-                    {scenic&&<div className="hub-artwork">{art?<img src={art.src} alt={art.label} loading="lazy" style={{objectPosition:art.position}}/>:<div className={'hub-art-type art-'+module.id}><AppIcon module={module} size={48}/><span>{module.id==='yourwar-battle-forge'?'YourWar':module.name}</span></div>}<span className="hub-open-mark" aria-hidden="true"><ArrowUpRight size={26}/></span></div>}
-                    <div className="hub-app-copy">
-                      {!scenic&&<AppIcon module={module} size={25}/>}
-                      <div>
-                        <h4>{module.name}</h4>
-                      </div>
-                      {!scenic&&<span className="hub-editorial-arrow" aria-hidden="true"><ArrowUpRight size={20}/></span>}
-                    </div>
-                  </button>
-                  <button className={'hub-favorite '+(favorites.includes(module.id)?'selected':'')} onClick={()=>toggleFavorite(module.id)} disabled={!ready||importing} aria-label={(favorites.includes(module.id)?'取消收藏':'收藏')+module.name} title={favorites.includes(module.id)?'取消收藏':'收藏'} aria-pressed={favorites.includes(module.id)}><Star size={20} fill={favorites.includes(module.id)?'currentColor':'none'}/></button>
-                </article>;
-              })}</div>
-            </section>;
-          })}
-
-          {/* 底部折叠归档室：同住（AI 面试作品）及已并入 SpecKit 的历史入口 */}
-          {archivedModules.length>0&&section==='all'&&!query&&<details className="hub-archive-drawer">
-            <summary>归档与已合并历史项目（{archivedModules.length}）</summary>
-            <div className="hub-archive-grid">
-              {archivedModules.map(mod=><div key={mod.id} className="hub-archive-item">
-                <div>
-                  <strong>{mod.name}</strong>
-                  <span>{mod.archiveNote||mod.subtitle}</span>
-                </div>
-                <button type="button" className="hub-button" disabled={controlsDisabled} onClick={()=>launch(mod)}>查看归档<ArrowUpRight size={15}/></button>
-              </div>)}
-            </div>
-          </details>}
-          </div>
+          <HubLaunchpad theme={theme} motion={moving} section={section} search={search} searchRef={searchRef} favorites={favorites} recents={recents}
+            disabled={controlsDisabled} hidden={cozyHome&&!cozyDirectoryOpen} onCloseDirectory={()=>setCozyDirectoryOpen(false)}
+            onSearch={setSearch} onSection={selectSection} onLaunch={launch} onFavorite={toggleFavorite}/>
+          {section==='all'&&!search.trim()&&<div id="hub-workspace-calendar" data-kinetic-section="true"><WorkspaceCalendar calendar={calendar} authenticated={!!session?.authenticated} onSignIn={()=>void leaveFor('/signin-with-chatgpt?return_to=/')}/></div>}
+          {section==='all'&&!search.trim()&&(!cozyHome||cozyDirectoryOpen)&&<div className="hub-content"><HubArchive disabled={controlsDisabled} onLaunch={launch}/></div>}
         </>}
-        <footer className="hub-footer"><span className="hub-footer-name">丁康 · {theme.identity}</span><button onClick={()=>selectSection('data')}>管理文件与存档<ArrowUpRight size={18}/></button></footer>
+        <footer className="hub-footer"><span className="hub-footer-name">丁康 · {theme.identity}</span><FeedbackTrigger/><button onClick={()=>selectSection('data')}>管理文件与存档<ArrowUpRight size={18}/></button></footer>
       </>}
     </main>
 
@@ -490,7 +435,7 @@ export default function Hub(){
     <dialog ref={settingsRef} className="hub-dialog hub-settings" aria-labelledby="appearance-title">
       <div className="hub-dialog-heading"><h2 id="appearance-title">外观与账号</h2><button className="hub-icon-button" onClick={()=>settingsRef.current?.close()} aria-label="关闭外观设置"><X size={22}/></button></div>
       <div className="hub-theme-options" role="group" aria-label="工作空间外观">{hubThemes.map(item=><div className="hub-theme-option" key={item.id}><button className={appearance.theme===item.id?'selected':''} aria-pressed={appearance.theme===item.id} disabled={!ready||importing||readingBackup||navigating} onClick={()=>changeTheme(item.id)}><span className={'hub-theme-preview preview-'+item.id}>{item.scene.src&&<img src={item.scene.src} alt=""/>}<span/><span/></span><strong>{item.name}{appearance.theme===item.id&&<Check size={18}/>}</strong></button><a className="hub-style-link" href={buildHubUrl(null,item.id,routeSearch.current)} target="_blank" rel="noopener noreferrer">独立打开<ArrowUpRight size={15}/></a></div>)}</div>
-      <div className="hub-motion-control"><div><h3>场景动效</h3>{(reducedMotion||!theme.motion.supported)&&<p>{reducedMotion?'已遵循系统的减少动效设置。':'经典工作台不使用场景动效。'}</p>}</div><button className="hub-switch" role="switch" aria-checked={appearance.motion&&!reducedMotion&&theme.motion.supported} aria-label="场景动效" disabled={!ready||reducedMotion||!theme.motion.supported||importing||navigating} onClick={()=>persist({appearance:{...appearanceRef.current,motion:!appearanceRef.current.motion}})}><span/></button></div>
+      <div className="hub-motion-control"><div><h3>场景动效</h3>{reducedMotion&&<p>已遵循系统的减少动效设置。</p>}</div><button className="hub-switch" role="switch" aria-checked={appearance.motion&&!reducedMotion&&theme.motion.supported} aria-label="场景动效" disabled={!ready||reducedMotion||!theme.motion.supported||importing||navigating} onClick={()=>persist({appearance:{...appearanceRef.current,motion:!appearanceRef.current.motion}})}><span/></button></div>
       <div className="hub-settings-account"><div><ShieldCheck size={21}/><span><strong>{session?.displayName||'私人空间'}</strong><small>{session?.authenticated?'外观随账号保存':'登录后保存外观与应用偏好'}</small></span></div><button className="hub-button" disabled={navigating} onClick={()=>{settingsRef.current?.close();void leaveFor(session?.authenticated?'/signout-with-chatgpt?return_to=/':'/signin-with-chatgpt?return_to=/');}}>{session?.authenticated?<LogOut size={18}/>:<ArrowUpRight size={18}/>} {session?.authenticated?'退出':'登录'}</button></div>
     </dialog>
 

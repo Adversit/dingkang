@@ -380,7 +380,7 @@
 
   .sk-canvas-node-code {
     font-family: var(--sk-mono);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 800;
     color: var(--sk-primary);
   }
@@ -397,7 +397,7 @@
   }
 
   .sk-canvas-node-sub {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--sk-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -1123,3 +1123,18 @@
     }
   }
 }
+
+.evopm-module .sk-project-menu summary{cursor:pointer;font-size:14px;font-weight:600}
+.evopm-module .sk-project-menu[open] .sk-header-controls{margin-top:8px}
+.evopm-module .sk-stage-tab{position:relative}
+.evopm-module .sk-stage-tab:after{content:'';position:absolute;bottom:0;left:12%;right:12%;height:3px;border-radius:8px;background:var(--sk-primary);transform:scaleX(0);transition:transform 240ms cubic-bezier(.22,1,.36,1)}
+.evopm-module .sk-stage-tab.is-active:after{transform:scaleX(1)}
+.evopm-module .sk-canvas-layout>*{min-width:0}
+.evopm-module .sk-node-list{max-height:480px;overflow:auto;padding:0;list-style:none}
+.evopm-module .sk-node-list button{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:10px;border-bottom:1px solid var(--sk-line);font-size:16px}
+.evopm-module .sk-node-list button[aria-pressed=true]{background:var(--sk-primary-soft)}
+.evopm-module .sk-node-list span{min-width:70px;font-size:14px;color:var(--sk-muted)}
+.evopm-module .sk-canvas-edge.is-related{stroke-width:3}
+@media(prefers-reduced-motion:no-preference){.evopm-module .sk-canvas-edge{stroke-dasharray:7 6;animation:sk-flow 4s linear infinite}.evopm-module .sk-canvas-edge.is-related{animation-duration:1.8s}@keyframes sk-flow{to{stroke-dashoffset:-52}}}
+@media(prefers-reduced-motion:reduce){.evopm-module .sk-canvas-edge{stroke-dasharray:none}}
+@media(max-width:680px){.evopm-module .sk-bento-two,.evopm-module .sk-canvas-layout{grid-template-columns:minmax(0,1fr)}.evopm-module .sk-canvas-lanes{display:none}.evopm-module .sk-canvas-toolbar,.evopm-module .sk-card-head{flex-wrap:wrap}.evopm-module .sk-canvas-controls{min-width:0;flex-wrap:wrap}}

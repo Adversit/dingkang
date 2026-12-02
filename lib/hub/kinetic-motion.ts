@@ -14,11 +14,11 @@ export function kineticScroll(scrollTop:number,scrollHeight:number,viewportHeigh
   return {pixels,progress:extent>0?pixels/extent:0};
 }
 
-const cardProperties=['--card-rotate-x','--card-rotate-y','--card-light-x','--card-light-y','--art-shift-x','--art-shift-y'];
+const cardProperties=['--card-rotate-x','--card-rotate-y','--card-light-x','--card-light-y','--art-shift-x','--art-shift-y','--px','--py'];
 const navProperties=['--active-x','--active-y','--active-width','--active-height'];
 const sectionSelector='.hub-collection,.hub-data-content,[data-kinetic-section]';
 const cardSelector='.hub-application,.hub-file-row,[data-kinetic-interactive]';
-const navSelector='.hub-primary-nav,.hub-category-filter,.hub-style-switcher';
+const navSelector='.hub-topnav,.hub-launch-filters';
 
 export function installKineticMotion(root:HTMLElement,motion:boolean):()=>void {
   const doc=root.ownerDocument,view=doc.defaultView;
@@ -61,7 +61,10 @@ export function installKineticMotion(root:HTMLElement,motion:boolean):()=>void {
     if(!allowed())return;
     measureScroll();measureNavigation();
     if(activeCard&&pointer){
-      const value=kineticPointer(pointer.x,pointer.y,activeCard.getBoundingClientRect());
+      const rect=activeCard.getBoundingClientRect();
+      const value=kineticPointer(pointer.x,pointer.y,rect);
+      activeCard.style.setProperty('--px',`${bounded(pointer.x-rect.left,0,rect.width)}px`);
+      activeCard.style.setProperty('--py',`${bounded(pointer.y-rect.top,0,rect.height)}px`);
       activeCard.style.setProperty('--card-rotate-x',`${value.rotateX}deg`);
       activeCard.style.setProperty('--card-rotate-y',`${value.rotateY}deg`);
       activeCard.style.setProperty('--card-light-x',`${value.lightX}%`);

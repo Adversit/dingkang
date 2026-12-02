@@ -26,6 +26,12 @@ export type WorkPlan = {
   completedAt?: string;
 };
 
+type CalendarEntryInput = { id: string; date: string; title: string; note: string };
+export type CalendarOperation =
+  | { type: 'upsert-record'; input: CalendarEntryInput }
+  | { type: 'upsert-plan'; input: CalendarEntryInput & { sourceDate?: string; status: PlanStatus } }
+  | { type: 'delete-record' | 'delete-plan'; id: string; date: string };
+
 export type MonthBucket = {
   records: WorkRecord[];
   plans: WorkPlan[];
@@ -115,6 +121,7 @@ function normalizeRecord(raw: unknown): WorkRecord | null {
   if (typeof item.id !== 'string' || !item.id || typeof item.date !== 'string' || !isValidDateKey(item.date)) return null;
   if (typeof item.title !== 'string' || !item.title.trim()) return null;
   return {
+    ...item,
     id: item.id,
     date: item.date,
     title: item.title,
@@ -131,6 +138,7 @@ function normalizePlan(raw: unknown): WorkPlan | null {
   if (typeof item.title !== 'string' || !item.title.trim()) return null;
   const status: PlanStatus = item.status === 'in_progress' || item.status === 'done' ? item.status : 'todo';
   return {
+    ...item,
     id: item.id,
     date: item.date,
     title: item.title,
@@ -138,31 +146,54 @@ function normalizePlan(raw: unknown): WorkPlan | null {
     status,
     createdAt: typeof item.createdAt === 'string' ? item.createdAt : new Date().toISOString(),
     updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : new Date().toISOString(),
-    ...(status === 'done' && typeof item.completedAt === 'string' ? { completedAt: item.completedAt } : {}),
+    completedAt: status === 'done' && typeof item.completedAt === 'string' ? item.completedAt : undefined,
   };
 }
 
-export function parseMonthBucket(raw?: string): MonthBucket {
-  if (!raw) return { records: [], plans: [] };
+export class CalendarDataError extends Error {}
+
+// Keep the exact stored form of rows that the operation does not edit, including
+// older optional fields and metadata supplied by compatible backup producers.
+type OriginalCalendarRows = WeakMap<object, unknown>;
+
+export function parseMonthBucket(raw?: string, originals?: OriginalCalendarRows): MonthBucket {
   try {
-    const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { records: [], plans: [] };
-    const obj = parsed as Record<string, unknown>;
-    const records = Array.isArray(obj.records) ? obj.records.map(normalizeRecord).filter((x): x is WorkRecord => x !== null) : [];
-    const plans = Array.isArray(obj.plans) ? obj.plans.map(normalizePlan).filter((x): x is WorkPlan => x !== null) : [];
-    return { records, plans };
+    const obj: unknown = JSON.parse(raw ?? '');
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new CalendarDataError();
+    const data = obj as Record<string, unknown>;
+    function readRows<T extends object>(value: unknown, normalize: (row: unknown) => T | null): T[] {
+      if (value === undefined) return [];
+      if (!Array.isArray(value)) {
+        if (originals) throw new CalendarDataError();
+        return [];
+      }
+      const result: T[] = [];
+      for (const rawRow of value) {
+        const row = normalize(rawRow);
+        if (row) {
+          originals?.set(row, rawRow);
+          result.push(row);
+        } else if (originals) throw new CalendarDataError();
+      }
+      return result;
+    }
+    return { ...data, records: readRows(data.records, normalizeRecord), plans: readRows(data.plans, normalizePlan) };
   } catch {
+    if (originals) throw new CalendarDataError('日历备份的月份数据无法完整读取。请先导出备份并修复，再保存更改。');
     return { records: [], plans: [] };
   }
 }
 
-export function parseCalendarValues(values: Record<string, string>): CalendarStateMap {
+export function parseCalendarValues(values: Record<string, string>, originals?: OriginalCalendarRows): CalendarStateMap {
+  if (originals && values.schemaVersion !== undefined && values.schemaVersion !== WORKSPACE_CALENDAR_SCHEMA_VERSION) {
+    throw new CalendarDataError('当前版本无法安全修改这份日历。请先导出备份并核对数据版本。');
+  }
   const map: CalendarStateMap = {};
   for (const [key, raw] of Object.entries(values)) {
     if (!key.startsWith(MONTH_KEY_PREFIX)) continue;
     const month = key.slice(MONTH_KEY_PREFIX.length);
     if (!MONTH_RE.test(month)) continue;
-    map[month] = parseMonthBucket(raw);
+    map[month] = parseMonthBucket(raw, originals);
   }
   return map;
 }
@@ -171,6 +202,7 @@ export function serializeCalendarValues(
   baseValues: Record<string, string>,
   months: CalendarStateMap,
   touchedMonths: Iterable<string>,
+  originals?: OriginalCalendarRows,
 ): Record<string, string> {
   const next: Record<string, string> = {
     ...baseValues,
@@ -179,7 +211,7 @@ export function serializeCalendarValues(
   for (const month of touchedMonths) {
     if (!MONTH_RE.test(month)) continue;
     const bucket = months[month] ?? { records: [], plans: [] };
-    next[`${MONTH_KEY_PREFIX}${month}`] = JSON.stringify(bucket);
+    next[`${MONTH_KEY_PREFIX}${month}`] = JSON.stringify(bucket, originals ? (_key, value) => originals.get(value) ?? value : undefined);
   }
   return next;
 }
@@ -191,127 +223,95 @@ export function createEntryId(prefix: 'rec' | 'plan'): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
+// A calendar entry keeps its ID when moved. Older snapshots can contain the
+// same ID in two months; editing that entry repairs both in one CAS write.
+function originalEntry<T extends WorkRecord>(
+  months: CalendarStateMap,
+  select: (bucket: MonthBucket) => T[],
+  id: string,
+): T | undefined {
+  let original: T | undefined;
+  for (const bucket of Object.values(months)) {
+    for (const entry of select(bucket)) {
+      if (entry.id === id && (!original || Date.parse(entry.createdAt) < Date.parse(original.createdAt))) {
+        original = entry;
+      }
+    }
+  }
+  return original;
+}
+
+function storeCalendarEntry(
+  months: CalendarStateMap,
+  key: keyof MonthBucket,
+  id: string,
+  entry: WorkRecord | WorkPlan | null,
+) {
+  const next = { ...months };
+  const target = entry ? monthKeyOf(entry.date) : null;
+  const touched: string[] = [];
+  for (const [month, bucket] of Object.entries(months)) {
+    const items = bucket[key];
+    if (!items.some(item => item.id === id)) continue;
+    if (month === target && entry) {
+      const first = items.findIndex(item => item.id === id);
+      const unique = items.findIndex((item, index) => index > first && item.id === id) === -1;
+      if (items[first] === entry && unique) continue;
+      const updated = items.filter((item, i) => item.id !== id || i === first);
+      updated[first] = entry;
+      next[month] = { ...bucket, [key]: updated };
+    } else {
+      next[month] = { ...bucket, [key]: items.filter(item => item.id !== id) };
+    }
+    touched.push(month);
+  }
+  if (target && entry && !months[target]?.[key].some(item => item.id === id)) {
+    const bucket = months[target] ?? { records: [], plans: [] };
+    next[target] = { ...bucket, [key]: [entry, ...bucket[key]] };
+    touched.push(target);
+  }
+  return { months: touched.length ? next : months, touched };
+}
+
 export function upsertWorkRecord(
   months: CalendarStateMap,
   input: { id?: string; date: string; title: string; note: string },
   nowIso = new Date().toISOString(),
-): { months: CalendarStateMap; touched: string[]; record: WorkRecord } {
-  const month = monthKeyOf(input.date);
-  const existingBucket = months[month] ?? { records: [], plans: [] };
-  const existing = input.id ? existingBucket.records.find(r => r.id === input.id) : undefined;
-  const record: WorkRecord = existing
-    ? { ...existing, title: input.title.trim(), note: input.note.trim(), updatedAt: nowIso }
-    : {
-        id: input.id || createEntryId('rec'),
-        date: input.date,
-        title: input.title.trim(),
-        note: input.note.trim(),
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      };
-  const nextRecords = existing
-    ? existingBucket.records.map(r => (r.id === record.id ? record : r))
-    : [record, ...existingBucket.records];
-  return {
-    months: { ...months, [month]: { ...existingBucket, records: nextRecords } },
-    touched: [month],
-    record,
-  };
+) {
+  const id = input.id || createEntryId('rec');
+  const existing = originalEntry(months, bucket => bucket.records, id);
+  const title = input.title.trim(), note = input.note.trim();
+  const record = existing && existing.date === input.date && existing.title === title && existing.note === note
+    ? existing
+    : { ...existing, id, date: input.date, title, note, createdAt: existing?.createdAt ?? nowIso, updatedAt: nowIso };
+  return { ...storeCalendarEntry(months, 'records', id, record), record };
 }
 
-export function deleteWorkRecord(
-  months: CalendarStateMap,
-  date: string,
-  id: string,
-): { months: CalendarStateMap; touched: string[]; removed: WorkRecord | null } {
-  const month = monthKeyOf(date);
-  const existingBucket = months[month];
-  if (!existingBucket) return { months, touched: [], removed: null };
-  const removed = existingBucket.records.find(r => r.id === id) ?? null;
-  if (!removed) return { months, touched: [], removed: null };
-  return {
-    months: {
-      ...months,
-      [month]: { ...existingBucket, records: existingBucket.records.filter(r => r.id !== id) },
-    },
-    touched: [month],
-    removed,
-  };
+export function deleteWorkRecord(months: CalendarStateMap, _date: string, id: string) {
+  const removed = originalEntry(months, bucket => bucket.records, id) ?? null;
+  return { ...storeCalendarEntry(months, 'records', id, null), removed };
 }
 
 export function upsertWorkPlan(
   months: CalendarStateMap,
   input: { id?: string; sourceDate?: string; date: string; title: string; note: string; status: PlanStatus },
   nowIso = new Date().toISOString(),
-): { months: CalendarStateMap; touched: string[]; plan: WorkPlan } {
-  const targetMonth = monthKeyOf(input.date);
-  const sourceDate = input.sourceDate || input.date;
-  const sourceMonth = monthKeyOf(sourceDate);
-  const sourceBucket = months[sourceMonth] ?? { records: [], plans: [] };
-  const existing = input.id ? sourceBucket.plans.find(p => p.id === input.id) : undefined;
-  const completedAt =
-    input.status === 'done'
-      ? existing?.status === 'done' && existing.completedAt
-        ? existing.completedAt
-        : nowIso
-      : undefined;
-
-  const plan: WorkPlan = {
-    id: existing?.id || input.id || createEntryId('plan'),
-    date: input.date,
-    title: input.title.trim(),
-    note: input.note.trim(),
-    status: input.status,
-    createdAt: existing?.createdAt || nowIso,
-    updatedAt: nowIso,
-    ...(completedAt ? { completedAt } : {}),
-  };
-
-  if (existing && sourceMonth !== targetMonth) {
-    const targetBucket = months[targetMonth] ?? { records: [], plans: [] };
-    return {
-      months: {
-        ...months,
-        [sourceMonth]: { ...sourceBucket, plans: sourceBucket.plans.filter(p => p.id !== plan.id) },
-        [targetMonth]: { ...targetBucket, plans: [plan, ...targetBucket.plans] },
-      },
-      touched: [sourceMonth, targetMonth],
-      plan,
-    };
-  }
-
-  const targetBucket = months[targetMonth] ?? { records: [], plans: [] };
-  const nextPlans = existing
-    ? targetBucket.plans.map(p => (p.id === plan.id ? plan : p))
-    : [plan, ...targetBucket.plans];
-  return {
-    months: {
-      ...months,
-      [targetMonth]: { ...targetBucket, plans: nextPlans },
-    },
-    touched: [targetMonth],
-    plan,
-  };
+) {
+  const id = input.id || createEntryId('plan');
+  const existing = originalEntry(months, bucket => bucket.plans, id);
+  const title = input.title.trim(), note = input.note.trim();
+  const completedAt = input.status === 'done' ? existing?.completedAt || nowIso : undefined;
+  const plan = existing && existing.date === input.date && existing.title === title && existing.note === note
+    && existing.status === input.status && existing.completedAt === completedAt
+    ? existing
+    : { ...existing, id, date: input.date, title, note, status: input.status,
+        createdAt: existing?.createdAt ?? nowIso, updatedAt: nowIso, completedAt };
+  return { ...storeCalendarEntry(months, 'plans', id, plan), plan };
 }
 
-export function deleteWorkPlan(
-  months: CalendarStateMap,
-  date: string,
-  id: string,
-): { months: CalendarStateMap; touched: string[]; removed: WorkPlan | null } {
-  const month = monthKeyOf(date);
-  const existingBucket = months[month];
-  if (!existingBucket) return { months, touched: [], removed: null };
-  const removed = existingBucket.plans.find(p => p.id === id) ?? null;
-  if (!removed) return { months, touched: [], removed: null };
-  return {
-    months: {
-      ...months,
-      [month]: { ...existingBucket, plans: existingBucket.plans.filter(p => p.id !== id) },
-    },
-    touched: [month],
-    removed,
-  };
+export function deleteWorkPlan(months: CalendarStateMap, _date: string, id: string) {
+  const removed = originalEntry(months, bucket => bucket.plans, id) ?? null;
+  return { ...storeCalendarEntry(months, 'plans', id, null), removed };
 }
 
 export function getDayItems(months: CalendarStateMap, date: string): { records: WorkRecord[]; plans: WorkPlan[] } {

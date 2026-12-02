@@ -52,6 +52,7 @@ test('pointer and scroll bursts share one frame, then stop completely while idle
   assert.equal(h.root.style.get('--kinetic-scroll'),'0.5');
   assert.equal(h.card.dataset.cardActive,'true');
   assert.equal(h.card.style.get('--card-light-y'),'50%');
+  assert.equal(h.card.style.get('--px'),'154px');assert.equal(h.card.style.get('--py'),'90px');
   h.cleanup();
 });
 

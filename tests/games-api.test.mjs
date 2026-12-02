@@ -50,7 +50,8 @@ function moduleUrl(source) {
 }
 
 const serverSource = fs.readFileSync(path.join(root, 'lib/hub/server.ts'), 'utf8')
-  .replace("import { env } from 'cloudflare:workers';", 'const env = globalThis.__gamesTestEnv;');
+  .replace("import { env } from 'cloudflare:workers';", 'const env = globalThis.__gamesTestEnv;')
+  .replaceAll("'./state-modules'", JSON.stringify(new URL('../lib/hub/state-modules.ts', import.meta.url).href));
 const serverUrl = moduleUrl(serverSource);
 
 const catalogUrl = new URL('../lib/hub/catalog.ts', import.meta.url).href;

@@ -5,8 +5,8 @@ import {COZY_ART_ASPECT,cozyBuildings,cozyIslandArt,cozyIslandLights,type ArtPol
 import {createArtMaterial,createAtmosphere,createWaterMask,type Atmosphere} from './cozy-atmosphere';
 
 type SceneState={motion:boolean;disabled:boolean};
-type SceneOptions={state:()=>SceneState;select:(category:ModuleCategory)=>void;preview?:(category:ModuleCategory)=>void;transition?:(busy:boolean)=>void;hover:(category:ModuleCategory|null)=>void;hoverModule:(module:HubModule|null)=>void;launch:(module:HubModule)=>void;fail:()=>void};
-export type CozySceneController={dispose:()=>void;update:()=>void;highlight:(category:ModuleCategory|null)=>void;setSelected:(category:ModuleCategory|null)=>void;highlightModule:(id:string|null)=>void;enter:(category:ModuleCategory|null,immediate?:boolean)=>void;rotate:(delta:number)=>void};
+type SceneOptions={state:()=>SceneState;select:(category:ModuleCategory)=>void;preview?:(category:ModuleCategory)=>void;transition?:(busy:boolean)=>void;hover:(category:ModuleCategory|null)=>void;hoverModule:(module:HubModule|null)=>void;launch:(module:HubModule)=>void;context?:(available:boolean)=>void;fail:()=>void};
+export type CozySceneController={readonly contextAvailable:boolean;dispose:()=>void;update:()=>void;highlight:(category:ModuleCategory|null)=>void;setSelected:(category:ModuleCategory|null)=>void;highlightModule:(id:string|null)=>void;enter:(category:ModuleCategory|null,immediate?:boolean)=>void;rotate:(delta:number)=>void};
 type Hotspot={mesh:Three.Mesh;glow:Three.Mesh;halo?:Three.Mesh;center:readonly[number,number];weight:number;target:number;category?:ModuleCategory;moduleId?:string};
 type ArtLayer={group:Three.Group;material:Three.ShaderMaterial;atmosphere:Atmosphere;hotspots:Hotspot[];opacity:number;texture:Three.Texture};
 
@@ -14,17 +14,22 @@ type ArtLayer={group:Three.Group;material:Three.ShaderMaterial;atmosphere:Atmosp
 export async function createCozyScene(host:HTMLElement,options:SceneOptions):Promise<CozySceneController>{
   const T=await import('three');
   const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.NoToneMapping;renderer.setClearColor('#e9e9dd',0);
+  renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.NoToneMapping;renderer.setClearColor('#e9e9dd',0);
   const canvas=renderer.domElement;canvas.setAttribute('aria-hidden','true');host.appendChild(canvas);
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,.52,-.52,.01,10);camera.position.z=3;
   const waterMask=createWaterMask(T),textureLoader=new T.TextureLoader(),reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   const layers=new Set<ArtLayer>(),roomPromises=new Map<ModuleCategory,Promise<ArtLayer>>();
   let alive=true,raf=0,lastTime=0,time=0,lastDraw=0,room:ArtLayer|null=null,roomCategory:ModuleCategory|null=null,selected:ModuleCategory|null=null,hoverCategory:ModuleCategory|null=null,hoverId:string|null=null;
-  let busy=false,loading=false;
+  let busy=false,loading=false,visible=true,contextLost=false;
   const setBusy=(value:boolean)=>{if(busy!==value){busy=value;options.transition?.(value);}};
   let transition=0,transitionTarget=0,transitionNonce=0,viewU=.5,targetViewU=.5,parallaxX=0,parallaxY=0,targetParallaxX=0,targetParallaxY=0;
   let dragging:{x:number;y:number;view:number;moved:boolean}|null=null;
-  const animationAllowed=()=>options.state().motion&&!reduced.matches&&!document.hidden;
+  let syncContext:(()=>void)|undefined;
+  const lost=(event:Event)=>{event.preventDefault();contextLost=true;dragging=null;syncContext?.();options.context?.(false);};
+  const restored=()=>{contextLost=false;syncContext?.();if(syncContext)options.context?.(true);};
+  canvas.addEventListener('webglcontextlost',lost);canvas.addEventListener('webglcontextrestored',restored);
+  const drawable=()=>alive&&visible&&!contextLost&&!document.hidden;
+  const animationAllowed=()=>options.state().motion&&!reduced.matches&&drawable();
   const point=(u:number,v:number,z=0)=>new T.Vector3((u-.5)*COZY_ART_ASPECT,.5-v,z);
   const center=(polygon:ArtPolygon):readonly[number,number]=>[polygon.reduce((sum,p)=>sum+p[0],0)/polygon.length,polygon.reduce((sum,p)=>sum+p[1],0)/polygon.length];
   const shapeGeometry=(polygon:ArtPolygon)=>{const shape=new T.Shape();polygon.forEach(([u,v],i)=>{const p=point(u,v);if(i)shape.lineTo(p.x,p.y);else shape.moveTo(p.x,p.y);});shape.closePath();const geometry=new T.ShapeGeometry(shape);const position=geometry.attributes.position,uv=new Float32Array(position.count*2);for(let i=0;i<position.count;i++){uv[i*2]=position.getX(i)/COZY_ART_ASPECT+.5;uv[i*2+1]=position.getY(i)+.5;}geometry.setAttribute('uv',new T.BufferAttribute(uv,2));return geometry;};
@@ -45,11 +50,14 @@ export async function createCozyScene(host:HTMLElement,options:SceneOptions):Pro
     return layer;
   };
   let island:ArtLayer;
-  try{island=await makeLayer(cozyIslandArt,null);}catch(error){waterMask.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove();throw error;}
+  try{island=await makeLayer(cozyIslandArt,null);}catch(error){
+    canvas.removeEventListener('webglcontextlost',lost);canvas.removeEventListener('webglcontextrestored',restored);
+    waterMask.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove();throw error;
+  }
   const viewBounds=()=>{const aspect=host.clientWidth/Math.max(host.clientHeight,1);const halfH=.505,halfW=halfH*aspect;return {halfH,halfW,min:Math.min(.5,halfW/COZY_ART_ASPECT),max:Math.max(.5,1-halfW/COZY_ART_ASPECT)};};
   const clampView=(u:number)=>{const b=viewBounds();return T.MathUtils.clamp(u,b.min,b.max);};
   const defaultView=()=>host.clientWidth/Math.max(host.clientHeight,1)<1.45?(roomCategory?.5:.69):.5;
-  const render=()=>{if(alive&&!document.hidden)renderer.render(scene,camera);};
+  const render=()=>{if(drawable())renderer.render(scene,camera);};
   const refreshTargets=()=>{for(const spot of island.hotspots)spot.target=spot.category===selected?1:spot.category===hoverCategory?.58:0;for(const layer of layers)if(layer!==island)for(const spot of layer.hotspots)spot.target=spot.moduleId===hoverId?1:0;};
   const applyPose=()=>{
     const b=viewBounds(),ease=transition*transition*(3-2*transition);
@@ -71,15 +79,43 @@ export async function createCozyScene(host:HTMLElement,options:SceneOptions):Pro
   const highlightModule=(id:string|null)=>{if(!alive)return;hoverId=id;refreshTargets();if(id&&room){const spot=room.hotspots.find(h=>h.moduleId===id);if(spot){const b=viewBounds();if(b.max>b.min)targetViewU=clampView(spot.center[0]);}}canvas.style.cursor=options.state().disabled?'default':id?'pointer':'grab';wake();};
   const enter=(category:ModuleCategory|null,immediate=false)=>{const nonce=++transitionNonce;setBusy(true);loading=Boolean(category);hoverCategory=null;hoverId=null;options.hover(null);options.hoverModule(null);if(!category){roomCategory=null;transitionTarget=0;targetViewU=clampView(defaultView());refreshTargets();if(immediate)snap();else wake();return;}selected=category;refreshTargets();let promise=roomPromises.get(category);if(!promise){promise=makeLayer(cozyRoomArt[category].src,category);roomPromises.set(category,promise);}promise.then(layer=>{if(!alive||nonce!==transitionNonce)return;if(room&&room!==layer)room.group.visible=false;loading=false;room=layer;roomCategory=category;transitionTarget=1;targetViewU=clampView(defaultView());refreshTargets();if(immediate||!animationAllowed())snap();else wake();}).catch(()=>{if(alive&&nonce===transitionNonce){loading=false;setBusy(false);options.fail();}});};
   const rotate=(delta:number)=>{if(options.state().disabled)return;targetViewU=clampView(targetViewU+delta*.35);wake();};
-  const resize=()=>{if(!host.clientWidth||!host.clientHeight)return;renderer.setSize(host.clientWidth,host.clientHeight);targetViewU=clampView(defaultView());viewU=targetViewU;applyPose();render();};
+  const coarse=window.matchMedia('(pointer: coarse)');
+  const resize=()=>{if(!host.clientWidth||!host.clientHeight||contextLost)return;const compact=window.innerWidth<768||coarse.matches;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,compact?1.25:1.5));renderer.setSize(host.clientWidth,host.clientHeight);targetViewU=clampView(defaultView());viewU=targetViewU;applyPose();render();};
   const raycaster=new T.Raycaster(),pointer=new T.Vector2();
   const pick=(event:PointerEvent)=>{if(busy)return undefined;const r=canvas.getBoundingClientRect();pointer.set((event.clientX-r.left)/r.width*2-1,-(event.clientY-r.top)/r.height*2+1);raycaster.setFromCamera(pointer,camera);const activeLayer=roomCategory&&room?room:island;const hit=raycaster.intersectObjects(activeLayer.hotspots.map(h=>h.mesh),false)[0];return hit?activeLayer.hotspots.find(h=>h.mesh===hit.object):undefined;};
   const clearHover=()=>{highlight(null);highlightModule(null);options.hover(null);options.hoverModule(null);};
   const down=(event:PointerEvent)=>{if(options.state().disabled||event.button!==0)return;dragging={x:event.clientX,y:event.clientY,view:targetViewU,moved:false};canvas.setPointerCapture(event.pointerId);};
   const move=(event:PointerEvent)=>{if(options.state().disabled)return;const r=canvas.getBoundingClientRect();targetParallaxX=(event.clientX-r.left)/r.width*2-1;targetParallaxY=-((event.clientY-r.top)/r.height*2-1);if(dragging){const dx=event.clientX-dragging.x;dragging.moved ||=Math.hypot(dx,event.clientY-dragging.y)>6;if(dragging.moved){targetViewU=clampView(dragging.view-dx/r.width*(viewBounds().halfW*2/COZY_ART_ASPECT));clearHover();wake();return;}}const hit=pick(event);if(hit?.category){if(hoverCategory!==hit.category){highlight(hit.category);options.hover(hit.category);}}else if(hit?.moduleId){if(hoverId!==hit.moduleId){hoverId=hit.moduleId;refreshTargets();options.hoverModule(modules.find(m=>m.id===hit.moduleId)||null);canvas.style.cursor='pointer';wake();}}else if(hoverCategory||hoverId)clearHover();};
   const up=(event:PointerEvent)=>{if(!dragging)return;const moved=dragging.moved;dragging=null;if(canvas.hasPointerCapture(event.pointerId))canvas.releasePointerCapture(event.pointerId);if(moved||options.state().disabled)return;const hit=pick(event);if(hit?.category){setSelected(hit.category);if(options.preview)options.preview(hit.category);else options.select(hit.category);}else if(hit?.moduleId){const app=modules.find(m=>m.id===hit.moduleId);if(app)options.launch(app);}};
-  const leave=()=>{targetParallaxX=0;targetParallaxY=0;if(!dragging)clearHover();};const cancel=()=>{dragging=null;leave();};const lost=(event:Event)=>{event.preventDefault();options.fail();};
-  canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',cancel);canvas.addEventListener('pointerleave',leave);canvas.addEventListener('webglcontextlost',lost);
+  const leave=()=>{targetParallaxX=0;targetParallaxY=0;if(!dragging)clearHover();};const cancel=()=>{dragging=null;leave();};
+  syncContext=()=>{if(!contextLost)resize();update();};
+  canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',cancel);canvas.addEventListener('pointerleave',leave);
+  const intersection=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(entries=>{visible=entries.some(entry=>entry.isIntersecting);update();});
+  intersection?.observe(host);
+  coarse.addEventListener('change',resize);
   const observer=new ResizeObserver(resize);observer.observe(host);document.addEventListener('visibilitychange',update);reduced.addEventListener('change',update);resize();applyPose();update();
-  return {setSelected,highlight,highlightModule,enter,rotate,update,dispose:()=>{if(!alive)return;alive=false;transitionNonce++;setBusy(false);if(raf)cancelAnimationFrame(raf);observer.disconnect();document.removeEventListener('visibilitychange',update);reduced.removeEventListener('change',update);canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',cancel);canvas.removeEventListener('pointerleave',leave);canvas.removeEventListener('webglcontextlost',lost);const geometries=new Set<Three.BufferGeometry>(),materials=new Set<Three.Material>(),textures=new Set<Three.Texture>([waterMask]);scene.traverse(object=>{if(object instanceof T.Mesh||object instanceof T.Points||object instanceof T.LineSegments){geometries.add(object.geometry);for(const material of Array.isArray(object.material)?object.material:[object.material]){materials.add(material);if(material instanceof T.MeshBasicMaterial&&material.map)textures.add(material.map);if(material instanceof T.ShaderMaterial)for(const uniform of Object.values(material.uniforms))if(uniform.value instanceof T.Texture)textures.add(uniform.value);}}});for(const layer of layers)textures.add(layer.texture);geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());renderer.dispose();renderer.forceContextLoss();canvas.remove();}};
+  return {get contextAvailable(){return !contextLost;},setSelected,highlight,highlightModule,enter,rotate,update,dispose:()=>{
+    if(!alive)return;
+    alive=false;transitionNonce++;setBusy(false);
+    if(raf)cancelAnimationFrame(raf);
+    observer.disconnect();intersection?.disconnect();coarse.removeEventListener('change',resize);
+    document.removeEventListener('visibilitychange',update);reduced.removeEventListener('change',update);
+    canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',move);
+    canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',cancel);canvas.removeEventListener('pointerleave',leave);
+    canvas.removeEventListener('webglcontextlost',lost);canvas.removeEventListener('webglcontextrestored',restored);
+    const geometries=new Set<Three.BufferGeometry>(),materials=new Set<Three.Material>(),textures=new Set<Three.Texture>([waterMask]);
+    scene.traverse(object=>{
+      if(object instanceof T.Mesh||object instanceof T.Points||object instanceof T.LineSegments){
+        geometries.add(object.geometry);
+        for(const material of Array.isArray(object.material)?object.material:[object.material]){
+          materials.add(material);
+          if(material instanceof T.MeshBasicMaterial&&material.map)textures.add(material.map);
+          if(material instanceof T.ShaderMaterial)for(const uniform of Object.values(material.uniforms))if(uniform.value instanceof T.Texture)textures.add(uniform.value);
+        }
+      }
+    });
+    for(const layer of layers)textures.add(layer.texture);
+    geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());
+    renderer.dispose();renderer.forceContextLoss();canvas.remove();
+  }};
 }

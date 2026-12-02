@@ -2,13 +2,14 @@
 
 This layer stores bridge/legacy browser state and user-uploaded attachments. It does not replace native module business tables, copy original production databases, or include attachments in state backups.
 
-All endpoints use Sites-injected `oai-authenticated-user-id` and `oai-authenticated-user-email`. If `X-Hub-User-Id` is supplied, it must match the verified user ID or the request returns 401. POST, PUT and DELETE require an Origin equal to the current request origin. No client-supplied owner ID controls a database query.
+All endpoints use Sites-injected `oai-authenticated-user-id` and `oai-authenticated-user-email`. If `X-Hub-User-Id` is supplied, it must match the verified user ID or the request returns 401. POST, PUT, PATCH and DELETE require an Origin equal to the current request origin. No client-supplied owner ID controls a database query.
 
 | Endpoint | Contract |
 | --- | --- |
 | `GET /api/hub/session` | `{authenticated,userId,displayName}`; anonymous reads return false/null/null. |
 | `GET /api/hub/state/:moduleId` | `{values,revision,updatedAt}`; no saved state returns `{values:{},revision:0,updatedAt:null}`. |
 | `PUT /api/hub/state/:moduleId` | `{values,expectedRevision}`; successful response is the saved state. Stale writes return 409 with `{error,current}`. |
+| `PATCH /api/hub/calendar` | Apply one calendar entry operation with a stable ID and `expectedRevision`. Returns the saved state or HTTP 409 with the latest snapshot. See the [calendar contract](../../specs/002-kinetic-spatial-ux-v4/contracts/calendar.md). |
 | `GET /api/hub/state/:moduleId?history=1` | `{history:[{revision,updatedAt}],revision}`. Up to 20 prior snapshots, newest first. |
 | `GET /api/hub/state/:moduleId?revision=N` | Read current or retained historical revision, without mutation. Missing revision returns 404. |
 | `GET /api/hub/files?moduleId=...` | Optional module filter. `{files:[{id,moduleId,name,mimeType,size,createdAt}],hasMore}`; capped at 200. |
@@ -19,7 +20,7 @@ All endpoints use Sites-injected `oai-authenticated-user-id` and `oai-authentica
 | `POST /api/hub/import` | One module `{moduleId,values,expectedRevision}`. Same CAS behavior as PUT; never silently overwrites a newer revision. |
 | `GET /api/hub/health` | Authenticated D1 table/read and R2 head checks; `{ok,database,storage}`, HTTP 503 when a check fails. |
 
-The fixed allowlist contains the 15 published source module slugs and `hub-preferences`; the unpublished `zaowu-flow` placeholder is not a storage module.
+[The unified-state registry](state-modules.ts) is shared by the server and the import preview. It includes the workspace calendar, preferences, and supported application state. Campus multiplayer data is managed by the campus API.
 
 Limits: 200 keys per module, 200 characters per key, string values only, 512 KiB per value, 2 MiB serialized values per module, 25 MiB per nonempty attachment. Request bodies are read with byte caps even if Content-Length is absent. JSON metadata adds an 8 KiB allowance; multipart overhead adds a 1 MiB allowance.
 

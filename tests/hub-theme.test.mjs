@@ -8,6 +8,7 @@ import {hubThemes,parseThemeId,parseAppearance,appearanceForRoute,buildHubUrl} f
 const source=ts.createSourceFile('page.tsx',fs.readFileSync(new URL('../app/page.tsx',import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 const hub=source.statements.find(node=>ts.isFunctionDeclaration(node)&&node.name?.text==='Hub');
 const names=['navigateTo','changeTheme','persist','loadPreferences','rememberCozyRoom','exploreCatalog','toggleModuleTools','closeModuleTools'];
+for(const name of names)assert.ok(hub.body.statements.some(node=>ts.isFunctionDeclaration(node)&&node.name?.text===name), name+' must retain its behavioral test entry');
 const functions=hub.body.statements.filter(node=>ts.isFunctionDeclaration(node)&&names.includes(node.name?.text)).map(node=>node.getText(source)).join('\n');
 const script=ts.transpileModule(functions,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
 function harness(){
@@ -34,7 +35,7 @@ function harness(){
     location:{origin:'https://hub.test',pathname:'/',search:'?style=cozy&from=bookmark&app=game-a'},
     history:{state:{}},flushHubModule:async()=>{},cancelHubModuleLeave:()=>{},
     assertOwner:owner=>assert.equal(owner,'owner'),notify(){},friendly:error=>error.message,
-    setNavigating(){},setFrameLoading(){},setSearch(){},setSection(){},setSidebarOpen(){},setSaving(){},setFavorites(){},setRecents(){},
+    setNavigating(){},setFrameLoading(){},setSearch(){},setSection(){},setSaving(){},setFavorites(){},setRecents(){},
     setOpen:value=>{state.opened=value;state.openedCalls++;},setAppearance:value=>{state.theme=value;},setError:value=>{state.error=value;},
     result:async response=>response,
     fetch:async(url,options)=>{

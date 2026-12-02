@@ -15,7 +15,7 @@ const buildings=[
   {category:'life',name:'日常小屋',icon:House},
   {category:'games',name:'冒险收藏室',icon:Compass},
 ] satisfies {category:ModuleCategory;name:string;icon:typeof BookOpen}[];
-export type CozyBaseSceneProps=HubSceneProps&{initialRoom?:ModuleCategory|null;onRoomChange?:(room:ModuleCategory|null)=>void;onOpenCalendar?:()=>void;onOpenGameHall?:()=>void};
+export type CozyBaseSceneProps=HubSceneProps&{initialRoom?:ModuleCategory|null;onRoomChange?:(room:ModuleCategory|null)=>void;onOpenCalendar?:()=>void;onOpenGameHall?:()=>void;onQuickLaunch?:()=>void};
 
 /** The island owns view state only; the shared portal owns navigation and saved data. */
 export default function CozyBaseScene(props:CozyBaseSceneProps) {
@@ -28,6 +28,8 @@ export default function CozyBaseScene(props:CozyBaseSceneProps) {
   const [room,setRoom]=useState<ModuleCategory|null>(props.initialRoom??null),[selectedRoom,setSelectedRoom]=useState<ModuleCategory|null>(props.initialRoom??null);
   const [hovered,setHovered]=useState<ModuleCategory|null>(null),[hoveredModule,setHoveredModule]=useState<HubModule|null>(null),[selectedModule,setSelectedModule]=useState<HubModule|null>(null);
   const [transitioning,setTransitioning]=useState(false),[listOpen,setListOpen]=useState(false),[soundOn,setSoundOn]=useState(false),[soundPending,setSoundPending]=useState(false),[soundError,setSoundError]=useState('');
+  const [roomsOpen,setRoomsOpen]=useState(false);
+  const roomsToggle=useRef<HTMLButtonElement>(null);
   useEffect(()=>{latest.current=props;if(!props.disabled)launchGate.current=false;},[props]);
   useEffect(()=>{
     let mounted=true;
@@ -47,7 +49,7 @@ export default function CozyBaseScene(props:CozyBaseSceneProps) {
     if(latest.current.disabled||(category&&transitionRef.current)||category===roomRef.current)return;
     const previous=roomRef.current;
     selectedRef.current=category??previous??selectedRef.current;setSelectedRoom(selectedRef.current);
-    roomRef.current=category;setRoom(category);setHovered(null);setHoveredModule(null);setSelectedModule(null);selectedModuleRef.current=null;setListOpen(false);launchGate.current=false;
+    roomRef.current=category;setRoom(category);setHovered(null);setHoveredModule(null);setSelectedModule(null);selectedModuleRef.current=null;setListOpen(false);setRoomsOpen(false);launchGate.current=false;
     controller.current?.setSelected(selectedRef.current);controller.current?.enter(category);
     audio.current?.setRoom(Boolean(category));if(category)audio.current?.door();
     latest.current.onRoomChange?.(category);
@@ -69,15 +71,19 @@ export default function CozyBaseScene(props:CozyBaseSceneProps) {
         hoverModule:module=>{if(!cancelled){setHoveredModule(module);if(!module&&selectedModuleRef.current)controller.current?.highlightModule(selectedModuleRef.current.id);}},
         launch:launchModule,
         transition:busy=>{if(!cancelled){transitionRef.current=busy;setTransitioning(busy);}},
+        context:available=>{if(!cancelled)setStatus(available?'ready':'fallback');},
         fail:()=>{if(!cancelled){controller.current?.dispose();controller.current=null;transitionRef.current=false;setTransitioning(false);setStatus('fallback');}},
       });
     }).then(scene=>{
       if(!scene)return;if(cancelled){scene.dispose();return;}
-      controller.current=scene;scene.setSelected(selectedRef.current);if(roomRef.current)scene.enter(roomRef.current,true);setStatus('ready');
+      controller.current=scene;scene.setSelected(selectedRef.current);if(roomRef.current)scene.enter(roomRef.current,true);setStatus(scene.contextAvailable?'ready':'fallback');
     }).catch(()=>{if(!cancelled){transitionRef.current=false;setTransitioning(false);setStatus('fallback');}});
     return()=>{cancelled=true;controller.current?.dispose();controller.current=null;};
   },[chooseRoom,previewRoom,launchModule]);
   useEffect(()=>{controller.current?.update();},[motion,disabled]);
+  useEffect(()=>{
+    if(roomsOpen)roomButtons.current[Math.max(0,buildings.findIndex(item=>item.category===selectedRef.current))]?.focus({preventScroll:true});
+  },[roomsOpen]);
   useEffect(()=>{if(room)heading.current?.focus({preventScroll:true});},[room]);
   const current=buildings.find(b=>b.category===room),selected=buildings.find(b=>b.category===selectedRoom),hoveredBuilding=buildings.find(b=>b.category===hovered);
   const roomModules=room?modules.filter(m=>m.category===room):[],shownModule=hoveredModule||selectedModule;
@@ -104,6 +110,7 @@ export default function CozyBaseScene(props:CozyBaseSceneProps) {
       event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?buildings.length-1:(index+(event.key==='ArrowLeft'?-1:1)+buildings.length)%buildings.length;
       previewRoom(buildings[next].category);roomButtons.current[next]?.focus();
     }else if(event.key==='Enter'&&selectedRef.current===buildings[index].category){event.preventDefault();chooseRoom(buildings[index].category);}
+    else if(event.key==='Escape'){event.preventDefault();setRoomsOpen(false);roomsToggle.current?.focus();}
   }
   async function toggleSound(){
     setSoundError('');
@@ -130,15 +137,13 @@ export default function CozyBaseScene(props:CozyBaseSceneProps) {
         <h1 ref={heading} tabIndex={-1} id="cozy-base-title">{current?.name||'暖居海岛'}</h1>
       </div>
       <div className={styles.toolbar}>
-        <button className={styles.toolButton} type="button" disabled={disabled&&!soundOn&&!soundPending} aria-pressed={soundOn} aria-busy={soundPending} aria-label={soundOn||soundPending?'关闭环境音':'开启环境音'} title={soundOn||soundPending?'关闭环境音':'开启环境音'} onClick={()=>void toggleSound()}>{soundOn?<Volume2 size={19}/>:<VolumeX size={19}/>}<span className={styles.soundText}>{soundPending?'声音开启中':soundOn?'环境音开启':'声音关闭'}</span></button>
-        {room&&<button className={styles.toolButton} type="button" aria-label="房间物件" aria-expanded={showList} aria-controls="cozy-room-items" disabled={blocked} onClick={()=>setListOpen(!showList)}><List size={19}/><span>物件</span></button>}
-        {props.onOpenCalendar&&<button className={styles.toolButton} type="button" aria-label="工作台日历" disabled={disabled} onClick={()=>{stopSound();props.onOpenCalendar?.();}}><CalendarDays size={19}/><span>日历</span></button>}
-        {props.onOpenGameHall&&<button className={styles.toolButton} type="button" aria-label="游戏大厅" disabled={disabled} onClick={()=>{stopSound();props.onOpenGameHall?.();}}><Gamepad2 size={19}/><span>游戏大厅</span></button>}
-        <button className={styles.toolButton} type="button" aria-label="目录" disabled={disabled} onClick={()=>{stopSound();onExplore();}}><Search size={19}/><span>目录</span></button>
+        {!room&&<button ref={roomsToggle} className={styles.toolButton} type="button" aria-expanded={roomsOpen} aria-controls="cozy-room-choices" disabled={blocked} onClick={()=>setRoomsOpen(open=>!open)}><House size={18}/><span>选择小屋</span></button>}
+        {room&&status!=='fallback'&&<button className={styles.toolButton} type="button" aria-label="房间物件" aria-expanded={showList} aria-controls="cozy-room-items" disabled={blocked} onClick={()=>setListOpen(!showList)}><List size={19}/><span>物件</span></button>}
+        <button className={styles.iconButton} type="button" disabled={disabled&&!soundOn&&!soundPending} aria-pressed={soundOn} aria-busy={soundPending} aria-label={soundOn||soundPending?'关闭环境音':'开启环境音'} title={soundOn||soundPending?'关闭环境音':'开启环境音'} onClick={()=>void toggleSound()}>{soundOn?<Volume2 size={19}/>:<VolumeX size={19}/>}</button>
       </div>
     </header>
     {soundError&&<p className={styles.soundNote} role="status">{soundError}</p>}
-    {status==='fallback'&&<p className={styles.fallbackNote} role="status">场景暂未加载，可用下方标签与物件清单继续。</p>}
+    {status==='fallback'&&<p className={styles.fallbackNote} role="status">{room?'场景暂未加载，可从物件清单打开应用。':'场景暂未加载，可通过“选择小屋”进入房间。'}</p>}
     <div className={styles.bottomHud}>
       {!room&&selected?<div className={styles.nameplate} data-selected="true">
         <span className={styles.seal}><selected.icon size={23} strokeWidth={1.6}/></span>
@@ -148,11 +153,17 @@ export default function CozyBaseScene(props:CozyBaseSceneProps) {
         <span className={styles.seal}><DoorOpen size={22} strokeWidth={1.6}/></span>
         <div className={styles.plateText}><strong>{shownModule.name}</strong></div>
         <button className={styles.enterButton} type="button" disabled={blocked} onClick={()=>launchModule(shownModule)}><span>打开</span><ArrowUpRight size={18}/></button>
-      </div>:<div className={styles.hint}>{transitioning?'正在推开小屋的门…':room?'轻触物件，打开它的世界。':hoveredBuilding?`${hoveredBuilding.name} · 点击选中`:'选一座小屋，走进去看看。'}</div>}
-      {!room&&<nav className={styles.rooms} aria-label="选择小屋，方向键移动，Enter进入">
+      </div>:<div className={styles.hint}>{transitioning?'正在进入房间…':room?'点击物件打开应用':hoveredBuilding?`${hoveredBuilding.name} · 点击选中`:'点选一座小屋进入房间'}</div>}
+      <nav className={styles.dock} aria-label="暖居快捷入口">
+        {props.onQuickLaunch&&<button type="button" disabled={disabled} onClick={()=>{stopSound();props.onQuickLaunch?.();}}><Search size={19}/><span>命令搜索</span></button>}
+        {props.onOpenCalendar&&<button type="button" disabled={disabled} onClick={()=>{stopSound();props.onOpenCalendar?.();}}><CalendarDays size={19}/><span>今日日历</span></button>}
+        {props.onOpenGameHall&&<button type="button" disabled={disabled} onClick={()=>{stopSound();props.onOpenGameHall?.();}}><Gamepad2 size={19}/><span>游戏大厅</span></button>}
+        <button type="button" disabled={disabled} onClick={()=>{stopSound();onExplore();}}><List size={19}/><span>全部应用</span></button>
+      </nav>
+    </div>
+      {!room&&roomsOpen&&<nav id="cozy-room-choices" className={styles.rooms} aria-label="选择小屋，方向键移动，Enter进入">
         {buildings.map((building,index)=>{const Icon=building.icon;return <button key={building.category} ref={element=>{roomButtons.current[index]=element;}} type="button" className={styles.roomTab} data-selected={selectedRoom===building.category?'true':'false'} aria-pressed={selectedRoom===building.category} tabIndex={selectedRoom===building.category||(!selectedRoom&&index===0)?0:-1} disabled={blocked} onClick={()=>previewRoom(building.category)} onKeyDown={event=>roomKey(event,index)} onMouseEnter={()=>{if(!blocked){controller.current?.highlight(building.category);setHovered(building.category);}}} onMouseLeave={()=>{controller.current?.highlight(null);setHovered(null);}} onFocus={()=>{if(!blocked)controller.current?.highlight(building.category);}} onBlur={()=>controller.current?.highlight(null)}><Icon size={18} strokeWidth={1.7}/><span>{building.name}</span></button>;})}
       </nav>}
-    </div>
     {showList&&<aside id="cozy-room-items" className={styles.objectList} aria-label={`${current?.name}里的物件`}>
       <div className={styles.listHeading}><h2>房间里的物件</h2>{status!=='fallback'&&<button className={styles.iconButton} type="button" disabled={disabled} aria-label="收起物件清单" onClick={()=>setListOpen(false)}><X size={19}/></button>}</div>
       <div className={styles.objectItems}>{roomModules.map(module=><button key={module.id} type="button" className={styles.objectButton} data-selected={selectedModule?.id===module.id?'true':'false'} disabled={blocked} onMouseEnter={()=>highlightModule(module)} onMouseLeave={()=>highlightModule(null)} onFocus={()=>highlightModule(module,true)} onBlur={()=>highlightModule(null)} onClick={()=>launchModule(module)}><span className={styles.objectMark} aria-hidden="true"/><span><strong>{module.name}</strong></span><ArrowUpRight size={18}/></button>)}</div>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type CSSProperties } from 'react';
-import { ArrowLeft, ArrowUpRight, Compass, Gamepad2, Sparkles, Star, Users } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Star } from 'lucide-react';
 import { modules, type HubModule } from '@/lib/hub/catalog';
 import { moduleArtwork } from '@/lib/hub/theme';
 import { fetchGamesCatalog, type GameCatalogEntry } from '@/lib/hub/games-client';
@@ -15,6 +15,12 @@ type Props = {
   onToggleFavorite: (id: string) => void;
   onBack?: () => void;
 };
+
+function controlLabel(id: string) {
+  if (id === 'yourwar-battle-forge') return '鼠标 / 触屏布阵';
+  if (['jlu-campus','cloudrush-runner','pocket-arcade-ten','starfall-creature-isles'].includes(id)) return '键盘 / 触屏';
+  return '点击 / 触屏';
+}
 
 const fallbackGames: GameCatalogEntry[] = modules
   .filter(item => item.category === 'games')
@@ -52,7 +58,7 @@ export default function GameHall({
     const controller = new AbortController();
     fetchGamesCatalog(controller.signal)
       .then(list => {
-        if (list.length > 0) setGames(list);
+        if (list.length > 0) setGames(list.map(game => ({ ...game, artwork: game.artwork ?? moduleArtwork[game.id] ?? null })));
       })
       .catch(() => {
         /* Fallback catalog metadata already matches catalog.ts */
@@ -64,7 +70,7 @@ export default function GameHall({
     .map(id => games.find(item => item.id === id))
     .filter((item): item is GameCatalogEntry => Boolean(item));
 
-  const spotlightGame = recentGames[0] || games[0];
+  const spotlightGame = recentGames[0];
 
   const visibleGames = games.filter(game => {
     if (filter === 'multiplayer') return game.capabilities.multiplayer;
@@ -80,188 +86,23 @@ export default function GameHall({
 
   return (
     <section className={styles.hall} aria-label="游戏大厅">
-      {/* 顶部导航与筛选栏 */}
-      <div className={styles.topToolbar}>
-        <div className={styles.titleBlock}>
-          {onBack && (
-            <button type="button" className="hub-button" onClick={onBack}>
-              <ArrowLeft size={17} />
-              返回目录
-            </button>
-          )}
-          <div className={styles.titleCopy}>
-            <h2>
-              <span className={styles.hallIconBadge}>
-                <Gamepad2 size={22} />
-              </span>
-              游戏大厅
-            </h2>
-            <p className={styles.note}>收录 {games.length} 款互动作品，用于个人探索与云端存档。</p>
-          </div>
-        </div>
-
-        <div className={styles.filterPills} role="tablist" aria-label="筛选游戏">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={filter === 'all'}
-            className={filter === 'all' ? styles.filterActive : ''}
-            onClick={() => setFilter('all')}
-          >
-            全部 ({games.length})
+      {spotlightGame && <div className={styles.recent}><div>{spotlightGame.artwork && <img alt="" src={spotlightGame.artwork.src}/>}<strong>{spotlightGame.name}</strong></div>
+        <button type="button" className="hub-button primary" disabled={disabled} onClick={() => launchEntry(spotlightGame)}>继续游玩<ArrowUpRight size={16}/></button></div>}
+      <div className={styles.bar}><div className={styles.filters} role="group" aria-label="筛选游戏">
+        {([['all','全部'],['multiplayer','多人漫游'],['cloud','云端存档'],['favorites','收藏']] as const).map(([key,label]) =>
+          <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}</button>)}
+      </div>{onBack && <button type="button" className="hub-button" onClick={onBack}><ArrowLeft size={16}/>返回工作台</button>}</div>
+      <div className={styles.grid}>{visibleGames.map(game => {
+        const saved = favorites.includes(game.id);
+        return <article key={game.id} className={styles.card} style={{'--game-accent':game.color} as CSSProperties}>
+          <button type="button" className={styles.launch} disabled={disabled} aria-label={`开始 ${game.name}`} onClick={() => launchEntry(game)}>
+            <div className={styles.art}>{game.artwork && <img src={game.artwork.src} alt="" decoding="async" style={{objectPosition:game.artwork.position}}/>}</div>
+            <div className={styles.body}><h3>{game.name}</h3><span>{controlLabel(game.id)}</span><strong>开始<ArrowUpRight size={15}/></strong></div>
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={filter === 'multiplayer'}
-            className={filter === 'multiplayer' ? styles.filterActive : ''}
-            onClick={() => setFilter('multiplayer')}
-          >
-            多人漫游 (1)
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={filter === 'cloud'}
-            className={filter === 'cloud' ? styles.filterActive : ''}
-            onClick={() => setFilter('cloud')}
-          >
-            云端存档 ({games.length - 1})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={filter === 'favorites'}
-            className={filter === 'favorites' ? styles.filterActive : ''}
-            onClick={() => setFilter('favorites')}
-          >
-            收藏 ({games.filter(g => favorites.includes(g.id)).length})
-          </button>
-        </div>
-      </div>
-
-      {/* 焦点舞台 Spotlight Banner */}
-      {spotlightGame && (
-        <div
-          className={styles.spotlightBanner}
-          style={{ '--game-accent': spotlightGame.color } as CSSProperties}
-        >
-          {spotlightGame.artwork && (
-            <div className={styles.spotlightBackdrop} aria-hidden="true">
-              <img
-                src={spotlightGame.artwork.src}
-                alt=""
-                style={{ objectPosition: spotlightGame.artwork.position }}
-              />
-              <div className={styles.spotlightShade} />
-            </div>
-          )}
-          <div className={styles.spotlightContent}>
-            <div className={styles.spotlightTags}>
-              <span className={styles.spotlightKicker}>
-                <Sparkles size={14} />
-                {recentGames.length > 0 ? '继续上次的旅程' : '焦点世界'}
-              </span>
-              <span className={styles.spotlightCap}>
-                {spotlightGame.capabilities.multiplayer ? (
-                  <>
-                    <Users size={14} /> 多人同行 · HTTP同步
-                  </>
-                ) : (
-                  <>
-                    <Compass size={14} /> 账号级云端存档
-                  </>
-                )}
-              </span>
-            </div>
-            <h3>{spotlightGame.name}</h3>
-            <p>{spotlightGame.subtitle} · {spotlightGame.description}</p>
-            <div className={styles.spotlightActions}>
-              <button
-                type="button"
-                className={styles.spotlightPrimaryBtn}
-                disabled={disabled}
-                onClick={() => launchEntry(spotlightGame)}
-              >
-                <span>立即进入 {spotlightGame.name}</span>
-                <ArrowUpRight size={18} />
-              </button>
-              {recentGames.slice(1, 3).map(game => (
-                <button
-                  key={game.id}
-                  type="button"
-                  className={styles.spotlightSecondaryBtn}
-                  disabled={disabled}
-                  onClick={() => launchEntry(game)}
-                >
-                  继续 · {game.name}
-                  <ArrowUpRight size={15} />
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 游戏 Bento 矩阵 */}
-      <div className={styles.grid}>
-        {visibleGames.map(game => {
-          const isFav = favorites.includes(game.id);
-          return (
-            <article
-              key={game.id}
-              className={styles.card}
-              style={{ '--game-accent': game.color } as CSSProperties}
-              data-kinetic-interactive="true"
-            >
-              <button
-                type="button"
-                className={styles.launchBtn}
-                disabled={disabled}
-                onClick={() => launchEntry(game)}
-              >
-                <div className={styles.artwork}>
-                  {game.artwork ? (
-                    <img
-                      src={game.artwork.src}
-                      alt={game.artwork.label}
-                      loading="lazy"
-                      style={{ objectPosition: game.artwork.position }}
-                    />
-                  ) : (
-                    <div className={styles.artFallback}>
-                      <span>{game.name}</span>
-                    </div>
-                  )}
-                  <span className={styles.floatingCapBadge}>
-                    {game.capabilities.multiplayer ? '多人 · HTTP同步' : '云端存档'}
-                  </span>
-                  <span className={styles.openMark} aria-hidden="true">
-                    <ArrowUpRight size={21} />
-                  </span>
-                </div>
-                <div className={styles.cardBody}>
-                  <div className={styles.cardTitleRow}>
-                    <h3>{game.name}</h3>
-                    <span className={styles.subtitlePill}>{game.subtitle}</span>
-                  </div>
-                  <p>{game.description}</p>
-                </div>
-              </button>
-              <button
-                type="button"
-                className={`${styles.favBtn} ${isFav ? styles.favSelected : ''}`}
-                onClick={() => onToggleFavorite(game.id)}
-                disabled={disabled}
-                aria-label={(isFav ? '取消收藏' : '收藏') + game.name}
-                aria-pressed={isFav}
-              >
-                <Star size={18} fill={isFav ? 'currentColor' : 'none'} />
-              </button>
-            </article>
-          );
-        })}
-      </div>
+          <button type="button" className={styles.favorite} onClick={() => onToggleFavorite(game.id)} disabled={disabled} aria-label={(saved?'取消收藏':'收藏')+game.name} aria-pressed={saved}><Star size={17} fill={saved?'currentColor':'none'}/></button>
+        </article>;
+      })}</div>
+      {!visibleGames.length && <p className={styles.empty}>当前筛选暂无游戏。<button className="hub-button" onClick={() => setFilter('all')}>查看全部游戏</button></p>}
     </section>
   );
 }

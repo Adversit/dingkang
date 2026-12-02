@@ -286,6 +286,7 @@ export default function SpecKitWorkbench() {
   const [specPreviewTab, setSpecPreviewTab] = useState<'spec' | 'plan' | 'tasks'>('spec');
 
   // Architecture & Workflow Canvas state
+  const [canvasList, setCanvasList] = useState(false);
   const [canvasZoom, setCanvasZoom] = useState(1);
   const [canvasFilter, setCanvasFilter] = useState<'all' | 'execution' | 'data' | 'dependency'>('all');
   const [canvasSelectedId, setCanvasSelectedId] = useState<string>('');
@@ -459,7 +460,7 @@ export default function SpecKitWorkbench() {
         w: NODE_W,
         h: NODE_H,
         kind: 'cluster',
-        code: `CLUSTER-${String(idx + 1).padStart(2, '0')}`,
+        code: `集群 ${String(idx + 1).padStart(2, '0')}`,
         title: c.title,
         subtitle: `${c.signalIds.length} 条用户痛点原话证据`,
         statusLabel: LABELS[c.status] || c.status,
@@ -508,7 +509,7 @@ export default function SpecKitWorkbench() {
         w: NODE_W,
         h: NODE_H,
         kind: 'spec',
-        code: `SPEC-${String(idx + 1).padStart(2, '0')} · v${r.version}`,
+        code: `规范 ${String(idx + 1).padStart(2, '0')} · v${r.version}`,
         title: r.title,
         subtitle: `优先级 ${r.score.priority.toFixed(1)} · 完整度 ${r.quality.score}分`,
         statusLabel: LABELS[r.decision] || r.decision,
@@ -570,7 +571,7 @@ export default function SpecKitWorkbench() {
         w: NODE_W,
         h: NODE_H,
         kind: 'plan',
-        code: `PLAN-${String(idx + 1).padStart(2, '0')} · v${p.version}`,
+        code: `计划 ${String(idx + 1).padStart(2, '0')} · v${p.version}`,
         title: p.title,
         subtitle: `基线 ${p.baseCommit.slice(0, 8)} · ${p.budget}`,
         statusLabel: approval?.decision === 'approved' ? '方案已批准' : '待审批方案',
@@ -605,7 +606,7 @@ export default function SpecKitWorkbench() {
         taskItems.push({
           id: `task:${p.id}:${taskItems.length + 1}`,
           planId: p.id,
-          code: `TASK-T${String(taskItems.length + 1).padStart(2, '0')}`,
+          code: `任务 ${String(taskItems.length + 1).padStart(2, '0')}`,
           text: part,
           kind: 'impl',
         });
@@ -645,7 +646,7 @@ export default function SpecKitWorkbench() {
     const verifyNodes = [
       {
         id: 'verify:gate',
-        code: 'VERIFY-GATE',
+        code: '核验门禁',
         title: '质量门禁与契约验收',
         subtitle: `${evaluations.length} 份评测回执 · tsc + 82 单测`,
         statusLabel: evaluations.some((e) => e.status === 'passed') ? '验证通过' : '持续验证',
@@ -654,7 +655,7 @@ export default function SpecKitWorkbench() {
       },
       {
         id: 'verify:delivery',
-        code: 'DELIVERY-PACK',
+        code: '交付包',
         title: 'SpecKit 三件套与上线回看',
         subtitle: `spec.md · plan.md · tasks.md (${outcomes.length} 项效果观察)`,
         statusLabel: releases.length ? '已登记发布' : '就绪可导出',
@@ -722,15 +723,11 @@ export default function SpecKitWorkbench() {
           <div>
             <div className="sk-title-row">
               <h1>SpecKit 研发工作台</h1>
-              <span className="sk-badge">AI PM · EvoPM · AI 研发协作 三合一主线</span>
             </div>
-            <p className="sk-subtitle">
-              以 SpecKit 为主线：用户痛点采集 → 需求规格 (/speckit.specify) → 技术方案与任务 (/speckit.plan &amp; tasks) → 交付验收与导出
-            </p>
           </div>
         </div>
 
-        <div className="sk-header-controls">
+        {product && <details className="sk-project-menu"><summary>项目设置</summary><div className="sk-header-controls">
           <div className="sk-product-picker">
             <select
               aria-label="切换当前产品"
@@ -773,11 +770,11 @@ export default function SpecKitWorkbench() {
           >
             <RefreshCw size={16} className={loading ? 'sk-spin' : ''} />
           </button>
-        </div>
+        </div></details>}
       </header>
 
       {/* 4-Stage SpecKit Pipeline Navigation */}
-      <nav className="sk-pipeline-nav" aria-label="SpecKit 研发四步流水线">
+      <nav className="sk-pipeline-nav" aria-label="SpecKit 研发五步流程">
         <button
           className={`sk-stage-tab ${activeStage === 'signals' ? 'is-active' : ''}`}
           onClick={() => setActiveStage('signals')}
@@ -785,8 +782,7 @@ export default function SpecKitWorkbench() {
           <span className="sk-stage-num">01</span>
           <Inbox size={18} />
           <div className="sk-stage-text">
-            <strong>痛点与反馈池</strong>
-            <small>Signals &amp; Discovery</small>
+            <strong>需求信号</strong>
           </div>
           <em className="sk-count">{signals.length}</em>
         </button>
@@ -798,8 +794,7 @@ export default function SpecKitWorkbench() {
           <span className="sk-stage-num">02</span>
           <Layers3 size={18} />
           <div className="sk-stage-text">
-            <strong>需求规格定义</strong>
-            <small>/speckit.specify</small>
+            <strong>规范草案</strong>
           </div>
           <em className="sk-count">{requirements.length}</em>
         </button>
@@ -811,8 +806,7 @@ export default function SpecKitWorkbench() {
           <span className="sk-stage-num">03</span>
           <GitBranch size={18} />
           <div className="sk-stage-text">
-            <strong>技术方案与任务</strong>
-            <small>/speckit.plan &amp; tasks</small>
+            <strong>实施计划</strong>
           </div>
           <em className="sk-count">{plans.length}</em>
         </button>
@@ -824,8 +818,7 @@ export default function SpecKitWorkbench() {
           <span className="sk-stage-num">04</span>
           <Workflow size={18} />
           <div className="sk-stage-text">
-            <strong>架构与协作画布</strong>
-            <small>Architecture Canvas</small>
+            <strong>架构画布</strong>
           </div>
           <em className="sk-count">{canvasGraph.nodes.length}</em>
         </button>
@@ -837,8 +830,7 @@ export default function SpecKitWorkbench() {
           <span className="sk-stage-num">05</span>
           <Rocket size={18} />
           <div className="sk-stage-text">
-            <strong>交付验收与 SpecKit 导出</strong>
-            <small>/speckit.implement</small>
+            <strong>交付核验</strong>
           </div>
           <em className="sk-count">{releases.length + outcomes.length}</em>
         </button>
@@ -882,24 +874,9 @@ export default function SpecKitWorkbench() {
         <div className="sk-empty-hero">
           <FileCode2 size={42} />
           <h2>创建你的第一个 SpecKit 产品工作区</h2>
-          <p>
-            将原本分散在 AI PM Studio、AI 研发协作与 EvoPM 中的能力统一收敛为一条清晰的 Spec → Plan → Tasks → Delivery 研发流水线。
-          </p>
           <div className="sk-btn-row">
-            <button
-              className="sk-btn is-primary"
-              disabled={writeDisabled}
-              onClick={() => setModal('product')}
-            >
-              <Plus size={16} /> 创建新产品
-            </button>
-            <button
-              className="sk-btn"
-              disabled={writeDisabled}
-              onClick={() => void mutate({ type: 'sample.load' })}
-            >
-              <BookOpen size={16} /> 一键加载完整示例项目
-            </button>
+            <button className="sk-btn is-primary" disabled={writeDisabled} onClick={() => void mutate({ type: 'sample.load' })}><BookOpen size={16}/>一键载入示例需求并生成 Spec</button>
+            <button className="sk-btn" disabled={writeDisabled} onClick={() => setModal('product')}><Plus size={16}/>从空白需求开始</button>
           </div>
         </div>
       ) : (
@@ -1370,12 +1347,12 @@ export default function SpecKitWorkbench() {
               <section className="sk-card sk-canvas-card">
                 <div className="sk-canvas-toolbar">
                   <div>
-                    <h3>SpecKit 架构与协作画布 (Directed Architecture Canvas)</h3>
+                    <h3>架构画布</h3>
                     <p>
-                      完整保留原 AI 研发协作工作台的节点连线画布体验：实时将「痛点簇 → Spec → Plan → Tasks → 验收门禁」映射为有向图
+                      选择节点查看上下游依赖和对应产物。
                     </p>
                   </div>
-                  <div className="sk-canvas-controls">
+                  <div className="sk-canvas-controls"><button type="button" className="sk-btn is-small" aria-pressed={canvasList} onClick={() => setCanvasList(!canvasList)}>{canvasList ? '切换至画布' : '切换至节点列表'}</button>
                     <div className="sk-flow-filters" role="group" aria-label="关系流向筛选">
                       {(
                         [
@@ -1442,7 +1419,7 @@ export default function SpecKitWorkbench() {
                   <span>05 验收与交付门禁</span>
                 </div>
 
-                <div className="sk-canvas-viewport" role="region" aria-label="SpecKit 架构节点画布">
+                {canvasList ? <ol className="sk-node-list">{canvasGraph.nodes.map(node => <li key={node.id}><button type="button" aria-pressed={selectedCanvasNode?.id === node.id} onClick={() => setCanvasSelectedId(node.id)}><span>{node.code}</span>{node.title}</button></li>)}</ol> : <div className="sk-canvas-viewport" role="region" aria-label="SpecKit 架构节点画布">
                   <div
                     className="sk-canvas-size"
                     style={{
@@ -1498,7 +1475,7 @@ export default function SpecKitWorkbench() {
                               <path
                                 key={e.id}
                                 d={d}
-                                className={`sk-canvas-edge is-${e.flow} ${dimmed ? 'is-dimmed' : ''}`}
+                                className={`sk-canvas-edge is-${e.flow} ${dimmed ? 'is-dimmed' : ''} ${isRelated ? 'is-related' : ''}`}
                                 markerEnd={`url(#sk-arrow-${e.flow})`}
                               />
                             );
@@ -1529,6 +1506,7 @@ export default function SpecKitWorkbench() {
                               width: node.w,
                               height: node.h,
                             }}
+                            aria-pressed={isSelected}
                             onClick={() => setCanvasSelectedId(node.id)}
                           >
                             <div className="sk-canvas-node-top">
@@ -1542,7 +1520,7 @@ export default function SpecKitWorkbench() {
                       })}
                     </div>
                   </div>
-                </div>
+                </div>}
               </section>
 
               {/* Right: Live Node Inspector & Direct Spec/Plan Quick Actions */}

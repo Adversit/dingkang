@@ -18,12 +18,12 @@ export const categories: {id:ModuleCategory;name:string;description:string;icon:
   {id:'games',name:'游戏大厅',description:'8 个独立游戏世界，统一账号存档。',icon:'game'},
 ];
 export const modules:HubModule[] = [
-  {id:'evopm-workbench',name:'SpecKit 研发工作台',subtitle:'Spec · Plan · Tasks 造物主线',description:'合并 AI PM、需求演进与研发交付，按 SpecKit 四步推进',category:'product',path:'/m/evopm-workbench',icon:'evolve',color:'#2563eb'},
-  {id:'novel-studio',name:'AI 小说工坊',subtitle:'设定 · 大纲 · 沉浸写作',description:'三栏极简小说创作台：世界观设定、章节正文与 AI 续写审校',category:'product',path:'/apps/novel-studio/canvas.html',icon:'book',color:'#8b5cf6'},
-  {id:'zhiliu-radar',name:'知流',subtitle:'AI 情报与每日简报',description:'一键采集精选 AI 信源、提炼要点并生成每日简报',category:'research',path:'/m/zhiliu-radar',icon:'radar',color:'#0ea5e9'},
-  {id:'zhizheng-research',name:'知证',subtitle:'论文精读与证据笔记',description:'Crossref 论文检索、PDF 阅读、结构化笔记与 AI 综述',category:'research',path:'/m/zhizheng-research',icon:'research',color:'#10b981'},
-  {id:'agent-architecture-journey',name:'Agent 架构实验室',subtitle:'5 大核心模块互动沙盘',description:'可视化拆解 Spec、Memory、Plan、MCP 工具与反思闭环',category:'research',path:'/apps/agent-architecture-journey/index.html',icon:'code',color:'#14b8a6'},
-  {id:'wandeng-evening',name:'晚灯',subtitle:'数字陪伴与轻复盘',description:'聊聊今天，留下一页手账与确认记忆',category:'life',path:'/m/wandeng-evening',icon:'lamp',color:'#d97706'},
+  {id:'evopm-workbench',name:'SpecKit 研发工作台',subtitle:'五阶段规范驱动研发与架构画布',description:'合并 AI PM、需求演进与研发交付，按 SpecKit 五个阶段推进',category:'product',path:'/m/evopm-workbench',icon:'evolve',color:'#4F46E5'},
+  {id:'novel-studio',name:'AI 小说工坊',subtitle:'设定、大纲与章节写作',description:'三栏极简小说创作台：世界观设定、章节正文与 AI 续写审校',category:'product',path:'/apps/novel-studio/canvas.html',icon:'book',color:'#D97706'},
+  {id:'zhiliu-radar',name:'知流',subtitle:'采集 AI 情报与编写每日简报',description:'一键采集精选 AI 信源、提炼要点并生成每日简报',category:'research',path:'/m/zhiliu-radar',icon:'radar',color:'#0284C7'},
+  {id:'zhizheng-research',name:'知证',subtitle:'论文检索、精读与证据笔记',description:'Crossref 论文检索、PDF 阅读、结构化笔记与 AI 综述',category:'research',path:'/m/zhizheng-research',icon:'research',color:'#059669'},
+  {id:'agent-architecture-journey',name:'Agent 架构实验室',subtitle:'推演智能体架构与运行轨迹',description:'可视化拆解 Spec、Memory、Plan、MCP 工具与反思闭环',category:'research',path:'/apps/agent-architecture-journey/index.html',icon:'code',color:'#7C3AED'},
+  {id:'wandeng-evening',name:'晚灯',subtitle:'晚间对话与日常复盘',description:'聊聊今天，留下一页手账与确认记忆',category:'life',path:'/m/wandeng-evening',icon:'lamp',color:'#EA580C'},
   {id:'jlu-campus',name:'吉大校园漫游',subtitle:'前卫校园 · 像素世界',description:'南北校区地图、多人同行与建设计划',category:'games',path:'/apps/jlu-campus/index.html',icon:'home',color:'#527e6b'},
   {id:'cloudrush-runner',name:'逐风奇旅',subtitle:'云端跑酷',description:'跑者、坐骑与浮空岛',category:'games',path:'/apps/cloudrush-runner/index.html',icon:'wind',color:'#517a9b'},
   {id:'starfall-creature-isles',name:'星屿同行',subtitle:'精灵探索物语',description:'捕捉精灵，探索群岛',category:'games',path:'/apps/starfall-creature-isles/index.html',icon:'sparkles',color:'#6a8a6b'},

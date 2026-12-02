@@ -71,7 +71,8 @@ export default function Home() {
   // Feed filters
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('全部');
-  const [filterMode, setFilterMode] = useState<'all' | 'saved' | 'unread'>('all');
+  const [filterMode, setFilterMode] = useState<'today' | 'all' | 'saved' | 'unread'>('today');
+  const [summaryItemId, setSummaryItemId] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // Digest state
@@ -111,6 +112,7 @@ export default function Home() {
   async function act(action: string, payload: Record<string, unknown> = {}, notice = '操作已完成') {
     if (busy) return null;
     setBusy(action);
+    if (action === 'model-summary') setSummaryItemId(String(payload.itemId));
     setError('');
     try {
       const res = await fetch('/api/m/zhiliu-radar/radar', {
@@ -128,6 +130,7 @@ export default function Home() {
       return null;
     } finally {
       setBusy('');
+      setSummaryItemId('');
     }
   }
 
@@ -186,6 +189,7 @@ export default function Home() {
   const filteredEvents = useMemo(() => {
     return events
       .filter(e => {
+        if (filterMode === 'today' && (!e.latest || shanghaiDate(e.latest) !== today)) return false;
         if (category !== '全部' && e.category !== category) return false;
         if (filterMode === 'saved' && !e.feedback.includes('saved')) return false;
         if (filterMode === 'unread' && e.feedback.includes('read')) return false;
@@ -202,7 +206,7 @@ export default function Home() {
         return true;
       })
       .sort((a, b) => b.score - a.score);
-  }, [events, category, filterMode, query]);
+  }, [events, category, filterMode, query, today]);
 
   const activeEvent = useMemo(
     () => events.find(e => e.id === selectedId) || null,
@@ -233,38 +237,21 @@ export default function Home() {
           </span>
           <div>
             <h1>知流</h1>
-            <p>AI 情报雷达与每日简报工作台</p>
+
           </div>
         </div>
 
         <nav className="zl-tabs" aria-label="知流主视图">
-          <button
-            type="button"
-            className={view === 'feed' ? 'active' : ''}
-            onClick={() => setView('feed')}
-          >
-            <Newspaper size={17} />
-            <span>情报流 ({events.length})</span>
-          </button>
-          <button
-            type="button"
-            className={view === 'digests' ? 'active' : ''}
-            onClick={() => setView('digests')}
-          >
-            <FileText size={17} />
-            <span>每日简报 ({digests.length})</span>
-          </button>
-          <button
-            type="button"
-            className={view === 'sources' ? 'active' : ''}
-            onClick={() => setView('sources')}
-          >
-            <Rss size={17} />
-            <span>信源管理 ({sources.length})</span>
-          </button>
+          {([['today','今日精选'],['all','全部情报'],['saved','收藏夹'],['sources','信源管理']] as const).map(([id,label]) => {
+            const active = id === 'sources' ? view === 'sources' : view === 'feed' && filterMode === id;
+            return <button type="button" key={id} aria-pressed={active} className={active?'active':''} onClick={() => {
+              if (id === 'sources') setView('sources'); else {setFilterMode(id);setView('feed');}
+            }}>{label}</button>;
+          })}
         </nav>
 
-        <div className="zl-actions">
+        <div className="zl-actions"><button type="button" className="zl-btn" aria-pressed={view === 'digests'} onClick={() => setView('digests')}><FileText size={16}/>每日简报</button>
+          {view === 'feed' && !!events.length &&
           <button
             type="button"
             className="zl-btn primary"
@@ -277,7 +264,7 @@ export default function Home() {
               <RefreshCw size={16} />
             )}
             <span>{busy === 'ingest' ? collectProgress || '采集中…' : '一键采集最新情报'}</span>
-          </button>
+          </button>}
         </div>
       </header>
 
@@ -306,7 +293,7 @@ export default function Home() {
         {/* 视图 1：情报流 */}
         {view === 'feed' && (
           <div className="zl-feed-container">
-            <div className="zl-toolbar-card">
+            <details className="zl-toolbar-card"><summary>搜索与筛选</summary>
               <div className="zl-category-pills" role="tablist" aria-label="情报分类">
                 {['全部', ...CATEGORIES].map(cat => (
                   <button
@@ -336,36 +323,12 @@ export default function Home() {
                   )}
                 </label>
 
-                <div className="zl-mode-pills">
-                  <button
-                    type="button"
-                    className={filterMode === 'all' ? 'active' : ''}
-                    onClick={() => setFilterMode('all')}
-                  >
-                    全部 ({events.length})
-                  </button>
-                  <button
-                    type="button"
-                    className={filterMode === 'saved' ? 'active' : ''}
-                    onClick={() => setFilterMode('saved')}
-                  >
-                    已收藏 ({savedEvents.length})
-                  </button>
-                  <button
-                    type="button"
-                    className={filterMode === 'unread' ? 'active' : ''}
-                    onClick={() => setFilterMode('unread')}
-                  >
-                    未读
-                  </button>
-                </div>
+                <button className="zl-btn" aria-pressed={filterMode === 'unread'} onClick={() => setFilterMode(filterMode === 'unread' ? 'all' : 'unread')}>只看未读</button>
               </div>
-            </div>
+            </details>
 
-            {loading ? (
-              <div className="zl-empty-card">
-                <LoaderCircle size={28} className="spin" />
-                <h3>正在同步你的 AI 情报流…</h3>
+            {loading || busy === 'ingest' ? (
+              <div className="zl-empty-card" role="status"><h3>{busy ? collectProgress : '正在同步情报…'}</h3><div className="zl-skeleton" aria-hidden="true"/>
               </div>
             ) : filteredEvents.length === 0 ? (
               <div className="zl-empty-card">
@@ -377,27 +340,8 @@ export default function Home() {
                     : '可以切换分类筛选，或点击右上角「一键采集最新情报」。'}
                 </p>
                 <div className="zl-empty-actions">
-                  <button
-                    type="button"
-                    className="zl-btn primary"
-                    disabled={!!busy}
-                    onClick={ingestAll}
-                  >
-                    <Sparkles size={16} />
-                    <span>初始化精选信源并采集</span>
-                  </button>
-                  {sources.length === 0 && (
-                    <button
-                      type="button"
-                      className="zl-btn"
-                      disabled={!!busy}
-                      onClick={() =>
-                        void act('source-import-aihot', {}, '已导入精选 AI 信源库')
-                      }
-                    >
-                      导入 AIHOT 信源目录
-                    </button>
-                  )}
+                  {!events.length ? <button type="button" className="zl-btn primary" disabled={!!busy} onClick={ingestAll}><Sparkles size={16}/>一键接入推荐信源并立即采集</button>
+                  : <button type="button" className="zl-btn" onClick={() => {setQuery('');setCategory('全部');setFilterMode('all');}}>查看全部情报</button>}
                 </div>
               </div>
             ) : (
@@ -406,7 +350,7 @@ export default function Home() {
                   const sourceNames = [
                     ...new Set(ev.items.flatMap(i => i.sources.map(s => s.name))),
                   ];
-                  const firstUrl = ev.items[0]?.canonical_url || ev.items[0]?.raw_url;
+
                   const isSaved = ev.feedback.includes('saved');
                   const isRead = ev.feedback.includes('read');
 
@@ -422,7 +366,7 @@ export default function Home() {
                         <span className="zl-card-date">
                           {formatPubDate(ev.latest, today)} · {sourceNames.slice(0, 2).join(' / ')}
                         </span>
-                        <span className="zl-score-pill">相关度 {ev.score}</span>
+
                       </div>
 
                       <button
@@ -434,7 +378,7 @@ export default function Home() {
                         <ArrowUpRight size={19} />
                       </button>
 
-                      <p className="zl-card-summary">{ev.summary}</p>
+                      <p className={"zl-card-summary" + (summaryItemId && ev.items.some(item => item.id === summaryItemId) ? ' zl-skeleton' : '')}>{ev.summary}</p>
 
                       <div className="zl-card-foot">
                         <div className="zl-card-btns">
@@ -446,15 +390,6 @@ export default function Home() {
                           >
                             <Bookmark size={15} />
                             <span>{isSaved ? '已收藏' : '收藏'}</span>
-                          </button>
-                          <button
-                            type="button"
-                            className={isRead ? 'active' : ''}
-                            disabled={!!busy}
-                            onClick={() => toggleFeedback(ev, 'read')}
-                          >
-                            <Check size={15} />
-                            <span>{isRead ? '已读' : '标为已读'}</span>
                           </button>
                           {ev.items[0]?.id && (
                             <button
@@ -473,17 +408,6 @@ export default function Home() {
                             </button>
                           )}
                         </div>
-                        {firstUrl && (
-                          <a
-                            href={firstUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="zl-ext-link"
-                          >
-                            <span>原文</span>
-                            <ExternalLink size={14} />
-                          </a>
-                        )}
                       </div>
                     </article>
                   );
@@ -622,7 +546,7 @@ export default function Home() {
         {view === 'sources' && (
           <div className="zl-sources-workspace">
             <div className="zl-source-top-grid">
-              <form
+              <details className="zl-source-custom"><summary>手动添加 RSS / Atom 信源</summary><form
                 className="zl-source-form-card"
                 onSubmit={async e => {
                   e.preventDefault();
@@ -677,7 +601,7 @@ export default function Home() {
                     <span>添加信源</span>
                   </button>
                 </div>
-              </form>
+              </form></details>
 
               <div className="zl-source-quick-card">
                 <h3>一键导入精选 AI 信源库</h3>
@@ -771,6 +695,7 @@ export default function Home() {
               </button>
             </div>
             <h2>{activeEvent.displayTitle}</h2>
+            <button className="zl-btn" disabled={!!busy} onClick={() => toggleFeedback(activeEvent,'read')}>{activeEvent.feedback.includes('read') ? '标为未读' : '标为已读'}</button>
             <p className="zl-drawer-summary">{activeEvent.summary}</p>
             {activeEvent.reason && (
               <div className="zl-drawer-reason">
@@ -785,7 +710,7 @@ export default function Home() {
                 <div key={item.id} className="zl-drawer-item">
                   <div>
                     <strong>{item.title}</strong>
-                    <p>{item.model_summary || item.excerpt}</p>
+                    <p className={summaryItemId === item.id ? 'zl-skeleton' : undefined}>{item.model_summary || item.excerpt}</p>
                   </div>
                   <div className="zl-drawer-item-actions">
                     <button
