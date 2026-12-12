@@ -28,6 +28,7 @@ p{margin:0 0 22px;color:var(--dim)}
 [role=alert]{color:inherit;border-left:3px solid var(--accent);padding:4px 12px}
 .oauth{background:#fff;color:#121212;border:1px solid #a7adb1}
 .note{font-size:14px;margin:10px 0 24px}
+summary{cursor:pointer;min-height:44px;color:var(--dim)}
 @media(max-width:760px){
  body{grid-template-columns:1fr;grid-template-rows:clamp(100px,23dvh,220px) 1fr}
  .scene{background-position:center 59%}
@@ -48,7 +49,9 @@ export function loginPage(url: URL, path: string, issue = '', status = 200, clea
   const oauth = provider ? `<form method="post" action="/auth/workspace?action=chatgpt">
     ${returnField}
     <button data-oai-siwc-button class="oauth" type="submit" name="consent" value="link">使用 ChatGPT 继续</button>
-    <p class="note">继续即同意将已验证的同邮箱 ChatGPT 身份关联到原工作空间账号。</p>
+    <p class="note">${provider.members
+      ? '用自己的 ChatGPT 登录，日历、文件和存档各自保存。继续即同意关联同一已验证邮箱的账号。'
+      : '此入口供站主使用。继续即同意将同一已验证邮箱的 ChatGPT 身份关联到原账号。'}</p>
   </form>` : '';
   const fields = signout ? '<p>退出本设备上的账号，云端存档会保留。</p>' : `
     <label>邮箱<input type="email" name="email" autocomplete="username" required></label>
@@ -61,9 +64,12 @@ export function loginPage(url: URL, path: string, issue = '', status = 200, clea
 <h1>${title}</h1>
 ${issue ? `<p role="alert">${escapeHtml(issue)}</p>` : ''}
 ${oauth}
+${!provider && !signout ? '<p>目前仅站主可用邮箱登录。访客可返回工作空间浏览作品、试玩游戏。</p>' : ''}
+${provider && !cleared ? '<details><summary>站主邮箱登录</summary>' : ''}
 ${cleared ? '' : `<form method="post" action="/auth/workspace?action=${signout ? 'signout' : 'signin'}">
 ${returnField}${fields}
 <button type="submit">${signout ? '确认退出' : provider ? '使用邮箱登录' : '登录'}</button></form>`}
+${provider && !cleared ? '</details>' : ''}
 </main></body></html>`, {
     status,
     headers: {

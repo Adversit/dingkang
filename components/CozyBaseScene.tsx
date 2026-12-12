@@ -129,6 +129,14 @@ export default function CozyBaseScene(props:CozyBaseSceneProps) {
       {status!=='ready'&&<img className={styles.fallback} src={fallbackSrc} alt={room?`${current?.name}的室内场景`:'海风与暖灯环绕的小岛'}/>}
       <div ref={host} className={styles.canvas} role="region" tabIndex={0} aria-busy={transitioning||status==='loading'} aria-label={room?`${current?.name}。方向键选择物件，Enter打开，Escape返回海岛。`:'海岛场景。方向键选择小屋，Enter进入，Escape取消选择。'} onKeyDown={canvasKey}/>
       <div className={styles.edgeShade} aria-hidden="true"/>
+      {motion&&<div className={styles.air} aria-hidden="true">
+        {!room&&<svg viewBox="0 0 124 66" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+          <path d="M2 27q12 -4 23 6q8 -14 20 -15"/>
+          <path d="M62 9q8 -4 17 3q8 -9 16 -10"/>
+          <path d="M96 54q8 -3 13 3q6 -8 13 -8"/>
+        </svg>}
+        {Array.from({length:12},(_,i)=><i key={i} style={{left:(13+i*31)%96+'%',top:(21+i*53)%94+'%',animationDelay:-(i*.83)+'s'}}/>)}
+      </div>}
     </div>
     <header className={styles.header}>
       <div className={styles.heading}>

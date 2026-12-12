@@ -30,7 +30,7 @@ function harness(){
     sessionRef:{current:{authenticated:true,userId:'owner'}},preferencesReady:{current:true},
     preferenceSaveError:{current:null},pendingSaves:{current:0},queue:{current:Promise.resolve()},
     favRef:{current:[]},recentRef:{current:[]},stored:{current:{values:{unrelated:'retained'},revision:4}},
-    openRef:{current:{id:'game-a'}},frameRef:{current:{contentWindow:{}}},
+    shortGameRef:{current:null},setClassicGame(){},openRef:{current:{id:'game-a'}},frameRef:{current:{contentWindow:{}}},
     acceptedUrl:{current:'/?style=cozy&from=bookmark&app=game-a'},section:'all',
     catalogViewRef:{current:{section:'all',search:''}},catalogReturn:{current:null},pendingCatalogScroll:{current:null},Math,
     window:{location:{origin:'https://hub.test'},scrollY:0,scrollTo({top}){this.scrollY=top;}},
@@ -197,4 +197,24 @@ test('a blocked immersive return reveals recovery controls while preserving the 
   assert.equal(state.moduleToolsOpen,true);assert.equal(state.error,'请先处理存档冲突');
   assert.equal(c.openRef.current.id,'game-a');assert.equal(state.openedCalls,0);assert.equal(c.location.search,url);
   assert.equal(c.navigationLock.current,false);
+});
+
+
+test('short rounds exit as in-memory only, while an original game still requires storage',async()=>{
+  for (const inRound of [true,false]) {
+    const {context:c,state}=harness();
+    c.openRef.current={id:'starfall-creature-isles'};
+    c.shortGameRef.current=inRound?'starfall-creature-isles':null;
+    c.frameRef.current=null;
+    const modes=[];
+    c.flushHubModule=async(_frame,id,_origin,mode)=>{
+      assert.equal(id,'starfall-creature-isles');
+      modes.push(mode);
+      if(!mode)throw Error('storage not connected');
+    };
+    assert.equal(await c.navigateTo(null,'play'),inRound);
+    assert.deepEqual(modes,[inRound?'native':undefined]);
+    assert.equal(state.openedCalls,inRound?1:0);
+    if(!inRound)assert.equal(c.openRef.current.id,'starfall-creature-isles');
+  }
 });

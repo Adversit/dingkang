@@ -1,11 +1,26 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import type { CookieOptions } from '@supabase/ssr';
-import { isEndedSession, isOwnerAccount, isVercelWorkspace, sessionCookie, workspaceAuth } from '@/lib/platform/supabase-auth';
+import { isEndedSession, isVercelWorkspace, sessionCookie, workspaceAccount, workspaceAuth } from '@/lib/platform/supabase-auth';
 
 const userIdHeader = 'oai-authenticated-user-id';
 const emailHeader = 'oai-authenticated-user-email';
 const fullNameHeader = 'oai-authenticated-user-full-name';
 const nameEncodingHeader = 'oai-authenticated-user-full-name-encoding';
+
+// Only audited routes may see a member identity. New billing and administrative
+// endpoints remain private until their data and cost boundaries are reviewed.
+const memberRoutes = new Set([
+  '/api/hub/session', '/api/hub/health', '/api/hub/catalog', '/api/games',
+  '/api/hub/calendar', '/api/hub/export', '/api/hub/import', '/api/hub/files',
+  '/api/hub/feedback', '/api/hub/feedback/session',
+  '/api/m/wandeng-evening/state', '/api/m/wandeng-evening/action',
+]);
+
+function memberRoute(path: string) {
+  return memberRoutes.has(path) || /^\/api\/hub\/(files|state)\/[a-z0-9-]+$/.test(path) ||
+    /^\/api\/games\/[a-z0-9-]+\/state$/.test(path) ||
+    /^\/api\/(campus|games\/jlu-campus)\/[a-zA-Z0-9_/-]+$/.test(path);
+}
 
 function sessionUnavailable() {
   return NextResponse.json({ error: '暂时无法核实账号，请稍后重试。' }, {
@@ -26,6 +41,7 @@ export async function proxy(request: NextRequest) {
     name === sessionCookie || name.startsWith(sessionCookie + '.'),
   );
   const { pathname } = request.nextUrl;
+  let denied = false;
   const authRoute = pathname.startsWith('/auth/workspace') || pathname === '/signin-with-chatgpt' || pathname === '/signout-with-chatgpt';
   if (hasSession && !authRoute) {
     const sessionProbe = pathname === '/api/hub/session';
@@ -51,16 +67,21 @@ export async function proxy(request: NextRequest) {
       if (sessionProbe && error && !isEndedSession(error)) {
         return sessionUnavailable();
       }
-      if (!error && isOwnerAccount(user)) {
-        requestHeaders.set(userIdHeader, user.id);
-        requestHeaders.set(emailHeader, user.email);
+      const account = !error && workspaceAccount(user, request.nextUrl);
+      if (account && (account.owner || memberRoute(pathname))) {
+        requestHeaders.set(userIdHeader, account.id);
+        requestHeaders.set(emailHeader, account.email);
+      } else if (account && pathname.startsWith('/api/')) {
+        denied = true;
       }
     }
   }
 
   const cookie = request.headers.get('cookie');
   if (cookie) requestHeaders.set('cookie', cookie);
-  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  const response = denied
+    ? NextResponse.json({error: '此功能仅向站主开放。'}, {status: 403, headers: {'Cache-Control': 'private, no-store'}})
+    : NextResponse.next({ request: { headers: requestHeaders } });
   for (const [name, {value, options}] of cookieUpdates) response.cookies.set(name, value, options);
   return response;
 }

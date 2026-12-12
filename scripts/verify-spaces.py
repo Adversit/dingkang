@@ -153,8 +153,11 @@ def check_startup(browser):
     # Hold the real script until the outer page has rendered a usable navigation bar.
     page.route('**/hub-storage.js', lambda route: pending.append(route))
     for game in ['yourwar-battle-forge', 'xilizhuang-koutou']:
+        page.goto(BASE+'/?app='+game, wait_until='domcontentloaded')
+        expect(page.locator('.hub-frame-wrap canvas')).to_be_visible()
+        expect(page.locator('.hub-frame-wrap iframe')).to_have_count(0)
         with page.expect_request('**/hub-storage.js'):
-            page.goto(BASE+'/?app='+game, wait_until='commit')
+            button(page,'进入原版').tap()
         back = button(page.get_by_role('navigation', name='游戏操作'),'返回')
         expect(back).to_be_disabled()
         pending.pop().continue_()

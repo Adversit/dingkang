@@ -13,6 +13,8 @@ import WorkspaceCalendar from '@/components/WorkspaceCalendar';
 import HubThemeSwitcher from '@/components/HubThemeSwitcher';
 import HubCommandPalette from '@/components/HubCommandPalette';
 import HubLaunchpad,{HubArchive} from '@/components/HubLaunchpad';
+import ShortGame from '@/components/ShortGame';
+import {shortGames} from '@/lib/short-games/registry';
 import HubStoragePanel,{flushHubModule} from '@/components/HubStoragePanel';
 import {findModuleStorage,hubStorageMode,cancelHubModuleLeave} from '@/lib/hub/storage-panel';
 import {moduleNavigationAction} from '@/lib/hub/module-navigation';
@@ -21,6 +23,9 @@ import BackupPasteInput from '@/components/BackupPasteInput';
 import {FeedbackTrigger} from '@/components/FeedbackEntry';
 import KineticMotion from '@/components/KineticMotion';
 import CozyBaseScene from '@/components/CozyBaseScene';
+import {CalendarDays,PanelsTopLeft,Gamepad2,Star,ChevronRight} from 'lucide-react';
+
+const spaceIcons={personal:CalendarDays,portfolio:PanelsTopLeft,play:Gamepad2};
 
 type Session={authenticated:boolean;userId?:string;displayName?:string};
 type Stored={values:Record<string,string>;revision:number;updatedAt?:string};
@@ -56,6 +61,10 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   const [files,setFiles]=useState<FileItem[]|null>(null),[filesMore,setFilesMore]=useState(false),[fileError,setFileError]=useState(''),[fileRequest,setFileRequest]=useState(0),[uploading,setUploading]=useState(false);
   const [backup,setBackup]=useState<BackupPreview[]|null>(null),[backupWarnings,setBackupWarnings]=useState<string[]>([]),[legacyGame,setLegacyGame]=useState('auto'),[readingBackup,setReadingBackup]=useState(false),[importing,setImporting]=useState(false);
   const [frameLoading,setFrameLoading]=useState(!!initialModule),[navigating,setNavigating]=useState(false),[fullscreen,setFullscreen]=useState(false),[canFullscreen,setCanFullscreen]=useState(false);
+  const [classicGame,setClassicGame]=useState(false);
+  const shortGameRef=useRef<string|null>(null);
+  const inShortGame=!!open&&!classicGame&&Object.hasOwn(shortGames,open.id);
+  shortGameRef.current=inShortGame?open.id:null;
   const [moduleToolsOpen,setModuleToolsOpen]=useState(false);
   const [legacyNovelPage,setLegacyNovelPage]=useState(false);
   const readyRef=useRef(false);readyRef.current=ready;
@@ -132,11 +141,11 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     navigationLock.current=true;setNavigating(true);
     try{
       const previous=openRef.current;
-      if(previous&&previous.id!==target?.id)await flushHubModule(frameRef.current?.contentWindow??null,previous.id,window.location.origin);
+      if(previous&&previous.id!==target?.id)await flushHubModule(frameRef.current?.contentWindow??null,previous.id,window.location.origin,shortGameRef.current===previous.id?'native':undefined);
       if(target&&!previous){catalogReturn.current={...catalogViewRef.current,scrollY:pendingCatalogScroll.current??Math.max(0,window.scrollY)};pendingCatalogScroll.current=null;}
       const returning=!target&&previous&&catalogReturn.current&&(!nextSection||(mode==='pop'&&nextSection===catalogReturn.current.section))?catalogReturn.current:null;
       openRef.current=target;setOpen(target);setFrameLoading(!!target&&target.id!==previous?.id);
-      if(previous?.id!==target?.id)setModuleToolsOpen(false);
+      if(previous?.id!==target?.id){setModuleToolsOpen(false);setClassicGame(false);}
       if(returning){setSection(returning.section);setSearch(returning.search);pendingCatalogScroll.current=returning.scrollY;}
       else if(nextSection){setSection(nextSection);setSearch('');pendingCatalogScroll.current=null;}
       const destinationSection=returning?.section||nextSection||catalogViewRef.current.section;
@@ -153,7 +162,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   }
   async function leaveFor(url:string){
     if(navigationLock.current)return;navigationLock.current=true;setNavigating(true);
-    try{const current=openRef.current;if(current)await flushHubModule(frameRef.current?.contentWindow??null,current.id,location.origin);await queue.current;if(preferenceSaveError.current)throw Error('偏好尚未保存，暂时无法离开。'+preferenceSaveError.current);location.assign(url);}
+    try{const current=openRef.current;if(current)await flushHubModule(frameRef.current?.contentWindow??null,current.id,location.origin,shortGameRef.current===current.id?'native':undefined);await queue.current;if(preferenceSaveError.current)throw Error('偏好尚未保存，暂时无法离开。'+preferenceSaveError.current);location.assign(url);}
     catch(cause){cancelHubModuleLeave(frameRef.current?.contentWindow??null,window.location.origin);if((cause as {name?:string})?.name!=='AbortError'){setError(friendly(cause));if(openRef.current)setModuleToolsOpen(true);}}
     // Cancelling a browser beforeunload prompt leaves this document alive;
     // location.assign does not reject or throw to tell us it was cancelled.
@@ -225,7 +234,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     const unload=(event:BeforeUnloadEvent)=>{
       if(pendingSaves.current||preferenceSaveError.current){event.preventDefault();event.returnValue='';return;}
       const current=openRef.current;
-      if(!current||hubStorageMode(current.id,frameRef.current?.contentWindow)==='native')return;
+      if(!current||shortGameRef.current===current.id||hubStorageMode(current.id,frameRef.current?.contentWindow)==='native')return;
       const bridge=findModuleStorage(frameRef.current?.contentWindow??null,current.id,location.origin)?.bridge;
       if(!bridge||bridge.canLeaveWithoutSaving===true||bridge.status.state==='saved'||(bridge.guest&&bridge.status.state==='guest'))return;
       event.preventDefault();event.returnValue='';
@@ -382,7 +391,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   const controlsDisabled=!ready||navigating||importing;
   const cozyHome=!open&&theme.id==='cozy'&&section==='all';
   const gameOpen=open?.category==='games';
-  const gameStarting=gameOpen&&(frameLoading||!ready);
+  const gameStarting=gameOpen&&(!ready||(!inShortGame&&frameLoading));
   const moduleMenu=open&&(open.id!=='novel-studio'||legacyNovelPage)&&(
     <button ref={moduleToolsButtonRef} type="button" className={'hub-module-launcher'+(hasIssue?' has-issue':'')}
       onClick={toggleModuleTools} disabled={!ready||navigating||gameStarting} title="工作台菜单"
@@ -403,9 +412,18 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
       <nav className="hub-topnav" aria-label="主导航">
         {hubSpaces.map(item=>{
           const selected=!(cozyHome&&!cozyDirectoryOpen)&&item.id===spaceFor(section);
-          return <button type="button" key={item.id} aria-current={selected?'page':undefined} onClick={()=>selectSection(item.id)} disabled={navigating}>{item.name}</button>;
+          const Icon=spaceIcons[item.id];
+          return <button type="button" key={item.id} data-space={item.id} aria-current={selected?'page':undefined} onClick={()=>selectSection(item.id)} disabled={navigating}>{theme.id==='classic'&&<Icon aria-hidden="true" size={19}/>}{item.name}</button>;
         })}
+        {theme.id==='classic'&&<div className="classic-tools">
+          <button type="button" aria-pressed={section==='favorites'} onClick={()=>selectSection('favorites')}><Star size={19}/>我的收藏</button>
+          <button type="button" aria-pressed={section==='data'} onClick={()=>selectSection('data')}><FolderOpen size={19}/>文件与存档</button>
+        </div>}
       </nav>
+      {theme.id==='classic'&&<div className="classic-path">
+        <button type="button" onClick={()=>selectSection('all')}>工作空间</button><ChevronRight size={16}/>
+        <span>{section==='favorites'?'我的收藏':section==='data'?'文件与存档':section==='all'?'工作台':hubSpaces.find(item=>item.id===spaceFor(section))?.name}</span>
+      </div>}
       <div className="hub-top-actions">
         <button type="button" className="hub-command-trigger" aria-haspopup="dialog" aria-label="打开命令面板" title="搜索应用和操作" onClick={()=>setCommandsOpen(true)}>
           <Search size={17}/><span>搜索应用或操作</span><kbd>{appleKeys?'⌘ K':'Ctrl K'}</kbd>
@@ -453,9 +471,17 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
           </div>
           <div className="hub-module-preferences"><span className={'hub-connection '+(hasIssue?'warning':'')} role="status">{!ready||saving||health==='checking'?<LoaderCircle size={17} className="hub-spin"/>:health==='ready'&&!hasIssue?<CloudCheck size={17}/>:<CloudOff size={17}/>}<span>{status}</span></span></div>
           {(error||healthError)&&<div className="hub-error hub-module-error" role="alert"><AlertCircle size={20}/><p>{error||healthError}</p><button onClick={()=>void initialize()} disabled={!ready}><RefreshCw size={16}/>重新连接</button>{error&&<button className="hub-icon-button" onClick={()=>setError('')} aria-label="关闭提示"><X size={18}/></button>}</div>}
-          <HubStoragePanel key={open.id} moduleId={open.id} iframeRef={frameRef} className="hub-module-storage"/>
+          {!inShortGame&&<HubStoragePanel key={open.id} moduleId={open.id} iframeRef={frameRef} className="hub-module-storage"/>}
         </section>
-        <div className="hub-frame-wrap">{frameLoading&&<div className="hub-frame-loading" role="status"><LoaderCircle size={28} className="hub-spin"/><p>正在打开{open.name}…</p></div>}<iframe key={open.id} ref={frameRef} src={open.path} title={open.name} allow="fullscreen; clipboard-write; autoplay" onLoad={frameLoaded}/></div>
+        <div className="hub-frame-wrap">
+          {inShortGame?<ShortGame key={open.id} moduleId={open.id} paused={moduleToolsOpen||!pageVisible}
+            reducedMotion={reducedMotion||!appearance.motion} onClassic={()=>{
+              shortGameRef.current=null;
+              setFrameLoading(true);
+              setClassicGame(true);
+            }}/>:
+          <>{frameLoading&&<div className="hub-frame-loading" role="status"><LoaderCircle size={28} className="hub-spin"/><p>正在打开{open.name}…</p></div>}<iframe key={open.id} ref={frameRef} src={open.path} title={open.name} allow="fullscreen; clipboard-write; autoplay" onLoad={frameLoaded}/></>}
+        </div>
       </div>:<>
         {cozyHome&&<div className="hub-cozy-space"><CozyBaseScene {...sceneProps} initialRoom={cozyRoom.current} onRoomChange={rememberCozyRoom} onQuickLaunch={()=>setCommandsOpen(true)} onOpenCalendar={()=>selectSection('personal')} onOpenGameHall={()=>selectSection('games')}/></div>}
 
@@ -474,7 +500,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
           </section>
         </div>:<>
           <HubLaunchpad theme={theme} motion={section==='lantern'||section==='tide'?appearance.motion&&!reducedMotion:moving} section={section} search={search} searchRef={searchRef} favorites={favorites} recents={recents}
-            disabled={controlsDisabled} hidden={cozyHome&&!cozyDirectoryOpen} onCloseDirectory={()=>setCozyDirectoryOpen(false)}
+            disabled={controlsDisabled} hidden={cozyHome&&!cozyDirectoryOpen} onCloseDirectory={()=>setCozyDirectoryOpen(false)} onExplore={exploreCatalog}
             onSearch={setSearch} onSection={selectSection} onLaunch={launch} onFavorite={toggleFavorite} onShare={share} authenticated={!!session?.authenticated}/>
           {section==='personal'&&!search.trim()&&<div id="hub-workspace-calendar" data-kinetic-section="true"><WorkspaceCalendar calendar={calendar} authenticated={!!session?.authenticated} onSignIn={()=>void leaveFor(accountPath())}/></div>}
           {(section==='all'||section==='portfolio')&&!search.trim()&&(!cozyHome||cozyDirectoryOpen)&&<div className="hub-content"><HubArchive disabled={controlsDisabled} onLaunch={launch}/></div>}

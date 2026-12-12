@@ -4,21 +4,19 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {NextRequest, NextResponse} from 'next/server.js';
 import ts from 'typescript';
-import {authFixture} from './helpers/workspace-auth.mjs';
+import {authFixture, member, owner} from './helpers/workspace-auth.mjs';
 
 const source = readFileSync(new URL('../proxy.ts', import.meta.url), 'utf8');
 const code = ts.transpileModule(source, {compilerOptions: {
   target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS,
 }}).outputText;
-const {isEndedSession} = authFixture().platform;
+const ownerOnly = authFixture({chatgpt: true}).platform;
+const members = authFixture({chatgpt: true, env: {WORKSPACE_CHATGPT_MEMBERS:'true'}}).platform;
 
 // Use real Next middleware headers/cookies. The only substituted boundary is Supabase.
-function sessionProbe(getUser, cookie = 'workspace-auth.0=part', path = '/api/hub/session') {
+function sessionProbe(getUser, cookie = 'workspace-auth.0=part', path = '/api/hub/session', config = ownerOnly, method = 'GET') {
   const platform = {
-    isEndedSession,
-    isVercelWorkspace: () => true,
-    sessionCookie: 'workspace-auth',
-    isOwnerAccount: user => user?.id === 'verified-owner',
+    ...config,
     workspaceAuth: cookies => getUser ? {auth: {getUser: () => getUser(cookies)}} : null,
   };
   const exports = {};
@@ -31,6 +29,7 @@ function sessionProbe(getUser, cookie = 'workspace-auth.0=part', path = '/api/hu
     },
   });
   return exports.proxy(new NextRequest('https://workspace.test' + path, {
+    method,
     headers: {cookie, 'oai-authenticated-user-id': 'forged', 'oai-authenticated-user-email': 'forged@test.invalid'},
   }));
 }
@@ -79,7 +78,7 @@ test('the auth handler owns session lookup on canonical and legacy login routes'
 });
 
 test('only verified owner identity is forwarded, and the public catalog retains its own route', async () => {
-  const user = {id: 'verified-owner', email: 'owner@test.invalid'};
+  const user = owner;
   const authed = await sessionProbe(() => ({data: {user}, error: null}));
   assert.equal(authed.headers.get('x-middleware-request-oai-authenticated-user-id'), user.id);
   assert.equal(authed.headers.get('x-middleware-request-oai-authenticated-user-email'), user.email);
@@ -87,4 +86,46 @@ test('only verified owner identity is forwarded, and the public catalog retains 
   assert.equal(other.headers.has('x-middleware-request-oai-authenticated-user-id'), false);
   const catalog = await sessionProbe(null, 'workspace-auth=x', '/api/hub/catalog');
   assert.equal(catalog.headers.get('x-middleware-next'), '1');
+});
+
+function access(user, path, method, config = members) {
+  return sessionProbe(() => ({data:{user}, error:null}), 'workspace-auth=session', path, config, method);
+}
+
+test('member identity follows the verified account across personal routes and stops when the switch is off', async () => {
+  for (const user of [member(1), member(2)]) {
+    for (const [method, path] of [
+      ['GET','/api/hub/session'], ['GET','/api/hub/health'], ['PATCH','/api/hub/calendar'],
+      ['GET','/api/hub/state/hub-workspace-calendar?history=1'], ['PUT','/api/hub/state/hub-preferences'],
+      ['GET','/api/games/pocket-arcade-ten/state'], ['PUT','/api/games/cloudrush-runner/state'],
+      ['GET','/api/hub/files'], ['DELETE','/api/hub/files/8d4a1d78-c552-461b-9548-836420103570'],
+      ['POST','/api/hub/import'], ['GET','/api/hub/export'], ['GET','/api/hub/feedback/session'],
+      ['POST','/api/hub/feedback'], ['GET','/api/m/wandeng-evening/state'], ['POST','/api/m/wandeng-evening/action'],
+      ['GET','/api/campus/profile'], ['POST','/api/games/jlu-campus/session'],
+    ]) {
+      const res = await access(user, path, method);
+      assert.equal(res.headers.get('x-middleware-request-oai-authenticated-user-id'), user.id, path);
+      assert.equal(res.headers.get('x-middleware-request-oai-authenticated-user-email'), user.email);
+    }
+    const disabled = await access(user, '/api/hub/session', 'GET', ownerOnly);
+    assert.equal(disabled.headers.has('x-middleware-request-oai-authenticated-user-id'), false);
+  }
+});
+
+test('only the owner reaches private administration and services billed to the site', async () => {
+  for (const path of [
+    '/api/hub/feedback/review','/api/hub/feedback/review/approved','/api/hub/recommend','/api/hub/admin-import',
+    '/api/m/wandeng-evening/chat','/api/m/novel-studio/model-connection','/api/m/novel-studio/generate',
+    '/api/m/zhizheng-research/ai','/api/m/evopm-workbench/workbench','/api/m/zhiliu-radar/service','/api/new-private-api',
+  ]) {
+    for (const method of ['GET','POST']) {
+      const res = await access(member(1), path, method);
+      assert.equal(res.status, 403, path);
+      assert.equal(res.headers.has('x-middleware-next'), false);
+      assert.match(res.headers.get('cache-control'), /no-store/);
+      assert.doesNotMatch(await res.text(), /@|provider-subject/);
+      const allowed = await access(owner, path, method);
+      assert.equal(allowed.headers.get('x-middleware-request-oai-authenticated-user-id'), owner.id);
+    }
+  }
 });

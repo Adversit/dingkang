@@ -1,0 +1,135 @@
+/* A working index on a clean sheet, with the navigation on its own rail. */
+.hub-shell.theme-classic:not(.module-open) {
+  --rail: clamp(220px,18vw,274px);
+  --portal-width: 1180px;
+  --portal-gutter: clamp(24px,4vw,68px);
+  --hub-accent: #2257bc;
+  --hub-muted: #506176;
+  --hub-bg: #fff;
+  background:#fff;
+  font-family: "Manrope","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+}
+.theme-classic :is(.classic-tools,.classic-path){display:none}
+.theme-classic .hub-topbar {background:var(--hub-bg);box-shadow:none}
+.theme-classic .hub-monogram {border-radius:6px;background:#1b4178;box-shadow:inset 0 0 0 3px #1b4178,inset 0 0 0 4px #ffffff90}
+.theme-classic .hub-command-trigger {border:none;width:auto;padding-inline:6px}
+.theme-classic .hub-command-trigger kbd {padding:4px 6px;border-radius:5px;border:1px solid #d3dce8}
+.theme-classic .hub-topnav button {font-size:16px;display:flex;gap:12px;align-items:center;border-radius:7px}
+.theme-classic .hub-topnav :is(button[aria-current],button[aria-pressed=true]){background:#e2ebf8;color:#184888;font-weight:650}
+.theme-classic .hub-topnav button:hover{background:#e7edf5;color:#132d54}
+.theme-classic .hub-topnav svg{stroke-width:1.7}
+@media(min-width:1021px){
+  .hub-shell.theme-classic:not(.module-open){padding-left:var(--rail)}
+  .theme-classic .hub-topbar {backdrop-filter:none;-webkit-backdrop-filter:none;height:74px;gap:12px;padding-inline:max(var(--portal-gutter),calc((100% - var(--portal-width)) / 2))}
+  .theme-classic .hub-wordmark {position:fixed;left:0;top:0;z-index:2;width:var(--rail);height:74px;padding:0 24px;font-size:18px;background:#f5f8fc;border-right:1px solid #e4eaf1}
+  .theme-classic .hub-topnav {position:fixed;inset:0 auto 0 0;display:flex;flex-direction:column;align-items:stretch;gap:6px;width:var(--rail);border-radius:0;padding:96px 16px 26px;overflow-y:auto;border-right:1px solid #e4eaf1;background:linear-gradient(#f5f8fc 70%,#eaf0f9)}
+  .theme-classic .hub-topnav button {flex:none;width:100%;height:46px;padding-inline:16px}
+  .theme-classic .classic-tools {display:grid;gap:6px;border-top:1px solid #dae2ed;margin-top:14px;padding-top:19px}
+  .theme-classic .classic-path {display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;white-space:nowrap}
+  .classic-path button,.classic-path svg{color:var(--hub-muted);font-weight:450}
+  .classic-path button:hover{color:var(--hub-accent)}
+  .theme-classic .hub-launchpad {padding-top:clamp(28px,4vh,58px)}
+}
+@media(min-width:1021px) and (max-width:1390px){
+ .theme-classic .hub-command-trigger>span,.theme-classic .hub-account-label {display:none}
+ .theme-classic .hub-top-actions{gap:10px}
+}
+@media(max-width:1020px){
+ .theme-classic .hub-topnav {background:transparent;padding:0;gap:0}
+ .theme-classic .hub-topnav button {font-size:14px;justify-content:center;gap:5px}
+}
+@media(max-width:800px){
+ .hub-shell.theme-classic:not(.module-open){--portal-gutter:16px}
+ .theme-classic .hub-topnav button {flex-direction:column;height:56px;gap:2px}
+ .theme-classic .hub-topnav button[aria-current]{background:transparent;border-radius:0;box-shadow:inset 0 -2px var(--hub-accent)}
+ .theme-classic .hub-topbar {padding-bottom:0;background:#f6f9fc}
+ .theme-classic .hub-launchpad {scroll-margin-top:124px;padding-top:24px}
+}
+.theme-classic .classic-stage {display:grid;gap:18px;justify-content:stretch;margin:0 0 22px}
+.classic-heading,.classic-recent,.classic-recent>div,.classic-jump,.classic-recent button,.classic-recent h2,.classic-jump button {
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap
+}
+.classic-heading {justify-content:space-between;gap:20px}
+.classic-heading h1 {color:#162b48;font-weight:740;font-size:clamp(30px,3vw,42px);letter-spacing:-.04em;line-height:1.24}
+.classic-heading .hub-catalog-search {background:#f7f9fc;border-color:#d6e1ed;border-radius:8px;width:min(100%,390px);min-height:46px}
+.classic-recent h2,.classic-jump button,.classic-recent button {color:#465d78;font-size:16px;gap:7px}
+.classic-recent h2 {font-weight:600}
+.classic-recent button,.classic-jump button {padding:7px 12px;border:1px solid #dfe6ee;border-radius:7px;background:#fff}
+.classic-recent button span{width:8px;height:8px;border-radius:50%}
+.classic-recent button:hover,.classic-jump button:hover {background:#edf4fe;color:var(--hub-accent)}
+.classic-jump button {border:none;color:var(--hub-accent);padding:5px 4px}
+.classic-jump button+button{margin-left:10px}
+.theme-classic .hub-launch-grid {display:flex;flex-direction:column;gap:0;border-top:1px solid #d8e1eb}
+.theme-classic .hub-launch-grid>* {width:100%}
+.theme-classic .hub-launch-grid>.hub-launch-card {
+  display:grid;grid-template-columns:minmax(0,1fr) auto 44px;align-items:start;gap:12px;
+  padding:18px 6px 18px 0;border:none;border-bottom:1px solid #e1e7f0;box-shadow:none;border-radius:0;overflow:visible;background:transparent
+}
+.theme-classic .hub-launch-card .hub-launch-action {display:grid;grid-template-columns:102px minmax(0,1fr);grid-column:1;align-items:center;column-gap:20px;min-height:70px}
+.theme-classic .hub-launch-card .hub-launch-action :is(.project-print,img){grid-row:1/3;height:68px;min-height:0;border-radius:8px}
+.theme-classic .hub-launch-card .hub-launch-action h2 {font-size:20px;align-self:end;margin:0;color:#1b2d42}
+.theme-classic .hub-launch-card .hub-launch-action span {font-size:16px;align-self:start;margin:3px 0 0;justify-content:start;gap:8px}
+.theme-classic .hub-launch-card .hub-launch-favorite {float:none;position:static;grid-area:1/3;margin:15px 0 0;border:0;color:#647588;background:transparent}
+.theme-classic .hub-launch-card .hub-launch-favorite[aria-pressed=true] {color:#b76c0e}
+.theme-classic .hub-launch-card .hub-launch-favorite:hover {background:#e9f1fb}
+.theme-classic .project-actions {grid-area:1/2;min-height:48px;border:none;margin:11px 0 0;gap:18px}
+.theme-classic .project-actions button {position:static;white-space:nowrap}
+.theme-classic .project-actions summary {white-space:nowrap}
+.theme-classic .hub-launch-card:has(details[open]) .project-actions {grid-area:2/1/3/-1;padding:0 12px 0 122px;margin:0}
+.theme-classic .hub-launch-card:has(details[open]) .hub-launch-action {grid-column:1/3}
+.theme-classic .hub-launch-card:has(details[open]) .project-actions button {position:absolute}
+.theme-classic .hub-launch-card:has(details[open]) .project-actions details {width:100%}
+.theme-classic .hub-launch-card:has(details[open]) .project-actions summary {color:var(--hub-accent)}
+.theme-classic .hub-launch-card .project-actions ol {padding:10px 0;color:var(--hub-accent)}
+.theme-classic .hub-launch-card .hub-launch-action:hover h2 {color:var(--hub-accent)}
+.theme-classic .hub-launch-grid>.hub-launch-card:hover {background:#f9fbfe;transform:none}
+.theme-classic .personal-actions button {border-radius:7px;min-height:64px;padding:14px}
+.theme-classic .featured-play .studio-cover {min-height:174px;border-radius:10px}
+.theme-classic .featured-play .studio-cover strong {font-size:30px}
+.theme-classic .studio-cover b {border-radius:6px;margin:0;padding:8px 14px}
+.theme-classic .hub-archive-drawer {border:none;padding-inline:0}
+.theme-classic [aria-label="筛选游戏"] button {border-radius:7px}
+.theme-classic [aria-label="游戏大厅"]>div:has(>article) {grid-template-columns:1fr;gap:0}
+.theme-classic [aria-label="游戏大厅"] article {border:none;border-top:1px solid #dfe6ed;border-radius:0;box-shadow:none;padding:12px 0}
+.theme-classic [aria-label="游戏大厅"] article>button:first-child {display:grid;grid-template-columns:122px 1fr;align-items:center;min-height:80px;padding-right:100px}
+.theme-classic [aria-label="游戏大厅"] article>button:first-child>div:first-child {border-radius:7px;aspect-ratio:1.55}
+.theme-classic [aria-label="游戏大厅"] article>button:first-child>div:last-child {padding:0 18px;gap:2px}
+.theme-classic [aria-label="游戏大厅"] article>button:first-child strong {background:transparent;color:var(--hub-accent)}
+.theme-classic [aria-label="游戏大厅"] article>button:not(:first-child) {top:calc(50% - 20px);color:#52617b;background:transparent}
+.theme-classic [aria-label="游戏大厅"] article>button[aria-pressed=true] {color:#b76c0e}
+.theme-classic[data-motion=on] .classic-heading {animation:classic-in .32s var(--ease-spring) both}
+.theme-classic[data-motion=on] .hub-launch-card {animation:classic-in .26s var(--ease-spring) both;animation-delay:calc(36ms * var(--stagger-index))}
+.theme-classic[data-motion=on] .hub-launch-action span svg {transition:transform .24s var(--ease-spring)}
+.theme-classic[data-motion=on] .hub-launch-action:hover span svg {transform:translate(3px,-3px)}
+@keyframes classic-in {from {opacity:.25;translate:0 6px}to{opacity:1;translate:0 0}}
+@media(max-width:670px){
+ .theme-classic [aria-label="游戏大厅"] article>button:first-child {grid-template-columns:83px minmax(0,1fr);padding-right:4px;align-items:start}
+ .theme-classic [aria-label="游戏大厅"] article>button:first-child>div:last-child {padding:0 0 0 12px}
+ .theme-classic [aria-label="游戏大厅"] article>button:first-child strong {width:100%;padding:8px 0}
+ .theme-classic [aria-label="游戏大厅"] article>button:not(:first-child) {top:auto;bottom:8px}
+}
+@media(max-width:860px), (min-width:1021px) and (max-width:1120px){
+  .theme-classic .classic-heading {gap:16px}
+  .theme-classic .classic-heading .hub-catalog-search {width:100%}
+  .theme-classic .classic-stage {gap:12px}
+  .theme-classic .hub-launch-card .hub-launch-action {column-gap:14px;grid-template-columns:78px minmax(0,1fr)}
+  .theme-classic .hub-launch-card .hub-launch-action :is(.project-print,img){height:59px}
+  .theme-classic .hub-launch-card .hub-launch-action h2 {font-size:18px}
+  .theme-classic .hub-launch-card .project-actions {gap:10px}
+}
+@media(max-width:670px){
+  .theme-classic .hub-launch-grid>.hub-launch-card {padding:12px 0 4px;grid-template-columns:1fr 42px;gap:0}
+  .theme-classic .hub-launch-card .project-actions,.theme-classic .hub-launch-card:has(details[open]) .project-actions {grid-area:2/1/3/-1;padding:0 0 0 92px;margin:0;gap:12px}
+  .theme-classic .hub-launch-card .project-actions button {position:absolute}
+  .theme-classic .hub-launch-card .hub-launch-favorite {grid-area:1/2;margin-top:14px}
+  .theme-classic .hub-launch-card:has(details[open]) .hub-launch-action {grid-column:1}
+  .classic-jump button {font-size:14px;padding:6px 0}
+  .classic-jump button+button {margin-left:0}
+  .classic-recent>div {gap:5px}
+  .classic-recent button {font-size:14px;padding:5px}
+}
+@media(max-width:380px){
+  .theme-classic .hub-launch-card .hub-launch-action {grid-template-columns:60px minmax(0,1fr);column-gap:10px}
+  .theme-classic .hub-launch-card .project-actions,.theme-classic .hub-launch-card:has(details[open]) .project-actions {padding-left:70px}
+  .classic-jump {gap:5px}
+}

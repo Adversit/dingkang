@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {authFixture, origin, owner} from './helpers/workspace-auth.mjs';
+import {authFixture, member, origin, owner} from './helpers/workspace-auth.mjs';
 import {moduleSignInPath} from '../lib/hub/auth-path.ts';
 
 const path = '/?space=play&app=yunque-sanguo&style=cozy#continue';
@@ -10,7 +10,7 @@ const consent = {consent: 'link', return_to: path};
 const linked = {
   ...owner,
   identities: [{
-    provider: 'custom:chatgpt', user_id: owner.id,
+    id: 'provider-owner', provider: 'custom:chatgpt', user_id: owner.id,
     identity_data: {email: owner.email, email_verified: true},
   }],
 };
@@ -163,5 +163,49 @@ test('ChatGPT cancellation, errors, wrong identity or editable profile claims do
     assert.equal(result.status, status);
     assert.equal(a.entries.has('workspace-auth'), false);
     assert.doesNotMatch(await result.text(), /sensitive|owner@example/);
+  }
+});
+
+const members = {WORKSPACE_CHATGPT_MEMBERS: 'true'};
+test('each verified member signs in, resumes and signs out of a separate workspace', async () => {
+  for (const user of [member(1), member(2), linked]) {
+    const a = authFixture({chatgpt: true, env: members, user});
+    const form = await (await a.get('signin', path)).text();
+    assert.match(form, /自己的 ChatGPT/);
+    assert.match(form, /站主邮箱/);
+    assert.equal((await a.post('chatgpt', consent)).status, 303);
+    const complete = await a.complete({code: 'one-use-code'});
+    assert.equal(complete.status, 303);
+    assert.equal(complete.headers.get('location'), path);
+    assert.equal((await a.get('signin', path)).headers.get('location'), path);
+    assert.equal((await a.get('signout', path)).status, 200);
+    assert.equal((await a.post('signout', {return_to: path})).status, 303);
+    assert.equal(a.entries.has('workspace-auth'), false);
+  }
+});
+
+test('members cannot sign in with passwords, claim another account, or bypass the deployment gate', async () => {
+  const valid = member(1), identity = valid.identities[0];
+  const disabled = authFixture({chatgpt: true, user: valid});
+  await disabled.post('chatgpt', consent);
+  assert.equal((await disabled.complete({code: 'attempt'})).status, 403);
+  const password = authFixture({chatgpt: true, env: members, user: valid});
+  assert.equal((await password.post('signin', {...credentials, email: valid.email})).status, 401);
+  assert.equal(password.calls.length, 0);
+  for (const user of [
+    {...valid, id: owner.id, identities: [{...identity, user_id: owner.id}]},
+    {...valid, email: owner.email, identities: [{...identity, identity_data: {email: owner.email, email_verified: true}}]},
+    {...valid, email_confirmed_at: null},
+    {...valid, identities: [{...identity, id: ''}]},
+    {...valid, identities: [{...identity, provider: 'email'}]},
+    {...valid, identities: [{...identity, user_id: member(2).id}]},
+    {...valid, identities: [identity, {...identity, provider: 'email'}]},
+    {...valid, identities: [{...identity, identity_data: {email: valid.email, email_verified: 'true'}}]},
+    {...valid, identities: [], user_metadata: {...identity.identity_data, role: 'owner'}},
+  ]) {
+    const a = authFixture({chatgpt: true, env: members, user});
+    await a.post('chatgpt', consent);
+    assert.equal((await a.complete({code: 'attempt'})).status, 403);
+    assert.equal(a.entries.has('workspace-auth'), false);
   }
 });

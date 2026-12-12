@@ -5,13 +5,17 @@ import {ArrowRight, ArrowUpRight, ChevronDown, FolderOpen, Gamepad2, LoaderCircl
 import {modules, moduleById, lanternGame, tideDemo, type HubModule} from '@/lib/hub/catalog';
 import {moduleArtwork, type HubTheme} from '@/lib/hub/theme';
 import {launchpadEntries,matchesAction} from '@/lib/hub/launchpad';
-import SpatialBackdrop from './SpatialBackdrop';
+import ClassicStage from './hub-scenes/ClassicStage';
+import NightHarborStage from './hub-scenes/NightHarborStage';
+import KineticStage from './hub-scenes/KineticStage';
+import CozyStage from './hub-scenes/CozyStage';
 import ProjectPrint from './ProjectPrint';
 import GameHall from './GameHall';
 
 const LanternGame=lazy(()=>import('./LanternGame'));
 const TideStudio = lazy(()=>import('./TideStudio'));
 const archived = modules.filter(module => module.archived);
+const stageFor = {classic:ClassicStage, 'night-harbor':NightHarborStage, kinetic:KineticStage, cozy:CozyStage};
 const projects: Record<string, {action:string; steps:string[]; method:string}> = {
   'evopm-workbench': {action:'规划一次研发', steps:['整理反馈','起草规范','制定计划','绘制架构','核验交付'],method:'把用户反馈与需求、计划和交付记录连在一起。在架构画布点选节点，可以回看每次决策所依据的证据。'},
   'novel-studio': {action:'开始写小说', steps:['建立世界观','编排大纲','写作与续写','审校定稿'],method:'章节和角色设定分开维护。生成草稿时按章节选取上下文，校对人物和前文，确认后再写入作品。'},
@@ -33,6 +37,7 @@ type Props = {
   authenticated:boolean;
   onShare(module?:HubModule):Promise<boolean>;
   onCloseDirectory(): void;
+  onExplore(): void;
   onSearch(search: string): void;
   onSection(section: string): void;
   onLaunch(module: HubModule): void;
@@ -52,7 +57,7 @@ export function HubArchive({disabled,onLaunch}: Pick<Props,'disabled'|'onLaunch'
 
 export default function HubLaunchpad({
   theme, motion, section, search, searchRef, favorites, recents, disabled, hidden,
-  onCloseDirectory, onSearch, onSection, onLaunch, onFavorite, onShare, authenticated,
+  onCloseDirectory, onExplore, onSearch, onSection, onLaunch, onFavorite, onShare, authenticated,
 }: Props) {
   const query=search.trim();
   const favoriteView=section==='favorites';
@@ -110,12 +115,8 @@ export default function HubLaunchpad({
   if (section==='tide') return <Suspense fallback={<p className="hub-content" role="status">正在准备剧场…</p>}>
     <TideStudio motion={motion} onBack={()=>onSection('play')} onShare={()=>onShare()}/>
   </Suspense>;
-  return <section id="hub-catalog" className="hub-launchpad" aria-label="应用目录">
-    <div className={'hub-launchpad-head'+(!personal&&!favoriteView&&!directory&&!play?' has-scene':'')}>
-      {!personal&&!favoriteView&&!directory&&!play&&theme.id!=='cozy'&&<div className="hub-launchpad-art"><SpatialBackdrop theme={theme.id} motion={motion}/></div>}
-      <div className="hub-launchpad-intro">
-        <h1>{title}</h1>
-        <div className="hub-catalog-search" role="search">
+  const Stage=stageFor[theme.id];
+  const searchBox=<div className="hub-catalog-search" role="search">
           <Search size={20}/><input type="search" ref={searchRef} aria-label="搜索应用" maxLength={200}
             placeholder={favoriteView?'搜索收藏':personal?'试试「今天的计划」或「记日记」':play?'试试「我想玩跑酷」或「看动画」':'想做什么？试试「我想查论文」'} value={search}
             onKeyDown={event=>{
@@ -129,13 +130,12 @@ export default function HubLaunchpad({
           {search&&<button aria-label="清除搜索" onClick={()=>{onSearch('');searchRef.current?.focus();}}><X size={17}/></button>}
           {query&&!favoriteView&&authenticated&&aiReady&&<button className="hub-suggest" disabled={disabled||busy} onClick={()=>void suggest()}
             title="将输入交给模型推荐应用">{busy?<LoaderCircle className="hub-spin" size={16}/>:<Sparkles size={16}/>}AI 推荐</button>}
-        </div>
-        {!query&&recent.length>0&&!play&&!favoriteView&&<div className="hub-resume-chips"><span>最近</span>{recent.map(module=>
-          <button key={module.id} disabled={disabled} onClick={()=>onLaunch(module)}>{module.name}</button>)}</div>}
-      </div>
-      {directory&&<button className="hub-button" onClick={onCloseDirectory}>收起目录<X size={16}/></button>}
-      {favoriteView&&<button className="hub-button" onClick={()=>onSection('personal')}>返回个人管理</button>}
-    </div>
+        </div>;
+  return <section id="hub-catalog" className="hub-launchpad" data-section={section} aria-label="应用目录">
+    <Stage title={title} section={section} motion={motion} search={search} disabled={disabled}
+      searchBox={searchBox} recentModules={recent} onLaunch={onLaunch} onSection={onSection} onExplore={onExplore}/>
+    {directory&&<button className="hub-button" onClick={onCloseDirectory}>收起目录<X size={16}/></button>}
+    {favoriteView&&<button className="hub-button" onClick={()=>onSection('personal')}>返回个人管理</button>}
     {query&&<div className="hub-results" role="status">
       {message&&<p>{message}</p>}
       {suggestion&&<button className="hub-button primary" onClick={()=>onLaunch(suggestion)}>AI 推荐 · {suggestion.name}<ArrowRight size={16}/></button>}

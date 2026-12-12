@@ -1,0 +1,143 @@
+.theme-night-harbor .hub-topbar {
+  background: rgb(6 16 19 / 90%);
+}
+.theme-night-harbor .hub-topnav {
+  background: none;
+  border-radius: 0;
+}
+.theme-night-harbor .hub-topnav button {
+  border-radius: 0;
+  background: none;
+  border-bottom: 2px solid transparent;
+}
+.theme-night-harbor .hub-topnav button[aria-current],
+.theme-night-harbor .hub-topnav button:hover {
+  color: var(--hub-accent);
+  background: none;
+  border-color: currentColor;
+}
+.theme-night-harbor .hub-launchpad {padding-top: 0}
+.theme-night-harbor:not(.module-open) #hub-main {container-type: inline-size}
+.theme-night-harbor .harbor-stage {
+  --edge: max(var(--portal-gutter), (100cqw - var(--portal-width)) / 2);
+  margin-inline: calc(-1 * var(--edge));
+  padding: 32px var(--edge);
+  min-height: clamp(206px, 21vw, 320px);
+  background: #10252d url(/assets/hub/night-harbor.webp) 64% 52% / cover no-repeat;
+  overflow: hidden;
+}
+.theme-night-harbor .harbor-stage[data-home=true] {
+  min-height: clamp(362px, 34vw, 70svh);
+  margin-bottom: 36px;
+}
+.harbor-stage::before, .harbor-lights {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -2;
+}
+.harbor-stage::before {
+  content: '';
+  z-index: -1;
+  background: linear-gradient(90deg,#030c10ab,transparent 59%), linear-gradient(0deg,#071014,transparent 19%);
+}
+.harbor-intro {
+  width: min(41%,480px);
+  display: grid;
+  gap: 22px;
+}
+.harbor-intro h1 {
+  font: 600 clamp(35px,4vw,56px)/1.25 "STSong","Songti SC","SimSun",serif;
+  color: #fff9eb;
+  letter-spacing: .065em;
+  margin: 0;
+  text-shadow: 0 4px 28px #011317;
+}
+.harbor-stage[data-home=true] h1 {font-size: clamp(41px,5.3vw,84px)}
+.theme-night-harbor .harbor-intro .hub-catalog-search {
+  background: #091a20b8;
+  border: 1px solid #e6f5ee54;
+  border-radius: 8px;
+  backdrop-filter: blur(16px);
+  width: 100%;
+}
+.harbor-intro input[type=search]::placeholder {color: #b9cece}
+.harbor-stage .harbor-continue {
+  display: flex;
+  gap: 16px;
+  padding: 16px 20px;
+  align-items: center;
+  text-align: left;
+  align-self: end;
+  background: linear-gradient(120deg,#142b2ee8,#0b1a1bc9);
+  backdrop-filter: blur(16px);
+  border: 1px solid #e6f5ee40;
+  border-radius: 8px;
+  color: #c0d3cf;
+  box-shadow: 0 8px 36px #04101150;
+  min-width: min(265px,42%);
+}
+.harbor-continue svg {color: var(--hub-accent);flex: none}
+.harbor-continue span {font-size: 14px;display: grid;gap: 4px}
+.harbor-continue strong {color: var(--hub-text);font-size: 18px}
+.harbor-continue svg:last-child {margin-left: auto}
+.harbor-stage .harbor-continue:hover {border-color: var(--hub-accent)}
+@media(prefers-reduced-motion: no-preference) {
+  .theme-night-harbor[data-motion=on] .harbor-continue svg:last-child {
+    transition: transform .3s var(--ease-out-expo);
+  }
+  .theme-night-harbor[data-motion=on] .harbor-continue:hover svg:last-child {
+    transform: translate(3px,-3px);
+  }
+}
+.theme-night-harbor .hub-launch-grid {gap: 18px}
+.theme-night-harbor .hub-launch-grid .hub-launch-card {
+  border-radius: 9px;
+  background: linear-gradient(155deg, #142427, #09171a);
+}
+.theme-night-harbor .hub-launch-action .project-print {
+  color: #cce3d8;
+  background: radial-gradient(ellipse at 50% 100%, color-mix(in srgb,var(--app-accent) 34%,#15333b),transparent 82%),
+              linear-gradient(0deg, #142428, #0d1c22);
+}
+.theme-night-harbor .hub-launch-action h2 {font-family: "STSong","Songti SC","SimSun",serif}
+.theme-night-harbor .featured-play .studio-cover,
+.theme-night-harbor .personal-actions button {border-radius: 9px}
+@media(min-width:1021px) {
+  .theme-night-harbor .hub-launch-grid {grid-template-columns: repeat(5, minmax(0, 1fr))}
+  .theme-night-harbor .hub-launch-grid .hub-launch-card:nth-child(n) {grid-column: span 1}
+  .theme-night-harbor .hub-launch-action h2 {font-size: 20px;margin: 18px 12px 6px}
+  .theme-night-harbor .hub-launch-action span {margin-inline: 12px;gap: 4px}
+  .theme-night-harbor .project-actions {margin-inline: 12px}
+  .theme-night-harbor .hub-launch-action :is(.project-print,img) {height: clamp(138px,12vw,172px)}
+}
+@media(max-width:800px) {
+  .theme-night-harbor .harbor-stage {
+    flex-direction: column;
+    align-items: start;
+    background-position: 73% 52%;
+    padding-block: 22px;
+    min-height: 162px;
+  }
+  .theme-night-harbor .harbor-stage[data-home=true] {
+    min-height: clamp(310px,46svh,440px);
+    padding-top: 28px;
+    margin-bottom: 20px;
+  }
+  .harbor-stage::before {background: linear-gradient(180deg,#06141abc,transparent 48%,#07101499 92%,#071014)}
+  .harbor-intro {width: min(100%,410px);gap: 14px}
+  .harbor-stage .harbor-continue {padding: 10px 14px;width: min(100%,290px)}
+  .harbor-continue span {display: flex;align-items: center;gap: 12px;flex-wrap: wrap}
+  .harbor-continue strong {font-size: 16px}
+}
+@media(max-width:575px) {
+  .theme-night-harbor .hub-launch-grid {gap: 12px}
+  .theme-night-harbor .hub-launch-action {grid-template-columns: 92px 1fr}
+  .theme-night-harbor .hub-launch-action h2 {font-size: 19px}
+  .theme-night-harbor .hub-launch-action span {font-size: 16px}
+}
+@media(max-height:500px) {
+  .theme-night-harbor .harbor-stage[data-home=true] {min-height: 216px;margin-bottom: 12px}
+}

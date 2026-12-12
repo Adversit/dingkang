@@ -27,7 +27,7 @@ export type HubTheme = {
 
 export const hubThemes:readonly HubTheme[] = [
   {
-    id:'classic',name:'澄明手札',description:'清晰有序，专注手头的事。',identity:'澄明手札',
+    id:'classic',name:'经典工作台',description:'清晰有序，专注手头的事。',identity:'经典工作台',
     colors:{
       background:'#F6F8FB',surface:'rgba(255, 255, 255, 0.84)',raised:'#EDF2F7',text:'#0F172A',muted:'#475569',
       accent:'#1D4ED8',accentText:'#FFFFFF',line:'rgba(15, 23, 42, 0.09)',surfaceStrong:'rgba(255, 255, 255, 0.96)',surfaceHover:'rgba(255, 255, 255, 0.98)',
@@ -37,7 +37,7 @@ export const hubThemes:readonly HubTheme[] = [
     motion:{supported:true,durationSeconds:26},
   },
   {
-    id:'night-harbor',name:'夜航港湾',description:'山海夜色，留一盏灯。',identity:'夜航港湾',
+    id:'night-harbor',name:'夜航实验室',description:'山海夜色，留一盏灯。',identity:'夜航实验室',
     colors:{
       background:'#071014',surface:'rgba(12, 24, 30, 0.74)',raised:'#0D191E',text:'#ECF6F8',muted:'#9BB4BE',
       accent:'#D7F957',accentText:'#081214',line:'rgba(226, 245, 250, 0.12)',surfaceStrong:'rgba(16, 31, 39, 0.90)',surfaceHover:'rgba(22, 41, 51, 0.86)',
@@ -47,17 +47,17 @@ export const hubThemes:readonly HubTheme[] = [
     motion:{supported:true,durationSeconds:26},
   },
   {
-    id:'kinetic',name:'脉冲轨道',description:'让想法相遇，让灵感流动。',identity:'脉冲轨道',
+    id:'kinetic',name:'灵感轨道',description:'让想法相遇，让灵感流动。',identity:'灵感轨道',
     colors:{
-      background:'#080B14',surface:'rgba(17, 23, 41, 0.74)',raised:'#0E1324',text:'#EEF2FF',muted:'#A2AED1',
-      accent:'#818CF8',accentText:'#090D1A',line:'rgba(165, 180, 252, 0.16)',surfaceStrong:'rgba(23, 30, 54, 0.90)',surfaceHover:'rgba(30, 39, 68, 0.86)',
-      accent2:'#22D3EE',borderStrong:'rgba(129, 140, 248, 0.42)',specular:'inset 0 1px 0 rgba(199,210,254,0.16)',shadowCard:'0 18px 42px -14px rgba(4,6,18,0.62)',shadowFloat:'0 26px 64px -16px rgba(6,8,24,0.76)',
+      background:'#F1F4FE',surface:'rgba(255,255,255,.74)',raised:'#E6EAF9',text:'#111B3F',muted:'#45547A',
+      accent:'#374BCC',accentText:'#FFFFFF',line:'rgba(55,74,137,.14)',surfaceStrong:'rgba(255,255,255,.97)',surfaceHover:'#FFFFFF',
+      accent2:'#116B88',borderStrong:'rgba(55,75,204,.28)',specular:'inset 0 1px 0 #fff',shadowCard:'0 14px 38px -22px #273F8A38',shadowFloat:'0 26px 64px -18px #25347A45',
     },
     scene:{src:null,position:'center',shade:'transparent'},
     motion:{supported:true,durationSeconds:28},
   },
   {
-    id:'cozy',name:'暖居海岛',description:'在自己的小天地，慢慢生长。',identity:'暖居海岛',
+    id:'cozy',name:'暖居小镇',description:'在自己的小天地，慢慢生长。',identity:'暖居小镇',
     colors:{
       background:'#F5EFE4',surface:'rgba(255, 251, 244, 0.86)',raised:'#ECE2D1',text:'#2B2118',muted:'#6B5846',
       accent:'#B45309',accentText:'#FFFDF9',line:'rgba(74, 52, 33, 0.12)',surfaceStrong:'rgba(255, 252, 247, 0.96)',surfaceHover:'rgba(255, 248, 238, 0.98)',

@@ -1,8 +1,5 @@
 import { cookies } from 'next/headers';
-import type { User } from '@supabase/supabase-js';
-import { isOwnerAccount, ownerEmail } from '@/lib/platform/supabase-auth';
-
-export const chatgptProvider = 'custom:chatgpt';
+export { chatgptConfig, chatgptProvider } from '@/lib/platform/supabase-auth';
 const returnCookie = '__Host-workspace-chatgpt-return';
 const cookieOptions = { secure: true, httpOnly: true, sameSite: 'lax', path: '/' } as const;
 
@@ -27,25 +24,6 @@ export function redirectTo(location: string) {
   return new Response(null, {
     status: 303,
     headers: { Location: location, 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' },
-  });
-}
-
-/** A configured callback is an explicit deployment opt-in, never derived from arbitrary Host headers. */
-export function chatgptConfig(url: URL) {
-  const callback = process.env.WORKSPACE_CHATGPT_CALLBACK_URL;
-  const supabase = process.env.SUPABASE_URL;
-  if (url.protocol !== 'https:' || callback !== url.origin + '/auth/workspace/callback') return null;
-  if (!ownerEmail() || !process.env.WORKSPACE_OWNER_ID?.trim() || !supabase || !process.env.SUPABASE_PUBLISHABLE_KEY) return null;
-  const provider = new URL(supabase);
-  if (provider.protocol !== 'https:') return null;
-  return { callback, providerOrigin: provider.origin };
-}
-
-export function isChatgptOwner(user: User | null) {
-  return isOwnerAccount(user) && user.identities?.some(identity => {
-    const data = identity.identity_data;
-    return identity.provider === chatgptProvider && identity.user_id === user.id &&
-      data?.email_verified === true && typeof data.email === 'string' && data.email.toLowerCase() === ownerEmail();
   });
 }
 

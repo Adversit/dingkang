@@ -28,6 +28,18 @@ export const owner = {
   email: 'owner@example.invalid', email_confirmed_at: '2026-12-11T10:45:00Z',
 };
 
+export function member(number) {
+  const id = 'cdc6db45-71d3-43f8-907e-' + String(number).padStart(12, '0');
+  const email = 'member' + number + '@example.invalid';
+  return {
+    id, email, email_confirmed_at: owner.email_confirmed_at, user_metadata: {name: 'same name'},
+    identities: [{
+      id: 'provider-subject-' + number, provider: 'custom:chatgpt', user_id: id,
+      identity_data: {email, email_verified: true},
+    }],
+  };
+}
+
 export function authFixture({chatgpt = false, env = {}, user = owner, tokenError, logoutError} = {}) {
   const config = {
     NODE_ENV: 'production', WORKSPACE_TARGET: 'vercel', WORKSPACE_OWNER_EMAIL: owner.email,

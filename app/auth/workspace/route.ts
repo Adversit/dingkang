@@ -1,5 +1,5 @@
 import {
-  isEndedSession, isOwnerAccount, isVercelWorkspace, ownerEmail, pendingWorkspaceLogin, serverWorkspaceAuth,
+  isEndedSession, isOwnerAccount, isVercelWorkspace, ownerEmail, pendingWorkspaceLogin, serverWorkspaceAuth, workspaceAccount,
 } from '@/lib/platform/supabase-auth';
 import { chatgptConfig, chatgptProvider, redirectTo, rememberReturn, returnPath, workspaceAction } from './login';
 import { loginPage } from './screen';
@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   try {
     const { data, error } = await client.auth.getUser();
     if (error && !isEndedSession(error)) return loginPage(url, path, unavailable, 503);
-    if (isOwnerAccount(data.user) !== signout) return redirectTo(path);
+    if (Boolean(!error && workspaceAccount(data.user, url)) !== signout) return redirectTo(path);
     return loginPage(url, path);
   } catch {
     return loginPage(url, path, unavailable, 503);
@@ -65,7 +65,8 @@ export async function POST(request: Request) {
       if (error || !data.url) return loginPage(url, path, unavailable, 503);
       const destination = new URL(data.url);
       if (destination.origin !== config.providerOrigin || destination.pathname !== '/auth/v1/authorize' ||
-          destination.searchParams.get('provider') !== chatgptProvider) return loginPage(url, path, unavailable, 503);
+          destination.searchParams.get('provider') !== chatgptProvider ||
+          destination.searchParams.get('redirect_to') !== config.callback) return loginPage(url, path, unavailable, 503);
       await rememberReturn(path);
       commit();
       return redirectTo(destination.href);

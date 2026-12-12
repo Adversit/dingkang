@@ -1,5 +1,5 @@
-import { isVercelWorkspace, pendingWorkspaceLogin } from '@/lib/platform/supabase-auth';
-import { chatgptConfig, isChatgptOwner, redirectTo, takeReturn } from '../login';
+import { isVercelWorkspace, pendingWorkspaceLogin, workspaceAccount } from '@/lib/platform/supabase-auth';
+import { chatgptConfig, redirectTo, takeReturn } from '../login';
 import { loginPage } from '../screen';
 
 export const dynamic = 'force-dynamic';
@@ -18,7 +18,7 @@ export async function GET(request: Request) {
     if (!client) return loginPage(url, path, '登录服务正在配置。', 503);
     const { data, error } = await client.auth.exchangeCodeForSession(code);
     if (error || !data.session) return loginPage(url, path, '授权未完成，请重新登录。', 401);
-    if (!isChatgptOwner(data.user)) return loginPage(url, path, '请使用已验证的工作空间账号登录。', 403);
+    if (!workspaceAccount(data.user, url, 'chatgpt')) return loginPage(url, path, '无法确认账号归属，请核对登录方式。', 403);
     commit();
     return redirectTo(path);
   } catch {
