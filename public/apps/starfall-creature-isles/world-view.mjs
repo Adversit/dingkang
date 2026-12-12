@@ -1,5 +1,21 @@
 import {WORLD,WORLD_WIDTH,WORLD_HEIGHT,nearestPoi} from './world.mjs';
 const T=32,cache=new Map();
+const spriteRects=[[0,0,333,289],[333,0,314,287],[646,0,311,289],[957,0,297,287],[0,289,333,329],[335,288,337,329],[669,289,282,329],[945,289,309,329],[0,620,314,308],[314,630,330,290],[657,619,296,304],[958,633,296,282],[0,923,339,331],[338,948,305,293],[623,960,345,281],[976,901,278,353]];
+export function portrait(id,attrs){
+ const expanded=id>=16,r=expanded?[(id-16)%4*384,Math.floor((id-16)/4)*512,384,512]:spriteRects[id]||spriteRects[0];
+ return `<svg viewBox="${r.join(' ')}" ${attrs}><svg x="${r[0]}" y="${r[1]}" style="width:${r[2]}px;height:${r[3]}px" viewBox="${r.join(' ')}" overflow="hidden"><image href="./assets/${expanded?'creature-expansion':'creature-atlas'}.webp" width="${expanded?1536:1254}" height="${expanded?1024:1254}"/></svg></svg>`;
+}
+export function mapTarget(svg,event,region){
+ const point=event.target.closest('[data-poi]');
+ if(point)return WORLD[region].pois.find(p=>p.id===point.dataset.poi);
+ const local=new DOMPoint(event.clientX,event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+ return {x:Math.floor(local.x/T),y:Math.floor(local.y/T)};
+}
+export function drawRoute(steps){
+ const overlay=document.getElementById('walk-trail');
+ if(!overlay)return;
+ overlay.innerHTML=steps.map(({x,y},index)=>`<circle cx="${x*T+16}" cy="${y*T+16}" r="${index===steps.length-1?12:5}" fill="#fff7c4" stroke="#226153" stroke-width="3"/>`).join('');
+}
 const rect=(x,y,w,h,c,o='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" ${o}/>`;
 const pixelPerson=(x,y,color='#b75c48',dir='down',step=0)=>{
  const skin='#e9bc90',hair='#453d4c',pants='#394959';
@@ -45,8 +61,8 @@ function poiArt(p,map){const x=p.x*T,y=p.y*T;let art='';
  if(p.kind==='secret')art=rect(x-1,y-1,38,28,'#918c7c')+rect(x+5,y-10,27,12,'#aaa390')+rect(x+9,y+7,16,21,'#485a57')+rect(x+1,y+1,8,9,'#7b9868');
  if(p.kind==='sign')art=rect(x+13,y+9,5,20,'#93774e')+rect(x+1,y-5,30,19,'#d5b982')+rect(x+6,y+1,20,3,'#896d49')+rect(x+6,y+7,13,2,'#896d49');
  if(p.kind==='star')art=rect(x+7,y+16,20,10,'#b9b7bf')+rect(x+12,y-14,9,34,'#ead393')+rect(x+1,y-2,31,9,'#efdfad')+rect(x+10,y-5,12,14,'#fff5cd');
- const labelWidth=Math.max(58,p.name.length*11+14);
- return `<g>${art}<g class="world-label" transform="translate(${x+16} ${y+48})"><rect x="${-labelWidth/2}" y="-13" width="${labelWidth}" height="20" rx="5" fill="#243f43" opacity=".84"/><text text-anchor="middle" y="1" fill="#fffae9" font-family="system-ui,sans-serif" font-size="10">${p.name}</text></g></g>`;
+ const labelWidth=Math.max(84,p.name.length*17+16);
+ return `<g data-poi="${p.id}">${art}<g class="world-label" transform="translate(${x+16} ${y+48})"><rect x="${-labelWidth/2}" y="-18" width="${labelWidth}" height="28" rx="7" fill="#243f43" opacity=".84"/><text text-anchor="middle" y="1" fill="#fffae9" font-family="system-ui,sans-serif" font-size="16">${p.name}</text></g></g>`;
 }
 function mapArt(region){if(cache.has(region))return cache.get(region);const m=WORLD[region],[base,alt,path,border,water]=m.colors;let under='',over='';
  for(let y=0;y<WORLD_HEIGHT;y++)for(let x=0;x<WORLD_WIDTH;x++){
@@ -72,8 +88,12 @@ function mapArt(region){if(cache.has(region))return cache.get(region);const m=WO
  const art=`<g shape-rendering="crispEdges">${under}${over}</g>`;cache.set(region,art);return art;
 }
 export function camera(pos){return {x:Math.max(0,Math.min(640,pos.x*T-304)),y:Math.max(0,Math.min(480,pos.y*T-192))}}
-export function worldSVG(s,full=false){const pos=s.positions[s.region],c=camera(pos),m=WORLD[s.region];return `<svg id="walking-map" xmlns="http://www.w3.org/2000/svg" viewBox="${full?'0 0 1280 896':`${c.x} ${c.y} 640 416`}" role="img" aria-label="${m.name}可探索地图。道路连接地标，水面、房屋与山林不可穿过。"><g>${mapArt(s.region)}</g><g id="hero-marker">${heroArt(s)}</g></svg>`}
-function heroArt(s){const p=s.positions[s.region],x=p.x*T,y=p.y*T;return `<ellipse cx="${x+16}" cy="${y+29}" rx="19" ry="8" fill="#fff1b4" opacity=".8"/>${pixelPerson(x,y-10,'#b95b4a',p.dir,p.walked)}<path d="M${x+11} ${y-23}h10l-5 6z" fill="#fff5d6" stroke="#6c8b72" stroke-width="1"/>`}
+export function worldSVG(s,full=false){const pos=s.positions[s.region],c=camera(pos),m=WORLD[s.region];return `<svg id="walking-map" xmlns="http://www.w3.org/2000/svg" viewBox="${full?'0 0 1280 896':`${c.x} ${c.y} 640 416`}" role="img" aria-label="${m.name}可探索地图。道路连接地标，水面、房屋与山林不可穿过。"><g>${mapArt(s.region)}</g><g id="walk-trail" pointer-events="none"></g><g id="hero-marker" pointer-events="none">${heroArt(s)}</g></svg>`}
+function heroArt(s){const p=s.positions[s.region],x=p.x*T,y=p.y*T;
+ const companion=s.roster.find(member=>member.uid===s.team[0]);
+ const dx=p.dir==='left'?33:-40,dy=p.walked%2?10:6;
+ const friend=companion?portrait(companion.species,`x="${x+dx}" y="${y-dy}" width="41" height="41" aria-hidden="true"`):'';
+ return `${friend}<ellipse cx="${x+16}" cy="${y+29}" rx="19" ry="8" fill="#fff1b4" opacity=".8"/>${pixelPerson(x,y-10,'#b95b4a',p.dir,p.walked)}<path d="M${x+11} ${y-23}h10l-5 6z" fill="#fff5d6" stroke="#6c8b72" stroke-width="1"/>`}
 export function refreshWorld(s){
  const mount=document.getElementById('world-surface');if(!mount)return;
  if(mount.dataset.region!==s.region||!document.getElementById('walking-map')){mount.innerHTML=worldSVG(s);mount.dataset.region=s.region}else{const c=camera(s.positions[s.region]);document.getElementById('walking-map').setAttribute('viewBox',`${c.x} ${c.y} 640 416`);document.getElementById('hero-marker').innerHTML=heroArt(s)}

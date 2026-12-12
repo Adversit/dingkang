@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {STAGES,METHOD_CARDS,createProject,createDemoProject} from '../public/apps/aipm-studio-dk/content.js';
 import {validFlow,toMarkdown} from '../public/apps/aipm-studio-dk/validation-model.js';
 
-const source=readFileSync(new URL('../public/apps/aipm-studio-dk/app.js',import.meta.url),'utf8').replace(/^import .+;\n/gm,'');
+const source=readFileSync(new URL('../public/apps/aipm-studio-dk/app.js',import.meta.url),'utf8').replace(/^import .+;\r?\n/gm,'');
 function harness(){
   let resolveReady,reads=0,loaded=false;
   const restored=createProject('已恢复的项目','从统一存档读取');

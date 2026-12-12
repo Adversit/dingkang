@@ -6,7 +6,7 @@ export function dSample(now){let p=dNew({title:'书签收藏 · 标签筛选',go
 export async function deliveryApi(request,env,user){
  let claimed=null;
  try{
-  if(!user)return dJson({error:'请先使用 ChatGPT 登录',sign_in:'/signin-with-chatgpt?return_to=%2Fm%2Fai-dev-collaboration-workbench%2Fdelivery'},401);
+  if(!user)return dJson({error:'请先登录工作空间。',sign_in:'/signin-with-chatgpt?return_to=%2Fm%2Fai-dev-collaboration-workbench%2Fdelivery'},401);
   const url=new URL(request.url),path=url.pathname;
   if(path==='/api/delivery'&&request.method==='GET'){
    const rows=await env.DB.prepare('SELECT id,title,revision,updated_at,state FROM ai_dev_collaboration_workbench__delivery_projects WHERE owner = ? ORDER BY updated_at DESC LIMIT 100').bind(user.id).all();

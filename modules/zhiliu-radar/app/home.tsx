@@ -1,4 +1,5 @@
 'use client';
+import { moduleSignInPath } from '@/lib/hub/auth-path';
 
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -278,8 +279,8 @@ export default function Home() {
                 <>
                   {' '}
                   ·{' '}
-                  <a href="/signin-with-chatgpt?return_to=%2Fm%2Fzhiliu-radar" target="_top">
-                    立即登录
+                  <a href={moduleSignInPath('zhiliu-radar')} target="_top">
+                    登录工作空间
                   </a>
                 </>
               )}

@@ -8,7 +8,23 @@ const fallback={nickname:'校园旅人'+Math.floor(100+Math.random()*900),avatar
 let preferences={...fallback};try{preferences={...fallback,...JSON.parse(localStorage.getItem(PREF_KEY)||'{}')};}catch{}
 if(!['south','north'].includes(preferences.campus))preferences.campus='south';preferences.avatar=Math.max(0,Math.min(7,Number(preferences.avatar)||0));
 let mapData=null,buildings=[],selectedBuilding=null,lastTeleport=0,noticeTimer,drawTimer,mapZoom=1,mapCenter=null,reportId=null,profileAvatar=preferences.avatar,weatherNow=null,latestSnapshot=null,nameOverlayPromise=null,verifiedNames=new Map();
-let initialReady=false,switching=false,audio=null,soundRunning=false,weatherFetchInFlight=false,lastMessageSignature='',lastPlayerSignature='',olderExhausted=false,connectionStatus={state:'connecting',text:'正在连接校园广场…',mode:'offline'};
+import { createScore } from '../game-score.mjs';
+const score=createScore('campus');
+let initialReady=false,switching=false,weatherFetchInFlight=false,lastMessageSignature='',lastPlayerSignature='',olderExhausted=false,connectionStatus={state:'connecting',text:'正在连接校园广场…',mode:'offline'};
+function showInputHint(touch) {
+  const glyph = $('inputHint');
+  const key = $('keyHint');
+  const source = touch ? './assets/feedback/touch.png' : './assets/feedback/key-e.png';
+  if (glyph.getAttribute('src') === source) return;
+  key.textContent = touch ? '点按' : 'E';
+  key.hidden = false;
+  glyph.hidden = true;
+  glyph.onload = () => { glyph.hidden = false; key.hidden = true; };
+  glyph.src = source;
+}
+showInputHint(matchMedia('(pointer: coarse)').matches);
+window.addEventListener('pointerdown', event => showInputHint(event.pointerType === 'touch'), {passive: true});
+window.addEventListener('keydown', () => showInputHint(false));
 const engine=createEngine($('campus'),{
   onPosition:p=>network.setPosition(p),
   onNearby:b=>{const usable=b&&(b.npc||b.kind||/日新楼|中心图书馆/.test(b.name||''));$('nearby').hidden=!usable;if(usable)$('nearbyName').textContent=b.name+(b.entryLabel?' · '+b.entryLabel:'');$('interactLabel').textContent=b?.npc?'交谈':b?.kind?'查看':'进入';$('touchInteract').textContent=b?.npc?'交谈':b?.kind?'查看':'交互';},
@@ -60,7 +76,35 @@ async function refreshRooms(){try{if(!network.session)await network.initialize(p
 async function joinRoom(id){const data=await network.join(id);showNotice('已加入 '+data.room.title);await refreshRooms();}
 function category(building){if(building.kind)return({water:'水域',square:'广场',gate:'校门',park:'园林',sports:'运动场',poi:'校园设施'})[building.kind]||'校园地点';const t=building.tags||{},n=building.name||'';return /日新楼/.test(n)?'生活服务':/图书馆/.test(n)?'图书馆':/餐厅|食堂/.test(n)?'食堂':/公寓|宿舍/.test(n)||t.building==='dormitory'?'宿舍':/体育|球|运动/.test(n)?'体育场馆':/教学|逸夫/.test(n)?'教学楼':/鼎新|行政|东荣/.test(n)?'综合楼':'校园建筑';}
 function buildingName(b){return verifiedNames.get(b.id)?.displayName||b.name||mapData.landmarks?.find(p=>p.id===b.id)?.name||('未命名建筑 · '+b.id.split('/').pop());}
-function renderBuildingList(){const query=normalizeSearch($('buildingSearch').value);const filtered=buildings.filter(b=>normalizeSearch([buildingName(b),b.name,b.tags?.['alt_name'],...(verifiedNames.get(b.id)?.aliases||[])].join(' ')).includes(query)).sort((a,b)=>(!!b.name-!!a.name)||buildingName(a).localeCompare(buildingName(b),'zh'));$('buildingList').replaceChildren();if(!filtered.length){$('buildingList').append(node('p','没有找到对应地点，请尝试楼名、湖泊或校门名称。','field-note'));return;}for(const b of filtered){const button=node('button',undefined,b.id===selectedBuilding?.id?'selected':'');button.append(node('span',buildingName(b)),node('small',category(b)));button.addEventListener('click',()=>selectBuilding(b));$('buildingList').append(button);}}
+function nearbyWalks(list){
+ const here=engine.getPosition();
+ if(here.interior)return;
+ const choices=[];
+ for(const building of buildings){
+  if(building.accessible===false || !building.name && !verifiedNames.has(building.id))continue;
+  const point=engine.getDestination(building);
+  if(!point)continue;
+  const metres=Math.round(Math.hypot(point.x-here.x,point.y-here.y));
+  if(metres>15)choices.push({building,metres});
+ }
+ choices.sort((a,b)=>a.metres-b.metres);
+ const names=new Set();
+ for(const {building,metres} of choices){
+  const name=buildingName(building);
+  if(names.has(name))continue;
+  names.add(name);
+  const walk=node('button',undefined,'nearby-walk');
+  walk.append(node('span','步行到'+name),node('small','直线 '+metres+' 米'));
+  walk.addEventListener('click',()=>{
+   closeDialogs();
+   engine.setTarget({...building,name});
+   score.chime([72,79]);
+  });
+  list.append(walk);
+  if(names.size===2)break;
+ }
+}
+function renderBuildingList(){const query=normalizeSearch($('buildingSearch').value);const filtered=buildings.filter(b=>normalizeSearch([buildingName(b),b.name,b.tags?.['alt_name'],...(verifiedNames.get(b.id)?.aliases||[])].join(' ')).includes(query)).sort((a,b)=>(!!b.name-!!a.name)||buildingName(a).localeCompare(buildingName(b),'zh'));$('buildingList').replaceChildren();if(!query&&!selectedBuilding)nearbyWalks($('buildingList'));if(!filtered.length){$('buildingList').append(node('p','没有找到对应地点，请尝试楼名、湖泊或校门名称。','field-note'));return;}for(const b of filtered){const button=node('button',undefined,b.id===selectedBuilding?.id?'selected':'');button.append(node('span',buildingName(b)),node('small',category(b)));button.addEventListener('click',()=>selectBuilding(b));$('buildingList').append(button);}}
 function selectBuilding(b){
   if(!b)return;selectedBuilding=b;const panel=$('selectedBuilding');panel.hidden=false;panel.replaceChildren();
   const p=engine.getPosition(),dest=engine.getDestination(b),distance=dest?Math.round(Math.hypot(p.x-dest.x,p.y-dest.y)):null;
@@ -90,10 +134,18 @@ function stopNavigation(){engine.cancelNavigation();showNotice('已停止自动�
 function clearNavigation(){engine.cancelNavigation({clearMarker:true});showNotice('已清除标记并停止自动步行。');}
 for(const id of ['stopNavigation','mapStopNavigation'])$(id).addEventListener('click',stopNavigation);
 for(const id of ['clearMarker','mapClearMarker'])$(id).addEventListener('click',clearNavigation);
-function openMap(){openDialog('mapDialog');requestAnimationFrame(drawMaps);}
+function openMap(){openDialog('mapDialog');renderBuildingList();$('buildingList').scrollTop=0;requestAnimationFrame(drawMaps);}
 function openSettings(){profileAvatar=preferences.avatar;$('nickname').value=preferences.nickname;$('zoom').value=preferences.zoom;$('zoomValue').value=Number($('zoom').value).toFixed(2)+'×';$('speed').value=String(preferences.speed);$('timeOfDay').value=preferences.timeOfDay;$('weather').value=preferences.weather;$('reducedMotion').checked=preferences.reducedMotion;renderAvatars();openDialog('settingsDialog');}
 function renderAvatars(){$('avatars').replaceChildren(...colors.map((color,i)=>{const button=node('button',undefined,'avatar-choice');button.type='button';button.setAttribute('aria-label','形象 '+(i+1));button.setAttribute('aria-pressed',String(profileAvatar===i));const pic=node('span',undefined,'pixel-avatar');pic.style.setProperty('--shirt',color);button.append(pic);button.addEventListener('click',()=>{profileAvatar=i;renderAvatars();});return button;}));}
-async function toggleSound(){if(soundRunning){audio?.suspend();soundRunning=false;}else{if(!audio){const Context=window.AudioContext||window.webkitAudioContext;if(!Context)return showNotice('当前浏览器不支持环境音。');audio=new Context();const buffer=audio.createBuffer(1,audio.sampleRate*3,audio.sampleRate),channel=buffer.getChannelData(0);let last=0;for(let i=0;i<channel.length;i++){last=(last+(Math.random()*2-1)*.025)/1.025;channel[i]=last*2;}const source=audio.createBufferSource();source.buffer=buffer;source.loop=true;const filter=audio.createBiquadFilter();filter.type='lowpass';filter.frequency.value=430;const gain=audio.createGain();gain.gain.value=.08;source.connect(filter).connect(gain).connect(audio.destination);source.start();}await audio.resume();soundRunning=true;}$('soundButton').setAttribute('aria-pressed',String(soundRunning));$('soundButton').title=soundRunning?'关闭环境音':'打开环境音';$('soundText').textContent=soundRunning?'声音开':'声音关';}
+async function toggleSound(){
+ try{
+  await score.setEnabled(!score.enabled);
+  $('soundButton').setAttribute('aria-pressed',String(score.enabled));
+  $('soundButton').title=score.enabled?'关闭校园音乐与环境音':'打开校园音乐与环境音';
+  $('soundText').textContent=score.enabled?'声音开':'声音关';
+  score.chime([72,76,79]);
+ }catch(error){showNotice(error.message)}
+}
 
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}}));
 for(const id of ['mapButton','miniMapButton'])$(id).addEventListener('click',openMap);$('settingsButton').addEventListener('click',openSettings);$('campusSwitch').addEventListener('click',()=>openDialog('campusDialog'));document.querySelectorAll('[data-campus]').forEach(b=>b.addEventListener('click',()=>switchCampus(b.dataset.campus)));
@@ -107,7 +159,7 @@ window.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA','SELECT'].includes(
 $('mapZoomIn').addEventListener('click',()=>{mapZoom=Math.min(6,mapZoom*1.3);drawMaps();});$('mapZoomOut').addEventListener('click',()=>{mapZoom=Math.max(1,mapZoom/1.3);drawMaps();});$('mapCenter').addEventListener('click',()=>{mapCenter=engine.getPosition();mapZoom=Math.max(2,mapZoom);drawMaps();});$('mapReset').addEventListener('click',()=>{mapCenter=null;mapZoom=1;drawMaps();});
 let mapDrag=null;$('bigMap').addEventListener('pointerdown',e=>{mapDrag={x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false};$('bigMap').setPointerCapture(e.pointerId);});$('bigMap').addEventListener('pointermove',e=>{if(!mapDrag)return;const dx=e.clientX-mapDrag.lastX,dy=e.clientY-mapDrag.lastY;if(Math.hypot(e.clientX-mapDrag.x,e.clientY-mapDrag.y)>5)mapDrag.moved=true;if(mapDrag.moved&&engine.mapToWorld){const a=engine.mapToWorld($('bigMap'),mapDrag.lastX,mapDrag.lastY),b=engine.mapToWorld($('bigMap'),e.clientX,e.clientY);if(a&&b){const rect=$('bigMap').getBoundingClientRect();const middle=mapCenter||engine.mapToWorld($('bigMap'),rect.left+rect.width/2,rect.top+rect.height/2);const ax=Array.isArray(a)?a[0]:a.x,ay=Array.isArray(a)?a[1]:a.y,bx=Array.isArray(b)?b[0]:b.x,by=Array.isArray(b)?b[1]:b.y;mapCenter={x:(Array.isArray(middle)?middle[0]:middle.x)+ax-bx,y:(Array.isArray(middle)?middle[1]:middle.y)+ay-by};drawMaps();}}mapDrag.lastX=e.clientX;mapDrag.lastY=e.clientY;});$('bigMap').addEventListener('pointerup',e=>{if(mapDrag&&!mapDrag.moved)selectBuilding(engine.pickMap($('bigMap'),e.clientX,e.clientY));mapDrag=null;});$('bigMap').addEventListener('pointercancel',()=>mapDrag=null);$('bigMap').addEventListener('wheel',e=>{e.preventDefault();mapZoom=Math.max(1,Math.min(6,mapZoom*(e.deltaY<0?1.15:1/1.15)));drawMaps();},{passive:false});
 let joystickPointer=null;const stick=$('joystickStick');function moveStick(e){const r=$('joystick').getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,m=Math.hypot(dx,dy),scale=m>35?35/m:1;stick.style.transform=`translate(${dx*scale}px,${dy*scale}px)`;engine.setJoystick(dx*scale/35,dy*scale/35);}$('joystick').addEventListener('pointerdown',e=>{joystickPointer=e.pointerId;$('joystick').setPointerCapture(e.pointerId);moveStick(e);});$('joystick').addEventListener('pointermove',e=>{if(e.pointerId===joystickPointer)moveStick(e);});for(const event of ['pointerup','pointercancel','lostpointercapture'])$('joystick').addEventListener(event,()=>{joystickPointer=null;stick.style.transform='';engine.setJoystick(0,0);});
-window.addEventListener('resize',drawMaps);document.addEventListener('visibilitychange',()=>{if(document.hidden&&soundRunning)audio?.suspend();else if(soundRunning)audio?.resume();if(!document.hidden){drawMaps();if(network.room)network.resume().catch(e=>showNotice(e.message));}});window.addEventListener('pagehide',e=>{if(e.persisted){network.stopTransport();audio?.suspend();}else{network.destroy();engine.destroy();clearInterval(drawTimer);}});window.addEventListener('pageshow',e=>{if(e.persisted&&network.room){network.resume().catch(error=>showNotice(error.message));drawMaps();}});
+window.addEventListener('resize',drawMaps);document.addEventListener('visibilitychange',()=>{if(!document.hidden){drawMaps();if(network.room)network.resume().catch(e=>showNotice(e.message));}});window.addEventListener('pagehide',e=>{if(e.persisted){network.stopTransport();}else{network.destroy();engine.destroy();clearInterval(drawTimer);}});window.addEventListener('pageshow',e=>{if(e.persisted&&network.room){network.resume().catch(error=>showNotice(error.message));drawMaps();}});
 function updateClock(){$('clock').textContent=new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Shanghai'});}updateClock();setInterval(updateClock,15000);drawTimer=setInterval(drawMaps,250);setInterval(fetchWeather,600000);
 if(matchMedia('(max-width: 600px)').matches){$('chatBody').hidden=true;$('chat').classList.add('collapsed');$('chatToggle').setAttribute('aria-expanded','false');$('chatArrow').textContent='⌃';}
 loadCampus(preferences.campus).then(()=>{connectCampus();fetchWeather();}).catch(()=>{});

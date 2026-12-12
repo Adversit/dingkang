@@ -1,0 +1,25 @@
+{
+  "source": "specs/006-xilizhuang-koutou/field-review.tmj",
+  "inputSha256": "e0a17fad8c6a2e33f59f85e8a39c74106b5636ffcf1335cf4db60f04ca124b5d",
+  "officialDistribution": "https://github.com/mapeditor/tiled/releases/tag/v1.12.2",
+  "binary": "Tiled-1.12.2_Linux_x86_64.AppImage",
+  "binarySha256": "5e0edbff61314f41af3c72c21ec006b363cf12047cc9cfb5bbd63a98bca3721c",
+  "platform": "Ubuntu 22.04.5 LTS under WSL2, isolated Xvfb screen and XDG directories",
+  "command": "xvfb-run -a Tiled.AppImage --export-map field-review.tmj official-roundtrip.tmj",
+  "exitCode": 0,
+  "readerWriterVersion": "1.12.2",
+  "outputSha256": "95f762f91fb9517825a1930d20b468c35bdf67da9f78cfba20e86418507ef04f",
+  "layers": {
+    "公开水域": 1,
+    "公开建筑轮廓": 22,
+    "候选公共路网": 44,
+    "村镇候选主线": 1,
+    "公开地名点": 2,
+    "三处原创委托": 3,
+    "现场补记": 0
+  },
+  "propertiesIdentical": true,
+  "objectCount": 73,
+  "coordinateCount": 2513,
+  "maxCoordinateErrorMetres": 0.0
+}

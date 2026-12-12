@@ -5,7 +5,7 @@ export const HUB_MODULES = [
   'roommate-housekeeper', 'pocket-arcade-ten', 'yourwar-battle-forge',
   'mistbound-letters', 'moonlit-immortal-chronicle', 'yunque-sanguo',
   'agent-architecture-journey', 'ai-dev-collaboration-workbench', 'novel-studio',
-  'hub-preferences', 'hub-workspace-calendar',
+  'xilizhuang-koutou', 'hub-preferences', 'hub-workspace-calendar',
 ] as const;
 
 const allowed = new Set<string>(HUB_MODULES);

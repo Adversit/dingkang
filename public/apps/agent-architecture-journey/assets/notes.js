@@ -1,11 +1,15 @@
-(async()=>{
-  await window.HubStorage.ready;
+async function restoreReadingPosition() {
+  try { await window.HubStorage.ready; }
+  catch { return; } // Guests can read and explore code without saving account progress.
   const readingKey = 'agent-reading-position';
   let savedPosition; try { savedPosition = JSON.parse(localStorage.getItem(readingKey) || 'null'); } catch {}
   const currentPath = location.pathname + location.search;
   if(savedPosition?.path === currentPath && !location.hash) requestAnimationFrame(()=>scrollTo(0,savedPosition.scroll || 0));
   let saveTimer; const rememberPosition=()=>{clearTimeout(saveTimer);saveTimer=setTimeout(()=>{try{localStorage.setItem(readingKey,JSON.stringify({path:currentPath,scroll:scrollY,updatedAt:new Date().toISOString()}));}catch{}},600)};
   addEventListener('scroll',rememberPosition,{passive:true});addEventListener('pagehide',()=>{try{localStorage.setItem(readingKey,JSON.stringify({path:currentPath,scroll:scrollY,updatedAt:new Date().toISOString()}));}catch{}});
+}
+restoreReadingPosition();
+(()=>{
   const $=(s,scope=document)=>scope.querySelector(s);
   const toast=(message)=>{const node=$('#toast');if(!node)return;node.textContent=message;node.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>node.classList.remove('show'),1800)};
   const progress=()=>{const max=document.documentElement.scrollHeight-window.innerHeight;const node=$('#progress');if(node)node.style.width=(max>0?window.scrollY/max*100:0)+'%'};

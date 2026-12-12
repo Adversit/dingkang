@@ -105,5 +105,6 @@ export async function flushHubModule(root: Window | null, moduleId: string, orig
   if (binding.bridge.status.state === 'conflict') throw new Error('请先选择保留本机或云端存档，再离开此应用。');
   await binding.bridge.flush();
   requireCurrentDocument();
+  if (binding.bridge.guest && binding.bridge.status.state === 'guest') return;
   if (binding.bridge.status.state !== 'saved') throw new Error('进度尚未同步。请重试或导出本机副本，并保留当前应用。');
 }

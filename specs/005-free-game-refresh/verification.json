@@ -1,0 +1,590 @@
+{
+  "browser": {
+    "1440": [
+      {
+        "case": "jlu-campus",
+        "width": 1440,
+        "target": "日新楼 · 正门",
+        "inside": "日新楼 · 室内"
+      },
+      {
+        "case": "cloudrush-runner",
+        "width": 1440,
+        "jumps": [
+          "可跳 2 次",
+          "可跳 1 次"
+        ],
+        "paused": "5"
+      },
+      {
+        "case": "starfall-creature-isles",
+        "width": 1440,
+        "result": "尚未捕获",
+        "deltas": [
+          "较上次 +1 个百分点",
+          "较上次 +2 个百分点"
+        ]
+      },
+      {
+        "case": "pocket-arcade-ten",
+        "width": 1440,
+        "from_to": [
+          0,
+          4
+        ],
+        "moved": "关卡\n1 / 6\n倒水\n1\n已归色\n0 / 4",
+        "undo": "关卡\n1 / 6\n倒水\n0\n已归色\n0 / 4"
+      },
+      {
+        "case": "yourwar-battle-forge",
+        "width": 1440,
+        "valid": "可部署 · 剑士",
+        "invalid": "请在己方半场布阵",
+        "undo": 28
+      },
+      {
+        "case": "mistbound-letters",
+        "width": 1440,
+        "label": "02\n听风林\n在会说话的树林，寻找一位等信的人。\n 精力 2 → 1",
+        "result": "02\n听风林\n在会说话的树林，寻找一位等信的人。\n 已经靠岸"
+      },
+      {
+        "case": "moonlit-immortal-chronicle",
+        "width": 1440,
+        "preview": "丹\n护脉破境\n\n破境丹 1 → 0 · 成功率 84% · 较直面天劫 +24 个百分点\n\n服丹渡劫",
+        "result": "炼气 → 筑基"
+      },
+      {
+        "case": "yunque-sanguo",
+        "width": 1440,
+        "result": "伤及 1 人 · 伤害 2299"
+      }
+    ],
+    "390": [
+      {
+        "case": "jlu-campus",
+        "width": 390,
+        "target": "日新楼 · 正门",
+        "inside": "日新楼 · 室内"
+      },
+      {
+        "case": "cloudrush-runner",
+        "width": 390,
+        "jumps": [
+          "可跳 2 次",
+          "可跳 1 次"
+        ],
+        "paused": "7"
+      },
+      {
+        "case": "starfall-creature-isles",
+        "width": 390,
+        "result": "尚未捕获",
+        "deltas": [
+          "较上次 +1 个百分点",
+          "较上次 +2 个百分点"
+        ]
+      },
+      {
+        "case": "pocket-arcade-ten",
+        "width": 390,
+        "from_to": [
+          0,
+          4
+        ],
+        "moved": "关卡\n1 / 6\n倒水\n1\n已归色\n0 / 4",
+        "undo": "关卡\n1 / 6\n倒水\n0\n已归色\n0 / 4"
+      },
+      {
+        "case": "yourwar-battle-forge",
+        "width": 390,
+        "valid": "可部署 · 剑士",
+        "invalid": "请在己方半场布阵",
+        "undo": 28
+      },
+      {
+        "case": "mistbound-letters",
+        "width": 390,
+        "label": "02\n听风林\n在会说话的树林，寻找一位等信的人。\n 精力 2 → 1",
+        "result": "02\n听风林\n在会说话的树林，寻找一位等信的人。\n 已经靠岸"
+      },
+      {
+        "case": "moonlit-immortal-chronicle",
+        "width": 390,
+        "preview": "丹\n护脉破境\n\n破境丹 1 → 0 · 成功率 84% · 较直面天劫 +24 个百分点\n\n服丹渡劫",
+        "result": "炼气 → 筑基"
+      },
+      {
+        "case": "yunque-sanguo",
+        "width": 390,
+        "result": "伤及 1 人 · 伤害 414"
+      }
+    ],
+    "320": [
+      {
+        "case": "jlu-campus",
+        "width": 320,
+        "target": "日新楼 · 正门",
+        "inside": "日新楼 · 室内"
+      },
+      {
+        "case": "cloudrush-runner",
+        "width": 320,
+        "jumps": [
+          "可跳 2 次",
+          "可跳 1 次"
+        ],
+        "paused": "7"
+      },
+      {
+        "case": "starfall-creature-isles",
+        "width": 320,
+        "result": "尚未捕获",
+        "deltas": [
+          "较上次 +1 个百分点",
+          "较上次 +2 个百分点"
+        ]
+      },
+      {
+        "case": "pocket-arcade-ten",
+        "width": 320,
+        "from_to": [
+          0,
+          4
+        ],
+        "moved": "关卡\n1 / 6\n倒水\n1\n已归色\n0 / 4",
+        "undo": "关卡\n1 / 6\n倒水\n0\n已归色\n0 / 4"
+      },
+      {
+        "case": "yourwar-battle-forge",
+        "width": 320,
+        "valid": "可部署 · 剑士",
+        "invalid": "此处太拥挤，稍微拉开一点",
+        "undo": 28
+      },
+      {
+        "case": "mistbound-letters",
+        "width": 320,
+        "label": "02\n听风林\n在会说话的树林，寻找一位等信的人。\n 精力 2 → 1",
+        "result": "02\n听风林\n在会说话的树林，寻找一位等信的人。\n 已经靠岸"
+      },
+      {
+        "case": "moonlit-immortal-chronicle",
+        "width": 320,
+        "preview": "丹\n护脉破境\n\n破境丹 1 → 0 · 成功率 84% · 较直面天劫 +24 个百分点\n\n服丹渡劫",
+        "result": "炼气 → 筑基"
+      },
+      {
+        "case": "yunque-sanguo",
+        "width": 320,
+        "result": "伤及 1 人 · 伤害 237"
+      }
+    ]
+  },
+  "edgeCases": {
+    "catch-team": "加入同行队伍",
+    "catch-inn": "进入精灵驿站",
+    "catch-empty": "两种共鸣石均禁用",
+    "moon-test": [
+      "丹\n护脉破境\n\n破境丹 1 → 1 · 成功率 100% · 较直面天劫 +0 个百分点\n\n服丹渡劫",
+      "炼气 → 筑基"
+    ],
+    "moon-failure": [
+      "丹\n护脉破境\n\n破境丹 1 → 0 · 成功率 84% · 较直面天劫 +24 个百分点\n\n服丹渡劫",
+      "剩余修为 72 / 100"
+    ],
+    "moon-empty": "丹\n护脉破境\n\n破境丹 0 · 不足 · 成功率 84% · 较直面天劫 +24 个百分点\n\n服丹渡劫",
+    "voyage-offline-icon": "缺图且精力不足，仍可读到原因，尝试启航未写云档",
+    "touch-deployment": "真实 CDP 单指触点部署一次，双指缩放不增加单位；贴图缺失使用几何环"
+  },
+  "yunqueCompatibility": {
+    "hits": [
+      " 伤及 1 人 · 伤害 447"
+    ],
+    "logs": [
+      "兼容战场 · 普攻 陆逊 · 术击",
+      "兼容战场 · 羁绊合击 龙骧踏雪",
+      "兼容战场 · 羁绊合击 龙骧踏雪 伤及 1 人 · 伤害 447"
+    ],
+    "stage": "battle-screen character-battle  stage-fallback  reduced-motion",
+    "controls": "低动态\n暂停\n×3"
+  },
+  "runnerPhysicsComparison": {
+    "frames": 1800,
+    "physics_hz": 120,
+    "samples": 15,
+    "expected": {
+      "scene": "running",
+      "mode": "practice",
+      "trial": null,
+      "build": "blaze",
+      "score": 4455,
+      "distance": 292,
+      "coins": 45,
+      "combo": 0,
+      "maxCombo": 0,
+      "energy": 61.50000000000004,
+      "fever": 0,
+      "fevers": 0,
+      "cooldown": 0,
+      "skillTime": 0,
+      "mountTime": 0,
+      "mountCharge": 10,
+      "shield": 0,
+      "stamina": 92.29541666667367,
+      "world": 0,
+      "reason": "",
+      "broken": 2,
+      "rescued": true,
+      "time": 14.008333333333178,
+      "precision": 0,
+      "airCoins": 6,
+      "gems": 0,
+      "skills": 0,
+      "completed": false,
+      "clean": false,
+      "segmentName": "云桥初行"
+    },
+    "lastSeed": 427530055
+  },
+  "campusNetworkChecks": [
+    {
+      "name": "已发布共享布局与本地待验布局一致",
+      "status": "passed",
+      "ms": 317
+    },
+    {
+      "name": "两独立匿名会话只加入同一个临时验收房间",
+      "status": "passed",
+      "ms": 132
+    },
+    {
+      "name": "HTTP 从受校验入口进入新版日新楼",
+      "status": "passed",
+      "ms": 238
+    },
+    {
+      "name": "WebSocket 室内合法移动及指定双方互见",
+      "status": "passed",
+      "ms": 226
+    },
+    {
+      "name": "退出请求早于门口同步时可恢复室内继续移动",
+      "status": "passed",
+      "ms": 139
+    },
+    {
+      "name": "WebSocket 拒绝穿入扶梯设施并返回原合法位置",
+      "status": "passed",
+      "ms": 1342
+    },
+    {
+      "name": "主门与1号侧门各自退出到对应OSM门外点",
+      "status": "passed",
+      "ms": 5174
+    },
+    {
+      "name": "1号侧门原路进入对应室内出生点并再次退出",
+      "status": "passed",
+      "ms": 676
+    }
+  ],
+  "timingSamples": [
+    {
+      "game": "cloudrush-runner",
+      "p95_ms": [
+        66.6,
+        115.1,
+        78.9
+      ],
+      "new_resources": [
+        [
+          "/apps/cloudrush-runner/assets/feedback/landing.png",
+          5663
+        ]
+      ],
+      "version": "158.0.8127.88"
+    },
+    {
+      "game": "starfall-creature-isles",
+      "p95_ms": [
+        24.3,
+        18.2,
+        18.3
+      ],
+      "new_resources": [
+        [
+          "/apps/starfall-creature-isles/assets/feedback/missed.png",
+          655
+        ]
+      ],
+      "version": "158.0.8127.88"
+    },
+    {
+      "game": "pocket-arcade-ten",
+      "p95_ms": [
+        66.7,
+        54.6,
+        54.6
+      ],
+      "new_resources": [
+        [
+          "/apps/pocket-arcade-ten/assets/feedback/target.png",
+          855
+        ]
+      ],
+      "version": "158.0.8127.88"
+    },
+    {
+      "game": "yourwar-battle-forge",
+      "p95_ms": [
+        187.9,
+        121.3,
+        127.2
+      ],
+      "new_resources": [
+        [
+          "/apps/yourwar-battle-forge/assets/feedback/valid.png",
+          870
+        ],
+        [
+          "/apps/yourwar-battle-forge/assets/feedback/invalid.png",
+          1069
+        ]
+      ],
+      "version": "158.0.8127.88"
+    },
+    {
+      "game": "mistbound-letters",
+      "p95_ms": [
+        6.1,
+        6.1,
+        36.4
+      ],
+      "new_resources": [
+        [
+          "/apps/mistbound-letters/assets/feedback/compass.svg",
+          1778
+        ]
+      ],
+      "version": "158.0.8127.88"
+    },
+    {
+      "game": "moonlit-immortal-chronicle",
+      "p95_ms": [
+        24.2,
+        6.1,
+        6.2
+      ],
+      "new_resources": [
+        [
+          "/assets/moonlit-immortal-chronicle/lotus.svg",
+          1878
+        ]
+      ],
+      "version": "158.0.8127.88"
+    },
+    {
+      "game": "yunque-sanguo",
+      "p95_ms": [
+        78.7,
+        78.8,
+        78.9
+      ],
+      "new_resources": [
+        [
+          "/assets/yunque-sanguo/art/impact.png",
+          7194
+        ]
+      ],
+      "version": "158.0.8127.88"
+    },
+    {
+      "game": "jlu-campus",
+      "p95_ms": [
+        48.5,
+        48.6,
+        42.5
+      ],
+      "new_resources": [
+        [
+          "/apps/jlu-campus/assets/feedback/touch.png",
+          953
+        ]
+      ],
+      "version": "158.0.8127.88"
+    }
+  ],
+  "motionPolicies": {
+    "hub": {
+      "jlu-campus": {
+        "result": "日新楼 · 正门 → 日新楼 · 室内",
+        "effectCount": 0
+      },
+      "cloudrush-runner": {
+        "result": "可跳 2 次",
+        "effectCount": 0
+      },
+      "starfall-creature-isles": {
+        "result": "尚未捕获",
+        "effectCount": 0
+      },
+      "pocket-arcade-ten": {
+        "result": "目标瓶可倒入",
+        "effectCount": 0
+      },
+      "yourwar-battle-forge": {
+        "result": "部署一人",
+        "effectCount": 0
+      },
+      "mistbound-letters": {
+        "result": "听风林",
+        "effectCount": 0
+      },
+      "moonlit-immortal-chronicle": {
+        "result": "炼气 → 筑基",
+        "effectCount": 0
+      },
+      "yunque-sanguo": {
+        "result": " 伤及 1 人 · 伤害 453",
+        "effectCount": 0
+      }
+    },
+    "system": {
+      "jlu-campus": {
+        "result": "日新楼 · 正门 → 日新楼 · 室内",
+        "effectCount": 0
+      },
+      "cloudrush-runner": {
+        "result": "可跳 2 次",
+        "effectCount": 0
+      },
+      "starfall-creature-isles": {
+        "result": "尚未捕获",
+        "effectCount": 0
+      },
+      "pocket-arcade-ten": {
+        "result": "目标瓶可倒入",
+        "effectCount": 0
+      },
+      "yourwar-battle-forge": {
+        "result": "部署一人",
+        "effectCount": 0
+      },
+      "mistbound-letters": {
+        "result": "听风林",
+        "effectCount": 0
+      },
+      "moonlit-immortal-chronicle": {
+        "result": "炼气 → 筑基",
+        "effectCount": 0
+      },
+      "yunque-sanguo": {
+        "result": " 伤及 1 人 · 伤害 2299",
+        "effectCount": 0
+      }
+    },
+    "full": {
+      "jlu-campus": {
+        "result": "日新楼 · 正门 → 日新楼 · 室内",
+        "effectCount": 0
+      },
+      "cloudrush-runner": {
+        "result": "可跳 2 次",
+        "effectCount": 21
+      },
+      "starfall-creature-isles": {
+        "result": "尚未捕获",
+        "effectCount": 1
+      },
+      "pocket-arcade-ten": {
+        "result": "目标瓶可倒入",
+        "effectCount": 0
+      },
+      "yourwar-battle-forge": {
+        "result": "部署一人",
+        "effectCount": 1
+      },
+      "mistbound-letters": {
+        "result": "听风林",
+        "effectCount": 1
+      },
+      "moonlit-immortal-chronicle": {
+        "result": "炼气 → 筑基",
+        "effectCount": 1
+      },
+      "yunque-sanguo": {
+        "result": " 伤及 1 人 · 伤害 158",
+        "effectCount": 1
+      }
+    }
+  },
+  "speedControlHitTests": [
+    {
+      "width": 960,
+      "entry": "standalone",
+      "center": {
+        "x": 803.84375,
+        "y": 758.6875,
+        "hit": true
+      },
+      "click": "×1 → ×2",
+      "feedback": "opened"
+    },
+    {
+      "width": 390,
+      "entry": "standalone",
+      "center": {
+        "x": 285.5,
+        "y": 713.6875,
+        "hit": true
+      },
+      "click": "×1 → ×2",
+      "feedback": "opened"
+    },
+    {
+      "width": 320,
+      "entry": "standalone",
+      "center": {
+        "x": 250.5,
+        "y": 713.6875,
+        "hit": true
+      },
+      "click": "×1 → ×2",
+      "feedback": "opened"
+    },
+    {
+      "width": 1440,
+      "entry": "standalone",
+      "center": {
+        "x": 1283.84375,
+        "y": 758.6875,
+        "hit": true
+      },
+      "click": "×1 → ×2",
+      "feedback": "opened"
+    },
+    {
+      "width": 960,
+      "entry": "workspace",
+      "center": {
+        "x": 883.453125,
+        "y": 759,
+        "hit": true
+      },
+      "click": "×1 → ×2",
+      "feedback": "workspace"
+    },
+    {
+      "width": 390,
+      "entry": "workspace",
+      "center": {
+        "x": 285.5,
+        "y": 766,
+        "hit": true
+      },
+      "click": "×1 → ×2",
+      "feedback": "workspace"
+    }
+  ]
+}

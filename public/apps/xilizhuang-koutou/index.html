@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>西李庄到口头集</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="xk-app">
+    <main class="xk-stage" aria-label="西李庄到口头集漫游画面">
+      <canvas
+        id="village-world"
+        class="xk-world-canvas"
+        tabindex="0"
+        role="application"
+        aria-label="西李庄到口头集漫游画布，可用方向键或 WASD 移动，回车或空格互动"
+      ></canvas>
+
+      <header class="xk-hud-top" aria-label="行程状态与工具栏">
+        <div class="xk-status-card">
+          <div class="xk-status-head">
+            <span class="xk-region-badge" data-game="region">西李庄村</span>
+            <span class="xk-metric-chip" data-game="distance">0 米</span>
+            <span class="xk-metric-chip xk-metric-progress" data-game="progress">0 / 3</span>
+          </div>
+          <p class="xk-quest-line" data-game="quest">沿着村巷出发，往口头镇赶早集</p>
+        </div>
+
+        <nav class="xk-toolbar" aria-label="快捷工具">
+          <button type="button" class="xk-tool-btn" data-action="guide" aria-label="路线指引">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/>
+              <polygon points="15.8,8.2 13.4,13.4 8.2,15.8 10.6,10.6" fill="currentColor"/>
+            </svg>
+            <span>领路</span>
+          </button>
+          <button type="button" class="xk-tool-btn" data-action="map" aria-label="打开路线图">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M3.5 6.2 9 4l6 2.2L20.5 4v13.8L15 20l-6-2.2-5.5 2.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+              <path d="M9 4v13.8M15 6.2V20" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            </svg>
+            <span>地图</span>
+          </button>
+          <button type="button" class="xk-tool-btn" data-action="album" aria-label="打开纪念册">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M5 4.5h11.5a2 2 0 0 1 2 2v13H6.5a2 2 0 0 0-1.5.7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+              <path d="M5 4.5v15a2 2 0 0 1 2-1.5h11.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              <rect x="8.5" y="8" width="6.5" height="4.5" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+            <span>纪念册</span>
+          </button>
+          <button type="button" class="xk-tool-btn xk-tool-icon" data-action="sound" aria-label="声音开关">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M4.5 9.5h4l5-4v13l-5-4h-4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+              <path d="M16.8 8.8a4.6 4.6 0 0 1 0 6.4M19.3 6.5a7.8 7.8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+            <span class="xk-tool-label" data-game="sound-label">音乐关</span>
+          </button>
+          <button type="button" class="xk-tool-btn xk-tool-icon" data-action="pause" aria-label="暂停与说明">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <rect x="6.5" y="5.5" width="3.8" height="13" rx="1.2" fill="currentColor"/>
+              <rect x="13.7" y="5.5" width="3.8" height="13" rx="1.2" fill="currentColor"/>
+            </svg>
+            <span class="xk-tool-label">暂停</span>
+          </button>
+        </nav>
+      </header>
+
+      <div class="xk-notice-wrap" role="status" aria-live="polite" aria-atomic="true">
+        <p class="xk-notice" data-game="notice"></p>
+      </div>
+
+      <section class="xk-hud-bottom" aria-label="移动与交互控制">
+        <div class="xk-dpad" role="group" aria-label="方向控制">
+          <button type="button" class="xk-dir-btn xk-dir-up" data-dir="up" aria-label="向北移动">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 6.5 6.5 14h11z" fill="currentColor"/></svg>
+          </button>
+          <button type="button" class="xk-dir-btn xk-dir-left" data-dir="left" aria-label="向西移动">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6.5 12 14 6.5v11z" fill="currentColor"/></svg>
+          </button>
+          <span class="xk-dpad-center" aria-hidden="true"></span>
+          <button type="button" class="xk-dir-btn xk-dir-right" data-dir="right" aria-label="向东移动">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M17.5 12 10 6.5v11z" fill="currentColor"/></svg>
+          </button>
+          <button type="button" class="xk-dir-btn xk-dir-down" data-dir="down" aria-label="向南移动">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 17.5 6.5 10h11z" fill="currentColor"/></svg>
+          </button>
+        </div>
+
+        <div class="xk-prompt-bar">
+          <p class="xk-hint-text" data-game="hint">方向键或 WASD 行走，靠近地标按确认键互动</p>
+          <span class="xk-save-pill" data-game="save">进度就绪</span>
+        </div>
+
+        <div class="xk-action-cluster">
+          <button type="button" class="xk-interact-btn" data-action="interact">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path d="M12 3.5 14.5 9l5.5 2.5-5.5 2.5-2.5 5.5L9.5 14 4 11.5 9.5 9z" fill="currentColor"/>
+            </svg>
+            <span data-game="interact-label">互动</span>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <section class="xk-modal-backdrop" data-panel="story" role="dialog" aria-modal="true" aria-labelledby="xk-story-title" hidden>
+      <div class="xk-sheet xk-sheet-story">
+        <header class="xk-sheet-header">
+          <h2 id="xk-story-title" data-game="story-title"></h2>
+          <button type="button" class="xk-close-btn" data-action="close" aria-label="收起当前委托">收起</button>
+        </header>
+        <div class="xk-sheet-body xk-story-body">
+          <figure class="xk-story-picture">
+            <img data-game="story-art" data-village="/assets/xilizhuang-koutou/village.webp" data-road="/assets/xilizhuang-koutou/road.webp" data-market="/assets/xilizhuang-koutou/market.webp" alt="" hidden>
+            <canvas data-game="story-action" width="230" height="104" aria-label="赶集纸包交付动作" hidden></canvas>
+          </figure>
+          <p data-game="story-text" aria-live="polite"></p>
+          <div class="xk-story-choices" data-game="choices"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 纪念册面板 -->
+    <section
+      class="xk-modal-backdrop"
+      data-panel="album"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="xk-album-title"
+      hidden
+    >
+      <div class="xk-sheet xk-sheet-album">
+        <header class="xk-sheet-header">
+          <div class="xk-sheet-heading">
+            <h2 id="xk-album-title">家乡纪念册</h2>
+            <span class="xk-stamp-seal" aria-hidden="true">集章录</span>
+          </div>
+          <button type="button" class="xk-close-btn" data-action="close" aria-label="合上纪念册">合上</button>
+        </header>
+
+        <figure class="xk-journey-banner">
+          <img
+            src="/assets/xilizhuang-koutou/album.webp"
+            alt="手账里贴着一张风景明信片和朱红的步行纪念章"
+            loading="lazy"
+            decoding="async"
+          >
+          <span class="xk-corner xk-corner-tl" aria-hidden="true"></span>
+          <span class="xk-corner xk-corner-tr" aria-hidden="true"></span>
+          <span class="xk-corner xk-corner-bl" aria-hidden="true"></span>
+          <span class="xk-corner xk-corner-br" aria-hidden="true"></span>
+        </figure>
+
+        <div class="xk-sheet-body">
+          <div class="xk-album-list" data-game="album" aria-live="polite"></div>
+          <section class="xk-collection">
+            <h3 data-game="find-count"></h3>
+            <p data-game="find-hint" aria-live="polite"></p>
+            <div class="xk-finds" data-game="collection"></div>
+            <button type="button" class="xk-secondary-btn" data-game="song" data-action="song" hidden>旋律接龙 · 归途</button>
+            <button type="button" class="xk-secondary-btn" data-game="leave-song" data-action="leave-song" hidden>退出接龙</button>
+            <button type="button" class="xk-primary-btn" data-game="return" data-action="home" hidden>沿路回家</button>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- 路线图面板 -->
+    <section
+      class="xk-modal-backdrop"
+      data-panel="map"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="xk-map-title"
+      hidden
+    >
+      <div class="xk-sheet xk-sheet-map">
+        <header class="xk-sheet-header">
+          <div class="xk-sheet-heading">
+            <h2 id="xk-map-title">村镇路线图</h2>
+            <span class="xk-map-legend">
+              <i class="xk-dot xk-dot-village" aria-hidden="true"></i>西李庄
+              <i class="xk-dot xk-dot-road" aria-hidden="true"></i>进镇路
+              <i class="xk-dot xk-dot-town" aria-hidden="true"></i>口头镇
+            </span>
+          </div>
+          <button type="button" class="xk-close-btn" data-action="close" aria-label="关闭路线图">关闭</button>
+        </header>
+
+        <div class="xk-sheet-body xk-map-body">
+          <div class="xk-map-frame">
+            <canvas
+              id="route-map"
+              class="xk-route-canvas"
+              aria-label="西李庄至口头镇道路与地标总览图"
+            ></canvas>
+          </div>
+          <div class="xk-map-footer">
+            <button type="button" class="xk-secondary-btn" data-action="guide">指向下一处目标</button>
+            <button type="button" class="xk-primary-btn" data-action="close">回到路上</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 暂停与操作面板 -->
+    <section
+      class="xk-modal-backdrop"
+      data-panel="pause"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="xk-pause-title"
+      hidden
+    >
+      <div class="xk-sheet xk-sheet-pause">
+        <header class="xk-sheet-header">
+          <div class="xk-sheet-heading">
+            <h2 id="xk-pause-title">歇一歇 · 西李庄到口头集</h2>
+          </div>
+          <button type="button" class="xk-close-btn" data-action="close" aria-label="继续漫游">继续</button>
+        </header>
+
+        <figure class="xk-pause-banner">
+          <img
+            src="/assets/xilizhuang-koutou/journey.webp"
+            alt="西李庄到口头集水彩手账横幅"
+            loading="lazy"
+            decoding="async"
+          >
+        </figure>
+
+        <div class="xk-sheet-body xk-pause-body">
+          <p class="xk-sync-message" data-game="pause-save" role="status" aria-live="polite"></p>
+          <div class="xk-pause-actions">
+            <button type="button" class="xk-primary-btn" data-action="close">继续漫游</button>
+            <button type="button" class="xk-secondary-btn" data-action="album">翻看纪念册</button>
+            <button type="button" class="xk-secondary-btn" data-action="map">查看路线图</button>
+            <a class="xk-secondary-btn" data-action="diorama" href="diorama/index.html">立体时光手记</a>
+            <button type="button" class="xk-secondary-btn" data-action="sound">音乐与音效</button>
+            <button type="button" class="xk-secondary-btn" data-action="retry">重试加载或同步</button>
+            <button type="button" class="xk-secondary-btn" data-action="keep-local" hidden>保留本机进度</button>
+            <button type="button" class="xk-secondary-btn" data-action="use-cloud" hidden>采用云端进度</button>
+          </div>
+
+          <div class="xk-controls-card">
+            <h3>操作方式</h3>
+            <ul>
+              <li><strong>移动</strong>：方向键 / WASD，手机可用左下方向键</li>
+              <li><strong>互动</strong>：回车 / 空格 / E，或点击右下角“互动”</li>
+              <li><strong>快捷面板</strong>：M 打开路线图，J 打开纪念册，Esc 暂停或关闭窗口</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script src="/hub-storage.js" data-module="xilizhuang-koutou"></script>
+  <script type="module" src="./game.mjs"></script>
+</body>
+</html>

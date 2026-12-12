@@ -1,15 +1,43 @@
 'use client';
 
-import {useEffect, useRef, type CSSProperties, type RefObject} from 'react';
-import {ArrowRight, ArrowUpRight, BookOpen, ChartNoAxesCombined, Code2, Gamepad2, LampDesk, Layers, Microscope, Radar, Search, Star, X} from 'lucide-react';
-import {categories, modules, type HubModule} from '@/lib/hub/catalog';
+import {lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type RefObject} from 'react';
+import {ArrowRight, ArrowUpRight, ChevronDown, FolderOpen, Gamepad2, LoaderCircle, Play, Search, Share2, Sparkles, Star, X} from 'lucide-react';
+import {modules, moduleById, lanternGame, tideDemo, type HubModule} from '@/lib/hub/catalog';
 import {moduleArtwork, type HubTheme} from '@/lib/hub/theme';
-import {launchpadEntries} from '@/lib/hub/launchpad';
+import {launchpadEntries,matchesAction} from '@/lib/hub/launchpad';
 import SpatialBackdrop from './SpatialBackdrop';
+import ProjectPrint from './ProjectPrint';
 import GameHall from './GameHall';
 
-const moduleIcons = {book: BookOpen, evolve: ChartNoAxesCombined, code: Code2, lamp: LampDesk, research: Microscope, radar: Radar};
+const LanternGame=lazy(()=>import('./LanternGame'));
+const TideStudio = lazy(()=>import('./TideStudio'));
 const archived = modules.filter(module => module.archived);
+const projects: Record<string, {action:string; steps:string[]; method:string}> = {
+  'evopm-workbench': {action:'规划一次研发', steps:['整理反馈','起草规范','制定计划','绘制架构','核验交付'],method:'把用户反馈与需求、计划和交付记录连在一起。在架构画布点选节点，可以回看每次决策所依据的证据。'},
+  'novel-studio': {action:'开始写小说', steps:['建立世界观','编排大纲','写作与续写','审校定稿'],method:'章节和角色设定分开维护。生成草稿时按章节选取上下文，校对人物和前文，确认后再写入作品。'},
+  'zhiliu-radar': {action:'追踪 AI 资讯', steps:['采集信源','聚合事件','筛选报道','生成简报'],method:'按事件归集不同来源的报道，再挑出想跟进的内容。个人收藏和阅读反馈保存在自己的账号下。'},
+  'zhizheng-research': {action:'查找与精读论文', steps:['检索论文','阅读 PDF','标记证据','整理综述'],method:'围绕课题查询 Crossref，把精读笔记和论文原文关联起来，写综述时可以回到证据所在的位置。'},
+  'agent-architecture-journey': {action:'推演智能体', steps:['拆解目标','规划任务','调用工具','复盘轨迹'],method:'用示例运行轨迹观察智能体如何使用记忆、计划和 MCP 工具。对照代码和节点，查看每一步的输入与输出。'},
+};
+
+type Props = {
+  theme: HubTheme;
+  motion: boolean;
+  section: string;
+  search: string;
+  searchRef: RefObject<HTMLInputElement | null>;
+  favorites: readonly string[];
+  recents: readonly string[];
+  disabled: boolean;
+  hidden: boolean;
+  authenticated:boolean;
+  onShare(module?:HubModule):Promise<boolean>;
+  onCloseDirectory(): void;
+  onSearch(search: string): void;
+  onSection(section: string): void;
+  onLaunch(module: HubModule): void;
+  onFavorite(id: string): void;
+};
 
 export function HubArchive({disabled,onLaunch}: Pick<Props,'disabled'|'onLaunch'>) {
   return <details className="hub-archive-drawer">
@@ -22,97 +50,136 @@ export function HubArchive({disabled,onLaunch}: Pick<Props,'disabled'|'onLaunch'
   </details>;
 }
 
-type Props = {
-  theme: HubTheme;
-  motion: boolean;
-  section: string;
-  search: string;
-  searchRef: RefObject<HTMLInputElement | null>;
-  favorites: readonly string[];
-  recents: readonly string[];
-  disabled: boolean;
-  hidden: boolean;
-  onCloseDirectory(): void;
-  onSearch(search: string): void;
-  onSection(section: string): void;
-  onLaunch(module: HubModule): void;
-  onFavorite(id: string): void;
-};
-
 export default function HubLaunchpad({
   theme, motion, section, search, searchRef, favorites, recents, disabled, hidden,
-  onCloseDirectory, onSearch, onSection, onLaunch, onFavorite,
+  onCloseDirectory, onSearch, onSection, onLaunch, onFavorite, onShare, authenticated,
 }: Props) {
-  const {entries, showGameHall, gameCount} = launchpadEntries(modules, section, search, favorites);
-  const favoriteView = section === 'favorites';
-  const games = section === 'games' && !search.trim();
-  const title = favoriteView ? '我的收藏' : section === 'all' ? theme.name : categories.find(category => category.id === section)?.name || '工作台';
-  const recent = recents.flatMap(id => modules.filter(module => module.id === id && !module.archived));
-  const gameShortcuts = [...new Set([...recent, ...modules].filter(module => !module.archived && module.category === 'games'))].slice(0,3);
-  const filters = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const node = filters.current;
-    if (!node) return;
-    const measure = () => {node.dataset.moreRight = String(node.scrollLeft + node.clientWidth < node.scrollWidth - 2);};
-    const size = new ResizeObserver(measure);
-    size.observe(node);
-    node.addEventListener('scroll', measure, {passive:true});
-    measure();
-    return () => {size.disconnect(); node.removeEventListener('scroll', measure);};
-  }, []);
-  return <section id="hub-catalog" className="hub-launchpad" hidden={hidden} aria-label="应用目录">
-    <div className={'hub-launchpad-head' + (section === 'all' && theme.id !== 'cozy' ? ' has-scene' : '')}>
+  const query=search.trim();
+  const favoriteView=section==='favorites';
+  const play=section==='play';
+  const personal=section==='personal';
+  const directory=section==='all'&&theme.id==='cozy';
+  const scope=query&&!favoriteView?'all':section==='all'&&!directory?'portfolio':section;
+  const {entries,showGameHall}=launchpadEntries(modules,scope,query,favorites);
+  const title=favoriteView?'我的收藏':play?'游戏与 Demo':personal?'个人管理':directory?'应用目录':'技术作品集';
+  const recent=recents.map(moduleById).filter((item):item is HubModule=>!!item&&!item.archived).slice(0,3);
+  const [aiReady,setAiReady]=useState(false);
+  const [answer,setAnswer]=useState<{query:string;busy?:boolean;message?:string;suggestion?:HubModule}>();
+  if(answer&&(answer.query!==query||!authenticated))setAnswer(undefined);
+  const {suggestion,message,busy}=answer??{};
+  const current=useRef<AbortController|null>(null);
+  const demoMatch=query&&!favoriteView&&matchesAction('tide',query);
+  const lanternMatch=query&&!favoriteView&&matchesAction('lantern',query);
+  const calendarMatch=query&&!favoriteView&&matchesAction('personal',query);
+  const showHallLink=showGameHall||(!favoriteView&&query&&matchesAction('play',query));
+  useEffect(()=>()=>{current.current?.abort();},[query,authenticated]);
+  useEffect(()=>{
+    if(!authenticated)return;
+    const controller=new AbortController();
+    void fetch('/api/hub/recommend',{signal:controller.signal}).then(async res=>{
+      const state=await res.json() as {enabled:boolean};
+      if(!controller.signal.aborted)setAiReady(res.ok&&state.enabled);
+    }).catch(()=>{if(!controller.signal.aborted)setAiReady(false);});
+    return ()=>controller.abort();
+  },[authenticated]);
+  async function suggest(){
+    if(!query||busy)return;
+    if(!authenticated||!aiReady)return;
+    const controller=new AbortController();
+    current.current=controller;
+    setAnswer({query,busy:true});
+    try{
+      const res=await fetch('/api/hub/recommend',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query}),signal:controller.signal});
+      const data=await res.json() as {moduleId?:string;error?:string};
+      if(controller.signal.aborted)return;
+      const match=moduleById(data.moduleId||'');
+      if(!res.ok||!match||match.archived)setAnswer({query,message:data.error||'未找到合适的应用。'});
+      else setAnswer({query,suggestion:match});
+    }catch{if(!controller.signal.aborted)setAnswer({query,message:'暂时无法连接推荐服务。'});}
+  }
+  function favorite(module:HubModule){
+    const saved=favorites.includes(module.id);
+    return <button className="hub-launch-favorite" disabled={disabled} aria-pressed={saved}
+      aria-label={(saved?'取消收藏':'收藏')+module.name} onClick={()=>onFavorite(module.id)}>
+      <Star size={18} fill={saved?'currentColor':'none'}/></button>;
+  }
+  if (hidden) return null;
+  if (section==='lantern') return <Suspense fallback={<p className="hub-content" role="status">正在进入灯港…</p>}>
+    <LanternGame motion={motion} onBack={()=>onSection('play')} onShare={()=>onShare()}/>
+  </Suspense>;
+  if (section==='tide') return <Suspense fallback={<p className="hub-content" role="status">正在准备剧场…</p>}>
+    <TideStudio motion={motion} onBack={()=>onSection('play')} onShare={()=>onShare()}/>
+  </Suspense>;
+  return <section id="hub-catalog" className="hub-launchpad" aria-label="应用目录">
+    <div className={'hub-launchpad-head'+(!personal&&!favoriteView&&!directory&&!play?' has-scene':'')}>
+      {!personal&&!favoriteView&&!directory&&!play&&theme.id!=='cozy'&&<div className="hub-launchpad-art"><SpatialBackdrop theme={theme.id} motion={motion}/></div>}
       <div className="hub-launchpad-intro">
         <h1>{title}</h1>
-        {section==='all' && recent.length>0 && <div className="hub-resume-chips"><span>接着上次</span>{recent.slice(0,3).map(module=>
-          <button key={module.id} type="button" disabled={disabled} onClick={()=>onLaunch(module)}>{module.name}</button>)}</div>}
+        <div className="hub-catalog-search" role="search">
+          <Search size={20}/><input type="search" ref={searchRef} aria-label="搜索应用" maxLength={200}
+            placeholder={favoriteView?'搜索收藏':personal?'试试「今天的计划」或「记日记」':play?'试试「我想玩跑酷」或「看动画」':'想做什么？试试「我想查论文」'} value={search}
+            onKeyDown={event=>{
+              if(event.key!=='Enter'||event.nativeEvent.isComposing||disabled||!query)return;
+              if(calendarMatch)onSection('personal');
+              else if(lanternMatch&&!entries.length)onSection('lantern');
+              else if(demoMatch&&!entries.length)onSection('tide');
+              else if(showHallLink)onSection('play');
+              else if(entries.length===1)onLaunch(entries[0]);
+            }} onChange={event=>onSearch(event.target.value)}/>
+          {search&&<button aria-label="清除搜索" onClick={()=>{onSearch('');searchRef.current?.focus();}}><X size={17}/></button>}
+          {query&&!favoriteView&&authenticated&&aiReady&&<button className="hub-suggest" disabled={disabled||busy} onClick={()=>void suggest()}
+            title="将输入交给模型推荐应用">{busy?<LoaderCircle className="hub-spin" size={16}/>:<Sparkles size={16}/>}AI 推荐</button>}
+        </div>
+        {!query&&recent.length>0&&!play&&!favoriteView&&<div className="hub-resume-chips"><span>最近</span>{recent.map(module=>
+          <button key={module.id} disabled={disabled} onClick={()=>onLaunch(module)}>{module.name}</button>)}</div>}
       </div>
-        <label className="hub-catalog-search">
-          <Search size={20}/><input type="search" ref={searchRef} aria-label="搜索应用" placeholder="搜索工作台或游戏" value={search}
-            onChange={event => onSearch(event.target.value)}/>
-          {search && <button type="button" aria-label="清除搜索" onClick={() => {onSearch(''); searchRef.current?.focus();}}><X size={16}/></button>}
-        </label>
-      {section === 'all' && theme.id !== 'cozy' && <div className="hub-launchpad-art" aria-hidden="true">
-        <SpatialBackdrop theme={theme.id} motion={motion}/>
-      </div>}
-      {section === 'all' && theme.id === 'cozy' && <button className="hub-button" type="button" onClick={onCloseDirectory}>收起目录<X size={16}/></button>}
+      {directory&&<button className="hub-button" onClick={onCloseDirectory}>收起目录<X size={16}/></button>}
+      {favoriteView&&<button className="hub-button" onClick={()=>onSection('personal')}>返回个人管理</button>}
     </div>
-    <nav ref={filters} className="hub-launch-filters" aria-label="应用分类">
-      {[{id: 'all', name: '全部'}, ...categories, {id:'favorites',name:'收藏'}].map(category =>
-        <button key={category.id} type="button" aria-pressed={section === category.id} onClick={() => onSection(category.id)}>{category.name}</button>)}
-    </nav>
-    {games ? <GameHall favorites={favorites} recentIds={recents} disabled={disabled} onLaunch={onLaunch} onToggleFavorite={onFavorite} onBack={() => onSection('all')}/>
-      : entries.length || showGameHall ? <div className="hub-launch-grid">
-        {entries.map((module, index) => {
-          const Icon = moduleIcons[module.icon as keyof typeof moduleIcons] || (module.category === 'games' ? Gamepad2 : Layers);
-          const selected = favorites.includes(module.id);
-          return <article key={module.id} data-module={module.id} className="hub-launch-card" data-kinetic-interactive="true"
-            style={{'--app-accent': module.color, '--stagger-index': index} as CSSProperties}>
-            <button type="button" className="hub-launch-action" disabled={disabled} onClick={() => onLaunch(module)} aria-label={'打开' + module.name}>
-              <span className="hub-launch-emblem" aria-hidden="true"><Icon size={26} strokeWidth={1.65}/></span>
-              <h2>{module.name}</h2>
-              <span className="hub-launch-subtitle">{module.subtitle}</span>
-              <ArrowUpRight className="hub-launch-arrow" size={19} aria-hidden="true"/>
-            </button>
-            <button className="hub-launch-favorite" type="button" disabled={disabled} aria-pressed={selected}
-              aria-label={(selected ? '取消收藏' : '收藏') + module.name} onClick={() => onFavorite(module.id)}>
-              <Star size={17} fill={selected ? 'currentColor' : 'none'}/>
-            </button>
-          </article>;
-        })}
-        {showGameHall && <article className="hub-launch-card hub-games-door" data-kinetic-interactive="true"
-          style={{'--stagger-index': entries.length, '--app-accent': '#7ba38a'} as CSSProperties}>
-          <img src={moduleArtwork['starfall-creature-isles'].src} alt="" loading="lazy"/>
-          <div className="hub-games-heading"><Gamepad2 size={25}/><div><h2>游戏大厅</h2><span className="hub-games-count">{gameCount} 款游戏</span></div></div>
-          <div className="hub-game-shortcuts">{gameShortcuts.map(module=><button type="button" key={module.id}
-            disabled={disabled} onClick={()=>onLaunch(module)}>{module.name}</button>)}</div>
-          <button type="button" className="hub-enter-games" disabled={disabled} onClick={() => onSection('games')}>进入游戏大厅<ArrowRight size={17}/></button>
-        </article>}
-      </div> : <div className="hub-launch-empty" role="status">
-        {favoriteView && !search.trim() ? <Star size={30}/> : <Search size={30}/>}
-        <h2>{search.trim() ? '没有找到匹配的应用' : '还没有收藏应用'}</h2>
-        {favoriteView && !search.trim() && <p>点击应用卡片上的星标即可收藏。</p>}
-        <button className="hub-button" type="button" onClick={() => search.trim() ? onSearch('') : onSection('all')}>{search.trim() ? '清除搜索' : '查看全部应用'}</button>
+    {query&&<div className="hub-results" role="status">
+      {message&&<p>{message}</p>}
+      {suggestion&&<button className="hub-button primary" onClick={()=>onLaunch(suggestion)}>AI 推荐 · {suggestion.name}<ArrowRight size={16}/></button>}
+      {lanternMatch&&<button className="hub-button" onClick={()=>onSection('lantern')}>进入潮汐灯港</button>}
+      {calendarMatch&&<button className="hub-button" onClick={()=>onSection('personal')}>打开日历</button>}
+      {demoMatch&&<button className="hub-button" onClick={()=>onSection('tide')}>打开潮汐剧场</button>}
+    </div>}
+    {personal&&!query&&<div className="personal-actions">
+      {entries.map(module=><button key={module.id} onClick={()=>onLaunch(module)} disabled={disabled}><img src={moduleArtwork[module.id]?.src} alt=""/><strong>{module.name}</strong>对话与手账<ArrowUpRight size={18}/></button>)}
+      <button onClick={()=>onSection('favorites')}><Star size={20}/>我的收藏<span>{favorites.length}</span></button>
+      <button onClick={()=>onSection('data')}><FolderOpen size={20}/>文件与存档<ArrowRight size={18}/></button>
+    </div>}
+    {play&&!query?<><div className="featured-play">
+      <button className="studio-cover lantern-cover" onClick={()=>onSection('lantern')}>
+        <img src="/assets/hub/lantern.webp" alt=""/><span><strong>{lanternGame.name}</strong>转动岛屿，点亮灯塔<b><Gamepad2 size={18}/>开始解谜</b></span>
+      </button><button className="studio-cover" onClick={()=>onSection('tide')}>
+        <img src="/assets/hub/tide.webp" alt=""/><span><strong>{tideDemo.name}</strong>拖动时间，看海岛昼夜<b><Play size={17} fill="currentColor"/>体验 3D 动画</b></span>
+      </button></div>
+      <GameHall favorites={favorites} recentIds={recents} disabled={disabled} onLaunch={onLaunch} onToggleFavorite={onFavorite} onShare={onShare}/>
+    </>:(!personal||query)&&<div className="hub-launch-grid">
+      {entries.map((module,index)=>{
+        const project=projects[module.id];
+        return <article key={module.id} data-module={module.id} className="hub-launch-card" data-kinetic-interactive="true"
+          style={{'--app-accent':module.color,'--stagger-index':index} as CSSProperties}>
+          <button className="hub-launch-action" disabled={disabled} onClick={()=>onLaunch(module)} aria-label={'打开'+module.name}>
+            {project?<ProjectPrint id={module.id}/>:<img src={moduleArtwork[module.id]?.src} alt=""/>}
+            <h2>{module.name}</h2><span>{project?.action||module.subtitle}<ArrowUpRight size={17}/></span>
+          </button>
+          {favorite(module)}
+          <div className="project-actions">
+            {project&&<details><summary>项目原理<ChevronDown size={16}/></summary>
+              <ol>{project.steps.map(step=><li key={step}>{step}</li>)}</ol>
+              <p>{project.method}</p>
+            </details>}
+            <button aria-label={'分享'+module.name} onClick={()=>onShare(module)}><Share2 size={16}/>分享</button>
+          </div>
+        </article>;
+      })}
+      {showHallLink&&<button className="hub-button" onClick={()=>onSection('play')}><Gamepad2 size={20}/>进入游戏大厅<ArrowRight size={18}/></button>}
+      {!entries.length&&!showHallLink&&!demoMatch&&!lanternMatch&&!calendarMatch&&!suggestion&&<div className="hub-launch-empty" role="status">
+        <h2>{query?'没有找到匹配的应用':'还没有收藏应用'}</h2>
+        {!query&&<p>点应用上的星标，把它放到这里。</p>}
+        <button className="hub-button" onClick={()=>query?onSearch(''):onSection('portfolio')}>{query?'清除搜索':'查看技术作品'}</button>
       </div>}
+    </div>}
   </section>;
 }

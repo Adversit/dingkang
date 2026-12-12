@@ -1,0 +1,33 @@
+{
+  "testFiles": 87,
+  "baselineFailures": 66,
+  "node": "22.14.0",
+  "linux": {
+    "tests": 687,
+    "pass": 687,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "sha256": "ede49eb4b86708c84ed774bca057cdf29d63d237ea45481398f771ee90b7be62",
+    "durationMs": 16081.028625
+  },
+  "windows": {
+    "tests": 687,
+    "pass": 685,
+    "fail": 2,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "sha256": "948674c7b1f039f6fb4f058830af633afbd7cee8897c7e25492d632995b912d5",
+    "durationMs": 9653.0424
+  },
+  "lintComparison": {
+    "scanned": 52,
+    "oldErrors": 8,
+    "newErrors": 8,
+    "oldWarnings": 44,
+    "newWarnings": 44,
+    "changes": {}
+  }
+}

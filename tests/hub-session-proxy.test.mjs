@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {NextRequest, NextResponse} from 'next/server.js';
+import ts from 'typescript';
+import {authFixture} from './helpers/workspace-auth.mjs';
+
+const source = readFileSync(new URL('../proxy.ts', import.meta.url), 'utf8');
+const code = ts.transpileModule(source, {compilerOptions: {
+  target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS,
+}}).outputText;
+const {isEndedSession} = authFixture().platform;
+
+// Use real Next middleware headers/cookies. The only substituted boundary is Supabase.
+function sessionProbe(getUser, cookie = 'workspace-auth.0=part', path = '/api/hub/session') {
+  const platform = {
+    isEndedSession,
+    isVercelWorkspace: () => true,
+    sessionCookie: 'workspace-auth',
+    isOwnerAccount: user => user?.id === 'verified-owner',
+    workspaceAuth: cookies => getUser ? {auth: {getUser: () => getUser(cookies)}} : null,
+  };
+  const exports = {};
+  runInNewContext(code, {
+    exports, Headers, Map, Response,
+    require: specifier => {
+      if (specifier === 'next/server') return {NextResponse};
+      assert.equal(specifier, '@/lib/platform/supabase-auth');
+      return platform;
+    },
+  });
+  return exports.proxy(new NextRequest('https://workspace.test' + path, {
+    headers: {cookie, 'oai-authenticated-user-id': 'forged', 'oai-authenticated-user-email': 'forged@test.invalid'},
+  }));
+}
+
+test('session proxy allows anonymous access only for absent or expired credentials and strips unverified IDs', async () => {
+  const signedOut = await sessionProbe(() => assert.fail('no cookie'), '');
+  assert.equal(signedOut.headers.get('x-middleware-next'), '1');
+  assert.equal(signedOut.headers.has('x-middleware-request-oai-authenticated-user-id'), false);
+  for (const error of [
+    {name: 'AuthSessionMissingError', status: 400},
+    {name: 'AuthApiError', code: 'session_expired', status: 403},
+    {name: 'AuthApiError', code: 'refresh_token_not_found', status: 400},
+  ]) {
+    const response = await sessionProbe(cookies => {
+      cookies.setAll([{name: 'workspace-auth.0', value: '', options: {maxAge: 0}}]);
+      return {data: {user: null}, error};
+    });
+    assert.equal(response.headers.get('x-middleware-next'), '1');
+    assert.match(response.headers.get('set-cookie'), /Max-Age=0/i);
+    assert.equal(response.headers.has('x-middleware-request-oai-authenticated-user-id'), false);
+  }
+});
+
+test('a transient auth failure cannot start guest play or discard the account cookie', async () => {
+  for (const getUser of [
+    null,
+    () => {throw new TypeError('offline');},
+    () => ({data: {user: null}, error: {name: 'AuthRetryableFetchError', status: 0}}),
+    () => ({data: {user: null}, error: {name: 'AuthApiError', status: 429}}),
+    () => ({data: {user: null}, error: {name: 'AuthApiError', status: 503}}),
+  ]) {
+    const response = await sessionProbe(getUser);
+    assert.equal(response.status, 503);
+    assert.match(response.headers.get('cache-control'), /no-store/);
+    assert.equal(response.headers.has('set-cookie'), false);
+    assert.deepEqual(Object.keys(await response.json()), ['error']);
+  }
+});
+
+test('the auth handler owns session lookup on canonical and legacy login routes', async () => {
+  for (const path of ['/auth/workspace', '/signin-with-chatgpt', '/signout-with-chatgpt']) {
+    const response = await sessionProbe(() => assert.fail('duplicate session probe'), 'workspace-auth=test', path);
+    assert.equal(response.headers.get('x-middleware-next'), '1');
+    assert.equal(response.headers.has('x-middleware-request-oai-authenticated-user-id'), false);
+  }
+});
+
+test('only verified owner identity is forwarded, and the public catalog retains its own route', async () => {
+  const user = {id: 'verified-owner', email: 'owner@test.invalid'};
+  const authed = await sessionProbe(() => ({data: {user}, error: null}));
+  assert.equal(authed.headers.get('x-middleware-request-oai-authenticated-user-id'), user.id);
+  assert.equal(authed.headers.get('x-middleware-request-oai-authenticated-user-email'), user.email);
+  const other = await sessionProbe(() => ({data: {user: {...user, id: 'other'}}, error: null}));
+  assert.equal(other.headers.has('x-middleware-request-oai-authenticated-user-id'), false);
+  const catalog = await sessionProbe(null, 'workspace-auth=x', '/api/hub/catalog');
+  assert.equal(catalog.headers.get('x-middleware-next'), '1');
+});

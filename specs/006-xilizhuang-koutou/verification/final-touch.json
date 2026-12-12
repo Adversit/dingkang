@@ -1,0 +1,50 @@
+{
+  "case": "final-touch",
+  "browser": "158.0.8127.88",
+  "viewport": [
+    390,
+    844
+  ],
+  "touch": true,
+  "errors": [],
+  "httpErrors": [],
+  "failed": [],
+  "steps": [
+    [
+      "manual movement",
+      "直线 56 米",
+      "直线 17 米"
+    ],
+    [
+      "village",
+      "1 / 3"
+    ],
+    [
+      "northeast",
+      "2 / 3"
+    ],
+    [
+      "pear",
+      "3 / 3"
+    ]
+  ],
+  "save": "访客试玩 · 本次有效",
+  "ending": "结页 · 从西李庄到口头集，三枚印章已经落在纸上。合上纪念册，还能沿路回家。",
+  "readback": "岔路手记",
+  "map": {
+    "size": {
+      "x": 36.88999557495117,
+      "y": 271.175537109375,
+      "width": 316.22002029418945,
+      "height": 230.86001586914062
+    },
+    "attribution": 3
+  },
+  "rotatedScrollable": {
+    "client": 192,
+    "scroll": 353,
+    "reached": 161
+  },
+  "threeDLink": "diorama/index.html",
+  "ok": true
+}

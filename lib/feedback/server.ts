@@ -28,7 +28,7 @@ export function feedbackIdentity(req: Request, env: FeedbackEnvironment) {
 }
 function requireOwner(req: Request, env: FeedbackEnvironment) {
   const user = feedbackIdentity(req, env);
-  if (!user.authenticated) throw new FeedbackError('请使用站点负责人的 ChatGPT 账号登录。', 401);
+  if (!user.authenticated) throw new FeedbackError('请使用站点负责人账号登录工作空间。', 401);
   if (!user.isOwner) throw new FeedbackError('只有站点负责人可以查看和审阅反馈。', 403);
   return user.id!;
 }

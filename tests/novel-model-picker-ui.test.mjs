@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
 const response=(body,status=200)=>({ok:status>=200&&status<300,status,json:async()=>body});
 async function boot({models=[{id:'writer-model'},{id:'review-model'}], fail=false}={}) {
- const code=await readFile(new URL('../public/apps/novel-studio/canvas.js',import.meta.url),'utf8');
+ const code=await readFile(new URL('../public/apps/novel-studio/advanced.js',import.meta.url),'utf8');
  let preference='writer-model',sourceRevision=1; const handlers={},calls=[],toasts=[],store=new Map(),root={innerHTML:'',addEventListener:(k,f)=>handlers[k]=f};
  const inputs={model:{id:'model',value:''},'idea-model':{id:'idea-model',value:''}};
  const picks=[{dataset:{modelPicker:'model'},value:'',innerHTML:''},{dataset:{modelPicker:'idea-model'},value:'',innerHTML:''}],statuses=[{textContent:''}];

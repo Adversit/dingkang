@@ -1,4 +1,5 @@
-import{BaseGame,W,H,clamp,dist,norm,rect,circle,txt,line,health,sprite,shadow}from'../core.mjs';
+import {terrain} from '../terrain.mjs';
+import{BaseGame,clamp,dist,norm,rect,circle,txt,line,health,sprite,shadow}from'../core.mjs';
 import{RNG,WEAPONS,RELICS,HEROES,BIOMES,FAMILIES,PERKS,baseStats,addStats,rollGear,uid,dailySeed}from'./data.mjs';
 const weaponById=Object.fromEntries(WEAPONS.map(w=>[w.id,w]));
 const relicById=Object.fromEntries(RELICS.map(w=>[w.id,w]));
@@ -6,7 +7,7 @@ const TAU=Math.PI*2;
 const angleDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 export class Expedition extends BaseGame{
  constructor(profile,options={}){
-  super({});this.backgroundPoints=this.seed;this.version=1;this.daily=options.daily??profile.mode==='daily';this.seed=options.seed??(this.daily?dailySeed().seed:Date.now()>>>0);this.rng=new RNG(this.seed);this.id=uid(this.rng);this.hero=(HEROES.find(h=>h.id===(this.daily?'guard':profile.selected))||HEROES[0]).id;this.difficulty=this.daily?1:profile.difficulty;this.startBiome=this.daily?this.seed%3:profile.biome;
+  super({});this.version=1;this.daily=options.daily??profile.mode==='daily';this.seed=options.seed??(this.daily?dailySeed().seed:Date.now()>>>0);this.rng=new RNG(this.seed);this.id=uid(this.rng);this.hero=(HEROES.find(h=>h.id===(this.daily?'guard':profile.selected))||HEROES[0]).id;this.difficulty=this.daily?1:profile.difficulty;this.startBiome=this.daily?this.seed%3:profile.biome;
   this.base=baseStats(profile,HEROES.find(h=>h.id===this.hero),this.daily);this.buffs={};this.relics={};this.weapons=HEROES.find(h=>h.id===this.hero).start.map(id=>({id,tier:1,cd:0}));this.stats={};this.syncStats();this.p={x:480,y:330,hp:this.stats.hp};this.enemies=[];this.shots=[];this.enemyShots=[];this.drops=[];this.hazards=[];this.traces=[];this.wave=1;this.completed=0;this.waveTime=0;this.kills=0;this.bosses=0;this.level=1;this.xp=0;this.need=9;this.cash=25;this.spawn=1;this.immune=0;this.dash=0;this.pulse=0;this.bossSpawned=false;this.bossDead=false;this.phase='battle';this.options=[];this.shop=[];this.shopRolls=0;this.loot=[];this.endless=false;this.lastMove={x:1,y:0};this.message='走位、拾取经验，先活过第一波';this.messageTime=5;this.actionEffects=0;this.uidCounter=0;this.soundEvents=[];this.risk=0;this.biomeIndex=this.startBiome;this.ringTimer=0;this.saveClock=0;this.routeChoice=null;
  }
  notify(text){this.message=text;this.messageTime=4}
@@ -84,8 +85,7 @@ export class Expedition extends BaseGame{
   const finite=(n)=>typeof n==='number'&&Number.isFinite(n);for(const k of ['wave','completed','waveTime','cash','kills','level','time','difficulty','rngState'])if(!finite(data[k])||data[k]<0)throw Error('远征数值异常');if(data.difficulty>4||data.wave>10000||!data.p||![data.p.x,data.p.y,data.p.hp].every(finite))throw Error('远征数据无效');for(const w of data.weapons)if(!weaponById[w.id]||!Number.isInteger(w.tier)||w.tier<1||w.tier>4||!finite(w.cd))throw Error('武器记录异常');if(Object.keys(data.relics||{}).some(id=>!relicById[id]))throw Error('遗物记录异常');for(const key of ['base','buffs'])if(!data[key]||Object.values(data[key]).some(n=>!finite(n)))throw Error('属性记录异常');for(const key of ['enemies','shots','enemyShots','drops','hazards','shop','loot','options'])if(!Array.isArray(data[key])||data[key].length>650)throw Error('战场记录异常');for(const e of data.enemies)if(![e.x,e.y,e.hp,e.max,e.speed,e.r,e.attack].every(finite))throw Error('敌人记录异常');
   const g=new Expedition(profile,{seed:data.seed,daily:data.daily});for(const key of Object.keys(g.snapshot()))if(key!=='rngState'&&Object.hasOwn(data,key))g[key]=structuredClone(data[key]);g.rng.state=data.rngState>>>0;const savedPlayer=g.p;g.p=null;g.syncStats();g.p=savedPlayer;g.p.hp=Math.min(g.p.hp,g.stats.hp);g.done=false;g.keys={};g.pointer.down=false;return g
  }
- back(c,top,bottom){const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,top);g.addColorStop(1,bottom);c.fillStyle=g;c.fillRect(0,0,W,H);for(const p of this.backgroundPoints)circle(c,p.x,p.y,p.r,'#ffffff08')}
- draw(c){const b=this.biome;this.back(c,b.top,b.bottom);c.save();
+ draw(c){const b=this.biome;terrain(this,c,b.id);c.save();
   // Tile seams, lichen, cracked flagstones and a clear arena perimeter.
   for(let y=18;y<620;y+=76)for(let x=15;x<960;x+=96){let n=(x*17+y*31)%101;rect(c,x+2,y+2,91,71,8,n%3?'#ffffff05':'#00000012');if(n%4===0)line(c,[{x:x+30,y:y+10},{x:x+40,y:y+27},{x:x+25,y:y+42}],b.accent+'13',1)}
   rect(c,21,24,918,573,26,'#00000000',b.accent+'32');rect(c,27,30,906,561,22,'#00000000',b.accent+'12');for(let i=0;i<12;i++){let x=(i*277+54)%900+30,y=i%2?36:579;circle(c,x,y,8,b.accent+'20');circle(c,x+4,y-5,3,b.accent+'48')}

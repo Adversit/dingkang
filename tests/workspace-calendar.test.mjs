@@ -31,6 +31,7 @@ const legacyImportUrl = new URL('../lib/hub/legacy-import.ts', import.meta.url).
 const { parseBackup, prepareBackupPreview } = await import(
   transpileModule('lib/hub/backup-preview.ts', {
     "'./state-modules'": JSON.stringify(stateModulesUrl),
+    "'./state-contract'": JSON.stringify(new URL('../lib/hub/state-contract.ts', import.meta.url).href),
     "'./legacy-import'": JSON.stringify(legacyImportUrl),
   })
 );

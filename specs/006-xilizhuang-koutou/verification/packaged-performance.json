@@ -1,0 +1,35 @@
+{
+  "browser": "158.0.8127.88",
+  "viewport": [
+    390,
+    844
+  ],
+  "dpr": 2,
+  "cpuSlowdown": 4,
+  "rttMs": 170,
+  "downMbps": 9,
+  "upMbps": 1.5,
+  "rounds": [
+    {
+      "firstPlayableMs": 1472,
+      "sampleMs": 60006,
+      "intervals": 7844,
+      "p95Ms": 8.1,
+      "medianMs": 7.6
+    },
+    {
+      "firstPlayableMs": 1504,
+      "sampleMs": 60005,
+      "intervals": 7850,
+      "p95Ms": 8.1,
+      "medianMs": 7.6
+    },
+    {
+      "firstPlayableMs": 1495,
+      "sampleMs": 60001,
+      "intervals": 7820,
+      "p95Ms": 8.1,
+      "medianMs": 7.6
+    }
+  ]
+}

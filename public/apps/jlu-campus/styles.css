@@ -29,3 +29,9 @@
     transform: none !important;
   }
 }
+
+#inputHint { vertical-align: middle; object-fit: contain; }
+#interactButton > [hidden], body:has(dialog[open]) #nearby { display: none; }
+
+.building-list button.nearby-walk{border:1px solid #aacabb;background:#ebf6ed;min-height:48px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;padding:10px;color:#1b5336;font-weight:650;line-height:1.45}
+.building-list .nearby-walk small{color:#36654b;font-size:14px;font-weight:500}

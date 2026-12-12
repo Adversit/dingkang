@@ -1,9 +1,10 @@
 'use client';
 
 import {useEffect, useRef, useState} from 'react';
-import {Command} from 'cmdk';
+import {Command,defaultFilter} from 'cmdk';
+import {matchesAction,matchesPurpose} from '@/lib/hub/launchpad';
 import {ArrowUpRight, CalendarDays, Check, FolderOpen, Gamepad2, Search, Sparkles, Star, X} from 'lucide-react';
-import {categories, modules, type HubModule} from '@/lib/hub/catalog';
+import {hubSpaces, modules, type HubModule} from '@/lib/hub/catalog';
 import {hubThemes, type HubThemeId} from '@/lib/hub/theme';
 
 type Props = {
@@ -22,7 +23,11 @@ type Props = {
 const actions = [
   {name: '工作台', section: 'all', icon: Search},
   {name: '我的收藏', section: 'favorites', icon: Star},
-  {name: '游戏大厅', section: 'games', icon: Gamepad2},
+  {name: '个人管理', section: 'personal', icon: CalendarDays},
+  {name: '技术作品集', section: 'portfolio', icon: Sparkles},
+  {name: '游戏与 Demo · 游戏大厅', section: 'play', icon: Gamepad2},
+  {name: '潮汐灯港 · 海岛益智', section: 'lantern', icon: Gamepad2},
+  {name: '潮汐剧场 · 代码动画', section: 'tide', icon: Sparkles},
   {name: '数据中心', section: 'data', icon: FolderOpen},
 ];
 
@@ -30,7 +35,7 @@ const themeCommands = {classic:'经典 · 日光几何', 'night-harbor':'夜航 
 const initials: Record<string,string> = {
   'evopm-workbench':'speckit yf gzt yf gzt yfgzt', 'novel-studio':'ai xsgf xiaoshuo',
   'zhiliu-radar':'zl zhiliu', 'zhizheng-research':'zz zhizheng', 'agent-architecture-journey':'agent jgsys jiagou',
-  'wandeng-evening':'wd wandeng', 'jlu-campus':'jdxymy', 'cloudrush-runner':'zfql', 'starfall-creature-isles':'xytx',
+  'wandeng-evening':'wd wandeng', 'jlu-campus':'jdxymy', 'xilizhuang-koutou':'xlz ktj xilizhuang koutou', 'cloudrush-runner':'zfql', 'starfall-creature-isles':'xytx',
   'pocket-arcade-ten':'kdylc', 'yourwar-battle-forge':'ndzz', 'mistbound-letters':'whlx', 'moonlit-immortal-chronicle':'yxwxl',
   'yunque-sanguo':'yqsg', 'roommate-housekeeper':'tz', 'aipm-studio-dk':'aipm', 'ai-dev-collaboration-workbench':'aifyxz',
 };
@@ -72,7 +77,12 @@ export default function HubCommandPalette({disabled, recentIds, currentTheme, on
   return <dialog ref={dialog} className="hub-command-dialog" aria-label="工作空间命令面板"
     onCancel={event => {event.preventDefault(); onClose();}}
     onClick={event => {if (event.target === dialog.current) onClose();}}>
-    <Command loop label="查找应用或操作" className="hub-command-surface">
+    <Command loop filter={(value,search,keywords)=>{
+      const entry=modules.find(item=>item.id===value);
+      const action=actions.find(item=>item.name===value);
+      if((entry&&matchesPurpose(entry,search))||(action&&matchesAction(action.section,search)))return 1;
+      return defaultFilter(value,search,keywords);
+    }} label="查找应用或操作" className="hub-command-surface">
       <div className="hub-command-input">
         <Search size={22} aria-hidden="true"/>
         <Command.Input ref={input} value={query} onValueChange={setQuery} placeholder="搜索应用或操作…" />
@@ -98,8 +108,8 @@ export default function HubCommandPalette({disabled, recentIds, currentTheme, on
             disabled={disabled} onSelect={() => choose(() => onTheme(theme.id))}>
             <span>{themeCommands[theme.id]}</span>{currentTheme === theme.id && <Check size={16} aria-label="当前风格"/>}
           </Command.Item>)}</Command.Group>
-        {categories.map(category => {
-          const entries = active.filter(module => module.category === category.id && (query.trim() || !recent.includes(module)));
+        {hubSpaces.map(category => {
+          const entries = active.filter(module => module.space === category.id && (query.trim() || !recent.includes(module)));
           return entries.length > 0 && <Command.Group key={category.id} heading={category.name}>{entries.map(item)}</Command.Group>;
         })}
         {query.trim() && <Command.Group heading="历史归档">{modules.filter(module => module.archived).map(item)}</Command.Group>}

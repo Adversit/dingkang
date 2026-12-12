@@ -1,4 +1,5 @@
 'use client';
+import { moduleSignInPath } from '@/lib/hub/auth-path';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -650,8 +651,8 @@ export default function Workbench() {
           <AlertTriangle size={18} />
           <span>{error}</span>
           {!auth && !demo && (
-            <a className="zz-btn is-small" href="/signin-with-chatgpt?return_to=%2Fm%2Fzhizheng-research" target="_top">
-              <LogIn size={14} /> 登录账号
+            <a className="zz-btn is-small" href={moduleSignInPath('zhizheng-research')} target="_top">
+              <LogIn size={14} /> 登录工作空间
             </a>
           )}
           <button aria-label="关闭错误提示" onClick={() => setError('')}>
@@ -1527,7 +1528,7 @@ export default function Workbench() {
                 e.preventDefault();
                 const f = new FormData(e.currentTarget);
                 runAction(async () => {
-                  if (!auth) throw new Error('请先登录账号后再创建持久化课题');
+                  if (!auth) throw new Error('请先登录工作空间，再创建长期保存的课题。');
                   if (queuedCards.current.size && !await flushCards()) return;
                   const d = await request('/api/m/zhizheng-research/workspace', {
                     method: 'POST',

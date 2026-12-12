@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <script src="/hub-storage.js" data-module="agent-architecture-journey"></script>
+  <script src="/hub-storage.js" data-module="agent-architecture-journey" data-guest="memory"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="丁康的 Agent 核心架构互动实验室：5 大核心机制、可视化运行沙盘与生产级代码蓝图。">
@@ -499,7 +499,7 @@
       border: 1px solid var(--ag-line);
       border-radius: 12px;
       padding: 12px 14px;
-      font-size: 15px;
+      font-size: 16px;
       line-height: 1.65;
       resize: vertical;
       margin-bottom: 12px;
@@ -515,6 +515,7 @@
 
     .ag-toast {
       position: fixed;
+      pointer-events: none;
       bottom: 24px;
       right: 24px;
       background: var(--ag-ink);
@@ -542,6 +543,12 @@
     }
 
     @media (max-width: 680px) {
+      .ag-toast {
+        top: 16px;
+        bottom: auto;
+        right: 12px;
+        max-width: calc(100% - 76px);
+      }
       .ag-shell {
         padding: 14px 14px 40px;
       }
@@ -588,7 +595,7 @@
         <a class="ag-btn" href="https://github.com/Adversit/dk_learn_agent" target="_blank" rel="noopener noreferrer">
           配套源码仓库 ↗
         </a>
-        <a class="ag-btn" href="/" target="_top">
+        <a class="ag-btn" id="back-to-hub" href="/?space=portfolio" target="_top">
           返回工作空间
         </a>
       </div>
@@ -617,7 +624,7 @@
             <h3 id="mod-title">规格与上下文窗口 (Spec & Context)</h3>
             <p id="mod-summary"></p>
           </div>
-          <button class="ag-btn" id="toggle-mastered-btn" type="button">
+          <button class="ag-btn" id="toggle-mastered-btn" type="button" disabled>
             标记为已掌握
           </button>
         </div>
@@ -640,13 +647,15 @@
         <details class="ag-section-block"><summary>我的学习笔记</summary>
           <textarea
             id="module-note-input"
+            disabled
             class="ag-note-area"
             rows="4"
             placeholder="记录你对本模块的思考、在自己项目中踩过的坑或改进想法…"
           ></textarea>
           <div class="ag-note-footer">
-            <span style="font-size: 14px; color: var(--ag-muted);" id="save-status">已自动同步到你的工作区</span>
-            <button class="ag-btn is-primary" type="button" id="save-note-btn">保存当前模块笔记</button>
+            <span style="font-size: 14px; color: var(--ag-muted);" id="save-status" role="status">正在读取笔记…</span>
+            <button class="ag-btn is-primary" type="button" id="save-note-btn" disabled>保存当前模块笔记</button>
+            <a id="notes-login" hidden href="/signin-with-chatgpt?return_to=%2F%3Fapp%3Dagent-architecture-journey" target="_top">登录工作空间</a>
           </div>
         </details>
       </section>
@@ -690,7 +699,11 @@
   <div class="ag-toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>
-    (() => {
+    if (parent !== window) document.getElementById('back-to-hub').addEventListener('click', event => {
+      event.preventDefault();
+      parent.postMessage({type:'hub:return',moduleId:'agent-architecture-journey'},location.origin);
+    });
+    (async () => {
       const STORAGE_KEY = 'dk_agent_lab_v3_state';
 
       const MODULES = [
@@ -1121,29 +1134,33 @@ export async function dispatchToolSafely(
       };
       let autoPlayTimer = null;
 
-      function loadState() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            state = {
-              ...state,
-              ...parsed,
-              mastered: Array.isArray(parsed.mastered) ? parsed.mastered : state.mastered,
-              notes: parsed.notes && typeof parsed.notes === 'object' ? parsed.notes : {}
-            };
-          }
-        } catch {}
+      const storage = window.HubStorage;
+      const saveStatus = document.getElementById('save-status');
+      let storageReady = false;
+      function displaySaveStatus() {
+        if (storage.guest) {
+          saveStatus.textContent = '笔记和掌握进度仅保留在本页，刷新、离开或登录后清除。';
+          return;
+        }
+        const messages = {
+          saved: '已连接工作空间，点击保存后同步笔记。',
+          pending: '正在同步笔记…',
+          offline: '云端连接中断。请保留此页，稍后重试。',
+          conflict: '笔记在别处有更新，请在工作空间菜单选择保留的版本。',
+          error: '账号连接异常，请先复制笔记，再重新登录。'
+        };
+        saveStatus.textContent = messages[storage.status.state];
       }
 
-      function saveState(toastMsg) {
+      async function saveState(toastMsg) {
+        if (!storageReady) return;
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-          if (window.HubStorage && typeof window.HubStorage.flush === 'function') {
-            window.HubStorage.flush();
-          }
-        } catch {}
-        if (toastMsg) showToast(toastMsg);
+          await storage.flush();
+          if (toastMsg) showToast(toastMsg);
+        } catch {
+          showToast('暂时无法同步，请保留此页并检查存档状态。');
+        }
       }
 
       function showToast(msg) {
@@ -1336,7 +1353,7 @@ export async function dispatchToolSafely(
       document.getElementById('save-note-btn').addEventListener('click', () => {
         const val = document.getElementById('module-note-input').value;
         state.notes[state.activeModuleId] = val;
-        saveState('当前模块学习笔记已保存');
+        saveState(storage.guest ? '笔记已暂存在本页' : '当前模块学习笔记已同步');
       });
 
       document.getElementById('scenario-select').addEventListener('change', (e) => {
@@ -1380,8 +1397,31 @@ export async function dispatchToolSafely(
           document.getElementById('auto-play-btn').textContent='自动播放';
         }
       });
-      loadState();
       renderAll();
+      try {
+        await storage.ready;
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = {
+            ...state,
+            ...parsed,
+            mastered: Array.isArray(parsed.mastered) ? parsed.mastered : state.mastered,
+            notes: parsed.notes && typeof parsed.notes === 'object' ? parsed.notes : {}
+          };
+          renderAll();
+        }
+        storageReady = true;
+        for (const id of ['toggle-mastered-btn', 'module-note-input', 'save-note-btn']) {
+          document.getElementById(id).disabled = false;
+        }
+        document.getElementById('notes-login').hidden = !storage.guest;
+        window.addEventListener('hub-storage-status', displaySaveStatus);
+        displaySaveStatus();
+      } catch {
+        saveStatus.textContent = '未能读取笔记，请刷新后重试。你仍可查看架构和运行演示。';
+        showToast('笔记暂不可用，架构演示可继续使用。');
+      }
     })();
   </script>
 </body>

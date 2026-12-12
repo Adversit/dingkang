@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const path=new URL('../../../public/assets/moonlit-immortal-chronicle/game.js',import.meta.url).pathname;
+import {fileURLToPath} from 'node:url';
+const path=fileURLToPath(new URL('../../../public/assets/moonlit-immortal-chronicle/game.js',import.meta.url));
 const source=fs.readFileSync(path,'utf8').replace(/\}\)\(\);\s*$/, `window.__moonlitTest={getState:()=>s,action,resolveCloudConflict,flushCloud};})();`);
 const KEY='moonlit-immortal-chronicle-v1';
 function boot(values={}) {

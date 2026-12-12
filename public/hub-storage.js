@@ -9,6 +9,12 @@
   }
 
   var storage = window.localStorage;
+  var memoryNotes = moduleId === 'agent-architecture-journey' && script.getAttribute('data-guest') === 'memory';
+  var guestAllowed = memoryNotes || script.getAttribute('data-guest') === 'true' && [
+    'cloudrush-runner', 'starfall-creature-isles', 'pocket-arcade-ten',
+    'yourwar-battle-forge', 'mistbound-letters', 'moonlit-immortal-chronicle', 'yunque-sanguo'
+  ].includes(moduleId);
+  var guest = false, guestKey = 'hub.guest.v1:' + moduleId;
   var proto = Storage.prototype;
   var native = {
     getItem: proto.getItem, setItem: proto.setItem, removeItem: proto.removeItem,
@@ -69,6 +75,35 @@
     requireReady();
     if (replacing) throw fault('正在载入导入的存档，请稍后再保存。', 'InvalidStateError');
   }
+  // A guest document never adopts an account, including after a login in another tab.
+  function saveGuest() {
+    if (memoryNotes) return;
+    try {
+      window.sessionStorage.setItem(guestKey, JSON.stringify(values));
+    } catch {
+      publish('guest', '临时存储不可用，刷新或离开后进度会丢失。可先导出存档。');
+      return;
+    }
+    publish('guest', '进度暂存在此标签页，关闭后清除。登录后使用独立的账号存档。');
+  }
+  function startGuest() {
+    guest = true;
+    if (memoryNotes) {
+      initialized = true;
+      publish('guest', '笔记仅保留在当前页面，刷新或离开后清除。登录后使用独立的账号存档。');
+      return;
+    }
+    var saved;
+    try { saved = window.sessionStorage.getItem(guestKey); }
+    catch {
+      initialized = true;
+      publish('guest', '临时存储不可用，刷新或离开后进度会丢失。可先导出存档。');
+      return;
+    }
+    if (saved !== null) values = checkedValues(JSON.parse(saved));
+    initialized = true;
+    saveGuest();
+  }
   function persist() {
     if (!cacheKey || !initialized) return;
     try {
@@ -110,6 +145,7 @@
   }
   function exportRecoveryData() {
     requireReady();
+    if (guest) return null;
     var raw = native.getItem.call(storage, cacheKey + ':recovery');
     if (!raw) return null;
     var saved = JSON.parse(raw);
@@ -127,11 +163,17 @@
     if (!state || !Number.isSafeInteger(state.revision) || state.revision < 0) throw fault('The server returned invalid storage metadata.');
     return { values: checkedValues(state.values === undefined ? fallbackValues : state.values), revision: state.revision, updatedAt: state.updatedAt || null };
   }
-  async function session() {
+  async function session(allowGuest) {
     var response = await fetch('/api/hub/session', { credentials: 'same-origin', cache: 'no-store' });
-    if (!response.ok) throw fault('Unable to verify your account.');
+    if (!response.ok) throw fault('暂时无法核实工作空间账号，请稍后重试。');
     var account = await response.json();
-    if (!account.authenticated || typeof account.userId !== 'string' || !account.userId) throw fault('Sign in to load your saved data.', 'SecurityError');
+    if (account.authenticated === false && account.userId === null) {
+      if (allowGuest) return null;
+      throw fault('请先登录工作空间。', 'SecurityError');
+    }
+    if (account.authenticated !== true || typeof account.userId !== 'string' || !account.userId) {
+      throw fault('账号信息异常，请重新连接工作空间。', userId ? 'SecurityError' : 'HubStorageError');
+    }
     return account;
   }
   async function assertSession() {
@@ -175,6 +217,7 @@
     timer = setTimeout(function () { timer = null; flush().catch(function () {}); }, 650);
   }
   function changed() {
+    if (guest) { saveGuest(); return; }
     dirty = true;
     mutationVersion += 1;
     persist();
@@ -308,6 +351,7 @@
   async function importData(input) {
     var imported = checkedImportValues(input);
     await bridge.ready; requireWritable();
+    if (guest) throw fault('请登录后在数据中心导入账号存档。');
     if (conflict) throw fault('请先处理本机与云端的存档冲突，再导入。', 'ConflictError');
     // The running game still holds its old in-memory state. Reject its autosaves
     // until the replacement document has hydrated the imported snapshot.
@@ -349,6 +393,7 @@
   };
   Object.defineProperty(bridge, 'status', { enumerable: true, get: function () { return Object.assign({}, status); } });
   Object.defineProperty(bridge, 'userId', { enumerable: true, get: function () { return userId; } });
+  Object.defineProperty(bridge, 'guest', { enumerable: true, get: function () { return guest; } });
   Object.defineProperty(bridge, 'canLeaveWithoutSaving', { enumerable: true, get: function () {
     // Before hydration all logical reads/writes are blocked. Only a failed,
     // untouched initialization can leave without flush; never infer this from
@@ -359,7 +404,11 @@
   window.HubStorage = bridge;
   bridge.ready = (async function () {
     try {
-      var account = await session();
+      var account = await session(guestAllowed);
+      if (!account) {
+        startGuest();
+        return bridge;
+      }
       userId = account.userId;
       cacheKey = 'hub.storage.v1:' + encodeURIComponent(userId) + ':' + encodeURIComponent(moduleId);
       var cached = readCache(), remote;

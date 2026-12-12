@@ -40,7 +40,7 @@ export async function POST(req: Request) {
     requireMutation(req);
     const user = requireUser(req);
     const identity = feedbackIdentity(req, { FEEDBACK_OWNER_EMAIL: config('FEEDBACK_OWNER_EMAIL') });
-    if (!identity.authenticated) throw new HubError('请先使用 ChatGPT 登录。', 401);
+    if (!identity.authenticated) throw new HubError('请先登录工作空间。', 401);
     if (!identity.isOwner) throw new HubError('AI 起草目前仅向站点负责人开放。', 403);
     if (!req.headers.get('content-type')?.toLowerCase().startsWith('application/json')) throw new HubError('请求须使用 JSON。', 415);
     const bytes = await readBoundedBody(req, MAX_BODY);

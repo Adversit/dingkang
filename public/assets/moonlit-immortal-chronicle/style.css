@@ -25,3 +25,22 @@
 .journey-guide{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0;border-bottom:1px solid #486058;color:#e1c797;font-size:.9375rem}.journey-guide button{margin:0;white-space:nowrap}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #efd08b;outline-offset:4px}.primary,.secondary,.icon-button,.tabs button{min-height:44px}.tabs{overflow-x:auto;scrollbar-width:thin}.tabs button{white-space:nowrap}.choice small,.game-card p,.disciple-card p,.chip,.muted{font-size:.875rem;line-height:1.75}.narrative,.result-panel p{font-size:1.0625rem;line-height:1.95}.signin-link{display:block;color:#efd08b;padding-top:12px}.modal{max-height:calc(100dvh - 32px);overflow:auto}
 @media(max-width:760px){.topbar{height:auto;min-height:76px;flex-wrap:wrap;gap:10px;padding:14px 16px}.save-indicator{order:3;max-width:none;width:100%;text-align:left}.brand{min-width:0;flex:1}.top-meta{display:none}.journey-guide{font-size:.875rem;gap:10px}.journey-guide button{padding:10px 14px}.narrative{font-size:1rem}.resource-grid span,.scene-tag{font-size:.75rem}.resource-grid strong{font-size:1rem}.disciple-actions button,.tabs button{font-size:.875rem}.main-body{padding-bottom:calc(24px + env(safe-area-inset-bottom))}}
+
+.break-result{display:flex;align-items:center;gap:.7rem;font-weight:700}
+.break-result img{width:42px;height:42px;filter:invert(79%) sepia(32%) saturate(684%)}
+.lotus-credit{font-size:14px}.lotus-credit a{color:inherit;text-decoration:underline}
+
+@keyframes moonlit-break-reveal{from{opacity:.45;transform:scale(.78)}to{opacity:1;transform:scale(1)}}
+@media(prefers-reduced-motion:no-preference){
+  html:not([data-hub-motion=off]) .break-reveal{animation:moonlit-break-reveal .32s ease-out}
+}
+
+#score-toggle[aria-pressed="true"]{background:#d4b375;color:#0b222b;border-color:#f2da98}
+.journey-guide .button,.journey-guide button{font-size:16px;min-height:44px}
+@media(max-width:550px){.journey-guide{flex-wrap:wrap;gap:8px}.journey-guide button{width:100%}.topbar .save-indicator{font-size:14px;white-space:normal;line-height:1.55}}
+
+@media(max-width:550px){
+  .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;white-space:normal;padding:6px 0}
+  .tabs button{height:42px;padding:5px 7px;font-size:15px;line-height:1.4;white-space:normal}
+  .toast{bottom:100px}
+}

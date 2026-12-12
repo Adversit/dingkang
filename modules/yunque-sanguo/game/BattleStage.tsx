@@ -1,16 +1,17 @@
 'use client';
-import {useEffect,useRef,RefObject} from 'react';
+import {useEffect,useLayoutEffect,useRef,RefObject} from 'react';
 import * as THREE from 'three';
 import {BattleEvent} from './battle';
 import {HEROES,FACTION_COLOR} from './data';
-import {actionTiming,poseFor,deformVertex,worldPosition,weaponStyle,clamp,smooth,motionTime} from './choreography';
+import {actionTiming,poseFor,worldPosition,weaponStyle,clamp,smooth,motionTime} from './choreography';
 import {ELEMENT_COLORS} from './effects';
 import {createHeroRig,animateHeroRig,HeroRig} from './heroModels';
 import {createUltimateEffects} from './ultimateEffects';
 interface Props{event:BattleEvent;index:number;clock:RefObject<number>;paused:boolean;reduced:boolean;cinematic:boolean;overlay:RefObject<HTMLDivElement|null>;onReady:(ready:boolean)=>void;onError:()=>void}
 type Actor={group:THREE.Group;rig:HeroRig;shadow:THREE.Mesh<THREE.CircleGeometry,THREE.MeshBasicMaterial>;ring:THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>;shield:THREE.Mesh<THREE.SphereGeometry,THREE.MeshBasicMaterial>};
 export default function BattleStage(props:Props){
- const host=useRef<HTMLDivElement>(null),live=useRef(props);live.current=props;
+ const host=useRef<HTMLDivElement>(null),live=useRef(props);
+ useLayoutEffect(()=>{live.current=props;},[props]);
  useEffect(()=>{
   const root=host.current;if(!root)return;
   let renderer:THREE.WebGLRenderer;
@@ -29,7 +30,7 @@ export default function BattleStage(props:Props){
   const grid=new THREE.GridHelper(14,14,0x8b9c87,0x405e5d);grid.position.y=-.055;(grid.material as THREE.Material).transparent=true;(grid.material as THREE.Material).opacity=.17;scene.add(grid);geometries.push(grid.geometry);materials.push(grid.material as THREE.Material);
   const lineG=keepG(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,-.048,-6),new THREE.Vector3(0,-.048,6)]));scene.add(new THREE.Line(lineG,keepM(new THREE.LineDashedMaterial({color:0xadb891,transparent:true,opacity:.3,dashSize:.25,gapSize:.3}))).computeLineDistances());
   const actors=new Map<string,Actor>();
-  for(const u of props.event.units){
+  for(const u of live.current.event.units){
    const rig=createHeroRig(u.hero),group=rig.root;scene.add(group);
    const shadow=new THREE.Mesh(keepG(new THREE.CircleGeometry(.56,24)),keepM(new THREE.MeshBasicMaterial({color:0x000a0d,transparent:true,opacity:.38,depthWrite:false})));shadow.rotation.x=-Math.PI/2;shadow.scale.set(1,.62,1);scene.add(shadow);
    const ring=new THREE.Mesh(keepG(new THREE.RingGeometry(.63,.68,32)),keepM(new THREE.MeshBasicMaterial({color:FACTION_COLOR[HEROES[u.hero].faction],transparent:true,opacity:.65,side:THREE.DoubleSide,depthWrite:false})));ring.rotation.x=-Math.PI/2;scene.add(ring);
@@ -58,8 +59,9 @@ export default function BattleStage(props:Props){
    const shake=!p.reduced&&damaging&&post>=0&&post<260?Math.exp(-post/80)*(big?.12:.065):0;
    const distance=Math.max(15.2,14.8/(2*Math.tan(21*Math.PI/180)*camera.aspect));
    const focus=actor&&target?worldPosition(target):{x:0,z:0},dolly=!p.reduced&&big?Math.sin(clamp(elapsed/timing.duration)*Math.PI)*(width<700?.06:.12):0;
-   camera.position.set(Math.sin(post*.12)*shake,distance*.55+Math.cos(post*.1)*shake,distance*.84*(1-dolly));camera.lookAt(focus.x*dolly,.55,focus.z*dolly);camera.updateMatrixWorld();
-   for(const u of e.units){const a=actors.get(u.uid)!;const pose=poseFor(u,e,elapsed,p.cinematic,p.reduced),standing=u.hp>0||pose.fall<1;
+   const portrait=camera.aspect<.95;
+   camera.position.set(Math.sin(post*.12)*shake,distance*(portrait?.76:.55)+Math.cos(post*.1)*shake,distance*(portrait?.65:.84)*(1-dolly));camera.lookAt(focus.x*dolly,.55,focus.z*dolly);camera.updateMatrixWorld();
+   for(const u of e.units){const a=actors.get(u.uid)!;const pose=poseFor(u,e,elapsed,p.cinematic,p.reduced);
     const isActor=e.actor===u.uid&&['attack','skill','combo','boss'].includes(e.kind),localTime=action-timing.intro,wind=clamp(localTime/190),strike=smooth((localTime-190)/Math.max(1,timing.contact-timing.intro-190)),recovery=smooth(Math.max(0,post)/450),run=isActor?Math.sin(clamp((localTime-130)/300)*Math.PI*2)*(1-recovery):0;
     a.group.position.set(pose.x,pose.y,pose.z);const facing=u.side===0?Math.PI/3:-Math.PI/3;
     let yaw=facing;if(isActor&&target){const targetPos=worldPosition(target);yaw=THREE.MathUtils.lerp(facing,Math.atan2(targetPos.x-pose.x,targetPos.z-pose.z),wind*(1-recovery));}

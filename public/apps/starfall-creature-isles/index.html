@@ -12,9 +12,9 @@
   <div id="toast" role="status" aria-live="polite"></div>
   <dialog id="modal" aria-labelledby="modal-title"><div id="modal-content"></div></dialog>
   <input id="import-file" type="file" accept="application/json,.json" hidden>
-  <script src="/hub-storage.js" data-module="starfall-creature-isles"></script><script type="module">
-await window.HubStorage.ready;
-await import('./app.mjs');
+  <script src="/hub-storage.js" data-module="starfall-creature-isles" data-guest="true"></script><script type="module">
+import { startGame } from '../start-game.mjs';
+await startGame(() => import('./app.mjs'));
 </script>
   <noscript>请启用 JavaScript 后开始星屿旅途。</noscript>
 </body></html>

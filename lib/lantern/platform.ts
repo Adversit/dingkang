@@ -1,0 +1,202 @@
+import { LANTERN_SAVE_KEY, type LanternGame, type LanternHost, type Sound } from './host';
+
+type Viewport = {
+  windowWidth: number;
+  windowHeight: number;
+  pixelRatio: number;
+  safeArea?: { top: number; bottom: number };
+};
+type Launch = { launch_from?: string; location?: string };
+type Touch = { touches: { clientX: number; clientY: number }[] };
+type Close = { isEnded?: boolean; count?: number };
+type Video = {
+  onClose(callback: (result?: Close) => void): void;
+  offClose(callback: (result?: Close) => void): void;
+  onError(callback: () => void): void;
+  offError(callback: () => void): void;
+  show(): Promise<void>;
+};
+type Track = {
+  src: string;
+  loop: boolean;
+  play(): void;
+  pause(): void;
+  stop(): void;
+  destroy(): void;
+};
+export type MiniApi = {
+  createCanvas(): HTMLCanvasElement;
+  getSystemInfoSync(): Viewport;
+  getMenuButtonBoundingClientRect?(): { bottom: number };
+  createInnerAudioContext(): Track;
+  getStorageSync(key: string): unknown;
+  setStorageSync(key: string, value: string): void;
+  onTouchStart(fn: (event: Touch) => void): void;
+  offTouchStart(fn: (event: Touch) => void): void;
+  onShow(fn: (info: Launch) => void): void;
+  offShow(fn: (info: Launch) => void): void;
+  onHide(fn: () => void): void;
+  offHide(fn: () => void): void;
+  onWindowResize?(fn: () => void): void;
+  offWindowResize?(fn: () => void): void;
+  createRewardedVideoAd?(options: { adUnitId: string }): Video;
+};
+
+// Both SDKs return a singleton. Each play owns only its own two listeners.
+export function rewardedVideo(api: MiniApi, adUnitId: string, platform: 'douyin' | 'kuaishou') {
+  const create = api.createRewardedVideoAd;
+  if (!adUnitId || !create) return;
+  let pending: (() => void) | undefined;
+  return {
+    cancel() { pending?.(); },
+    play() {
+      if (pending) return Promise.resolve(false);
+      return new Promise<boolean>((resolve, reject) => {
+        let ad: Video | undefined;
+        function finish(earned: boolean | Error) {
+          if (pending !== cancel) return;
+          pending = undefined;
+          ad?.offClose(close);
+          ad?.offError(fail);
+          if (earned instanceof Error) reject(earned);
+          else resolve(earned);
+        }
+        function fail() { finish(Error('广告暂不可用')); }
+        function cancel() { finish(false); }
+        function close(result?: Close) {
+          const watched = platform === 'kuaishou' && result?.count !== undefined
+            ? Number.isInteger(result.count) && result.count > 0
+            : result?.isEnded === true;
+          finish(watched);
+        }
+        pending = cancel;
+        try {
+          ad = create.call(api, { adUnitId });
+          ad.onClose(close);
+          ad.onError(fail);
+          // show() resolving only confirms display. Only close can grant a reward.
+          ad.show().catch(fail);
+        } catch {
+          fail();
+        }
+      });
+    },
+  };
+}
+
+type Options = {
+  video?: ReturnType<typeof rewardedVideo>;
+  drawIcon?: (ctx: CanvasRenderingContext2D, x: number, y: number, height: number) => void;
+  checkSidebar?: (available: (go: () => Promise<boolean>) => void) => void;
+};
+
+export function mountLantern(api: MiniApi, createGame: (host: LanternHost) => LanternGame, options: Options = {}) {
+  const canvas = api.createCanvas();
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw Error('设备无法创建游戏画布');
+  const tracks = new Map<Sound, Track>();
+  let top = 0, shown = true, disposed = false, watching = false, deferredShow = false;
+
+  const host: LanternHost = {
+    ctx, width: 0, height: 0,
+    requestFrame: fn => requestAnimationFrame(fn),
+    cancelFrame: id => cancelAnimationFrame(id),
+    read() {
+      const value = api.getStorageSync(LANTERN_SAVE_KEY);
+      if (value === '' || value == null) return null;
+      if (typeof value !== 'string') throw Error('本机存档格式有误');
+      return value;
+    },
+    write(value) {
+      api.setStorageSync(LANTERN_SAVE_KEY, value);
+    },
+    sound(name) {
+      if (!shown || disposed || watching) return;
+      let track = tracks.get(name);
+      if (!track) {
+        track = api.createInnerAudioContext();
+        track.loop = name === 'harbor';
+        track.src = 'audio/' + name + '.mp3';
+        tracks.set(name, track);
+      } else if (!track.loop) track.stop();
+      track.play();
+    },
+    silence() {
+      for (const track of tracks.values()) {
+        if (track.loop) track.pause();
+        else track.stop();
+      }
+    },
+  };
+  const { video, drawIcon } = options;
+  if (video) {
+    if (drawIcon) host.drawAdIcon = (x, y, height) => drawIcon(ctx, x, y, height);
+    host.reward = async () => {
+      if (watching || !shown || disposed) return false;
+      watching = true;
+      host.silence();
+      try {
+        return (await video.play()) && !disposed;
+      } finally {
+        watching = false;
+        // Native video can trigger iOS hide/show before the close callback.
+        if (shown && deferredShow && !disposed) game.visible(true);
+        deferredShow = false;
+      }
+    };
+  }
+  function sizeCanvas() {
+    const { windowWidth, windowHeight, pixelRatio, safeArea } = api.getSystemInfoSync();
+    const scale = Math.min(3, pixelRatio);
+    canvas.width = Math.round(windowWidth * scale);
+    canvas.height = Math.round(windowHeight * scale);
+    const { ctx } = host;
+    ctx.scale(scale, scale);
+    ctx.fillStyle = '#102b46';
+    ctx.fillRect(0, 0, windowWidth, windowHeight);
+    top = Math.ceil(Math.max(safeArea?.top ?? 0, api.getMenuButtonBoundingClientRect?.().bottom ?? 0));
+    ctx.translate(0, top);
+    host.width = windowWidth;
+    host.height = Math.min(windowHeight, safeArea?.bottom ?? windowHeight) - top;
+  }
+  function resize() {
+    sizeCanvas();
+    game.resize(host.width, host.height);
+  }
+  function touch({ touches }: Touch) {
+    if (!shown || watching || touches.length !== 1) return;
+    const { clientX, clientY } = touches[0];
+    if (clientY >= top && clientY < top + host.height) game.tap(clientX, clientY - top);
+  }
+  function hide() {
+    shown = false;
+    host.silence();
+    game.visible(false);
+  }
+  function show(info: Launch) {
+    shown = true;
+    host.fromSidebar = info?.launch_from === 'homepage' && info.location === 'sidebar_card';
+    if (watching) deferredShow = true;
+    else game.visible(true);
+  }
+
+  sizeCanvas();
+  const game = createGame(host);
+  // Register at game.js startup, before any asynchronous capability checks.
+  api.onShow(show);
+  api.onHide(hide);
+  options.checkSidebar?.(go => { if (!disposed) host.sidebar = go; });
+  api.onTouchStart(touch);
+  api.onWindowResize?.(resize);
+  return () => {
+    disposed = true;
+    api.offTouchStart(touch);
+    api.offHide(hide);
+    api.offShow(show);
+    api.offWindowResize?.(resize);
+    video?.cancel();
+    game.dispose();
+    for (const track of tracks.values()) track.destroy();
+    tracks.clear();
+  };
+}

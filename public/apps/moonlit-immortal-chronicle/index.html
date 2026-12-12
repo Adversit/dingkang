@@ -7,7 +7,7 @@
 <title>月下问仙录 · 文字修仙模拟器</title>
 <link rel="icon" href="/assets/moonlit-immortal-chronicle/favicon.svg" />
 <link rel="stylesheet" href="/assets/moonlit-immortal-chronicle/style.css" />
-<script src="/hub-storage.js" data-module="moonlit-immortal-chronicle"></script>
+<script src="/hub-storage.js" data-module="moonlit-immortal-chronicle" data-guest="true"></script>
 <link rel="stylesheet" href="/apps/hub-workbench-unified.css"></head>
 <body>
   <div class="grain"></div>
@@ -16,6 +16,7 @@
       <div class="brand"><span class="brand-mark">月</span><div><strong>月下问仙录</strong></div></div>
       <div class="top-meta"><span id="date-label">太初历 · 春</span><span class="top-sep"></span><span id="weather-label">云深月明</span></div>
       <button id="save-status" data-action="settings" class="save-indicator" aria-live="polite">正在连接云端…</button>
+      <button id="score-toggle" class="icon-button" aria-label="开启音乐" title="开启音乐" aria-pressed="false">♫</button>
       <button id="settings-open" class="icon-button" aria-label="打开设置" title="设置">⚙</button>
     </header>
     <div class="layout">
@@ -64,16 +65,35 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   
 <script type="module">
-  if (!window.HubStorage) {
-    document.getElementById('save-status').textContent = '存档服务加载未完成，请刷新重试';
-    throw new Error('HubStorage bridge unavailable');
-  }
-  try { await window.HubStorage.ready; }
-  catch { /* The installed bridge retains device data while offline. */ }
-  const game = document.createElement('script');
-  game.src = '/assets/moonlit-immortal-chronicle/game.js';
-  game.onerror = () => { document.getElementById('save-status').textContent = '游戏加载未完成，请刷新重试'; };
-  document.body.appendChild(game);
+  import { startGame } from '../start-game.mjs';
+  await startGame(() => import('/assets/moonlit-immortal-chronicle/game.js'));
+  const toggle = document.getElementById('score-toggle');
+  let score;
+  toggle.addEventListener('click', async () => {
+    toggle.disabled = true;
+    try {
+      score ??= (await import('/apps/game-score.mjs')).createScore('moon');
+      await score.setEnabled(!score.enabled);
+      toggle.setAttribute('aria-pressed', String(score.enabled));
+      toggle.title = score.enabled ? '关闭音乐' : '开启音乐';
+      toggle.setAttribute('aria-label', toggle.title);
+      score.chime([69, 76]);
+    } catch (error) {
+      const notice = document.getElementById('toast');
+      notice.textContent = error.message;
+      notice.classList.add('show');
+      setTimeout(() => notice.classList.remove('show'), 2400);
+    } finally {
+      toggle.disabled = false;
+    }
+  });
+  document.addEventListener('click', event => {
+    const action = event.target.closest('[data-action]')?.dataset.action;
+    if (!action || !score?.enabled) return;
+    if (action === 'meditate') score.chime([57, 64, 69]);
+    else if (action.startsWith('break:')) score.chime([57, 62, 64, 69, 72]);
+    else if (action.startsWith('talent:') || action.startsWith('choose:')) score.chime([69, 72]);
+  });
 </script>
 </body>
 </html>

@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { moduleSignInPath } from '@/lib/hub/auth-path';
+import { isSignedOutStorageFailure } from '@/lib/hub/storage-panel';
 import HubStoragePanel from './HubStoragePanel';
 
 export type HubStorageStatus = {
-  state: 'loading' | 'saved' | 'pending' | 'offline' | 'conflict' | 'error';
+  state: 'loading' | 'saved' | 'guest' | 'pending' | 'offline' | 'conflict' | 'error';
   revision: number;
   updatedAt: string | null;
   message?: string;
@@ -14,6 +16,7 @@ export type HubStorageData = { moduleId: string; values: Record<string, string>;
 export type StorageBridge = {
   moduleId: string;
   userId: string | null;
+  readonly guest: boolean;
   ready: Promise<unknown>;
   readonly status: HubStorageStatus;
   readonly canLeaveWithoutSaving?: boolean;
@@ -30,72 +33,86 @@ declare global {
   }
 }
 
+async function loadBridge(moduleId: string, allowGuest: boolean): Promise<StorageBridge> {
+  if (!window.HubStorage) {
+    const existing = document.querySelector<HTMLScriptElement>('script[data-hub-storage-loader]');
+    if (existing && existing.dataset.module !== moduleId) throw new Error("一个模块页面只能使用一个数据空间。");
+    const script = existing || document.createElement('script');
+    await new Promise<void>((resolve, reject) => {
+      script.addEventListener('load', () => resolve(), { once: true });
+      script.addEventListener('error', () => reject(new Error('存储组件未能加载，请检查网络后重试。')), { once: true });
+      if (existing) return;
+      script.src = '/hub-storage.js';
+      script.dataset.module = moduleId;
+      if (allowGuest) script.dataset.guest = 'true';
+      script.dataset.hubStorageLoader = 'true';
+      document.head.appendChild(script);
+    });
+  }
+  const bridge = window.HubStorage;
+  if (!bridge || bridge.moduleId !== moduleId) throw new Error('当前页面的数据空间与模块不一致，请重新加载。');
+  return bridge;
+}
+
+type GateResult = {moduleId: string} & (
+  | {stage: 'ready'; standalone: boolean}
+  | {stage: 'signin'}
+  | {stage: 'error'; message: string}
+);
+
 /** Use only inside a module document/iframe, never around the shared hub UI. */
 export function ModuleStorageGate({
   moduleId,
+  allowGuest = false,
   children,
 }: {
   moduleId: string;
+  allowGuest?: boolean;
   children: ReactNode;
 }) {
-  const [ready, setReady] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [standalone, setStandalone] = useState(false);
-
-  useEffect(() => { setStandalone(window.parent === window); }, []);
+  const [result, setResult] = useState<GateResult | null>(null);
+  const current = result?.moduleId === moduleId ? result : null;
 
   useEffect(() => {
     let active = true;
-    setReady(false);
-    setError(null);
-    const fail = (reason: unknown) => {
-      if (active) setError(reason instanceof Error ? reason.message : "数据暂时无法恢复，请重新加载。");
-    };
-    const waitForStorage = () => {
-      const bridge = window.HubStorage;
-      if (!bridge || bridge.moduleId !== moduleId) {
-        fail(new Error("当前页面的数据空间与模块不一致，请重新加载。"));
-        return;
+    void (async () => {
+      let bridge: StorageBridge | undefined;
+      try {
+        bridge = await loadBridge(moduleId, allowGuest);
+        await bridge.ready;
+        if (active) setResult({moduleId, stage: 'ready', standalone: window.parent === window});
+      } catch (reason) {
+        if (!active) return;
+        if (isSignedOutStorageFailure(reason, bridge)) setResult({moduleId, stage: 'signin'});
+        else setResult({moduleId, stage: 'error', message: !bridge && reason instanceof Error
+          ? reason.message : '暂时无法连接存档服务，请检查网络后重试。'});
       }
-      bridge.ready.then(() => { if (active) setReady(true); }, fail);
-    };
-    const onScriptError = () => fail(new Error("存储组件未能加载，请检查网络后重试。"));
-    if (window.HubStorage) {
-      waitForStorage();
-      return () => { active = false; };
-    }
-    let script = document.querySelector<HTMLScriptElement>('script[data-hub-storage-loader]');
-    if (script && script.dataset.module !== moduleId) {
-      fail(new Error("一个模块页面只能使用一个数据空间。"));
-      return () => { active = false; };
-    }
-    if (!script) {
-      script = document.createElement("script");
-      script.src = "/hub-storage.js";
-      script.dataset.module = moduleId;
-      script.dataset.hubStorageLoader = "true";
-      script.addEventListener("load", waitForStorage);
-      script.addEventListener("error", onScriptError);
-      document.head.appendChild(script);
-    } else {
-      script.addEventListener("load", waitForStorage);
-      script.addEventListener("error", onScriptError);
-    }
-    return () => {
-      active = false;
-      script?.removeEventListener("load", waitForStorage);
-      script?.removeEventListener("error", onScriptError);
-    };
-  }, [moduleId]);
+    })();
+    return () => { active = false; };
+  }, [moduleId, allowGuest]);
 
-  if (ready) return <>{standalone && <HubStoragePanel moduleId={moduleId}/>}{children}</>;
+  if (current?.stage === 'ready') {
+    const panel = current.standalone && <HubStoragePanel moduleId={moduleId}/>;
+    return allowGuest ? <>{children}{panel}</> : <>{panel}{children}</>;
+  }
+  const error = current?.stage === 'error' && current.message;
   return (
     <div style={{ minHeight: "100dvh", display: "grid", placeItems: "center", padding: 24, background: "#faf9f6", color: "#242424", fontFamily: "system-ui, sans-serif" }}>
-      <div style={{ maxWidth: 460 }} role={error ? "alert" : "status"}>
-        <p style={{ fontSize: 18, fontWeight: 600 }}>{error ? "暂时无法打开已保存的数据" : "正在恢复你的数据…"}</p>
-        <p style={{ lineHeight: 1.7, opacity: 0.75 }}>{error || "确认账号并同步记录后，将继续打开此模块。"}</p>
-        {error && <button type="button" onClick={() => window.location.reload()} style={{ padding: "9px 16px", border: "1px solid #ccc", borderRadius: 8, cursor: "pointer" }}>重新加载</button>}
-      </div>
+      {current?.stage === 'signin' ? (
+        <section style={{ maxWidth: 380 }}>
+          <h1 style={{ fontSize: 26, fontWeight: 600 }}>{moduleId === 'wandeng-evening' ? '打开晚灯' : '打开应用'}</h1>
+          <p style={{ fontSize: 16, lineHeight: 1.7, margin: '12px 0 24px' }}>
+            {moduleId === 'wandeng-evening' ? '登录后，继续写手账、查看对话。' : '登录后会自动回到此应用，继续使用你的存档。'}
+          </p>
+          <a target="_top" href={moduleSignInPath(moduleId)} style={{ display: 'inline-block', background: '#254c43', color: '#fff', padding: '12px 22px', borderRadius: 12, textDecoration: 'none', fontSize: 16, fontWeight: 600 }}>登录工作空间</a>
+        </section>
+      ) : (
+        <div style={{ maxWidth: 460 }} role={error ? "alert" : "status"}>
+          <p style={{ fontSize: 18, fontWeight: 600 }}>{error ? "暂时无法打开已保存的数据" : "正在恢复你的数据…"}</p>
+          <p style={{ lineHeight: 1.7, opacity: 0.75 }}>{error || "确认账号并同步记录后，将继续打开此模块。"}</p>
+          {error && <button type="button" onClick={() => window.location.reload()} style={{ padding: "9px 16px", border: "1px solid #ccc", borderRadius: 8, cursor: "pointer" }}>重新加载</button>}
+        </div>
+      )}
     </div>
   );
 }

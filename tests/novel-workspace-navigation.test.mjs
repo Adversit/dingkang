@@ -10,7 +10,7 @@ const tick=()=>new Promise(setImmediate);
 
 // Execute the actual view controller, with a minimal shell so navigation labels
 // cannot make an otherwise identical initialization body appear unique.
-async function boot({view='overview',authenticated=true,archiveStatus=200,projects=[],session=new Map(),userId='owner',confirmLeave=true,modelResponse}={}){
+async function boot({view='overview',authenticated=true,sessionStatus=200,archiveStatus=200,projects=[],session=new Map(),userId='owner',confirmLeave=true,modelResponse}={}){
   const script=await readFile(new URL('../public/apps/novel-studio/consistency.js',import.meta.url),'utf8');
   let url=new URL(`https://writer.test/apps/novel-studio/consistency.html?view=${view}`);
   const calls=[],shells=[],events={},windowEvents={},documentEvents={},store=session,fields=new Map();
@@ -28,7 +28,7 @@ async function boot({view='overview',authenticated=true,archiveStatus=200,projec
   const window={location,history,addEventListener(type,listener){windowEvents[type]=listener},scrollTo(){},HubStorage:{ready:Promise.resolve()},NovelStudio:{shell(config){shells.push(config);return `<main data-area="${config.active}">${config.content}</main>`}}};
   const fetch=async(path,options={})=>{
     calls.push({path,options});
-    if(path==='/api/hub/session')return response({authenticated,...(authenticated?{userId}:{})});
+    if(path==='/api/hub/session')return response({authenticated,userId:authenticated?userId:null},sessionStatus);
     if(path.endsWith('/canon'))return response(archiveStatus===200?{state:{schema:1,projects},version:0}:{error:'暂时无法读取作品，请重试。'},archiveStatus);
     if(path.endsWith('/model-status'))return response({model:'writer',keyConfigured:true});
     if(path.endsWith('/model-preference'))return response({model:'writer',revision:1,sourceRevision:1});
@@ -81,7 +81,8 @@ test('signed-out visitors retain the requested workspace shell and a sign-in act
   assert(app.last,'the workspace shell remains available');
   assert.equal(app.last.active,'write');
   assert.match(app.last.content,/登录/);
-  assert.match(app.last.content,/signin-with-chatgpt/);
+  assert.match(app.last.content,/signin-with-chatgpt\?return_to=%2Fapps%2Fnovel-studio%2Fconsistency\.html%3Fview%3Dwrite/);
+  assert.match(app.last.content,/登录工作空间/);
   assert.equal(app.calls.some(call=>call.path.endsWith('/canon')),false,'private content is not fetched while signed out');
 });
 
@@ -91,6 +92,13 @@ test('archive errors retain navigation and a retry action rather than switching 
   assert.equal(app.last.active,'review');
   assert.match(app.last.content,/data-action="reload"/);
   assert.doesNotMatch(app.last.content,/href="index\.html"/);
+});
+
+test('session outage offers retry without inviting a signed-in writer to change accounts',async()=>{
+  const app=await boot({view:'write',sessionStatus:503});
+  assert.match(app.last.content,/data-action="reload"/);
+  assert.doesNotMatch(app.last.content,/signin-with-chatgpt/);
+  assert.equal(app.calls.some(call=>call.path.endsWith('/canon')),false);
 });
 
 const work=(id,name,sceneNames)=>({id,name,description:'',facts:[],proposals:[],records:[],scenes:sceneNames.map((title,index)=>({id:`${id}s${index}`,title,draft:title+'正文',revisions:[]}))});

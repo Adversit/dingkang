@@ -17,7 +17,7 @@
     unknown: '待归类',
   };
 
-  let account = '';
+  let account = '', signedOut = false;
   let archive = null;
   let version = 0;
   let projectId = '';
@@ -25,6 +25,11 @@
   let busy = false;
   let dirty = false;
   let loadError = '';
+  let pending = null;
+  let saveNotice = '';
+  let conflict = false;
+  let conflictRead = false;
+  let modelStatus = '';
 
   // Local editor draft state
   let draftTitle = '';
@@ -44,8 +49,10 @@
   let availableModels = [];
   let aiPreview = null;
   let aiCandidate = '';
+  let candidateBasis = null;
   let aiIssues = [];
   let aiNotice = '';
+  let aiStage = '';
 
   // Modals
   let modal = ''; // '' | 'new-project' | 'new-scene' | 'new-fact'
@@ -56,6 +63,24 @@
     return p?.scenes?.find((s) => s.id === sceneId) || p?.scenes?.[0] || null;
   };
   const getRevision = () => getScene()?.revisions?.at(-1) || null;
+  const writesLocked = () => busy || pending || conflict;
+  const pendingKey = () => 'novel-v4-command:' + account;
+  const editorKey = (p = projectId, s = sceneId) => 'novel-v4-editor:' + JSON.stringify([account, p, s]);
+  const contextKey = () => 'novel-active-context:' + account;
+
+  function rememberEditor() {
+    if (!account || !sceneId) return;
+    try {
+      if (dirty || aiCandidate || aiNotice) {
+        sessionStorage.setItem(editorKey(), JSON.stringify({draftTitle, draftBody, dirty, aiCandidate, candidateBasis, aiNotice, aiIssues, baseVersion:conflict ? -1 : version}));
+      } else {
+        sessionStorage.removeItem(editorKey());
+      }
+      sessionStorage.setItem(contextKey(), JSON.stringify({projectId, sceneId}));
+    } catch {
+      saveNotice = '浏览器没有足够空间保存恢复记录。请复制当前正文与候选。';
+    }
+  }
 
   function headers() {
     return { 'Content-Type': 'application/json', 'X-Hub-User-Id': account };
@@ -82,8 +107,25 @@
     selection = null;
     aiPreview = null;
     aiCandidate = '';
+    candidateBasis = null;
     aiIssues = [];
     aiNotice = '';
+    const recovered = JSON.parse(sessionStorage.getItem(editorKey()) || 'null');
+    if (recovered) {
+      if (recovered.dirty) {
+        draftTitle = recovered.draftTitle;
+        draftBody = recovered.draftBody;
+        dirty = draftTitle !== s?.title || draftBody !== s?.draft;
+        if (dirty && recovered.baseVersion !== version && !pending) {
+          conflict = true;
+          saveNotice = '云端版本已变化，请核对正文后再保存本页修改。';
+        }
+      }
+      aiCandidate = recovered.aiCandidate || '';
+      candidateBasis = recovered.candidateBasis || null;
+      aiIssues = recovered.aiIssues || [];
+      aiNotice = recovered.aiNotice || '';
+    }
   }
 
   async function loadCanon() {
@@ -108,30 +150,54 @@
   }
 
   async function sendCanonCommand(command, successToast) {
-    if (busy) return false;
+    if (busy || pending || conflict) return false;
+    const next = {commandId:crypto.randomUUID(), expectedVersion:version, command};
+    try {
+      sessionStorage.setItem(pendingKey(), JSON.stringify(next));
+    } catch {
+      saveNotice = '无法保存待确认命令。请释放浏览器空间后重试。';
+      render();
+      return false;
+    }
+    pending = next;
+    return sendPending(successToast);
+  }
+
+  async function sendPending(successToast) {
+    if (!pending || busy || conflict) return false;
     busy = true;
     render();
+    const payload = pending;
     try {
-      const payload = {
-        commandId: crypto.randomUUID(),
-        expectedVersion: version,
-        command,
-      };
       const res = await fetch(base + 'canon', {
         method: 'POST',
         headers: headers(),
         body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.state) {
-        throw new Error(data?.error || `保存失败 (HTTP ${res.status})`);
+      if (!res.ok) {
+        conflict = res.status === 409;
+        if (res.status >= 400 && res.status < 500 && ![401,403,408,409,429].includes(res.status)) {
+          sessionStorage.removeItem(pendingKey());
+          pending = null;
+        }
+        throw new Error(`${data?.error || '保存失败'} (HTTP ${res.status})`);
       }
+      if (!data?.state || !Number.isSafeInteger(data.version)) throw new Error('未收到有效回执，保存结果待确认。');
       archive = data.state;
       version = data.version;
+      sessionStorage.removeItem(pendingKey());
+      pending = null;
+      saveNotice = '';
+      const c = payload.command;
+      if (c.projectId === projectId && c.sceneId === sceneId && (c.type === 'save_revision' || c.type === 'save_draft')) {
+        dirty = draftTitle !== getScene()?.title || draftBody !== getScene()?.draft;
+        rememberEditor();
+      }
       if (successToast) showToast(successToast);
       return true;
     } catch (err) {
-      showToast(err.message || '操作未成功');
+      saveNotice = (err.message || '无法联系服务器') + (conflict ? '。请读取云端版本并核对。' : pending ? '。待确认命令已保留，可重试原操作。' : '');
       return false;
     } finally {
       busy = false;
@@ -140,6 +206,7 @@
   }
 
   async function loadModels() {
+    modelStatus = '';
     try {
       const pr = await fetch(base + 'model-preference', {
         cache: 'no-store',
@@ -148,46 +215,45 @@
       const pd = await pr.json().catch(() => null);
       if (pr.ok && pd) {
         defaultModel = pd.model || pd.fallbackModel || '';
-      }
-    } catch {}
+      } else modelStatus = pd?.error || '未能读取默认模型。';
+    } catch { modelStatus = '未能读取默认模型。'; }
     try {
       const r = await fetch(base + 'models', {
         cache: 'no-store',
         headers: { 'X-Hub-User-Id': account },
       });
       const d = await r.json().catch(() => null);
-      if (r.ok && Array.isArray(d?.models)) {
-        availableModels = (Array.isArray(d.writingModels) ? d.writingModels : d.models).filter(
-          (x) => x && typeof x.id === 'string'
-        );
-      }
-    } catch {}
+      if (!r.ok || !Array.isArray(d?.models)) throw new Error(d?.error || `HTTP ${r.status}`);
+      availableModels = (Array.isArray(d.writingModels) ? d.writingModels : d.models).filter(
+        (x) => x && typeof x.id === 'string'
+      );
+    } catch (error) { modelStatus = '模型列表读取失败：' + error.message; }
     render();
   }
 
   async function handleSaveChapter(commitVersion = false) {
     const p = getProject();
     const s = getScene();
+    if (busy || pending || conflict) return false;
     if (!p || !s) {
       showToast('请先创建一部作品与章节');
-      return;
+      return false;
     }
-    const title = draftTitle.trim() || s.title || '未命名章节';
+    const title = draftTitle;
     const body = draftBody;
-    const savedDraft = await sendCanonCommand(
-      {
-        type: 'save_draft',
-        projectId: p.id,
-        sceneId: s.id,
-        title,
-        body,
-      },
-      commitVersion ? '' : '章节草稿已保存'
-    );
-    if (!savedDraft) return;
-    dirty = false;
-
-    if (commitVersion) {
+    if (!title.trim() || (commitVersion && !body.trim())) {
+      saveNotice = !title.trim() ? '请填写章节标题。' : '请填写正文再定稿。';
+      render();
+      return false;
+    }
+    const matches = () => projectId === p.id && sceneId === s.id && title === draftTitle && body === draftBody &&
+      getScene()?.title === title && getScene()?.draft === body;
+    if (s.title !== title || s.draft !== body) {
+      const saved = await sendCanonCommand({type:'save_draft', projectId:p.id, sceneId:s.id, title, body},
+        commitVersion ? '' : '章节草稿已保存');
+      if (!saved || !matches()) return false;
+    }
+    if (commitVersion && (getRevision()?.title !== title || getRevision()?.body !== body)) {
       const ok = await sendCanonCommand(
         {
           type: 'save_revision',
@@ -200,14 +266,17 @@
         },
         '已保存为正式章节版本（可用于 AI 续写与设定审阅）'
       );
-      if (ok) dirty = false;
+      if (!ok || !matches() || getRevision()?.title !== title || getRevision()?.body !== body) return false;
     }
+    dirty = false;
+    rememberEditor();
     render();
+    return true;
   }
 
   async function handleRunAIAssistant(mode) {
     // mode: 'draft' | 'review'
-    if (busy) return;
+    if (busy || pending || conflict) return;
     const p = getProject();
     const s = getScene();
     if (!p || !s) {
@@ -215,7 +284,7 @@
       return;
     }
     if (dirty || !getRevision() || getRevision().body !== draftBody || getRevision().title !== draftTitle) {
-      await handleSaveChapter(true);
+      if (!await handleSaveChapter(true)) return;
     }
     const rev = getRevision();
     if (!rev) {
@@ -229,10 +298,13 @@
         : '请顺着当前章节末尾的情节自然续写下一段场景，注重人物动作与细节张力。');
 
     busy = true;
+    aiStage = 'context';
     aiNotice = '正在编译上下文与设定集…';
     render();
 
+    let dispatched = false;
     try {
+      const inputInstruction = aiInstruction;
       const ctxInput = {
         projectId: p.id,
         sceneId: s.id,
@@ -259,9 +331,18 @@
         throw new Error(ctxData?.error || '上下文编译失败，请检查模型设置');
       }
       aiPreview = ctxData;
+      if (ctxData.revisionId !== rev.id || ctxData.stateVersion !== version ||
+          draftBody !== rev.body || draftTitle !== rev.title || sceneId !== s.id || projectId !== p.id ||
+          aiInstruction !== inputInstruction || aiModel !== ctxInput.model || aiStyle !== ctxInput.writingProfile.styleId) {
+        throw new Error('正文、指令或预览依据已变化，请重新运行。');
+      }
+      aiStage = mode;
       aiNotice = mode === 'draft' ? '正在调用模型生成续写段落…' : '正在调用模型执行一致性审阅…';
       render();
 
+      dispatched = true;
+      aiNotice = '模型请求已发出，结果待确认；重新运行可能产生新费用。';
+      rememberEditor();
       const runRes = await fetch(base + mode, {
         method: 'POST',
         headers: headers(),
@@ -272,33 +353,61 @@
       });
       const runData = await runRes.json().catch(() => null);
       if (!runRes.ok) {
-        throw new Error(runData?.error || `模型调用未完成 (HTTP ${runRes.status})`);
+        if ([400,401,403,422,429].includes(runRes.status)) dispatched = false;
+        throw new Error(`${runData?.error || '模型调用未完成'} (HTTP ${runRes.status})`);
       }
 
       if (mode === 'draft') {
-        aiCandidate = runData?.text || '';
-        aiNotice = '已生成候选段落，可一键追加到正文编辑器。';
+        if (!runData?.text?.trim() || runData.previewHash !== ctxData.previewHash || runData.revisionId !== rev.id ||
+            runData.stateVersion !== version) throw new Error('未收到与本次预览匹配的候选。');
+        aiCandidate = runData.text;
+        candidateBasis = {revisionId:rev.id, version};
+        aiNotice = '已生成候选段落。' + (runData.model ? '实际模型：' + runData.model : '');
         showToast('AI 续写候选已生成');
       } else {
-        aiIssues = Array.isArray(runData?.issues) ? runData.issues : [];
+        if (!Array.isArray(runData?.issues) || runData.previewHash !== ctxData.previewHash ||
+            runData.stateVersion !== version || runData.revisionId !== rev.id) throw new Error('未收到与本次预览匹配的审阅报告。');
+        aiIssues = runData.issues;
         aiNotice = aiIssues.length
           ? `审阅完成：发现 ${aiIssues.length} 条潜在设定或逻辑提醒。`
           : '审阅完成：未发现明显的设定冲突。';
         activeRightTab = 'review';
         showToast('AI 一致性审阅已完成');
       }
+      const fallback = runData.modelFallback;
+      if (fallback?.selectedModel) {
+        aiNotice += ` 本次从 ${fallback.requestedModel} 切换到 ${fallback.selectedModel}。`;
+        if (fallback.defaultUpdated) { defaultModel = fallback.selectedModel; aiNotice += '默认模型已更新。'; }
+      }
     } catch (err) {
-      aiNotice = err.message || 'AI 调用未成功';
+      aiNotice = (err.message || 'AI 调用未成功') + (dispatched ? '。模型请求已发出，是否产生费用未知；重试会启动新请求。' : '');
       showToast(aiNotice);
     } finally {
+      aiStage = '';
+      rememberEditor();
       busy = false;
       render();
     }
   }
 
   function chapterStatus() {
-    const state = busy ? '正在同步…' : dirty ? '有未保存修改' : '已同步';
+    const state = busy ? '正在同步…' : pending ? '保存待确认' : conflict ? '云端版本待核对' : dirty ? '有未保存修改' : '已同步';
     return `${state} · 本章 ${Array.from(draftBody).length.toLocaleString('zh-CN')} 字`;
+  }
+
+  function candidateCurrent() {
+    const rev = getRevision();
+    return !!rev && candidateBasis?.revisionId === rev.id && candidateBasis.version === version &&
+      rev.title === draftTitle && rev.body === draftBody && !pending && !conflict;
+  }
+
+  function recoveryControls() {
+    if (!saveNotice && !pending && !conflict) return '';
+    return `<section class="nv-notice nv-recovery" aria-label="保存状态"><p role="status">${E(saveNotice || '有待确认的存档操作，请重试原命令。')}</p>
+      ${pending && !conflict ? '<button type="button" class="nv-btn" data-nv-act="retry-command">重试原操作</button>' : ''}
+      ${conflict && !conflictRead ? '<button type="button" class="nv-btn" data-nv-act="read-conflict">读取云端版本</button>' : ''}
+      ${conflict && conflictRead ? `<details open><summary>云端章节 · ${E(getScene()?.title || '')}</summary><pre>${E(getScene()?.draft || '')}</pre></details><button type="button" class="nv-btn" data-nv-act="resolve-conflict">已核对云端版本，保留本页编辑</button>` : ''}
+    </section>`;
   }
 
   function studioShell(content) {
@@ -324,7 +433,6 @@
 
   function renderView() {
     if (!account || !archive) {
-      const signedOut = !account;
       return studioShell(`
         <div class="nv-onboarding">
           <div class="nv-onboarding-card">
@@ -336,7 +444,7 @@
             }</p>
             ${
               signedOut
-                ? '<a class="nv-btn is-primary" href="/signin-with-chatgpt?return_to=%2Fapps%2Fnovel-studio%2Fcanvas.html" target="_top">登录工作台账号</a>'
+                ? '<a class="nv-btn is-primary" href="/signin-with-chatgpt?return_to=%2F%3Fapp%3Dnovel-studio" target="_top">登录工作空间</a>'
                 : '<button class="nv-btn is-primary" data-nv-act="reload">重新加载</button>'
             }
           </div>
@@ -353,6 +461,7 @@
     const isRevisionSynced = !!rev && rev.body === draftBody && rev.title === draftTitle;
 
     return studioShell(`
+      ${modal ? '' : recoveryControls()}
       <div data-view="${centerMode}" class="nv-workbench${focusWriting ? ' is-focused' : ''}">
         <!-- Column 1: Works & Chapters Directory -->
         <aside class="nv-col-left" aria-label="作品与章节目录">
@@ -474,10 +583,10 @@
                             : '草稿待定稿'
                       }
                     </span>
-                    <button class="nv-btn is-small" type="button" data-nv-act="save-draft" ${busy ? 'disabled' : ''}>
+                    <button class="nv-btn is-small" type="button" data-nv-act="save-draft" ${writesLocked() ? 'disabled' : ''}>
                       保存草稿
                     </button>
-                    <button class="nv-btn is-small is-primary" type="button" data-nv-act="save-revision" ${busy ? 'disabled' : ''}>
+                    <button class="nv-btn is-small is-primary" type="button" data-nv-act="save-revision" ${writesLocked() ? 'disabled' : ''}>
                       保存并定稿
                     </button>
                   </div>
@@ -540,20 +649,12 @@
                     </select>
                   </label>
 
-                  <label class="nv-field">
-                    <span>写作模型</span>
-                    <select id="nv-ai-model" class="nv-select">
-                      <option value="">默认模型${defaultModel ? ' (' + E(defaultModel) + ')' : ''}</option>
-                      ${availableModels
-                        .map(
-                          (m) =>
-                            `<option value="${E(m.id)}" ${m.id === aiModel ? 'selected' : ''}>${E(
-                              m.id
-                            )}</option>`
-                        )
-                        .join('')}
-                    </select>
+                  <label class="nv-field"><span>写作模型</span>
+                    <input id="nv-ai-model" list="nv-models" maxlength="101" value="${E(aiModel)}" placeholder="${E(defaultModel || '留空使用默认模型')}">
+                    <datalist id="nv-models">${availableModels.map(m => `<option value="${E(m.id)}"></option>`).join('')}</datalist>
                   </label>
+                  <div class="nv-btn-row"><button type="button" class="nv-btn is-small" data-nv-act="refresh-models">刷新模型</button><a class="nv-btn is-small" href="model-settings.html" target="_blank" rel="noopener">模型设置</a></div>
+                  ${modelStatus ? `<p role="status">${E(modelStatus)}</p>` : ''}
 
                   <label class="nv-field">
                     <span>本段续写或扩写指令</span>
@@ -570,15 +671,15 @@
                       class="nv-btn is-primary"
                       style="flex:1"
                       data-nv-act="ai-draft"
-                      ${busy || !p || !s ? 'disabled' : ''}
+                      ${writesLocked() || !p || !s ? 'disabled' : ''}
                     >
-                      ${busy ? 'AI 思考中…' : '✨ AI 生成续写段落'}
+                      ${aiStage ? 'AI 思考中…' : '✨ AI 生成续写段落'}
                     </button>
                     <button
                       type="button"
                       class="nv-btn"
                       data-nv-act="ai-review"
-                      ${busy || !p || !s ? 'disabled' : ''}
+                      ${writesLocked() || !p || !s ? 'disabled' : ''}
                     >
                       审阅一致性
                     </button>
@@ -592,13 +693,14 @@
                         <div class="nv-candidate-card">
                           <div class="nv-candidate-head">
                             <strong>AI 候选正文</strong>
-                            <button type="button" class="nv-btn is-small is-primary" data-nv-act="append-candidate">
+                            <button type="button" class="nv-btn is-small is-primary" data-nv-act="append-candidate"${candidateCurrent() ? '' : ' disabled'}>
                               采纳并追加
                             </button>
-                            <button type="button" class="nv-btn is-small" data-nv-act="replace-selection"${selection ? '' : ' disabled'}>替换选区</button>
-                            <button type="button" class="nv-btn is-small" data-nv-act="ai-draft"${busy ? ' disabled' : ''}>重新生成</button>
+                            <button type="button" class="nv-btn is-small" data-nv-act="replace-selection"${selection && candidateCurrent() ? '' : ' disabled'}>替换选区</button>
+                            <button type="button" class="nv-btn is-small" data-nv-act="ai-draft"${writesLocked() ? ' disabled' : ''}>重新生成</button>
                           </div>
                           <div class="nv-candidate-prose">${E(aiCandidate)}</div>
+                          ${candidateCurrent() ? '' : '<p>候选所依据的正文或版本已变化。可复制候选，或按当前正文重新生成。</p>'}
                         </div>
                       `
                       : ''
@@ -616,6 +718,8 @@
                           : ''
                       }
                     </div>
+                    ${(p?.proposals || []).filter(q => q.status === 'proposed').map(q =>
+                      `<article class="nv-fact-card"><strong>待确认设定</strong><p>${E(q.statement)}</p><blockquote>${E(q.evidence)}</blockquote><a class="nv-btn" href="consistency.html?view=facts" data-studio-nav>进入事实审阅</a></article>`).join('')}
                     ${
                       facts.length === 0
                         ? '<div class="nv-empty-small"><p>尚未收录设定事实。添加角色性格、核心设定或时间线后，AI 续写与审阅会自动遵循这些设定。</p></div>'
@@ -642,7 +746,7 @@
                     <div class="nv-block-head">
                       <span>本章设定与逻辑审阅报告</span>
                       <button type="button" class="nv-btn is-small" data-nv-act="ai-review" ${
-                        busy || !p || !s ? 'disabled' : ''
+                        writesLocked() || !p || !s ? 'disabled' : ''
                       }>
                         重新审阅
                       </button>
@@ -711,8 +815,8 @@
         id: 'draft',
         code: '03 起草',
         title: '正文生成',
-        state: busy ? 'running' : hasDraft ? 'complete' : 'idle',
-        stateText: busy ? '生成中' : aiCandidate ? '候选待采用' : hasDraft ? '已有正文' : '待起草',
+        state: aiStage === 'draft' ? 'running' : hasDraft ? 'complete' : 'idle',
+        stateText: aiStage === 'draft' ? '生成中' : aiCandidate ? '候选待采用' : hasDraft ? '已有正文' : '待起草',
         detail: aiCandidate
           ? `最新候选 (${Array.from(aiCandidate).length} 字)`
           : `当前正文 (${Array.from(draftBody || '').length} 字)`,
@@ -733,8 +837,8 @@
         id: 'review',
         code: '05 审阅',
         title: '独立一致性审阅',
-        state: hasReview ? 'complete' : 'idle',
-        stateText: aiIssues.length ? `${aiIssues.length} 条提醒` : hasReview ? '审阅通过' : '待审阅',
+        state: aiStage === 'review' ? 'running' : hasReview ? 'complete' : 'idle',
+        stateText: aiStage === 'review' ? '审阅中' : aiIssues.length ? `${aiIssues.length} 条提醒` : hasReview ? '审阅完成' : '待审阅',
         detail: aiIssues[0]?.description || '对照已确认设定集检查人物与时间线冲突',
         x: 268,
         y: 236,
@@ -818,13 +922,13 @@
             <div class="nv-btn-row">
               ${
                 inspected.id === 'draft'
-                  ? `<button type="button" class="nv-btn is-small is-primary" data-nv-act="ai-draft" ${busy ? 'disabled' : ''}>✨ 运行 AI 续写</button>`
+                  ? `<button type="button" class="nv-btn is-small is-primary" data-nv-act="ai-draft" ${writesLocked() ? 'disabled' : ''}>✨ 运行 AI 续写</button>`
                   : inspected.id === 'extract'
                     ? `<button type="button" class="nv-btn is-small is-primary" data-nv-act="open-modal" data-modal="new-fact">+ 新增设定事实</button>`
                     : inspected.id === 'review'
-                      ? `<button type="button" class="nv-btn is-small is-primary" data-nv-act="ai-review" ${busy ? 'disabled' : ''}>执行一致性审阅</button>`
+                      ? `<button type="button" class="nv-btn is-small is-primary" data-nv-act="ai-review" ${writesLocked() ? 'disabled' : ''}>执行一致性审阅</button>`
                       : inspected.id === 'save'
-                        ? `<button type="button" class="nv-btn is-small is-primary" data-nv-act="save-revision" ${busy ? 'disabled' : ''}>保存并定稿本章</button>`
+                        ? `<button type="button" class="nv-btn is-small is-primary" data-nv-act="save-revision" ${writesLocked() ? 'disabled' : ''}>保存并定稿本章</button>`
                         : `<button type="button" class="nv-btn is-small" data-nv-act="center-mode" data-mode="editor">切回沉浸正文编辑</button>`
               }
             </div>
@@ -860,7 +964,7 @@
               </label>
               <div class="nv-modal-actions">
                 <button type="button" class="nv-btn" data-nv-act="close-modal">取消</button>
-                <button type="submit" class="nv-btn is-primary" ${busy ? 'disabled' : ''}>创建作品</button>
+                <button type="submit" class="nv-btn is-primary" ${writesLocked() ? 'disabled' : ''}>创建作品</button>
               </div>
             </form>
           </section>
@@ -887,7 +991,7 @@
               </label>
               <div class="nv-modal-actions">
                 <button type="button" class="nv-btn" data-nv-act="close-modal">取消</button>
-                <button type="submit" class="nv-btn is-primary" ${busy ? 'disabled' : ''}>创建章节</button>
+                <button type="submit" class="nv-btn is-primary" ${writesLocked() ? 'disabled' : ''}>创建章节</button>
               </div>
             </form>
           </section>
@@ -914,11 +1018,12 @@
               </label>
               <label class="nv-field">
                 <span>设定描述</span>
-                <textarea name="statement" required rows="3" placeholder="如：林羽左手腕有一道旧剑痕，且在第三章前不知道幕后黑手是城主。"></textarea>
+                <textarea name="statement" required maxlength="500" rows="3" placeholder="如：林羽左手腕有一道旧剑痕。"></textarea>
               </label>
+              <label class="nv-field"><span>本章原文证据</span><textarea name="evidence" required maxlength="2000" rows="2" placeholder="摘录支持这条设定的正文"></textarea></label>
               <div class="nv-modal-actions">
                 <button type="button" class="nv-btn" data-nv-act="close-modal">取消</button>
-                <button type="submit" class="nv-btn is-primary" ${busy ? 'disabled' : ''}>保存设定</button>
+                <button type="submit" class="nv-btn is-primary" ${writesLocked() ? 'disabled' : ''}>保存待确认设定</button>
               </div>
             </form>
           </section>
@@ -937,7 +1042,14 @@
     const viewport = root.querySelector?.('.nv-graph-viewport');
     const scroll = viewport ? [viewport.scrollLeft, viewport.scrollTop] : null;
     const oldControl = activeEl?.closest('[data-nv-act]');
+    const previousForm = root.querySelector?.('.nv-modal form');
+    const fields = previousForm ? new FormData(previousForm) : null;
     root.innerHTML = renderView();
+    const currentForm = root.querySelector?.('.nv-modal form');
+    if (currentForm && (saveNotice || pending || conflict)) currentForm.insertAdjacentHTML('afterbegin', recoveryControls());
+    if (fields && currentForm?.id === previousForm.id) {
+      for (const [key, value] of fields) currentForm.elements.namedItem(key).value = value;
+    }
     const nextViewport = root.querySelector?.('.nv-graph-viewport');
     if (scroll && nextViewport) nextViewport.scrollTo(...scroll);
     if (oldControl && !activeId) {
@@ -965,7 +1077,7 @@
     if (editor?.id !== 'nv-draft-body') return;
     selection = editor.selectionEnd > editor.selectionStart ? [editor.selectionStart,editor.selectionEnd] : null;
     const button = root.querySelector('[data-nv-act="replace-selection"]');
-    if (button) button.disabled = !selection;
+    if (button) button.disabled = !selection || !candidateCurrent();
   });
 
   root.addEventListener('input', (e) => {
@@ -978,23 +1090,32 @@
       dirty = true;
     } else if (t.id === 'nv-ai-instruction') {
       aiInstruction = t.value;
+    } else if (t.id === 'nv-ai-model') {
+      aiModel = t.value.trim();
     }
     if (t.id === 'nv-draft-title' || t.id === 'nv-draft-body') {
+      rememberEditor();
       const status = root.querySelector?.('.nv-top-status');
       if (status) status.textContent = chapterStatus();
+      for (const name of ['append-candidate','replace-selection']) {
+        const button = root.querySelector?.(`[data-nv-act="${name}"]`);
+        if (button) button.disabled = !candidateCurrent() || (name === 'replace-selection' && !selection);
+      }
     }
   });
 
   root.addEventListener('change', (e) => {
     const t = e.target;
     if (t.id === 'nv-project-select') {
-      if (dirty && !confirm('当前章节有未保存修改，切换作品将放弃未保存内容，是否继续？')) {
+      if (busy || pending || conflict) { t.value = projectId; return; }
+      if (dirty && !confirm('当前章节尚未写入云端。继续切换作品？')) {
         t.value = projectId;
         return;
       }
       projectId = t.value;
       sceneId = getProject()?.scenes?.[0]?.id || '';
       syncDraftFromScene();
+      rememberEditor();
       render();
     } else if (t.id === 'nv-ai-style') {
       aiStyle = t.value;
@@ -1008,6 +1129,40 @@
     if (!btn) return;
     const act = btn.dataset.nvAct;
 
+    if (act === 'refresh-models') { await loadModels(); return; }
+    if (act === 'retry-command') {
+      const command = pending?.command;
+      if (!command || !await sendPending('原操作已确认')) return;
+      if (command.type === 'create_project_with_scene_drafts' || command.type === 'create_scene') {
+        projectId = command.projectId;
+        sceneId = command.sceneId || command.scenes[0].sceneId;
+        syncDraftFromScene();
+        rememberEditor();
+      }
+      modal = '';
+      render();
+      return;
+    }
+    if (act === 'read-conflict') {
+      if (busy) return;
+      busy = true;
+      try {
+        await loadCanon();
+        conflictRead = true;
+        saveNotice = '请对照云端章节与编辑框，再确认要保留的内容。';
+      } catch (error) { saveNotice = error.message; }
+      finally { busy = false; render(); }
+      return;
+    }
+    if (act === 'resolve-conflict' && conflictRead) {
+      sessionStorage.removeItem(pendingKey());
+      pending = null;
+      conflictRead = conflict = false;
+      saveNotice = '已核对最新版本。可继续编辑并保存。';
+      rememberEditor();
+      render();
+      return;
+    }
     if (act === 'close-backdrop' && e.target !== btn) return;
     if (act === 'close-modal' || act === 'close-backdrop') {
       modal = '';
@@ -1015,11 +1170,13 @@
       return;
     }
     if (act === 'open-modal') {
+      if (busy || pending || conflict) return;
       modal = btn.dataset.modal || '';
       render();
       return;
     }
     if (act === 'reload') {
+      if (!account) { location.reload(); return; }
       try {
         await loadCanon();
         render();
@@ -1030,11 +1187,13 @@
       return;
     }
     if (act === 'select-scene') {
+      if (busy || pending || conflict) return;
       const nextId = btn.dataset.sceneId;
       if (nextId === sceneId) return;
-      if (dirty && !confirm('当前章节有未保存修改，切换章节将丢弃修改，确定切换吗？')) return;
+      if (dirty && !confirm('当前章节尚未写入云端。继续切换章节？')) return;
       sceneId = nextId;
       syncDraftFromScene();
+      rememberEditor();
       render();
       return;
     }
@@ -1083,19 +1242,23 @@
       return;
     }
     if (act === 'replace-selection') {
-      if (!aiCandidate || !selection) return;
+      if (!aiCandidate || !selection || !candidateCurrent()) return;
       draftBody = draftBody.slice(0,selection[0]) + aiCandidate + draftBody.slice(selection[1]);
       dirty = true;
       aiCandidate = '';
+      candidateBasis = null;
       selection = null;
+      rememberEditor();
       render();
       return;
     }
     if (act === 'append-candidate') {
-      if (!aiCandidate) return;
+      if (!aiCandidate || !candidateCurrent()) return;
       draftBody = (draftBody ? draftBody.trimEnd() + '\n\n' : '') + aiCandidate.trim();
       dirty = true;
       aiCandidate = '';
+      candidateBasis = null;
+      rememberEditor();
       showToast('已追加到正文末尾，记得点击「保存并定稿」');
       render();
       return;
@@ -1137,6 +1300,14 @@
       const title = String(fd.get('title') || '').trim();
       const body = String(fd.get('body') || '').trim();
       const newSid = crypto.randomUUID();
+      if (body) {
+        try {
+          sessionStorage.setItem(editorKey(p.id,newSid), JSON.stringify({draftTitle:title,draftBody:body,dirty:true,baseVersion:version+1}));
+        } catch {
+          showToast('无法保存初始正文恢复记录。请释放浏览器空间后重试。');
+          return;
+        }
+      }
       const ok = await sendCanonCommand(
         {
           type: 'create_scene',
@@ -1149,19 +1320,9 @@
       if (ok) {
         sceneId = newSid;
         modal = '';
-        if (body) {
-          await sendCanonCommand(
-            {
-              type: 'save_draft',
-              projectId: p.id,
-              sceneId: newSid,
-              title,
-              body,
-            },
-            ''
-          );
-        }
         syncDraftFromScene();
+        rememberEditor();
+        if (body) await handleSaveChapter(false);
         render();
       }
     } else if (formEl.id === 'nv-form-new-fact') {
@@ -1171,33 +1332,26 @@
       if (!p) return;
       const fd = new FormData(formEl);
       const statement = String(fd.get('statement') || '').trim();
+      const evidence = String(fd.get('evidence') || '').trim();
       const layer = String(fd.get('layer') || 'world');
-      // Ensure we have a revision to anchor the fact, or save one first
-      if (!getRevision() && s) {
-        await handleSaveChapter(true);
-      }
-      const rev = getRevision();
-      if (!s || !rev) {
-        showToast('请先创建并定稿一个章节，再添加设定事实');
+      if (!evidence || !draftBody.includes(evidence)) {
+        showToast('请摘录当前章节中确实存在的文字作为证据。');
         return;
       }
-      const quote = (rev.body || '').slice(0, 60) || statement;
+      if (!s || !await handleSaveChapter(true)) return;
+      const rev = getRevision();
       const ok = await sendCanonCommand(
         {
-          type: 'record_fact',
+          type: 'propose_fact',
           projectId: p.id,
-          factId: crypto.randomUUID(),
+          sceneId:s.id, revisionId:rev.id, proposalId:crypto.randomUUID(),
+          evidence, kind:'其他',
           statement,
           layer,
           subject: 'story',
           storyTime: '1',
-          source: {
-            sceneId: s.id,
-            revisionId: rev.id,
-            evidence: quote,
-          },
         },
-        '新设定已加入作品设定集'
+        '设定与原文依据已保存，等待确认'
       );
       if (ok) {
         modal = '';
@@ -1209,7 +1363,7 @@
   // Hub Leave Guards
   let approvedLeave = false;
   function hasUnsavedResults() {
-    return !!(busy || dirty || aiCandidate);
+    return !!(busy || dirty || aiCandidate || pending || conflict);
   }
   window.HubBeforeLeave = async () => {
     if (
@@ -1240,15 +1394,22 @@
     try {
       const r = await fetch('/api/hub/session', { cache: 'no-store' });
       const id = await r.json().catch(() => ({}));
-      if (!r.ok || !id.authenticated || !id.userId) {
-        throw new Error('请先使用工作台账号登录');
+      signedOut = r.ok && id.authenticated === false && id.userId === null;
+      if (signedOut) {
+        render();
+        return;
       }
+      if (!r.ok || id.authenticated !== true || !id.userId) throw new Error('暂时无法核实账号。');
       account = id.userId;
+      pending = JSON.parse(sessionStorage.getItem(pendingKey()) || 'null');
+      const context = JSON.parse(sessionStorage.getItem(contextKey()) || 'null');
+      projectId = context?.projectId || '';
+      sceneId = context?.sceneId || '';
       await loadCanon();
       render();
       void loadModels();
     } catch (err) {
-      loadError = err.message || '加载失败';
+      loadError = account ? err.message : '暂时无法核实账号，请重新连接。';
       render();
     }
   })();

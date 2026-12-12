@@ -58,3 +58,25 @@ for(const [id,map] of Object.entries(WORLD)){
 export const walkable=(region,x,y)=>!!WORLD[region]&&['ground','path','grass','flowers','dock'].includes(WORLD[region].tiles[y]?.[x]);
 export const nearestPoi=(region,pos)=>WORLD[region]?.pois.filter(p=>Math.abs(p.x-pos.x)+Math.abs(p.y-pos.y)<=2).sort((a,b)=>(Math.abs(a.x-pos.x)+Math.abs(a.y-pos.y))-(Math.abs(b.x-pos.x)+Math.abs(b.y-pos.y)))[0]||null;
 export const spawnAt=region=>({...WORLD[region].spawn,dir:'down',walked:0,grass:0});
+
+// Pathfinding returns inputs, never a new player position. Each step still
+// passes through the normal encounter, movement and save rules.
+export function walkingRoute(region, start, target) {
+ if(!walkable(region,target.x,target.y))return null;
+ const queue=[{x:start.x,y:start.y}], visited=new Set([start.y*WORLD_WIDTH+start.x]);
+ for(let head=0;head<queue.length;head++){
+  const position=queue[head];
+  if(position.x===target.x && position.y===target.y){
+   const steps=[];
+   for(let at=position;at.parent;at=at.parent)steps.push({x:at.x,y:at.y,dir:at.dir});
+   return steps.reverse();
+  }
+  for(const [dir,dx,dy] of [['up',0,-1],['down',0,1],['left',-1,0],['right',1,0]]){
+   const x=position.x+dx,y=position.y+dy,key=y*WORLD_WIDTH+x;
+   if(visited.has(key)||!walkable(region,x,y))continue;
+   visited.add(key);
+   queue.push({x,y,dir,parent:position});
+  }
+ }
+ return null;
+}

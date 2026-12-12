@@ -5,6 +5,7 @@ import {HEROES,STAGES,CHAPTERS,FACTION_COLOR} from './data';
 import {Save} from './state';
 import {simulate,BattleResult} from './battle';
 import Character from './Character';
+import {summarizeHits} from './hit-summary';
 import {sound,combatSound,stopCombatAudio,setMusicPaused} from './audio';
 import {actionTiming} from './choreography';
 const BattleStage=lazy(()=>import('./BattleStage'));
@@ -42,6 +43,7 @@ export default function BattleView({save,stageId,onFinish,onExit,audioEnabled,on
   };raf=requestAnimationFrame(tick);return()=>cancelAnimationFrame(raf);
  },[index,speed,frozen,showCinematic,reduced,muted]);
  const alive=(side:number)=>displayUnits.filter(u=>u.side===side&&u.hp>0).length;
+ const impact=contacted && isBig ? summarizeHits(event.hits) : '';
  const actor=event.units.find(u=>u.uid===event.actor);
  const frontTarget=event.units.find(u=>event.targets.includes(u.uid)&&u.side!==actor?.side);
  const actionKind=event.kind==='attack'?'普攻':event.kind==='combo'?'羁绊合击':event.kind==='boss'?'首领战法':event.kind==='skill'?'怒气战法':'战况';
@@ -59,6 +61,7 @@ export default function BattleView({save,stageId,onFinish,onExit,audioEnabled,on
     const target=frontTarget?position(frontTarget):p,melee=hero.role==='猛将'||hero.role==='铁卫';
     const movement=attacking&&melee&&event.kind==='attack';
     return <div key={u.uid} data-uid={u.uid} className={`battle-unit side-${u.side} ${u.hp<=0?'fallen':''} ${attacking?'attacking':''} ${wounded?'hit':''} ${healed?'healed':''} ${u.rage>=100?'rage-ready':''}`} style={{left:`${p.x}%`,top:`${p.y}%`,zIndex:attacking?88:Math.round(p.y),'--element':colors[hero.skill.element],'--faction':FACTION_COLOR[hero.faction],'--strike-x':`${(target.x-p.x)*.63}cqw`,'--strike-y':`${(target.y-p.y)*.63}cqh`,'--action-time':`${.7/speed}s`,'--impact-delay':isBig&&showCinematic?'.85s':`${.18/speed}s`} as CSSProperties}>
+     {isBig && hit.some(item=>item.value>0) && <span key={index} className="impact-mark" aria-hidden="true"/>}
      <div className="unit-ring"/><div className={`unit-art ${movement?'melee-action':attacking?'cast-action':''} ${wounded?'damage-action':''}`} key={`${u.uid}-${attacking||wounded||healed?index:'idle'}`}>
       {stageFailed&&<Character id={u.hero} mirrored={u.side===1} priority/>}
       {u.boss&&<span className="boss-seal">首领</span>}{u.shield>0&&<span className="shield-ring"><Shield size={16}/></span>}
@@ -73,6 +76,6 @@ export default function BattleView({save,stageId,onFinish,onExit,audioEnabled,on
    {event.kind==='skill'&&showCinematic&&<div className="skill-banner" key={index} style={{color:colors[event.element]}}>{event.label}</div>}
    {isBig&&showCinematic&&introDoneIndex!==index&&<div key={index} className={`cinematic cinematic-${event.element}`} style={{'--fx':colors[event.element]} as CSSProperties}><div className="cinematic-stripes"/>{stageFailed&&<div className="cutin-characters">{(event.partners||(actor?[actor.hero]:[])).map(id=><Character id={id} key={id} priority/>)}</div>}<div className="cutin-title"><span>{event.kind==='combo'?'羁绊 · 合击奥义':'首领 · 绝技'}</span><h2>{event.label}</h2><p>{event.partners?.map(id=>HEROES[id].name).join(' × ')}</p></div><button className="skip-cinematic" onClick={()=>setIndex(i=>Math.min(i+1,result.events.length-1))}>跳过演出 <ChevronsRight size={18}/></button></div>}
   </div>
-  <div className="battle-controls"><div className="combat-log">{stageFailed&&<small className="compat-note">兼容战场 · </small>}<span className="gold">{actionKind}</span> {event.label}</div><div className="control-row"><button className="dark-button" onClick={()=>setCinematic(!cinematic)} disabled={reduced}>{reduced?'低动态':cinematic?'完整演出':'简洁演出'}</button><button className="dark-button" onClick={()=>setPaused(!paused)}>{paused?<Play size={17}/>:<Pause size={17}/>} {paused?'继续':'暂停'}</button><button className="gold-button compact" onClick={()=>setSpeed(v=>v===3?1:v+1)}><FastForward size={18}/> ×{speed}</button></div></div>
+  <div className="battle-controls"><div className="combat-log">{stageFailed&&<small className="compat-note">兼容战场 · </small>}<span className="gold">{actionKind}</span> {event.label}{impact && <strong className="impact-summary"> {impact}</strong>}</div><div className="control-row"><button className="dark-button" onClick={()=>setCinematic(!cinematic)} disabled={reduced}>{reduced?'低动态':cinematic?'完整演出':'简洁演出'}</button><button className="dark-button" onClick={()=>setPaused(!paused)}>{paused?<Play size={17}/>:<Pause size={17}/>} {paused?'继续':'暂停'}</button><button className="gold-button compact" onClick={()=>setSpeed(v=>v===3?1:v+1)}><FastForward size={18}/> ×{speed}</button></div></div>
  </div>;
 }

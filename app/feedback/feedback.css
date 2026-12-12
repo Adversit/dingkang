@@ -98,9 +98,25 @@
 @media(max-width:620px){.feedback-page{padding:20px 16px 72px}.feedback-page-nav{margin-bottom:25px}.feedback-page-header{gap:12px}.feedback-page-header .feedback-button{padding:8px 12px;font-size:14px}.feedback-panel{padding:20px 17px}.feedback-dialog{padding:22px 18px;max-height:calc(100dvh - 24px);width:calc(100% - 20px);border-radius:14px}.feedback-heading h2{font-size:23px}.feedback-field-grid{grid-template-columns:1fr;gap:16px}.feedback-float{right:14px;bottom:max(14px,env(safe-area-inset-bottom));padding:9px 13px}.feedback-card-top time{width:100%;margin-left:0}.feedback-analysis{padding:16px}.review-actions{justify-content:stretch}.review-actions button{flex:1;padding:9px 10px;white-space:nowrap}.feedback-filters{gap:5px}.feedback-filters button{font-size:14px;padding:8px 10px}}
 @media(prefers-reduced-motion:reduce){.feedback-spin{animation:none}}
 
-/* Catalogs and immersive workbenches expose feedback in their own navigation.
-   The island has a reserved corner and standalone pages keep their launcher. */
+/* Standalone modules reserve their own footer. The full-screen game intro
+   covers that footer until the player enters the city or the first stage. */
+body:not(:has(.hub-shell, .start-screen, [data-inline-feedback])) .feedback-entry {
+  display:flex;
+  justify-content:flex-end;
+  padding:10px 16px max(10px,env(safe-area-inset-bottom));
+}
+body:not(:has(.hub-shell, .start-screen)) .feedback-float {position:static}
+body:has(.start-screen) [data-inline-feedback] {display:none}
+body:has(.start-screen) .feedback-float {
+  inset:max(14px,env(safe-area-inset-top)) auto auto max(14px,env(safe-area-inset-left));
+}
+body:has([data-inline-feedback]):not(:has(.start-screen)) .feedback-float {display:none}
+
+/* A wide island has a free corner. On mobile, the header menu hosts feedback. */
 body:has(.hub-shell:not(.cozy-space-open), .hub-shell.cozy-directory-open) .feedback-float {display:none}
+@media(max-width:800px) {
+  body:has(.hub-shell.cozy-space-open) .feedback-float {display:none}
+}
 html[data-theme='cozy'] .feedback-float {
   background:#fff8ec;
   color:#493423;

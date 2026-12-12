@@ -236,7 +236,7 @@ test('symlinked asset directories and encoded parts cannot escape the root', asy
     const {root, temporary} = await fixture(subtest, {[path]: content});
     await packAssets({root});
     const outside = join(temporary, 'outside');await mkdir(outside);await writeFile(join(outside, 'source.bin'), content);
-    await rm(join(root, 'public/linked'), {recursive: true});await symlink(outside, join(root, 'public/linked'), 'dir');
+    await rm(join(root, 'public/linked'), {recursive: true});await symlink(outside, join(root, 'public/linked'), process.platform === 'win32' ? 'junction' : 'dir');
     const before = await treeSnapshot(temporary);
     await assert.rejects(restoreAssets({root}));
     await assert.rejects(packAssets({root}));

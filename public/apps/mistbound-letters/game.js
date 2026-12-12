@@ -58,15 +58,24 @@ export function give(s,values={}){Object.entries(values).forEach(([k,v])=>s.reso
 export function log(s,title,text){s.log.unshift({day:s.day,title,text});s.log=s.log.slice(0,100);}
 export function tick(s){s.turn++;if(s.turn%6===0)s.day++;}
 function addUnique(a,v){if(v&&!a.includes(v))a.push(v);}
+export function travelPreview(s, destinationId) {
+ const dest=LOCATIONS.find(l=>l.id===destinationId);
+ if(!dest||!unlocked(s,dest))return {allowed:false,reason:'先完成前一座岛的故事，航路就会显现。'};
+ if(s.location===dest.id)return {allowed:true,current:true,cost:0,label:'已经靠岸'};
+ const cost=s.infinite?0:1;
+ if(s.energy<cost)return {allowed:false,reason:'有点累了，先回船舱休息吧。',label:'精力不足，先休息'};
+ return {allowed:true,cost,label:cost?'精力 '+s.energy+' → '+(s.energy-cost):'不消耗精力'};
+}
 export function act(s,action,payload){
  if(action==='continue'){s.result=null;return {ok:true};}
  if(action==='toggle'){s.infinite=!s.infinite;return {ok:true,message:s.infinite?'测试模式已开启：资源与精力不再消耗':'已回到普通模式，原有物资完整保留'};}
  if(action==='rest'){s.energy=maxEnergy(s);s.day++;s.turn=0;log(s,'船舱里的一觉','一壶热茶，一阵海风。醒来时，精力已经恢复。');s.result=null;return {ok:true,message:'晚安，邮差。精力已恢复，新的一天开始了。'};}
  if(action==='travel'){
-  const dest=LOCATIONS.find(x=>x.id===payload);if(!dest||!unlocked(s,dest))return {ok:false,message:'先完成前一座岛的故事，航路就会显现。'};
-  if(s.location===dest.id)return {ok:true};
-  if(!s.infinite&&s.energy<1)return {ok:false,message:'有点累了，先回船舱休息吧。'};
-  if(!s.infinite)s.energy--;s.location=dest.id;s.result=null;tick(s);log(s,'抵达'+dest.name,dest.subtitle);return {ok:true,message:'晚安号已停靠'+dest.name};
+  const voyage=travelPreview(s,payload);
+  if(!voyage.allowed)return {ok:false,message:voyage.reason};
+  if(voyage.current)return {ok:true};
+  const dest=LOCATIONS.find(l=>l.id===payload);
+  s.energy-=voyage.cost;s.location=dest.id;s.result=null;tick(s);log(s,'抵达'+dest.name,dest.subtitle);return {ok:true,message:'晚安号已停靠'+dest.name};
  }
  if(action==='choice'){
   if(s.result)return {ok:false,message:'先收好这段回忆，再继续吧。'};

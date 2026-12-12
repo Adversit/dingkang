@@ -1,4 +1,5 @@
 'use client';
+import { moduleSignInPath } from '@/lib/hub/auth-path';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -325,7 +326,7 @@ export default function SpecKitWorkbench() {
       if (!res.ok) {
         setSnapshot(null);
         setNeedsLogin(res.status === 401);
-        throw new Error(data.error || (res.status === 401 ? '请登录以打开你的工作区' : '读取工作区失败'));
+        throw new Error(data.error || (res.status === 401 ? '请先登录工作空间。' : '读取工作区失败'));
       }
       setNeedsLogin(false);
       setSnapshot(data);
@@ -846,10 +847,10 @@ export default function SpecKitWorkbench() {
           </div>
           <a
             className="sk-btn is-primary"
-            href={`/signin-with-chatgpt?return_to=${encodeURIComponent('/m/evopm-workbench')}`}
+            href={moduleSignInPath('evopm-workbench')}
             target="_top"
           >
-            <LogIn size={16} /> 登录工作区
+            <LogIn size={16} /> 登录工作空间
           </a>
         </div>
       )}

@@ -4,9 +4,10 @@ import {modules} from '../lib/hub/catalog.ts';
 import {launchpadEntries} from '../lib/hub/launchpad.ts';
 import {applyFrameAppearance,canOpenHubCommands} from '../components/hub-viewport.ts';
 
-test('the landing directory groups the eight games in one hall and keeps the other six active entries unique', () => {
+test('the landing directory groups registered games in one hall and keeps the other six active entries unique', () => {
   const home = launchpadEntries(modules, 'all', '  ', []);
-  assert.equal(home.gameCount, 8);
+  assert.equal(home.gameCount, modules.filter(entry => entry.category === 'games').length);
+  assert.ok(modules.some(entry => entry.id === 'xilizhuang-koutou' && entry.category === 'games'));
   assert.equal(home.showGameHall, true);
   assert.equal(home.entries.length, 6);
   assert.equal(new Set(home.entries.map(item => item.id)).size, 6);

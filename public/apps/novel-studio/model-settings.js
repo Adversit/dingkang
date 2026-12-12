@@ -115,7 +115,7 @@
         state=null;variables=[];get('settings-form').hidden=true;get('settings-help').hidden=true;get('settings-access').hidden=false;
         get('settings-access').className='settings-access';
         const signIn=error.status===401;
-        get('settings-access').innerHTML=`<h2>${signIn?'登录后连接写作模型':'仅站点负责人可设置模型'}</h2><p>${signIn?'连接和模型选择会保存到你的账号。':'你可以继续浏览创作页面。模型连接由站点负责人管理。'}</p>${signIn?'<a class="button-link primary" target="_top" href="/signin-with-chatgpt?return_to=%2Fapps%2Fnovel-studio%2Fmodel-settings.html">使用 ChatGPT 登录</a>':'<a class="button-link" href="canvas.html">返回创作画布</a>'}`;
+        get('settings-access').innerHTML=`<h2>${signIn?'登录后连接写作模型':'仅站点负责人可设置模型'}</h2><p>${signIn?'连接和模型选择会保存到你的账号。':'你可以继续浏览创作页面。模型连接由站点负责人管理。'}</p>${signIn?'<a class="button-link primary" target="_top" href="/signin-with-chatgpt?return_to=%2Fapps%2Fnovel-studio%2Fmodel-settings.html">登录工作空间</a>':'<a class="button-link" href="canvas.html">返回创作画布</a>'}`;
         badge(signIn?'未登录':'仅负责人');
       }else{message('connection-message',error.message,'error');badge('读取失败');}
     }finally{if(seq===requestSequence){loading=false;updateControls();}}

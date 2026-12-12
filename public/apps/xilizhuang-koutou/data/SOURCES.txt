@@ -1,0 +1,14 @@
+西李庄到口头集 — 道路与地名数据
+
+道路、建筑轮廓、节点拓扑和候选路线：© OpenStreetMap contributors，Open Database License (ODbL) 1.0。
+许可和署名：https://www.openstreetmap.org/copyright
+许可全文：https://opendatacommons.org/licenses/odbl/1-0/
+原始提取：https://download.geofabrik.de/asia/china/hebei.html
+快照：hebei-261201.osm.pbf，2026-12-01，MD5 9631928ef6b22693dbb5baaa88f0ff57。
+本作裁剪并转换为以村名点为原点、米为单位的游戏局部坐标，按同一 ODbL 1.0 许可提供可下载的衍生数据库 roads.json。
+生成工具：仓库 scripts/build-xilizhuang-map.py；路网取舍和步行资格筛选见 specs/006-xilizhuang-koutou/audit-map.py。
+地名交叉核对：GeoNames（CC BY 4.0，https://creativecommons.org/licenses/by/4.0/ ），https://www.geonames.org/export/ ，西李庄村 8562082，口头镇 1804712。
+地名点：OSM 6319038470（西李庄村）、6312235444（口头镇）。村镇地名点与实际建筑位置分别处理。
+口头水库：OSM 关系 3009608 的水体面按快照投影，用于镇域概览。石家庄市水利局位置资料：https://slj.sjz.gov.cn/columns/263212c3-e4c7-4aa9-b273-2e02d2089b4e/202608/04/7648a7d3-1f62-44b1-929a-930b434f6796.html
+道路候选范围来自 114.33–114.40 E、38.58–38.62 N 快照窗口内相连的道路。村名点 600 米内有 6 个候选 way。完整公共街巷底册与实地通行状况待核。
+游戏中的纸包、角色、树影、院墙、摊位与收藏委托为原创演绎；实测路网与原创布景分别维护。

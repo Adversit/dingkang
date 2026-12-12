@@ -2,7 +2,7 @@
 
 import {useCallback,useEffect,useRef,useState,type KeyboardEvent} from 'react';
 import {ArrowLeft,ArrowUpRight,BookOpen,CalendarDays,ChevronRight,Compass,DoorOpen,Gamepad2,Hammer,House,List,Search,Volume2,VolumeX,X} from 'lucide-react';
-import {categories,modules,type HubModule,type ModuleCategory} from '@/lib/hub/catalog';
+import {modules,type HubModule,type ModuleCategory} from '@/lib/hub/catalog';
 import type {HubSceneProps} from '@/lib/hub/theme';
 import type {CozySceneController} from '@/lib/hub/cozy-scene';
 import {cozyRoomArt} from '@/lib/hub/cozy-room-art';
@@ -109,8 +109,7 @@ export default function CozyBaseScene(props:CozyBaseSceneProps) {
     if(event.key==='ArrowLeft'||event.key==='ArrowRight'||event.key==='Home'||event.key==='End'){
       event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?buildings.length-1:(index+(event.key==='ArrowLeft'?-1:1)+buildings.length)%buildings.length;
       previewRoom(buildings[next].category);roomButtons.current[next]?.focus();
-    }else if(event.key==='Enter'&&selectedRef.current===buildings[index].category){event.preventDefault();chooseRoom(buildings[index].category);}
-    else if(event.key==='Escape'){event.preventDefault();setRoomsOpen(false);roomsToggle.current?.focus();}
+    }else if(event.key==='Escape'){event.preventDefault();setRoomsOpen(false);roomsToggle.current?.focus();}
   }
   async function toggleSound(){
     setSoundError('');
@@ -162,7 +161,7 @@ export default function CozyBaseScene(props:CozyBaseSceneProps) {
       </nav>
     </div>
       {!room&&roomsOpen&&<nav id="cozy-room-choices" className={styles.rooms} aria-label="选择小屋，方向键移动，Enter进入">
-        {buildings.map((building,index)=>{const Icon=building.icon;return <button key={building.category} ref={element=>{roomButtons.current[index]=element;}} type="button" className={styles.roomTab} data-selected={selectedRoom===building.category?'true':'false'} aria-pressed={selectedRoom===building.category} tabIndex={selectedRoom===building.category||(!selectedRoom&&index===0)?0:-1} disabled={blocked} onClick={()=>previewRoom(building.category)} onKeyDown={event=>roomKey(event,index)} onMouseEnter={()=>{if(!blocked){controller.current?.highlight(building.category);setHovered(building.category);}}} onMouseLeave={()=>{controller.current?.highlight(null);setHovered(null);}} onFocus={()=>{if(!blocked)controller.current?.highlight(building.category);}} onBlur={()=>controller.current?.highlight(null)}><Icon size={18} strokeWidth={1.7}/><span>{building.name}</span></button>;})}
+        {buildings.map((building,index)=>{const Icon=building.icon;return <button key={building.category} ref={element=>{roomButtons.current[index]=element;}} type="button" className={styles.roomTab} data-selected={selectedRoom===building.category?'true':'false'} aria-pressed={selectedRoom===building.category} tabIndex={selectedRoom===building.category||(!selectedRoom&&index===0)?0:-1} disabled={blocked} onClick={()=>chooseRoom(building.category)} onKeyDown={event=>roomKey(event,index)} onMouseEnter={()=>{if(!blocked){controller.current?.highlight(building.category);setHovered(building.category);}}} onMouseLeave={()=>{controller.current?.highlight(null);setHovered(null);}} onFocus={()=>{if(!blocked)controller.current?.highlight(building.category);}} onBlur={()=>controller.current?.highlight(null)}><Icon size={18} strokeWidth={1.7}/><span>{building.name}</span></button>;})}
       </nav>}
     {showList&&<aside id="cozy-room-items" className={styles.objectList} aria-label={`${current?.name}里的物件`}>
       <div className={styles.listHeading}><h2>房间里的物件</h2>{status!=='fallback'&&<button className={styles.iconButton} type="button" disabled={disabled} aria-label="收起物件清单" onClick={()=>setListOpen(false)}><X size={19}/></button>}</div>

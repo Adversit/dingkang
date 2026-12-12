@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import {sectionSearch} from '../lib/hub/space-navigation.ts';
 import {hubThemes,parseThemeId,parseAppearance,appearanceForRoute,buildHubUrl} from '../lib/hub/theme.ts';
 
 const source=ts.createSourceFile('page.tsx',fs.readFileSync(new URL('../app/page.tsx',import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
@@ -15,6 +16,7 @@ function harness(){
   const state={theme:null,opened:null,openedCalls:0,error:'',saved:[],fetches:[],directoryOpen:false,catalogRequest:0,moduleToolsOpen:false,moduleToolsFocusCalls:0};
   const context={
     URL,URLSearchParams,appearanceForRoute,parseAppearance,parseList:raw=>JSON.parse(raw||'[]'),
+    sectionSearch,
     moduleUrl:(module,theme,search)=>buildHubUrl(module?.id||null,theme,search),
     readyRef:{current:true},navigationLock:{current:false},importLock:{current:false},
     explicitTheme:{current:'cozy'},routeSearch:{current:'?style=cozy&from=bookmark&app=game-a'},
@@ -31,7 +33,7 @@ function harness(){
     openRef:{current:{id:'game-a'}},frameRef:{current:{contentWindow:{}}},
     acceptedUrl:{current:'/?style=cozy&from=bookmark&app=game-a'},section:'all',
     catalogViewRef:{current:{section:'all',search:''}},catalogReturn:{current:null},pendingCatalogScroll:{current:null},Math,
-    window:{location:{origin:'https://hub.test'},scrollY:0},
+    window:{location:{origin:'https://hub.test'},scrollY:0,scrollTo({top}){this.scrollY=top;}},
     location:{origin:'https://hub.test',pathname:'/',search:'?style=cozy&from=bookmark&app=game-a'},
     history:{state:{}},flushHubModule:async()=>{},cancelHubModuleLeave:()=>{},
     assertOwner:owner=>assert.equal(owner,'owner'),notify(){},friendly:error=>error.message,

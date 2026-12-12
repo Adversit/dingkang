@@ -6,7 +6,7 @@ import {webcrypto} from 'node:crypto';
 
 const response=(body,status=200)=>({ok:status>=200&&status<300,status,json:async()=>body});
 async function boot(overrides={}){
- const code=await readFile(new URL('../public/apps/novel-studio/canvas.js',import.meta.url),'utf8');
+ const code=await readFile(new URL('../public/apps/novel-studio/advanced.js',import.meta.url),'utf8');
  const handlers={},calls=[],root={innerHTML:'',addEventListener:(type,fn)=>{handlers[type]=fn}};
  const state={schema:1,projects:[{id:'p',name:'书',facts:[],scenes:[{id:'s',title:'第一幕',draft:'这是一段正文。',revisions:[{id:'r',title:'第一幕',body:'这是一段正文。'}]},{id:'s2',title:'第二幕',draft:'另一段正文。',revisions:[{id:'r2',title:'第二幕',body:'另一段正文。'}]}]}]};
  const preview={status:'REVIEW',previewHash:'hash123',stateVersion:1,revisionId:'r',included:[],excluded:[],messages:[],checkMessages:[],model:'model',provider:'https://api.openai.com/v1/chat/completions'};

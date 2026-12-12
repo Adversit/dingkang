@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {flushHubModule} from '../lib/hub/storage-panel.ts';
+import {flushHubModule, isSignedOutStorageFailure} from '../lib/hub/storage-panel.ts';
 
 const source = fs.readFileSync(new URL('../public/hub-storage.js', import.meta.url), 'utf8');
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -17,7 +17,7 @@ function record(s, module = 'aipm-studio-dk', user = s.user) {
   if (!s.records.has(key)) s.records.set(key, { values: {}, revision: 0, updatedAt: null });
   return s.records.get(key);
 }
-function environment(s = server(), { module = 'aipm-studio-dk', raw = new Map(), rejectWrite = () => false } = {}) {
+function environment(s = server(), { module = 'aipm-studio-dk', raw = new Map(), tab = new Map(), guest = false, rejectWrite = () => false } = {}) {
   class FakeStorage {
     constructor(map = new Map()) { Object.defineProperty(this, '_map', { value: map }); }
     getItem(key) { key = String(key); return this._map.has(key) ? this._map.get(key) : null; }
@@ -29,9 +29,9 @@ function environment(s = server(), { module = 'aipm-studio-dk', raw = new Map(),
   }
   const events = [], reloads = [], listeners = new Map(), timers = new Map();
   let timerId = 0;
-  const document = {currentScript: {getAttribute: name => name === 'data-module' ? module : null}};
+  const document = {currentScript: {getAttribute: name => name === 'data-module' ? module : name === 'data-guest' && guest ? String(guest) : null}};
   const window = {
-    localStorage: new FakeStorage(raw), sessionStorage: new FakeStorage(),
+    localStorage: new FakeStorage(raw), sessionStorage: new FakeStorage(tab),
     document, frames: [], location: {origin: 'https://example.test', reload: () => { reloads.push(true); }},
     dispatchEvent(event) { events.push(event); return true; },
     addEventListener(name, fn) { listeners.set(name, fn); }
@@ -40,6 +40,7 @@ function environment(s = server(), { module = 'aipm-studio-dk', raw = new Map(),
     s.requests.push({ url, options });
     if (url === '/api/hub/session') {
       if (s.failSession) throw new TypeError('offline');
+      if (s.sessionResponse) return s.sessionResponse;
       return response(200, { authenticated: s.authenticated, userId: s.user, displayName: s.user });
     }
     assert.equal(url, `/api/hub/state/${module}`);
@@ -76,6 +77,148 @@ function environment(s = server(), { module = 'aipm-studio-dk', raw = new Map(),
 function cache(raw, user, module, values, revision, pending = false) {
   raw.set(cacheKey(user, module), JSON.stringify({ version: 1, userId: user, moduleId: module, initialized: true, values, revision, updatedAt: `t${revision}`, pending }));
 }
+
+test('guest progress follows the game between documents in this tab without reading or uploading account data', async () => {
+  const s = {...server(), user: null, authenticated: false};
+  const options = {module: 'pocket-arcade-ten', guest: true, tab: new Map(), raw: new Map()};
+  cache(options.raw, 'alice', options.module, {save: 'private'}, 7, true);
+  const before = new Map(options.raw);
+  const main = environment(s, options);
+  await main.bridge.ready;
+  assert.equal(main.bridge.guest, true);
+  assert.equal(main.bridge.userId, null);
+  assert.equal(main.bridge.status.state, 'guest');
+  assert.equal(main.local.getItem('save'), null);
+  main.local.setItem('save', 'arcade');
+  await flushHubModule(main.window, options.module, main.window.location.origin);
+  assert.deepEqual(plain(main.bridge.exportData().values), {save: 'arcade'});
+  assert.equal(main.bridge.exportRecoveryData(), null);
+  const sub = environment(s, options);
+  await sub.bridge.ready;
+  assert.equal(sub.local.getItem('save'), 'arcade');
+  sub.local.setItem('expedition', 'day-3');
+  await sub.bridge.flush();
+  const other = environment(s, {...options, module: 'yunque-sanguo'});
+  await other.bridge.ready;
+  assert.equal(other.local.length, 0);
+  const reopened = environment(s, options);
+  await reopened.bridge.ready;
+  assert.equal(reopened.local.getItem('expedition'), 'day-3');
+  const newTab = environment(s, {...options, tab: new Map()});
+  await newTab.bridge.ready;
+  assert.equal(newTab.local.length, 0);
+  s.authenticated = true; s.user = 'bob';
+  reopened.local.setItem('save', 'guest after login');
+  reopened.listeners.get('pagehide')();
+  reopened.listeners.get('online')();
+  await reopened.bridge.flush();
+  assert.equal(reopened.timers.size, 0);
+  assert.ok(s.requests.every(({url}) => url === '/api/hub/session'));
+  assert.deepEqual(options.raw, before);
+  const signedIn = environment(s, options);
+  await signedIn.bridge.ready;
+  assert.equal(signedIn.bridge.guest, false);
+  assert.equal(signedIn.local.length, 0);
+  assert.equal(s.puts, 0);
+});
+
+test('Agent lab guest notes stay in memory and signed-in notes retain their own document', async () => {
+  const s = {...server(), user: null, authenticated: false};
+  const moduleId = 'agent-architecture-journey', key = 'dk_agent_lab_v3_state';
+  const options = {module: moduleId, guest: 'memory', tab: new Map(), raw: new Map()};
+  const lab = fs.readFileSync(new URL('../public/apps/agent-architecture-journey/index.html', import.meta.url), 'utf8');
+  assert.match(lab, /data-module="agent-architecture-journey" data-guest="memory"/);
+  const anonymous = environment(s, options);
+  await anonymous.bridge.ready;
+  assert.equal(anonymous.bridge.guest, true);
+  anonymous.local.setItem(key, 'draft');
+  await flushHubModule(anonymous.window, moduleId, 'https://example.test');
+  assert.equal(anonymous.local.getItem(key), 'draft');
+  assert.equal(options.raw.size, 0);
+  assert.equal(options.tab.size, 0);
+  const refreshed = environment(s, options);
+  await refreshed.bridge.ready;
+  assert.equal(refreshed.local.getItem(key), null);
+  assert.ok(s.requests.every(request => request.url === '/api/hub/session'));
+  s.authenticated = true;
+  s.user = 'alice';
+  record(s, moduleId).values[key] = 'my existing note';
+  const account = environment(s, options);
+  await account.bridge.ready;
+  assert.equal(account.bridge.guest, false);
+  assert.equal(account.local.getItem(key), 'my existing note');
+  anonymous.local.setItem(key, 'more guest edits');
+  await anonymous.bridge.flush();
+  assert.equal(s.puts, 0);
+  account.local.setItem(key, 'saved account note');
+  await account.bridge.flush();
+  assert.equal(s.puts, 1);
+  assert.equal(record(s, moduleId).values[key], 'saved account note');
+});
+
+test('Evening needs login for an anonymous session and retry for a session failure', async () => {
+  for (const [reply, login] of [
+    [response(200, {authenticated: false, userId: null}), true],
+    [response(503, {}), false],
+    [response(200, {authenticated: false, userId: 'alice'}), false],
+    [response(200, {}), false],
+  ]) {
+    const s = {...server(), sessionResponse: reply};
+    const e = environment(s, {module: 'wandeng-evening', guest: 'memory'});
+    await assert.rejects(e.bridge.ready, reason => {
+      assert.equal(isSignedOutStorageFailure(reason, e.bridge), login);
+      return true;
+    });
+    assert.equal(e.bridge.guest, false);
+    assert.equal(s.requests.length, 1);
+    assert.equal(e.bridge.canLeaveWithoutSaving, true);
+  }
+});
+
+test('guest mode requires game opt-in and an explicitly anonymous initial session', async () => {
+  const anonymous = {...server(), user: null, authenticated: false};
+  for (const options of [
+    {module: 'pocket-arcade-ten'},
+    {module: 'pocket-arcade-ten', guest: 'memory'},
+    {module: 'agent-architecture-journey', guest: true},
+    ...['wandeng-evening', 'novel-studio', 'hub-preferences', 'jlu-campus', 'xilizhuang-koutou', 'unknown'].map(module => ({module, guest: true})),
+  ]) {
+    const e = environment(anonymous, options);
+    await assert.rejects(e.bridge.ready, {name: 'SecurityError'});
+    assert.equal(e.bridge.guest, false);
+  }
+  const options = {module: 'pocket-arcade-ten', guest: true};
+  for (const failure of [
+    {failSession: true}, {sessionResponse: response(503, {})}, {sessionResponse: response(200, {})},
+    {sessionResponse: response(200, {authenticated: false, userId: 'alice'})},
+    {sessionResponse: response(200, {authenticated: true, userId: null})}, {failGet: true},
+  ]) {
+    const e = environment({...server(), ...failure}, options);
+    await assert.rejects(e.bridge.ready);
+    assert.equal(e.bridge.guest, false);
+    assert.equal(e.session.length, 0);
+  }
+  const s = server(), account = environment(s, options);
+  await account.bridge.ready;
+  account.local.setItem('save', 'private');
+  s.authenticated = false; s.user = null;
+  await assert.rejects(account.bridge.flush(), {name: 'SecurityError'});
+  assert.equal(account.bridge.guest, false);
+  assert.equal(account.session.length, 0);
+  assert.equal(s.puts, 0);
+});
+
+test('guest storage failure keeps a playable memory copy and advertises the shorter lifetime', async () => {
+  const s = {...server(), user: null, authenticated: false};
+  const e = environment(s, {module: 'yunque-sanguo', guest: true, rejectWrite: () => true});
+  await e.bridge.ready;
+  e.local.setItem('save', 'memory');
+  assert.equal(e.bridge.status.state, 'guest');
+  assert.match(e.bridge.status.message, /刷新/);
+  assert.equal((await e.bridge.flush()).values.save, 'memory');
+  assert.equal(e.raw.size, 0);
+  assert.equal(s.requests.length, 1);
+});
 
 test('cloud restoration happens before ready, with reads and writes blocked during hydration', async () => {
   const s = server();
@@ -531,13 +674,13 @@ test('later conflicts retain the most recent discarded local snapshot', async ()
 });
 
 test('course and review keys hydrate together, preserve other notes and stay isolated after an account switch', async () => {
-  const module = 'agent-architecture-journey', s = server(), raw = new Map();
+  const moduleId = 'agent-architecture-journey', s = server(), raw = new Map();
   const course = JSON.stringify({version: 1, progress: {'week-1': true}, notes: {'week-1': '已完成阅读'}});
   const review = JSON.stringify({version: 1, reviewed: ['agent-tools']});
   const initial = {'cs146s.learning-lab.v1': course, 'agent-learning-review-v1': review, 'agent-reading-position': 'chapter-3'};
-  Object.assign(record(s, module), {values: initial, revision: 5, updatedAt: 't5'});
+  Object.assign(record(s, moduleId), {values: initial, revision: 5, updatedAt: 't5'});
   let release; s.gateGet = new Promise(resolve => {release = resolve;});
-  const e = environment(s, {module, raw});
+  const e = environment(s, {module: moduleId, raw});
   assert.throws(() => e.local.getItem('cs146s.learning-lab.v1'), {name: 'InvalidStateError'});
   assert.throws(() => e.local.setItem('agent-learning-review-v1', '{}'), {name: 'InvalidStateError'});
   release(); await e.bridge.ready;
@@ -546,14 +689,14 @@ test('course and review keys hydrate together, preserve other notes and stay iso
   assert.equal(s.puts, 0, 'hydration must not replace restored progress with defaults');
   const revised = JSON.stringify({version: 1, reviewed: ['agent-tools', 'agent-memory']});
   e.local.setItem('agent-learning-review-v1', revised); await e.bridge.flush();
-  assert.deepEqual(record(s, module).values, {...initial, 'agent-learning-review-v1': revised});
-  assert.deepEqual(plain(e.bridge.exportData().values), record(s, module).values);
+  assert.deepEqual(record(s, moduleId).values, {...initial, 'agent-learning-review-v1': revised});
+  assert.deepEqual(plain(e.bridge.exportData().values), record(s, moduleId).values);
   s.user = 'bob';
-  const bob = environment(s, {module, raw}); await bob.bridge.ready;
+  const bob = environment(s, {module: moduleId, raw}); await bob.bridge.ready;
   assert.equal(bob.local.getItem('cs146s.learning-lab.v1'), null);
   assert.equal(bob.local.getItem('agent-learning-review-v1'), null);
   bob.local.setItem('cs146s.learning-lab.v1', '{"version":1,"progress":{}}'); await bob.bridge.flush();
-  assert.equal(record(s, module, 'alice').values['cs146s.learning-lab.v1'], course);
-  assert.equal(record(s, module, 'alice').values['agent-learning-review-v1'], revised);
-  assert.notEqual(record(s, module, 'bob').values['cs146s.learning-lab.v1'], course);
+  assert.equal(record(s, moduleId, 'alice').values['cs146s.learning-lab.v1'], course);
+  assert.equal(record(s, moduleId, 'alice').values['agent-learning-review-v1'], revised);
+  assert.notEqual(record(s, moduleId, 'bob').values['cs146s.learning-lab.v1'], course);
 });

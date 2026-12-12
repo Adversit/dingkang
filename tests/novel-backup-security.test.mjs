@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const source = fs.readFileSync('public/apps/novel-studio/app.js', 'utf8').replace('persist();render();\n})();', 'window.__test={validProject,importBackup,encodeState,splitText,beginTextImport,commitTextImport,getState:()=>db,navigateProjects:()=>{page="projects";render()}};persist();render();\n})();');
+const source = fs.readFileSync(new URL('../public/apps/novel-studio/app.js', import.meta.url), 'utf8').replace(/persist\(\);render\(\);\s*\}\)\(\);\s*$/, 'window.__test={validProject,importBackup,encodeState,splitText,beginTextImport,commitTextImport,getState:()=>db,navigateProjects:()=>{page="projects";render()}};persist();render();\n})();');
 async function runtime(seed) {
   const values = new Map(seed ? [['story-archive-v1',JSON.stringify(seed)]] : []);
   let writesUntilFailure=null;

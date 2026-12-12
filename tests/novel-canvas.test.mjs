@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 import { webcrypto } from 'node:crypto';
 
 async function setup(){
-  const code=await readFile(new URL('../public/apps/novel-studio/canvas.js',import.meta.url),'utf8');
+  const code=await readFile(new URL('../public/apps/novel-studio/advanced.js',import.meta.url),'utf8');
   const handlers={},calls=[],store=new Map();let mode='ok';const root={innerHTML:'',addEventListener:(name,fn)=>handlers[name]=fn};
   let state={schema:1,projects:[{id:'p1',name:'作品 <script>x</script>',canonVersion:1,scenes:[{id:'s1',title:'第一幕',draft:'钥匙在手。',revisions:[{id:'r1',title:'第一幕',body:'钥匙在手。'}]}],facts:[]}]},version=2;
   const data=(value,status=200)=>({ok:status<400,status,json:async()=>value});

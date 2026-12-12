@@ -55,7 +55,14 @@ test('roommate inline code waits for hydration and remains valid JavaScript',()=
 
 test('learning chapter pages and code references stay in the unified module',()=>{
  const root=new URL('../public/apps/agent-architecture-journey/',import.meta.url);
- const html=readFileSync(new URL('index.html',root),'utf8');assert.match(html,/\/hub-storage\.js/);assert.match(html,/\/apps\/agent-architecture-journey\/stage\/01\//);
+ const html=readFileSync(new URL('index.html',root),'utf8');assert.match(html,/\/hub-storage\.js/);
+ const page = new URL('https://workspace.test/apps/agent-architecture-journey/index.html');
+ const lessons = [...html.matchAll(/<a\b[^>]*\bhref=["']([^"']+)["']/gi)].map(match => new URL(match[1], page));
+ for (const chapter of ['01', '02']) {
+   const target = new URL('stage/'+chapter+'/index.html', page);
+   assert.ok(lessons.some(link => link.href === target.href), 'chapter link: '+chapter);
+   assert.match(readFileSync(new URL('stage/'+chapter+'/index.html',root),'utf8'), /<html\b/i);
+ }
  const js=readFileSync(new URL('assets/notes.js',root),'utf8');new Script(js);assert.match(js,/await window\.HubStorage\.ready/);assert.match(js,/agent-reading-position/);assert.doesNotMatch(js,/fetch\('\/assets\//);
  const items=JSON.parse(readFileSync(new URL('assets/code-index.json',root),'utf8'));
  assert.ok(items.length>0);assert.ok(items.every(item=>item.route.startsWith('/apps/agent-architecture-journey/')));

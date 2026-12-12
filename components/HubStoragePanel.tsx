@@ -3,7 +3,9 @@
 import {useEffect, useRef, useState, type RefObject} from 'react';
 import type {HubStorageData, HubStorageStatus} from './ModuleStorageGate';
 import {findModuleStorage, hubStorageMode, storageErrorMessage, isSignedOutStorageFailure, type HubStorageMode, type ModuleStorageBinding} from '@/lib/hub/storage-panel';
+import { moduleSignInPath } from '@/lib/hub/auth-path';
 import styles from './HubStoragePanel.module.css';
+import {FeedbackTrigger} from './FeedbackEntry';
 
 export {flushHubModule, hubStorageMode} from '@/lib/hub/storage-panel';
 
@@ -17,7 +19,7 @@ export type HubStoragePanelProps = {
 
 const loading: HubStorageStatus = {state: 'loading', revision: 0, updatedAt: null};
 const labels: Record<HubStorageStatus['state'], string> = {
-  loading: '正在连接存档', saved: '云端已同步', pending: '有待同步的修改',
+  loading: '正在连接存档', saved: '云端已同步', guest: '访客试玩', pending: '有待同步的修改',
   offline: '云端暂不可用', conflict: '两份存档待选择', error: '存档连接异常',
 };
 const errorText = storageErrorMessage;
@@ -49,14 +51,12 @@ export default function HubStoragePanel({moduleId, iframeRef, mode, className = 
   useEffect(() => {
     const current = ++generation.current;
     let active = true, unbind = () => {};
-    bindingRef.current = null;
-    setBinding(null); setStatus(loading); setHydrated(false); setLoadFailed(false); setSignedOut(false);
-    setLocalCount(null); setHasRecovery(false); setCacheWarning(''); setError(''); setBusy(false); setExported(null);
     const sync = () => {
       if (!active || generation.current !== current) return;
       const found = bindingRef.current;
       if (!found) return;
       setStatus(found.bridge.status);
+      if (found.bridge.status.state !== 'conflict') { setCloud(null); setCloudError(''); }
       try {
         setLocalCount(Object.keys(found.bridge.exportData().values).length);
         setHasRecovery(!!found.bridge.exportRecoveryData());
@@ -74,6 +74,7 @@ export default function HubStoragePanel({moduleId, iframeRef, mode, className = 
       const found = findModuleStorage(root, moduleId, window.location.origin);
       if (found?.bridge === bindingRef.current?.bridge) return;
       unbind(); bindingRef.current = found; setBinding(found);
+      setCloud(null); setCloudError('');
       setHydrated(false); setLoadFailed(false); setSignedOut(false); setLocalCount(null); setHasRecovery(false);
       setExported(null); setCopyMessage(''); setCacheWarning(''); setError(''); setBusy(false);
       setStatus(found?.bridge.status ?? loading);
@@ -103,11 +104,10 @@ export default function HubStoragePanel({moduleId, iframeRef, mode, className = 
     const interval = window.setInterval(connect, 1000);
     const frame = iframeRef?.current;
     frame?.addEventListener('load', connect);
-    return () => { active = false; generation.current++; unbind(); clearInterval(interval); frame?.removeEventListener('load', connect); };
+    return () => { active = false; bindingRef.current = null; unbind(); clearInterval(interval); frame?.removeEventListener('load', connect); };
   }, [moduleId, iframeRef, mode]);
 
   useEffect(() => {
-    setCloud(null); setCloudError('');
     if (status.state !== 'conflict' || !binding?.bridge.userId) return;
     const controller = new AbortController();
     void (async () => {
@@ -181,19 +181,21 @@ export default function HubStoragePanel({moduleId, iframeRef, mode, className = 
 
   if (storageMode === 'native') return <aside className={`${styles.panel} ${className}`} aria-label="应用存档"><span className={styles.label}>{moduleId === 'novel-studio' ? '作品存档' : '存档与附件'}</span><span className={styles.description}>{moduleId === 'novel-studio' ? '在「作品」中导出与导入。' : '在应用内查看和管理。'}</span></aside>;
 
-  if (signedOut) return <aside className={`${styles.panel} ${className}`} aria-label="应用存档"><div className={styles.row}><strong className={styles.label}>登录后同步存档</strong><a className={styles.signIn} target="_top" href={`/signin-with-chatgpt?return_to=${encodeURIComponent('/?app=' + moduleId)}`}>登录</a></div></aside>;
+  if (signedOut) return <aside className={`${styles.panel} ${className}`} aria-label="应用存档"><div className={styles.row}><strong className={styles.label}>登录后同步存档</strong><a className={styles.signIn} target="_top" href={moduleSignInPath(moduleId)}>登录工作空间</a></div></aside>;
 
-  return <aside className={`${styles.panel} ${className}`} aria-label="应用存档">
+  const standaloneGame = !iframeRef && moduleId === 'yunque-sanguo';
+  return <aside className={`${styles.panel} ${className}`} data-inline-feedback={standaloneGame || undefined} aria-label="应用存档">
     {preferencesOnly && <p className={styles.note}>此处仅同步界面偏好。对话、记忆与手账的保存和导出，请使用应用内入口。</p>}
     <div className={styles.row}>
-      <div className={styles.state} role="status" aria-live="polite"><span className={styles.dot} data-state={status.state}/><strong>{preferencesOnly ? `界面偏好 · ${labels[status.state]}` : labels[status.state]}</strong></div>
+      <div className={styles.state} role="status" aria-live="polite"><span className={styles.dot} data-state={status.state}/><strong>{preferencesOnly ? `界面偏好 · ${labels[status.state]}` : status.state === 'guest' && moduleId === 'agent-architecture-journey' ? '临时笔记' : labels[status.state]}</strong></div>
       <div className={styles.actions}>
-        {status.state !== 'saved' && <button type="button" disabled={busy || !binding || status.state === 'conflict'} onClick={() => void run(retrySync)}>{busy ? '处理中…' : loadFailed ? '重新加载存档' : status.state === 'offline' ? '重新连接存档' : '重试同步'}</button>}
+        {standaloneGame && <FeedbackTrigger/>}
+        {status.state !== 'saved' && status.state !== 'guest' && <button type="button" disabled={busy || !binding || status.state === 'conflict'} onClick={() => void run(retrySync)}>{busy ? '处理中…' : loadFailed ? '重新加载存档' : status.state === 'offline' ? '重新连接存档' : '重试同步'}</button>}
         <button type="button" disabled={busy || !hydrated} onClick={() => showExport('local')}>{preferencesOnly ? '导出界面偏好' : '导出本机存档'}</button>
         {hasRecovery && <button type="button" disabled={busy || !hydrated} onClick={() => showExport('recovery')}>导出恢复副本</button>}
       </div>
     </div>
-    {hydrated && <details className={styles.details}><summary>存档详情</summary><p>版本 {status.revision}{localCount !== null ? `，${localCount} 项记录` : ''}{status.updatedAt ? `。最近同步：${new Date(status.updatedAt).toLocaleString('zh-CN')}` : '。'}</p></details>}
+    {status.state === 'guest' ? <p className={styles.note}>{status.message}</p> : hydrated && <details className={styles.details}><summary>存档详情</summary><p>版本 {status.revision}{localCount !== null ? `，${localCount} 项记录` : ''}{status.updatedAt ? `。最近同步：${new Date(status.updatedAt).toLocaleString('zh-CN')}` : '。'}</p></details>}
     {(status.state === 'pending' || status.state === 'offline') && <p className={styles.note}>修改尚未全部同步。可导出本机存档，或重试同步后再离开。</p>}
     {status.state === 'conflict' && <div className={styles.conflict}>
       <div className={styles.copies}><span><b>此设备</b>{localCount ?? '—'} 项记录 · 版本 {status.revision}</span><span><b>云端</b>{cloud ? `${cloud.count} 项记录 · 版本 ${cloud.revision}` : cloudError || '正在读取摘要…'}</span></div>

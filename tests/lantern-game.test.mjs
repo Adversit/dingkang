@@ -1,0 +1,354 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { setImmediate } from 'node:timers/promises';
+import { runInNewContext } from 'node:vm';
+import ts from 'typescript';
+import { illustrator } from '../lib/lantern/art.ts';
+import * as rules from '../lib/lantern/rules.ts';
+
+const { levels, dailyLevel, initialBoard, hint, rotate } = rules;
+const source = readFileSync(new URL('../lib/lantern/game.ts', import.meta.url), 'utf8');
+const compiled = ts.transpileModule(source, {compilerOptions: {
+  target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS,
+}}).outputText;
+const date = '2026-12-12';
+
+// Observe the real renderer's labels and highlighted island. Input goes only through
+// the public game API, so the tests also exercise menu hit areas and modal blocking.
+function openGame({saved = null, day = date, width = 390, height = 730, ...options} = {}) {
+  let now = 0, frame = 0, depth = 0;
+  const pending = new Map(), sound = [], labels = [], islands = [];
+  let palette;
+  const ctx = {
+    beginPath() {}, closePath() {}, clip() {}, rect() {}, arc() {}, arcTo() {},
+    translate() {}, scale() {}, rotate() {}, moveTo() {}, lineTo() {}, stroke() {}, fill() {},
+    save() { if (!depth++) labels.length = islands.length = 0; },
+    restore() { depth--; },
+    fillText(text, x, y) { labels.push({text, x, y}); },
+    createLinearGradient() { return {addColorStop() {}}; },
+  };
+  const drawing = illustrator(ctx);
+  const art = {
+    illustrator: () => ({
+      ...drawing,
+      island(x, y, unit, cell, mask, lit, marked, rotation, t) {
+        islands.push({x, y, mask, lit, marked});
+        drawing.island(x, y, unit, cell, mask, lit, marked, rotation, t);
+      },
+      harbor(t, index) { palette = index; drawing.harbor(t, index); },
+    }),
+  };
+  const exports = {};
+  runInNewContext(compiled, {exports, Date: class extends Date { static now() { return now; } },
+    require: id => ({'./art': art, './rules': rules})[id],
+  }, {filename: 'game.ts'});
+  const game = exports.createGame({
+    day, ctx, width, height,
+    read: () => saved, write: value => { saved = value; },
+    sound: name => sound.push(name), silence: () => sound.push('silent'),
+    requestFrame(fn) { pending.set(++frame, fn); return frame; },
+    cancelFrame(id) { pending.delete(id); },
+    ...options,
+  });
+  function find(label) {
+    return labels.findLast(item => typeof label === 'string' ? item.text === label : label.test(item.text));
+  }
+  function tap({x, y}) {
+    const scale = Math.min(width / 390, height / 730);
+    game.tap(width / 2 + (x - 195) * scale, height / 2 + (y - 365) * scale);
+    assert.equal(depth, 0);
+  }
+  return {
+    game, pending, sound, find, islands, tap,
+    get palette() { return palette; },
+    get raw() { return saved; },
+    get progress() { return JSON.parse(saved); },
+    get round() { return this.progress.rounds[this.progress.active]; },
+    resize(w, h) { width = w; height = h; game.resize(w, h); },
+    tick(ms) {
+      now += ms;
+      const tasks = [...pending.values()];
+      pending.clear();
+      for (const callback of tasks) callback();
+      assert.ok(pending.size <= 1);
+    },
+    press(label) {
+      const target = find(label);
+      assert.ok(target, 'Missing button ' + label + ' in ' + labels.map(item => item.text).join(' / '));
+      tap(target);
+    },
+    island(index) { tap(islands[index]); },
+    useHint(level) {
+      const board = islands.map(island => island.mask);
+      const before = saved;
+      this.press('提示');
+      assert.equal(saved, before);
+      const marked = islands.findIndex(island => island.marked);
+      assert.equal(marked, hint(level, board));
+      assert.ok(marked >= 0);
+      this.island(marked);
+      assert.deepEqual(this.round.board, rotate(level, board, marked));
+    },
+  };
+}
+
+test('first tap wins, menu taps are shielded, the next level can undo, restart and resume', () => {
+  const p = openGame({width: 375, height: 812});
+  assert.ok(p.find(/初潮/));
+  assert.equal(p.islands.findIndex(tile => tile.marked), 4);
+  p.island(0);
+  assert.equal(p.raw, null);
+  p.press('选关');
+  p.press('02');
+  assert.ok(p.find(/通过前一关/));
+  p.press('回到本局');
+  p.island(4);
+  assert.ok(p.find('灯塔亮了'));
+  assert.ok(!p.find(/广告/));
+  assert.equal(p.progress.best['01'], 3);
+  assert.equal(p.round.moves, 1);
+  p.press('下一关');
+  assert.equal(p.progress.active, '01');
+  p.tick(500);
+  p.press('下一关');
+  assert.equal(p.progress.active, '02');
+  const initial = p.round;
+  p.useHint(levels[1]);
+  assert.equal(p.round.moves, 1);
+  p.press('撤销');
+  assert.deepEqual(p.round, initial);
+  p.useHint(levels[1]);
+  p.press('重来');
+  assert.deepEqual(p.round, initial);
+  p.resize(1080, 720);
+  p.tick(1200);
+  p.useHint(levels[1]);
+  p.game.dispose();
+  assert.equal(p.pending.size, 0);
+
+  const restored = openGame({saved: p.raw, reducedMotion: true});
+  assert.ok(restored.find(/弯月/));
+  assert.ok(restored.find(/1 步.+01$/));
+  assert.deepEqual(restored.islands.map(tile => tile.mask), p.round.board);
+  restored.useHint(levels[1]);
+  assert.equal(restored.progress.best['02'], 3);
+  restored.tick(500);
+  restored.press('再玩一次');
+  assert.deepEqual(restored.round.board, initial.board);
+  assert.equal(restored.round.moves, 0);
+  assert.equal(restored.round.ms, 0);
+  assert.equal(restored.progress.best['02'], 3);
+  restored.game.dispose();
+});
+
+test('all 30 levels clear through on-screen hints, including a paired turn and undo', () => {
+  const p = openGame({reward: async () => true});
+  for (const level of levels) {
+    assert.deepEqual(p.islands.map(tile => tile.mask), initialBoard(level));
+    if (level.id === '21') {
+      const pair = level.cells.findIndex(cell => cell.pair !== undefined);
+      const before = p.round;
+      p.island(level.cells.findIndex(cell => cell.fixed && cell.mask));
+      assert.deepEqual(p.round, before);
+      p.island(pair);
+      assert.equal(p.round.moves, 1);
+      assert.equal(p.round.board.filter((mask, i) => mask !== before.board[i]).length, 2);
+      p.press('撤销');
+      assert.deepEqual(p.round, before);
+    }
+    for (let i = 0; i < level.par; i++) p.useHint(level);
+    assert.equal(p.round.moves, level.par);
+    assert.equal(p.progress.best[level.id], 3);
+    p.tick(500);
+    if (level !== levels.at(-1)) p.press('下一关');
+  }
+  assert.ok(p.find(/三片海域已点亮/));
+  assert.ok(!p.find(/广告/));
+  p.press('查看航海图');
+  assert.ok(p.find(/星光 90 \/ 90/));
+  p.game.dispose();
+});
+
+test('pause and hidden intervals freeze elapsed time, silence audio and reject taps', () => {
+  const p = openGame();
+  assert.ok(!p.sound.includes('harbor'));
+  p.press('声音');
+  assert.equal(p.sound.at(-1), 'harbor');
+  p.tick(1500);
+  p.press('暂停');
+  assert.equal(p.sound.at(-1), 'silent');
+  p.tick(12000);
+  p.press('继续航行');
+  p.tick(500);
+  p.game.visible(false);
+  assert.equal(p.sound.at(-1), 'silent');
+  assert.equal(p.pending.size, 0);
+  p.tick(15000);
+  p.island(4);
+  assert.equal(p.round.ms, 2000);
+  assert.equal(p.round.moves, 0);
+  p.game.visible(true);
+  p.game.visible(true);
+  assert.equal(p.pending.size, 1);
+  assert.equal(p.sound.at(-1), 'harbor');
+  p.tick(500);
+  p.island(4);
+  assert.equal(p.round.ms, 2500);
+  assert.equal(p.sound.at(-1), 'win');
+  p.game.dispose();
+  assert.equal(p.sound.at(-1), 'silent');
+  assert.equal(p.pending.size, 0);
+});
+
+test('daily challenge resumes on the same date and never advances campaign progress', () => {
+  const daily = dailyLevel(date);
+  const p = openGame();
+  p.press('选关');
+  p.press(/每日一题/);
+  assert.equal(p.progress.active, daily.id);
+  p.useHint(daily);
+  p.game.dispose();
+  const q = openGame({saved: p.raw, reward: async () => true});
+  assert.deepEqual(q.islands.map(tile => tile.mask), p.round.board);
+  for (let i = 1; i < daily.par; i++) q.useHint(daily);
+  assert.ok(q.find('今日航线完成'));
+  assert.ok(!q.find(/广告/));
+  assert.deepEqual(q.progress.best, {[daily.id]: 3});
+  q.tick(500);
+  q.press('查看航海图');
+  assert.ok(q.find(/星光 0 \/ 90/));
+  q.game.dispose();
+  const next = openGame({saved: q.raw, day: '2026-12-13'});
+  assert.ok(next.find(/初潮/));
+  next.press('选关');
+  next.press(/每日一题/);
+  assert.equal(next.progress.active, 'daily-2026-12-13');
+  assert.equal(next.round.moves, 0);
+  next.game.dispose();
+});
+
+test('damaged or unwritable storage is reported, playable and left intact', () => {
+  for (const saved of ['{', '{"version":1,"best":{},"rounds":{"01":{"board":[],"moves":0,"ms":0}}}']) {
+    const p = openGame({saved});
+    assert.ok(p.find(/存档读取失败/));
+    p.island(4);
+    assert.ok(p.find('灯塔亮了'));
+    p.game.dispose();
+    assert.equal(p.raw, saved);
+  }
+  const p = openGame({write() { throw Error('Storage full'); }, reward: async () => true});
+  p.island(4);
+  assert.ok(p.find(/本机存档不可用/));
+  assert.ok(!p.find(/看视频广告/));
+  p.tick(500);
+  p.press('下一关');
+  assert.ok(p.find(/弯月/));
+  p.game.dispose();
+});
+
+function watch() {
+  const ads = [];
+  const p = openGame({reward() {
+    const ad = Promise.withResolvers();
+    ads.push(ad);
+    return ad.promise;
+  }});
+  p.island(4);
+  p.tick(500);
+  const adButton = p.find(/看视频广告/);
+  assert.ok(adButton);
+  assert.equal(ads.length, 0);
+  p.tap(adButton);
+  p.tap(adButton);
+  p.press('下一关');
+  assert.equal(ads.length, 1);
+  assert.equal(p.progress.active, '01');
+  assert.equal(p.sound.at(-1), 'silent');
+  return {p, ads, adButton};
+}
+
+test('an interrupted or failed ad grants nothing, with free advance still available', async () => {
+  for (const fail of [false, true]) {
+    const {p, ads} = watch();
+    const before = p.round;
+    p.game.visible(false);
+    p.tick(30000);
+    p.game.visible(true);
+    p.tick(15000);
+    assert.deepEqual(p.round, before);
+    if (fail) ads[0].reject(Error('No fill'));
+    else ads[0].resolve(false);
+    await setImmediate();
+    p.tick(1000);
+    assert.ok(p.find(fail ? /广告暂不可用/ : /未完整观看/));
+    assert.ok(!p.find(/奖励已领取/));
+    assert.ok(!p.round.claimed);
+    assert.ok(!p.progress.rounds['02']?.coral);
+    p.press('下一关');
+    assert.equal(p.progress.active, '02');
+    assert.equal(p.palette, 0);
+    p.game.dispose();
+  }
+});
+
+test('one completed ad unlocks one bonus, revisiting the same result cannot grant another', async () => {
+  const {p, ads, adButton} = watch();
+  p.game.visible(false);
+  p.tick(30000);
+  ads[0].resolve(true);
+  await setImmediate();
+  p.game.visible(true);
+  p.tick(1000);
+  assert.ok(p.find(/奖励已领取/));
+  assert.equal(p.round.claimed, true);
+  assert.equal(p.progress.rounds['02'].coral, true);
+  assert.ok(!p.find(/看视频广告/));
+  p.tap(adButton);
+  assert.equal(ads.length, 1);
+  p.press('选关');
+  p.press('01');
+  p.tick(1000);
+  assert.ok(!p.find(/看视频广告/));
+  p.game.dispose();
+
+  const q = openGame({saved: p.raw, reward: async () => true});
+  assert.ok(!q.find(/看视频广告/));
+  q.tick(500);
+  q.press('选关');
+  q.press('02');
+  assert.equal(q.palette, 3);
+  q.press('重来');
+  assert.equal(q.palette, 3);
+  for (let i = 0; i < levels[1].par; i++) q.useHint(levels[1]);
+  assert.equal(q.round.coral, false);
+  q.tick(500);
+  q.press('下一关');
+  assert.equal(q.palette, 0);
+  q.game.dispose();
+});
+
+test('a completion callback after disposal cannot write a reward or restart frames', async () => {
+  const {p, ads} = watch();
+  p.game.dispose();
+  const saved = p.raw;
+  ads[0].resolve(true);
+  await setImmediate();
+  p.tick(30000);
+  assert.equal(p.pending.size, 0);
+  assert.equal(p.raw, saved);
+  assert.ok(!p.find(/奖励已领取/));
+  assert.equal(p.sound.at(-1), 'silent');
+});
+
+test('keyboard activation of the result is immediate while touch replay is guarded', () => {
+  let controls;
+  const p = openGame({controls: items => { controls = items; }});
+  p.island(4);
+  const {x,y,w,h} = controls.find(item => item.label === '下一关');
+  p.game.tap(x+w/2, y+h/2);
+  assert.equal(p.progress.active, '01');
+  p.game.tap(x+w/2, y+h/2, 'keyboard');
+  assert.equal(p.progress.active, '02');
+  p.game.dispose();
+});

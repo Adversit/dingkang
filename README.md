@@ -2,19 +2,24 @@
 
 # 丁康的工作空间
 
-### 研究、创造、生活与冒险，在同一处继续。
+[个人管理](https://dingkang.vercel.app/?space=personal) · [技术作品集](https://dingkang.vercel.app/?space=portfolio) · [游戏与 Demo](https://dingkang.vercel.app/?space=play)
 
-**6 个工作台 · 8 款游戏 · 3 个归档入口 · 4 种外观**
+**5 个技术项目 · 晚灯与日历 · 9 个游戏入口 · 2 个新作品 · 3 个归档 · 4 种外观**
 
-[澄明手札](https://dingkang-hub.dingikang.chatgpt.site/?style=classic) · [夜航港湾](https://dingkang-hub.dingikang.chatgpt.site/?style=night-harbor) · [脉冲轨道](https://dingkang-hub.dingikang.chatgpt.site/?style=kinetic) · [暖居海岛](https://dingkang-hub.dingikang.chatgpt.site/?style=cozy)
+[澄明手札](https://dingkang.vercel.app/?style=classic) · [夜航港湾](https://dingkang.vercel.app/?style=night-harbor) · [脉冲轨道](https://dingkang.vercel.app/?style=kinetic) · [暖居海岛](https://dingkang.vercel.app/?style=cozy)
 
 [部署与访问](#部署与访问) · [应用目录](#应用目录) · [架构](#一处修改四种外观共同生效) · [本地运行](#本地运行) · [维护文档](#维护约定与文档)
 
 </div>
 
-[![暖居海岛：暖阳海岛与可进入的小屋](docs/screenshots/cozy.webp)](https://dingkang-hub.dingikang.chatgpt.site/?style=cozy)
+[![暖居海岛：暖阳海岛与可进入的小屋](docs/screenshots/v5/cozy.jpg)](https://dingkang.vercel.app/?style=cozy)
 
-这是一个把独立站点整合为个人工作空间的完整项目。信息雷达、论文研究、产品开发、日常陪伴与八款游戏，在同一部署内共用入口、登录和存储。各模块保留自己的功能与界面，可以搜索、收藏、继续最近使用的应用，也可以在数据中心管理文件和存档。
+首页展示技术作品。输入“我想查论文”并回车，可以直接进入知证。个人管理集中处理日程、晚灯、收藏和文件。游戏与 Demo 支持单独分享作品，访客在支持试玩的游戏里可以直接开始。
+
+| [潮汐灯港](https://dingkang.vercel.app/?space=play&demo=lantern) | [潮汐剧场](https://dingkang.vercel.app/?space=play&demo=tide) |
+|---|---|
+| 单手旋转岛屿，让水道连通灯塔。三片海域、30 关和每日一题，支持撤销、最短解提示和本机续关。 | 用 Three.js 控制灯塔、潮水、帆船和日照。可手动调整时刻、镜头，下载有声短片或循环 GIF。 |
+| [小游戏打包和广告条件](specs/007-three-spaces/platform.md) | [案例与渲染方法](specs/007-three-spaces/showcase.md) |
 
 **源码与演示截图公开。** 工作台的个人存档、偏好和附件按登录账号授权访问，真实数据与服务凭据保存在所属部署平台。
 
@@ -28,7 +33,7 @@
 
 Vercel 的页面和 Next.js API 使用同一域名，API 路径以 `/api/` 开头。构建状态、提交和构建日志在 [Vercel Deployments](https://vercel.com/dingzikangs-projects/dingkang/deployments) 查看，运行时请求在 [Vercel Logs](https://vercel.com/dingzikangs-projects/dingkang/logs) 查看。数据库、认证和附件到表中对应的 Supabase 项目查看。
 
-日常开发先推功能分支验收，再合入 `main`。首次通过 `main` 自动发布前，需先合入包含 `pnpm build:vercel` 的 Vercel 迁移改动。数据库结构迁移在对应 Supabase 环境单独执行。
+Vercel 使用 Supabase 验证账号，已有会话可直接回到原页面。第三方 ChatGPT 登录需先获批网站客户端并配置可信回调，见[账号与回跳说明](specs/007-three-spaces/auth.md)。数据库结构迁移在对应 Supabase 环境单独执行。
 
 ChatGPT Sites 的 Worker 日志和 D1 数据按站点项目查看。Sites 版使用 ChatGPT 登录和该站点的 D1/R2，Vercel 的生产库和测试库各自管理账号、业务数据及附件。
 
@@ -36,23 +41,23 @@ ChatGPT Sites 的 Worker 日志和 D1 数据按站点项目查看。Sites 版使
 
 | 澄明手札 · `classic` | 夜航港湾 · `night-harbor` |
 |---|---|
-| [![澄明手札实际截图](docs/screenshots/classic.webp)](https://dingkang-hub.dingikang.chatgpt.site/?style=classic) | [![夜航港湾实际截图](docs/screenshots/night-harbor.webp)](https://dingkang-hub.dingikang.chatgpt.site/?style=night-harbor) |
+| [![澄明手札实际截图](docs/screenshots/v5/classic.jpg)](https://dingkang.vercel.app/?style=classic) | [![夜航港湾实际截图](docs/screenshots/v5/night-harbor.jpg)](https://dingkang.vercel.app/?style=night-harbor) |
 | 澄明手札使用日光纸面、几何棱镜和应用目录。 | 夜航港湾使用山海背景、海面光影和浮灯。 |
 
 | 脉冲轨道 · `kinetic` | 暖居海岛 · `cozy` |
 |---|---|
-| [![脉冲轨道实际截图](docs/screenshots/kinetic.webp)](https://dingkang-hub.dingikang.chatgpt.site/?style=kinetic) | [![暖居海岛实际截图](docs/screenshots/cozy.webp)](https://dingkang-hub.dingikang.chatgpt.site/?style=cozy) |
+| [![脉冲轨道实际截图](docs/screenshots/v5/kinetic.jpg)](https://dingkang.vercel.app/?style=kinetic) | [![暖居海岛实际截图](docs/screenshots/v5/cozy.jpg)](https://dingkang.vercel.app/?style=cozy) |
 | 脉冲轨道采用深色背景、轨道几何和指针反馈。 | 暖阳海岛、细腻小屋与风云水光；选中建筑，进入房间，触碰物件打开应用。 |
 
-手机实景（390 × 844）：[澄明手札](docs/screenshots/mobile/classic.webp) · [夜航港湾](docs/screenshots/mobile/night-harbor.webp) · [脉冲轨道](docs/screenshots/mobile/kinetic.webp) · [暖居海岛](docs/screenshots/mobile/cozy.webp)。
+手机实景（390 × 844）：[澄明手札](docs/screenshots/v5/mobile-classic.jpg) · [夜航港湾](docs/screenshots/v5/mobile-night-harbor.jpg) · [脉冲轨道](docs/screenshots/v5/mobile-kinetic.jpg) · [暖居海岛](docs/screenshots/v5/mobile-cozy.jpg)。
 
-在顶栏切换主题。按 **Ctrl/Cmd + K** 或 **/** 可以搜索工具、游戏、历史归档与工作台操作。工作日历支持快速新增和跨月改期。前端设计与验收分别见 [V4 设计](specs/002-kinetic-spatial-ux-v4/design.md) 和 [验证记录](specs/002-kinetic-spatial-ux-v4/TEST-RECORD.md)。
+在顶栏切换主题。按 **Ctrl/Cmd + K** 或 **/** 可以搜索工具、游戏、历史归档与工作台操作。工作日历支持快速新增和跨月改期。前端设计与验收见 [V5 方案](specs/007-three-spaces/plan.md) 和 [验证记录](specs/007-three-spaces/TEST-RECORD.md)。
 
 四种外观可以直接切换，已打开的应用保持挂载，游戏与工作内容不因换主题而重载。暖居采用**高精度烘焙美术与实时 WebGL 局部动态结合的固定视角 2.5D 场景**：保留木纹、石材、玻璃和织物的细节，让海水、薄云、微风与灯光在各自区域轻轻变化。镜头提供有限视差与横向观察，不提供任意角度自由漫游。环境音默认关闭，由用户主动开启；页面隐藏或离开场景时暂停声音与动态，动效遵循系统减少动效设置。WebGL 不可用时仍可从辅助清单使用应用。
 
 ## 把应用，安放进房间里
 
-[![冒险收藏室环境美术：墙画、玻璃花园、沙盘与邮船](public/assets/hub/cozy/rooms/games-v2.webp)](https://dingkang-hub.dingikang.chatgpt.site/?style=cozy)
+[![冒险收藏室环境美术：墙画、玻璃花园、沙盘与邮船](public/assets/hub/cozy/rooms/games-v2.webp)](https://dingkang.vercel.app/?style=cozy)
 
 上图为游戏中使用的室内环境美术；海岛与四种外观展示使用实际页面截图。选中轮廓、物件标签与动态效果请在站点中体验。
 
@@ -73,23 +78,24 @@ ChatGPT Sites 的 Worker 日志和 D1 数据按站点项目查看。Sites 版使
 
 | 分类 | 应用 | 用途 |
 |---|---|---|
-| 研究与学习 | [知流](https://dingkang-hub.dingikang.chatgpt.site/?app=zhiliu-radar) | 个人信息雷达：信源、报道、事件与阅读记录 |
-| 研究与学习 | [知证](https://dingkang-hub.dingikang.chatgpt.site/?app=zhizheng-research) | 论文研究工作台：阅读、复刻、项目与知识整理 |
-| 研究与学习 | [Agent 架构实验室](https://dingkang-hub.dingikang.chatgpt.site/?app=agent-architecture-journey) | 学习笔记、示例代码与架构实践 |
-| 归档 | [AI PM Studio](https://dingkang-hub.dingikang.chatgpt.site/?app=aipm-studio-dk) | 产品构想、问题发现与验证 |
-| 产品与开发 | [SpecKit 研发工作台](https://dingkang-hub.dingikang.chatgpt.site/?app=evopm-workbench) | 反馈分析、需求决策与产品演进 |
-| 产品与开发 | [AI 小说工坊](https://dingkang-hub.dingikang.chatgpt.site/?app=novel-studio) | 章节、世界观设定、正文和创作画布 |
-| 归档 | [AI 研发协作](https://dingkang-hub.dingikang.chatgpt.site/?app=ai-dev-collaboration-workbench) | 需求、执行、交付与验收，承接造物流程 |
-| 生活与陪伴 | [晚灯](https://dingkang-hub.dingikang.chatgpt.site/?app=wandeng-evening) | 数字陪伴、对话与轻复盘 |
-| 归档 | [同住](https://dingkang-hub.dingikang.chatgpt.site/?app=roommate-housekeeper) | 合租账单、家务和共同日常；保留原演示家庭模式 |
-| 游戏 | [吉大校园漫游](https://dingkang-hub.dingikang.chatgpt.site/?app=jlu-campus) | 校园地图、多人同步与建设 |
-| 游戏 | [逐风奇旅](https://dingkang-hub.dingikang.chatgpt.site/?app=cloudrush-runner) | 跑者、坐骑与浮空岛 |
-| 游戏 | [星屿同行](https://dingkang-hub.dingikang.chatgpt.site/?app=starfall-creature-isles) | 精灵伙伴与群岛探索 |
-| 游戏 | [口袋游乐场](https://dingkang-hub.dingikang.chatgpt.site/?app=pocket-arcade-ten) | 小游戏合集与灰烬远征 |
-| 游戏 | [YourWar](https://dingkang-hub.dingikang.chatgpt.site/?app=yourwar-battle-forge) | 自由布阵的战争沙盘 |
-| 游戏 | [雾海来信](https://dingkang-hub.dingikang.chatgpt.site/?app=mistbound-letters) | 邮船、群岛与故事 |
-| 游戏 | [月下问仙录](https://dingkang-hub.dingikang.chatgpt.site/?app=moonlit-immortal-chronicle) | 奇遇、宗门与文字修仙 |
-| 游戏 | [云阙三国](https://dingkang-hub.dingikang.chatgpt.site/?app=yunque-sanguo) | 武将招募、阵容与关卡 |
+| 技术作品集 | [知流](https://dingkang.vercel.app/?app=zhiliu-radar) | 个人信息雷达：信源、报道、事件与阅读记录 |
+| 技术作品集 | [知证](https://dingkang.vercel.app/?app=zhizheng-research) | 论文研究工作台：阅读、复刻、项目与知识整理 |
+| 技术作品集 | [Agent 架构实验室](https://dingkang.vercel.app/?app=agent-architecture-journey) | 学习笔记、示例代码与架构实践 |
+| 归档 | [AI PM Studio](https://dingkang.vercel.app/?app=aipm-studio-dk) | 产品构想、问题发现与验证 |
+| 技术作品集 | [SpecKit 研发工作台](https://dingkang.vercel.app/?app=evopm-workbench) | 反馈分析、需求决策与产品演进 |
+| 技术作品集 | [AI 小说工坊](https://dingkang.vercel.app/?app=novel-studio) | 章节、世界观设定、正文和创作画布 |
+| 归档 | [AI 研发协作](https://dingkang.vercel.app/?app=ai-dev-collaboration-workbench) | 需求、执行、交付与验收，承接造物流程 |
+| 个人管理 | [晚灯](https://dingkang.vercel.app/?app=wandeng-evening) | 数字陪伴、对话与轻复盘 |
+| 归档 | [同住](https://dingkang.vercel.app/?app=roommate-housekeeper) | 合租账单、家务和共同日常；保留原演示家庭模式 |
+| 游戏与 Demo | [西李庄到口头集](https://dingkang.vercel.app/?space=play&app=xilizhuang-koutou) | 公开路网步行、三个委托、纪念册与可旋转的立体时光手记。见[本地运行与验收](specs/006-xilizhuang-koutou/TEST-RECORD.md)。 |
+| 游戏与 Demo | [吉大校园漫游](https://dingkang.vercel.app/?app=jlu-campus) | 校园地图、多人同步与建设 |
+| 游戏与 Demo | [逐风奇旅](https://dingkang.vercel.app/?app=cloudrush-runner) | 跑者、坐骑与浮空岛 |
+| 游戏与 Demo | [星屿同行](https://dingkang.vercel.app/?app=starfall-creature-isles) | 精灵伙伴与群岛探索 |
+| 游戏与 Demo | [口袋游乐场](https://dingkang.vercel.app/?app=pocket-arcade-ten) | 小游戏合集、月灯接力与灰烬远征 |
+| 游戏与 Demo | [YourWar](https://dingkang.vercel.app/?app=yourwar-battle-forge) | 自由布阵的战争沙盘 |
+| 游戏与 Demo | [雾海来信](https://dingkang.vercel.app/?app=mistbound-letters) | 邮船、群岛与故事 |
+| 游戏与 Demo | [月下问仙录](https://dingkang.vercel.app/?app=moonlit-immortal-chronicle) | 奇遇、宗门与文字修仙 |
+| 游戏与 Demo | [云阙三国](https://dingkang.vercel.app/?app=yunque-sanguo) | 武将招募、阵容与关卡 |
 
 应用目录的唯一数据源是 [`lib/hub/catalog.ts`](lib/hub/catalog.ts)。游戏货币、角色、关卡和业务项目保持模块独立，不做跨应用混合。
 
@@ -100,13 +106,14 @@ ChatGPT Sites 的 Worker 日志和 D1 数据按站点项目查看。Sites 版使
 ```mermaid
 flowchart TB
     Views["经典 · 夜航 · 轨道 · 暖居"] --> Hub["共享主站：目录、账号、导航、偏好"]
-    Hub --> Modules["17 个同源模块（含归档）"]
+    Hub --> Showcases["潮汐灯港 · 潮汐剧场"]
+    Hub --> Modules["18 个同源模块（含归档）"]
     Modules --> Bridge["浏览器存档桥"]
     Modules --> Native["原生业务 API"]
     Bridge --> Shared["统一存档与文件 API"]
-    Shared --> DB["D1 数据库"]
+    Shared --> DB["Supabase PostgreSQL 或 Sites D1"]
     Native --> DB
-    Shared --> Files["R2 对象存储"]
+    Shared --> Files["Supabase Storage 或 Sites R2"]
     Native --> Files
 ```
 
@@ -139,7 +146,7 @@ ChatGPT Sites 版的 Worker 使用 D1 `DB` 和 R2 `BUCKET`。D1 的表前缀和�
 
 ## 本地运行
 
-技术栈：**React 19 · TypeScript · Vinext / Vite · Cloudflare Workers · D1 / Drizzle · R2 · Three.js**。
+技术栈：**React 19 · TypeScript · Next.js / Supabase · Vinext / Vite · Cloudflare Workers · D1 / Drizzle · R2 · Three.js**。
 
 需要 Node.js **22.13.0 或更高版本**、Git，以及仓库固定的 **pnpm 11.25.0**。使用已提交的 `pnpm-lock.yaml`，不要另起一份依赖锁文件。
 
@@ -171,15 +178,16 @@ pnpm run start
 
 ## 测试与部署
 
-从项目根目录运行：
+在项目根目录用 Bash 执行下列检查。Windows PowerShell 和 Chrome 回归步骤见 [V5 验证记录](specs/007-three-spaces/TEST-RECORD.md)。
 
 ```sh
-pnpm exec tsc --noEmit --pretty false
-node --test tests/*.test.mjs lib/hub/*.test.mjs
+pnpm typecheck
+node --experimental-strip-types --test --test-concurrency=3 $(find lib modules tests -name '*.test.mjs')
+pnpm run build:vercel
 pnpm run build
 ```
 
-共享测试覆盖身份、存档、版本冲突、备份导入、主题导航及房间返回；场景验证还需核对 17 个物件热点与目录的一一对应、资源路径和拾取范围。发布时另行检查四种外观的桌面与 375px 移动布局、建筑选中与进入、物件实际点击、窄屏观察、音效开关，以及应用打开期间切换主题不重载。具体模块保留各自的测试文件；静态数据和几何检查不能替代实际浏览器验收。新版场景的上线结论以部署结果与浏览器验收为准。
+共享测试覆盖身份、存档、版本冲突、备份导入、主题导航及房间返回；场景验证还需核对 18 个物件热点与目录的一一对应、资源路径和拾取范围。发布时另行检查四种外观的桌面与 375px 移动布局、建筑选中与进入、物件实际点击、窄屏观察、音效开关，以及应用打开期间切换主题不重载。具体模块保留各自的测试文件；静态数据和几何检查不能替代实际浏览器验收。新版场景的上线结论以部署结果与浏览器验收为准。
 
 ### ChatGPT Sites 发布
 
@@ -207,6 +215,8 @@ pnpm run build
 | `docs/` | 架构、迁移、存档说明与实际截图 |
 
 ## 维护约定与文档
+
+从[全项目 SpecKit 索引](specs/README.md)可查各版本规格、注册应用、平台契约、历史提交和验证记录。
 
 后续开发以 [Adversit/dingkang](https://github.com/Adversit/dingkang) 为唯一源码仓库。先阅读 [AGENTS.md](AGENTS.md)：应用只登记一次，业务接口和存档格式只维护一套；场景通过回调使用共享操作。切换外观保留模块实例，离开模块先处理未完成的保存。
 

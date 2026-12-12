@@ -51,6 +51,7 @@ function moduleUrl(source) {
 
 const serverSource = fs.readFileSync(path.join(root, 'lib/hub/server.ts'), 'utf8')
   .replace("import { env } from 'cloudflare:workers';", 'const env = globalThis.__gamesTestEnv;')
+  .replaceAll("'./state-contract'", JSON.stringify(new URL('../lib/hub/state-contract.ts', import.meta.url).href))
   .replaceAll("'./state-modules'", JSON.stringify(new URL('../lib/hub/state-modules.ts', import.meta.url).href));
 const serverUrl = moduleUrl(serverSource);
 
@@ -65,23 +66,25 @@ const campusServerSource = fs.readFileSync(path.join(root, 'lib/campus/server.ts
   .replace("from '../../public/apps/jlu-campus/interior-layout.js';", `from ${JSON.stringify(campusInteriorUrl)};`);
 const campusServerUrl = moduleUrl(campusServerSource);
 
-const gamesRoute = await import(moduleUrl(
-  fs.readFileSync(path.join(root, 'app/api/games/route.ts'), 'utf8')
-    .replaceAll("'@/lib/hub/catalog'", JSON.stringify(catalogUrl))
-    .replaceAll("'@/lib/hub/theme'", JSON.stringify(themeUrl))
-    .replaceAll("'@/lib/hub/server'", JSON.stringify(serverUrl)),
-));
+const gameCatalogUrl = moduleUrl(fs.readFileSync(path.join(root, 'lib/hub/game-catalog.ts'), 'utf8')
+  .replaceAll("'./catalog'", JSON.stringify(catalogUrl))
+  .replaceAll("'./theme'", JSON.stringify(themeUrl)));
+const stateRouteUrl = moduleUrl(fs.readFileSync(path.join(root, 'lib/hub/state-route.ts'), 'utf8')
+  .replaceAll("'./server'", JSON.stringify(serverUrl))
+  .replaceAll("'./catalog'", JSON.stringify(catalogUrl)));
 
-const gameStateRoute = await import(moduleUrl(
-  fs.readFileSync(path.join(root, 'app/api/games/[gameId]/state/route.ts'), 'utf8')
+function route(relative) {
+  return import(moduleUrl(fs.readFileSync(path.join(root, 'app/api', relative, 'route.ts'), 'utf8')
     .replaceAll("'@/lib/hub/catalog'", JSON.stringify(catalogUrl))
-    .replaceAll("'@/lib/hub/server'", JSON.stringify(serverUrl)),
-));
+    .replaceAll("'@/lib/hub/server'", JSON.stringify(serverUrl))
+    .replaceAll("'@/lib/hub/state-route'", JSON.stringify(stateRouteUrl))
+    .replaceAll("'@/lib/hub/game-catalog'", JSON.stringify(gameCatalogUrl))));
+}
 
-const hubStateRoute = await import(moduleUrl(
-  fs.readFileSync(path.join(root, 'app/api/hub/state/[moduleId]/route.ts'), 'utf8')
-    .replaceAll("'@/lib/hub/server'", JSON.stringify(serverUrl)),
-));
+const gamesRoute = await route('games');
+const catalogRoute = await route('hub/catalog');
+const gameStateRoute = await route('games/[gameId]/state');
+const hubStateRoute = await route('hub/state/[moduleId]');
 
 const campusAliasRoute = await import(moduleUrl(
   fs.readFileSync(path.join(root, 'app/api/games/jlu-campus/[...path]/route.ts'), 'utf8')
@@ -99,11 +102,50 @@ function makeReq(url, { user = 'alice', method = 'GET', body } = {}) {
   return new Request(origin + url, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) });
 }
 
-test('GET /api/games returns 8 registered games from catalog.ts', async () => {
+test('the public workspace catalog preserves legacy deep links and does not vary by account', async () => {
+  const {modules} = await import(catalogUrl);
+  const data = await (await catalogRoute.GET(makeReq('/api/hub/catalog', { user: null }))).json();
+  assert.deepEqual(data, await (await catalogRoute.GET(makeReq('/api/hub/catalog'))).json());
+  assert.deepEqual(Object.keys(data).sort(), ['modules', 'showcases', 'spaces']);
+  assert.deepEqual(data.showcases, [
+    {id:'lantern',name:'潮汐灯港',space:'play',path:'/?space=play&demo=lantern'},
+    {id:'tide',name:'潮汐剧场',space:'play',path:'/?space=play&demo=tide'},
+  ]);
+  assert.deepEqual(data.spaces, [
+    {id: 'personal', name: '个人管理'},
+    {id: 'portfolio', name: '技术作品集'},
+    {id: 'play', name: '游戏与 Demo'},
+  ]);
+  const publicFields = new Set(['id', 'name', 'space', 'category', 'path', 'icon', 'color', 'subtitle', 'description', 'archived', 'archiveNote']);
+  assert.equal(new Set(data.modules.map(item => item.id)).size, modules.length);
+  assert.deepEqual(data.modules.map(item => item.path), modules.map(item => item.path));
+  assert.deepEqual(data.modules.filter(item => item.archived).map(item => item.id).sort(),
+    ['ai-dev-collaboration-workbench', 'aipm-studio-dk', 'roommate-housekeeper']);
+  for (const item of data.modules) {
+    assert.ok(Object.keys(item).every(key => publicFields.has(key)));
+    assert.ok(data.spaces.some(space => space.id === item.space));
+    assert.match(item.path, /^\/(?:apps|m)\//);
+    if (item.category === 'games') assert.equal(item.space, 'play');
+  }
+  for (const id of ['wandeng-evening', 'roommate-housekeeper']) {
+    assert.equal(data.modules.find(item => item.id === id)?.space, 'personal');
+  }
+  for (const id of ['zhiliu-radar', 'zhizheng-research', 'agent-architecture-journey', 'evopm-workbench', 'novel-studio']) {
+    assert.equal(data.modules.find(item => item.id === id)?.space, 'portfolio');
+  }
+});
+
+test('GET /api/games returns all registered games from catalog.ts', async () => {
   const res = await gamesRoute.GET();
   assert.equal(res.status, 200);
   const data = await res.json();
-  assert.equal(data.games.length, 8);
+  const { modules } = await import(catalogUrl);
+  assert.equal(data.games.length, 9);
+  assert.ok(data.games.every(game => game.space === 'play'));
+  assert.deepEqual(data.games.map(game => game.id), modules.filter(item => item.category === 'games').map(item => item.id));
+  const hometown = data.games.find(game => game.id === 'xilizhuang-koutou');
+  assert.equal(hometown.path, '/apps/xilizhuang-koutou/index.html');
+  assert.equal(hometown.capabilities.stateEndpoint, '/api/games/xilizhuang-koutou/state');
   const campus = data.games.find(g => g.id === 'jlu-campus');
   assert.equal(campus.capabilities.multiplayer, true);
   assert.equal(campus.capabilities.campusApiPrefix, '/api/games/jlu-campus');
@@ -148,10 +190,70 @@ test('GET/PUT /api/games/:gameId/state shares exact storage with /api/hub/state/
   assert.equal(campusStateRes.status, 400);
 });
 
+test('hometown progress belongs to the authenticated account and keeps the winning revision', async () => {
+  const gameId = 'xilizhuang-koutou';
+  const url = '/api/games/' + gameId + '/state';
+  const context = { params: Promise.resolve({ gameId }) };
+  const values = { 'xilizhuang-koutou.v1': JSON.stringify({ pages: [{ id: 'village', choice: 'light' }] }) };
+  const saved = await gameStateRoute.PUT(makeReq(url, { method: 'PUT', body: { expectedRevision: 0, values } }), context);
+  assert.equal(saved.status, 200);
+  const other = await gameStateRoute.GET(makeReq(url, { user: 'bob' }), context);
+  assert.equal(other.status, 200);
+  assert.deepEqual((await other.json()).values, {});
+  const stale = await gameStateRoute.PUT(makeReq(url, { method: 'PUT', body: { expectedRevision: 0, values: {} } }), context);
+  assert.equal(stale.status, 409);
+  const current = await gameStateRoute.GET(makeReq(url), context);
+  assert.deepEqual((await current.json()).values, values);
+});
+
 test('/api/games/jlu-campus/health delegates to campus handler', async () => {
   const res = await campusAliasRoute.GET(makeReq('/api/games/jlu-campus/health', { user: null }));
   assert.equal(res.status, 200);
   const data = await res.json();
   assert.equal(data.ok, true);
   assert.equal(data.httpSync, true);
+});
+
+test('both state routes enforce the same user, origin, limits, history and stale-write boundaries', async () => {
+  const id = 'pocket-arcade-ten';
+  const aliases = [
+    [gameStateRoute, '/api/games/' + id + '/state', {params: Promise.resolve({gameId: id})}],
+    [hubStateRoute, '/api/hub/state/' + id, {params: Promise.resolve({moduleId: id})}],
+  ];
+  const payload = (expectedRevision, value) => ({method: 'PUT', body: {expectedRevision, values: {save: value}}});
+  let winningCopy;
+  for (const [index, [route, path, context]] of aliases.entries()) {
+    const response = await route.PUT(makeReq(path, payload(index, 'v' + (index + 1))), context);
+    assert.equal(response.status, 200);
+    winningCopy = await response.json();
+  }
+  for (const [route, path, context] of aliases) {
+    assert.equal((await route.GET(makeReq(path, {user: null}), context)).status, 401);
+    const switched = makeReq(path, payload(2, 'disallow'));
+    switched.headers.set('X-Hub-User-Id', 'bob');
+    assert.equal((await route.PUT(switched, context)).status, 401);
+    const crossOrigin = makeReq(path, payload(2, 'disallow'));
+    crossOrigin.headers.set('origin', 'https://other.test');
+    assert.equal((await route.PUT(crossOrigin, context)).status, 403);
+    for (const revision of ['', '-1', '1.5', '9007199254740992']) {
+      assert.equal((await route.GET(makeReq(path + '?revision=' + revision), context)).status, 400);
+    }
+    assert.equal((await route.PUT(makeReq(path, {method: 'PUT'}), context)).status, 400);
+    assert.equal((await route.PUT(makeReq(path, payload(2, 1)), context)).status, 400);
+    assert.equal((await route.PUT(makeReq(path, payload(2, '汉'.repeat(175000))), context)).status, 413);
+    const stale = await route.PUT(makeReq(path, payload(1, 'disallow')), context);
+    assert.equal(stale.status, 409);
+    assert.deepEqual((await stale.json()).current, winningCopy);
+    const {history, revision} = await (await route.GET(makeReq(path + '?history=1'), context)).json();
+    assert.equal(revision, 2);
+    assert.deepEqual(history.map(entry => entry.revision), [1]);
+    assert.equal((await (await route.GET(makeReq(path + '?revision=1'), context)).json()).values.save, 'v1');
+    assert.deepEqual(await (await route.GET(makeReq(path), context)).json(), winningCopy);
+  }
+  for (const [gameId, expected] of [['wandeng-evening', 404], ['hub-preferences', 404], ['unknown', 404], ['jlu-campus', 400]]) {
+    const context = {params: Promise.resolve({gameId})};
+    const path = '/api/games/' + gameId + '/state?moduleId=' + id;
+    assert.equal((await gameStateRoute.GET(makeReq(path), context)).status, expected);
+    assert.equal((await gameStateRoute.PUT(makeReq(path, payload(0, 'test')), context)).status, expected);
+  }
 });

@@ -1,5 +1,7 @@
 .panel { box-sizing:border-box; width:100%; padding:14px 18px; border-bottom:1px solid var(--hub-line,#e1e7ef); background:var(--hub-surface,#f7f9fc); color:var(--hub-text,#243244); font:16px/1.55 system-ui,sans-serif; text-align:left; }
 .panel * { box-sizing:border-box; }
+.panel[data-inline-feedback] { padding-bottom:calc(14px + env(safe-area-inset-bottom)); }
+.panel[data-inline-feedback] .actions button {display:inline-flex; align-items:center; gap:6px}
 .row { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
 .state { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 .state strong,.label { font-size:16px; font-weight:550; }

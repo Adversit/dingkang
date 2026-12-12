@@ -1,21 +1,15 @@
 import { env } from 'cloudflare:workers';
-
+import { HubError, MAX_STATE_BYTES, validateStateValues, type HubState } from './state-contract';
 import { isHubStateModule } from './state-modules';
+export { HubError, MAX_STATE_BYTES, type HubState } from './state-contract';
 export { HUB_MODULES } from './state-modules';
 
-export const MAX_STATE_BYTES = 2 * 1024 * 1024;
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
-const MAX_VALUE_BYTES = 512 * 1024;
-const MAX_KEYS = 200;
 const encoder = new TextEncoder();
 export type HubUser = { userId: string; displayName: string };
-export type HubState = { values: Record<string, string>; revision: number; updatedAt: string | null };
 type StateRow = { owner_id: string; module_id: string; values_json: string; revision: number; updated_at: string };
 type FileRow = { id: string; owner_id: string; module_id: string; object_key: string; name: string; mime_type: string; size: number; created_at: string };
 
-export class HubError extends Error {
-  constructor(message: string, public status = 400, public details: Record<string, unknown> = {}) { super(message); }
-}
 export function json(value: unknown, status = 200) {
   return Response.json(value, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } });
 }
@@ -38,7 +32,7 @@ export function userFromRequest(req: Request): HubUser | null {
 }
 export function requireUser(req: Request): HubUser {
   const user = userFromRequest(req);
-  if (!user) throw new HubError('请先使用 ChatGPT 登录。', 401);
+  if (!user) throw new HubError('请先登录工作空间。', 401);
   return user;
 }
 export function requireMutation(req: Request) {
@@ -86,18 +80,7 @@ export async function readJson(req: Request): Promise<Record<string, unknown>> {
 }
 export function validateStateInput(body: Record<string, unknown>) {
   if (!Number.isSafeInteger(body.expectedRevision) || (body.expectedRevision as number) < 0) throw new HubError('expectedRevision 必须是非负整数。');
-  if (!body.values || typeof body.values !== 'object' || Array.isArray(body.values)) throw new HubError('values 必须是字符串键值对象。');
-  const entries = Object.entries(body.values);
-  if (entries.length > MAX_KEYS) throw new HubError(`最多保存 ${MAX_KEYS} 个存档键。`, 413);
-  for (const [key, value] of entries) {
-    if (!key || key.length > 200 || ['__proto__', 'constructor', 'prototype'].includes(key)) throw new HubError('存档键名称无效。');
-    if (typeof value !== 'string') throw new HubError('存档值必须是字符串。');
-    if (encoder.encode(value).byteLength > MAX_VALUE_BYTES) throw new HubError('单条存档超过 512 KiB。', 413);
-  }
-  const values = Object.fromEntries(entries) as Record<string, string>;
-  const serialized = JSON.stringify(values);
-  if (encoder.encode(serialized).byteLength > MAX_STATE_BYTES) throw new HubError('模块存档超过 2 MiB。', 413);
-  return { values, serialized, expectedRevision: body.expectedRevision as number };
+  return { ...validateStateValues(body.values), expectedRevision: body.expectedRevision as number };
 }
 function stateFromRow(row: StateRow | null): HubState {
   return row ? { values: JSON.parse(row.values_json), revision: row.revision, updatedAt: row.updated_at } : { values: {}, revision: 0, updatedAt: null };

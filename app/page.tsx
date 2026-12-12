@@ -2,7 +2,8 @@
 
 import {use,useEffect,useRef,useState,type ChangeEvent,type CSSProperties} from 'react';
 import {ArrowUpRight,ChevronLeft,CloudCheck,CloudOff,LoaderCircle,RefreshCw,Upload,Download,File,FileText,Image as ImageIcon,Music2,ShieldCheck,X,Sparkles,Pause,ExternalLink,Check,AlertCircle,FolderOpen,SlidersHorizontal,Maximize2,Minimize2,LogOut,Menu,Search} from 'lucide-react';
-import {moduleById,type HubModule,type ModuleCategory} from '@/lib/hub/catalog';
+import {routeSection, sectionSearch, spaceFor} from '@/lib/hub/space-navigation';
+import {hubSpaces,moduleById,type HubModule,type ModuleCategory} from '@/lib/hub/catalog';
 import {hubThemes,defaultAppearance,parseAppearance,themeById,themeVariables,parseThemeId,appearanceForRoute,buildHubUrl,type HubThemeId,type HubAppearance} from '@/lib/hub/theme';
 import {GAME_IMPORT_METADATA} from '@/lib/hub/legacy-import';
 import {parseBackup,prepareBackupPreview,type BackupPreview} from '@/lib/hub/backup-preview';
@@ -33,7 +34,7 @@ const friendly=(error:unknown)=>error instanceof Error?error.message:'操作暂�
 const moduleUrl=(module:HubModule|null,style:HubThemeId|null,search='')=>buildHubUrl(module?.id||null,style,search);
 async function result<T=Stored>(response:Response):Promise<T>{
   const data=await response.json().catch(()=>({})) as {error?:string|{message?:string};message?:string};
-  if(!response.ok)throw Error(response.status===401?'请先登录私人空间。':response.status===409?'另一处更新了这份数据，请重新连接后再试。':typeof data.error==='string'?data.error:data.error?.message||data.message||'操作暂时没有完成，请重试。');
+  if(!response.ok)throw Error(response.status===401?'请先登录工作空间。':response.status===409?'另一处更新了这份数据，请重新连接后再试。':typeof data.error==='string'?data.error:data.error?.message||data.message||'操作暂时没有完成，请重试。');
   return data as T;
 }
 type RouteParams=Record<string,string|string[]|undefined>;
@@ -43,15 +44,16 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   const params=use(searchParams);
   const initialTheme=parseThemeId(firstRouteValue(params.style)),initialAppId=firstRouteValue(params.app);
   const initialModule=initialAppId?moduleById(initialAppId)||null:null;
-  const [section,setSection]=useState('all'),[search,setSearch]=useState(''),[open,setOpen]=useState<HubModule|null>(initialModule);
-  const [commandsOpen,setCommandsOpen]=useState(false),[appleKeys,setAppleKeys]=useState(false);
+  const [section,setSection]=useState(()=>routeSection(firstRouteValue(params.space)??initialModule?.space,firstRouteValue(params.demo),firstRouteValue(params.view))),[search,setSearch]=useState(''),[open,setOpen]=useState<HubModule|null>(initialModule);
+  const [commandsOpen,setCommandsOpen]=useState(false);
   const [calendarFocusRequest,setCalendarFocusRequest]=useState(0);
   const [cozyDirectoryOpen,setCozyDirectoryOpen]=useState(false),[catalogRequest,setCatalogRequest]=useState(0);
   const [session,setSession]=useState<Session|null>(null),[favorites,setFavorites]=useState<string[]>([]),[recents,setRecents]=useState<string[]>([]);
   const [appearance,setAppearance]=useState<HubAppearance>(()=>appearanceForRoute(defaultAppearance,initialTheme)),[reducedMotion,setReducedMotion]=useState(true),[pageVisible,setPageVisible]=useState(true);
   const [saving,setSaving]=useState(false),[ready,setReady]=useState(false),[error,setError]=useState(''),[toast,setToast]=useState('');
+  const appleKeys=ready&&/Mac|iPhone|iPad/.test(navigator.platform);
   const [health,setHealth]=useState<Health>('checking'),[healthError,setHealthError]=useState('');
-  const [files,setFiles]=useState<FileItem[]>([]),[filesMore,setFilesMore]=useState(false),[fileError,setFileError]=useState(''),[fileLoading,setFileLoading]=useState(false),[uploading,setUploading]=useState(false);
+  const [files,setFiles]=useState<FileItem[]|null>(null),[filesMore,setFilesMore]=useState(false),[fileError,setFileError]=useState(''),[fileRequest,setFileRequest]=useState(0),[uploading,setUploading]=useState(false);
   const [backup,setBackup]=useState<BackupPreview[]|null>(null),[backupWarnings,setBackupWarnings]=useState<string[]>([]),[legacyGame,setLegacyGame]=useState('auto'),[readingBackup,setReadingBackup]=useState(false),[importing,setImporting]=useState(false);
   const [frameLoading,setFrameLoading]=useState(!!initialModule),[navigating,setNavigating]=useState(false),[fullscreen,setFullscreen]=useState(false),[canFullscreen,setCanFullscreen]=useState(false);
   const [moduleToolsOpen,setModuleToolsOpen]=useState(false);
@@ -78,7 +80,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   function assertOwner(owner:string|undefined){if(!owner||owner!==sessionRef.current?.userId||!sessionRef.current?.authenticated)throw Error('账号已变化，请重新连接后再试。');}
   function clearAccountState(){
     stored.current={values:{},revision:0};preferenceSaveError.current=null;favRef.current=[];recentRef.current=[];appearanceRef.current={...defaultAppearance};
-    setFavorites([]);setRecents([]);setAppearance(appearanceForRoute(defaultAppearance,explicitTheme.current));setFiles([]);setFilesMore(false);setFileError('');setBackup(null);
+    setFavorites([]);setRecents([]);setAppearance(appearanceForRoute(defaultAppearance,explicitTheme.current));setFiles(null);setFilesMore(false);setFileError('');setBackup(null);
   }
   async function loadPreferences(){
     const owner=sessionRef.current?.userId;assertOwner(owner);
@@ -116,7 +118,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     if(patch.recents){recentRef.current=patch.recents;setRecents(patch.recents);}
     if(patch.appearance){appearanceRef.current=patch.appearance;setAppearance(appearanceForRoute(patch.appearance,explicitTheme.current));}
     const owner=sessionRef.current?.userId;
-    if(!sessionRef.current?.authenticated){notify('登录后会保存你的收藏、最近使用和外观。');return;}
+    if(!sessionRef.current?.authenticated){if(patch.favorites)notify('本次浏览已更新收藏，登录后可同步。');return;}
     pendingSaves.current++;setSaving(true);
     queue.current=queue.current.catch(()=>{}).then(async()=>{
       assertOwner(owner);
@@ -137,8 +139,9 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
       if(previous?.id!==target?.id)setModuleToolsOpen(false);
       if(returning){setSection(returning.section);setSearch(returning.search);pendingCatalogScroll.current=returning.scrollY;}
       else if(nextSection){setSection(nextSection);setSearch('');pendingCatalogScroll.current=null;}
-      const url=moduleUrl(target,nextTheme,nextSearch);
       const destinationSection=returning?.section||nextSection||catalogViewRef.current.section;
+      const url=moduleUrl(target,nextTheme,sectionSearch(destinationSection,nextSearch));
+      if(!target&&!returning&&nextSection)window.scrollTo({top:0,behavior:'instant'});
       if(mode==='push')history.pushState({hubSection:destinationSection},'',url);
       else if(location.pathname+location.search!==url)history.replaceState({hubSection:destinationSection},'',url);
       acceptedUrl.current=url;routeSearch.current=new URL(url,location.origin).search;explicitTheme.current=nextTheme;
@@ -182,7 +185,22 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     catalogFocusRequested.current=true;setCatalogRequest(current=>current+1);
   }
   function launch(module:HubModule){void navigateTo(module);}
-  function selectSection(next:string){void navigateTo(null,next);}
+  function selectSection(next:string){
+    if(next==='all')setCozyDirectoryOpen(false);
+    void navigateTo(null,next==='games'?'play':next);
+  }
+  async function share(module?:HubModule){
+    const url=new URL(moduleUrl(module??null,appearance.theme,sectionSearch(module?.space??section,'')),location.origin).href;
+    try {await navigator.clipboard.writeText(url);notify('分享链接已复制');return true;}
+    catch {window.prompt('复制分享链接',url);return false;}
+  }
+  function accountPath(signOut=false){
+    const path=location.pathname+location.search+location.hash;
+    const base=process.env.WORKSPACE_TARGET==='vercel'
+      ? '/auth/workspace?action='+(signOut?'signout':'signin')+'&'
+      : (signOut?'/signout-with-chatgpt?':'/signin-with-chatgpt?');
+    return base+'return_to='+encodeURIComponent(path);
+  }
   function toggleFavorite(id:string){persist({favorites:favRef.current.includes(id)?favRef.current.filter(item=>item!==id):[...favRef.current,id]});}
   function frameLoaded(){
     setFrameLoading(false);
@@ -203,8 +221,15 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     const initialDocument=frameRef.current?.contentDocument;
     if(selected&&initialDocument?.readyState==='complete'&&initialDocument.URL!=='about:blank')frameLoaded();
     void initialize();
-    const pop=(event:PopStateEvent)=>{const url=new URL(location.href),id=url.searchParams.get('app');void navigateTo(id?moduleById(id)||null:null,event.state?.hubSection||'all','pop',parseThemeId(url.searchParams.get('style')),url.search);};
-    const unload=(event:BeforeUnloadEvent)=>{if(pendingSaves.current||preferenceSaveError.current){event.preventDefault();event.returnValue='';return;}const current=openRef.current;if(!current||hubStorageMode(current.id,frameRef.current?.contentWindow)==='native')return;const found=findModuleStorage(frameRef.current?.contentWindow??null,current.id,location.origin);if(found&&found.bridge.status.state!=='saved'){event.preventDefault();event.returnValue='';}};
+    const pop=(event:PopStateEvent)=>{const url=new URL(location.href),id=url.searchParams.get('app');void navigateTo(id?moduleById(id)||null:null,event.state?.hubSection||routeSection(url.searchParams.get('space')??(id?moduleById(id)?.space:null),url.searchParams.get('demo'),url.searchParams.get('view')),'pop',parseThemeId(url.searchParams.get('style')),url.search);};
+    const unload=(event:BeforeUnloadEvent)=>{
+      if(pendingSaves.current||preferenceSaveError.current){event.preventDefault();event.returnValue='';return;}
+      const current=openRef.current;
+      if(!current||hubStorageMode(current.id,frameRef.current?.contentWindow)==='native')return;
+      const bridge=findModuleStorage(frameRef.current?.contentWindow??null,current.id,location.origin)?.bridge;
+      if(!bridge||bridge.canLeaveWithoutSaving===true||bridge.status.state==='saved'||(bridge.guest&&bridge.status.state==='guest'))return;
+      event.preventDefault();event.returnValue='';
+    };
     const motion=matchMedia('(prefers-reduced-motion: reduce)'),syncMotion=()=>setReducedMotion(motion.matches),visibility=()=>setPageVisible(!document.hidden),syncFullscreen=()=>setFullscreen(!!document.fullscreenElement);
     syncMotion();visibility();setCanFullscreen(!!document.fullscreenEnabled);
     addEventListener('popstate',pop);addEventListener('beforeunload',unload);motion.addEventListener('change',syncMotion);
@@ -212,12 +237,11 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     return()=>{removeEventListener('popstate',pop);removeEventListener('beforeunload',unload);motion.removeEventListener('change',syncMotion);document.removeEventListener('visibilitychange',visibility);document.removeEventListener('fullscreenchange',syncFullscreen);if(toastTimer.current)clearTimeout(toastTimer.current);};
   },[]);
   useEffect(()=>{
-    setAppleKeys(/Mac|iPhone|iPad/.test(navigator.platform));
     const shortcut=(event:KeyboardEvent)=>{
-      if(!open && canOpenHubCommands(event)){event.preventDefault();setCommandsOpen(true);}
+      if(!open && section!=='lantern' && canOpenHubCommands(event)){event.preventDefault();setCommandsOpen(true);}
     };
     addEventListener('keydown',shortcut);return()=>removeEventListener('keydown',shortcut);
-  },[open]);
+  },[open,section]);
   useEffect(()=>{
     if(!catalogFocusRequested.current||open||section==='data'||!searchRef.current)return;
     catalogFocusRequested.current=false;
@@ -240,7 +264,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     };
   },[appearance.theme]);
   useEffect(()=>{
-    if(!calendarFocusRequest || calendarFocusHandled.current===calendarFocusRequest || open || section!=='all' || search.trim())return;
+    if(!calendarFocusRequest || calendarFocusHandled.current===calendarFocusRequest || open || section!=='personal' || search.trim())return;
     const frame=requestAnimationFrame(()=>{
       const control=document.querySelector<HTMLElement>('#hub-workspace-calendar [data-calendar-quick-add]');
       if(!control)return;
@@ -264,25 +288,37 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   },[]);
   useEffect(()=>{
     if(open&&shellRef.current)return installImmersiveViewport(shellRef.current);
-  },[Boolean(open)]);
+  },[open]);
   useEffect(()=>{
     if(!open&&document.fullscreenElement===shellRef.current)void document.exitFullscreen().catch(()=>{});
   },[open]);
   useEffect(()=>{if(backup&&!backupDialogRef.current?.open)backupDialogRef.current?.showModal();else if(!backup)backupDialogRef.current?.close();},[backup]);
 
-  async function loadFiles(){
-    const owner=sessionRef.current?.userId;setFileLoading(true);setFileError('');
-    try{assertOwner(owner);const data=await result<{files:FileItem[];hasMore:boolean}>(await fetch('/api/hub/files',{cache:'no-store',headers:{'X-Hub-User-Id':owner!}}));assertOwner(owner);setFiles(data.files||[]);setFilesMore(data.hasMore===true);}
-    catch(cause){if(owner===sessionRef.current?.userId)setFileError(friendly(cause));}finally{setFileLoading(false);}
+  const fileLoading=!!session?.authenticated&&!files&&!fileError;
+  function loadFiles(){
+    setFiles(null);setFileError('');setFileRequest(n=>n+1);
   }
-  async function refreshData(){await Promise.allSettled([loadFiles(),checkHealth()]);}
-  useEffect(()=>{if(section==='data'&&session?.authenticated)void loadFiles();},[section,session?.userId]);
+  function refreshData(){loadFiles();void checkHealth();}
+  useEffect(()=>{
+    const owner=session?.userId;
+    if(section!=='data'||!session?.authenticated||!owner)return;
+    const request=new AbortController();
+    fetch('/api/hub/files',{cache:'no-store',headers:{'X-Hub-User-Id':owner},signal:request.signal})
+      .then(result<{files:FileItem[];hasMore:boolean}>)
+      .then(data=>{
+        if(request.signal.aborted||owner!==sessionRef.current?.userId)return;
+        setFiles(data.files);setFilesMore(data.hasMore);setFileError('');
+      }).catch(cause=>{
+        if(!request.signal.aborted&&owner===sessionRef.current?.userId)setFileError(friendly(cause));
+      });
+    return ()=>request.abort();
+  },[section,session?.authenticated,session?.userId,fileRequest]);
   async function upload(event:ChangeEvent<HTMLInputElement>){
     const file=event.target.files?.[0];event.target.value='';if(!file)return;
     if(file.size>25*1024*1024){setError('每个文件最多 25 MB，请选择较小的文件。');return;}
     if(!file.size){setError('这个文件是空的，请重新选择。');return;}
     setUploading(true);const owner=sessionRef.current?.userId;
-    try{assertOwner(owner);const body=new FormData();body.append('file',file);body.append('moduleId','hub-preferences');await result(await fetch('/api/hub/files',{method:'POST',body,headers:{'X-Hub-User-Id':owner!}}));assertOwner(owner);await loadFiles();notify('文件已保存。');}
+    try{assertOwner(owner);const body=new FormData();body.append('file',file);body.append('moduleId','hub-preferences');await result(await fetch('/api/hub/files',{method:'POST',body,headers:{'X-Hub-User-Id':owner!}}));assertOwner(owner);loadFiles();notify('文件已保存。');}
     catch(cause){setError(friendly(cause));}finally{setUploading(false);}
   }
   async function exportBackup(){
@@ -336,13 +372,13 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   const recentModules=recents.map(moduleById).filter((m):m is HubModule=>Boolean(m&&!m.archived));
   const calendar=useWorkspaceCalendar(session,ready);
   async function openToday(){
-    if(section!=='all'||search.trim())if(!await navigateTo(null,'all'))return;
+    if(section!=='personal'||search.trim())if(!await navigateTo(null,'personal'))return;
     calendar.goToday();
     setCalendarFocusRequest(value=>value+1);
   }
   function toggleMotion(){persist({appearance:{...appearanceRef.current,motion:!appearanceRef.current.motion}});}
   const hasIssue=!!(error||healthError||fileError);
-  const status=!ready||health==='checking'?'正在连接':saving?'正在保存偏好':hasIssue?'连接需要留意':session?.authenticated&&health==='ready'?'私人空间已连接':session?.authenticated?'保存服务待确认':'尚未登录';
+  const status=!ready||health==='checking'?'正在连接':saving?'正在保存偏好':hasIssue?'连接需要留意':session?.authenticated&&health==='ready'?'工作空间已连接':session?.authenticated?'保存服务待确认':'尚未登录';
   const controlsDisabled=!ready||navigating||importing;
   const cozyHome=!open&&theme.id==='cozy'&&section==='all';
   const sceneProps={motion:moving,recentModules,onLaunch:launch,onExplore:exploreCatalog,onSelectCategory:selectSection,onOpenData:()=>selectSection('data'),disabled:controlsDisabled};
@@ -355,8 +391,8 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
         <span className="hub-monogram" aria-hidden="true">D</span><span>丁康<span className="hub-wordmark-long">工作空间</span></span>
       </button>
       <nav className="hub-topnav" aria-label="主导航">
-        {[{id:'all',name:'工作台'},{id:'favorites',name:'收藏'},{id:'data',name:'数据中心'}].map(item=>{
-          const selected=item.id==='all'? !['favorites','data'].includes(section) : section===item.id;
+        {hubSpaces.map(item=>{
+          const selected=!(cozyHome&&!cozyDirectoryOpen)&&item.id===spaceFor(section);
           return <button type="button" key={item.id} aria-current={selected?'page':undefined} onClick={()=>selectSection(item.id)} disabled={navigating}>{item.name}</button>;
         })}
       </nav>
@@ -390,7 +426,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
         {(open.id!=='novel-studio'||legacyNovelPage)&&<button ref={moduleToolsButtonRef} type="button" className={'hub-module-launcher'+(hasIssue?' has-issue':'')} onClick={toggleModuleTools} disabled={!ready||navigating} aria-label={moduleToolsOpen?'收起工作台菜单':hasIssue?'打开工作台菜单，连接需要留意':'打开工作台菜单'} aria-expanded={moduleToolsOpen} aria-controls="hub-module-tools" title="工作台菜单"><Menu size={21}/>{hasIssue&&<span className="hub-module-alert-dot" aria-hidden="true"/>}</button>}
         <section ref={moduleToolsRef} id="hub-module-tools" className="hub-module-tools" hidden={!moduleToolsOpen} aria-label="工作台菜单" onKeyDown={event=>{if(event.key==='Escape'&&!(event.target as HTMLElement).closest('dialog[open]')){event.preventDefault();event.stopPropagation();closeModuleTools();}}}>
           <div className="hub-module-tools-heading"><div><h1>{open.id==='novel-studio'?'工作空间':open.name}</h1></div><button className="hub-icon-button" onClick={closeModuleTools} aria-label="收起工作台菜单"><X size={21}/></button></div>
-          <button ref={moduleBackRef} className="hub-module-return" onClick={()=>void navigateTo(null)} disabled={navigating}>{navigating?<LoaderCircle size={20} className="hub-spin"/>:<ChevronLeft size={21}/>}<span>{theme.id==='cozy'?(cozyRoom.current?'返回房间':'返回基地'):'返回工作台'}</span></button>
+          <button ref={moduleBackRef} className="hub-module-return" onClick={()=>void navigateTo(null)} disabled={navigating}>{navigating?<LoaderCircle size={20} className="hub-spin"/>:<ChevronLeft size={21}/>}<span>{cozyHome||theme.id==='cozy'&&section==='all'?(cozyRoom.current?'返回房间':'返回基地'):'返回'+hubSpaces.find(item=>item.id===spaceFor(section))?.name}</span></button>
           <div className="hub-module-controls">
             <button onClick={()=>settingsRef.current?.showModal()}><SlidersHorizontal size={19}/>外观与账号</button>
             <FeedbackTrigger/>
@@ -404,27 +440,27 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
         </section>
         <div className="hub-frame-wrap">{frameLoading&&<div className="hub-frame-loading" role="status"><LoaderCircle size={28} className="hub-spin"/><p>正在打开{open.name}…</p></div>}<iframe key={open.id} ref={frameRef} src={open.path} title={open.name} allow="fullscreen; clipboard-write; autoplay" onLoad={frameLoaded}/></div>
       </div>:<>
-        {cozyHome&&<div className="hub-cozy-space"><CozyBaseScene {...sceneProps} initialRoom={cozyRoom.current} onRoomChange={rememberCozyRoom} onQuickLaunch={()=>setCommandsOpen(true)} onOpenCalendar={()=>{document.getElementById('hub-workspace-calendar')?.scrollIntoView({behavior:reducedMotion?'instant':'smooth',block:'start'});}} onOpenGameHall={()=>selectSection('games')}/></div>}
+        {cozyHome&&<div className="hub-cozy-space"><CozyBaseScene {...sceneProps} initialRoom={cozyRoom.current} onRoomChange={rememberCozyRoom} onQuickLaunch={()=>setCommandsOpen(true)} onOpenCalendar={()=>selectSection('personal')} onOpenGameHall={()=>selectSection('games')}/></div>}
 
         {section==='data'?<div className="hub-content hub-data-content">
           <div className="hub-page-heading"><div><h1>数据中心</h1></div><button className="hub-button" onClick={()=>void refreshData()} disabled={fileLoading||!session?.authenticated}><RefreshCw size={18} className={fileLoading?'hub-spin':''}/>刷新</button></div>
-          {!session?.authenticated&&<div className="hub-signin-callout"><ShieldCheck size={26}/><div><h2>登录你的私人空间</h2><p>文件和应用存档会归属于你的账号。</p></div><button className="hub-button primary" onClick={()=>void leaveFor('/signin-with-chatgpt?return_to=/')}>登录</button></div>}
+          {!session?.authenticated&&<div className="hub-signin-callout"><ShieldCheck size={26}/><div><h2>登录你的工作空间</h2><p>文件和应用存档会归属于你的账号。</p></div><button className="hub-button primary" onClick={()=>void leaveFor(accountPath())}>登录</button></div>}
           <section className="hub-files" aria-labelledby="files-title">
-            <div className="hub-section-heading"><div><h2 id="files-title">我的文件 <span className="hub-count">{files.length}{filesMore?'+':''}</span></h2><p>每个文件最多 25 MB。知证中的论文附件仍在知证内管理。</p></div><button className="hub-button primary" onClick={()=>uploadRef.current?.click()} disabled={!session?.authenticated||uploading}>{uploading?<LoaderCircle size={18} className="hub-spin"/>:<Upload size={18}/>} {uploading?'正在上传':'上传文件'}</button><input type="file" hidden ref={uploadRef} onChange={upload}/></div>
-            {fileLoading?<div className="hub-empty"><LoaderCircle size={28} className="hub-spin"/><p>正在读取文件…</p></div>:fileError?<div className="hub-empty" role="alert"><CloudOff size={32}/><h3>暂时无法读取文件</h3><p>{fileError}</p><button className="hub-button" onClick={()=>void loadFiles()}>重试</button></div>:files.length?<div className="hub-file-list"><div className="hub-file-header"><span>文件名称</span><span>大小</span><span>保存时间</span><span/></div>{files.map(file=>{const Icon=file.mimeType?.startsWith('image/')?ImageIcon:file.mimeType?.startsWith('audio/')?Music2:file.mimeType?.includes('pdf')?FileText:File;return <div className="hub-file-row" key={file.id}><span><Icon size={23}/><strong title={file.name}>{file.name}</strong></span><span>{sizeLabel(file.size)}</span><span>{file.createdAt?new Date(file.createdAt).toLocaleDateString('zh-CN'):'—'}</span><a className="hub-icon-button" href={'/api/hub/files/'+encodeURIComponent(file.id)} download={file.name} title={'下载'+file.name} aria-label={'下载'+file.name}><Download size={21}/></a></div>;})}</div>:<div className="hub-empty"><FolderOpen size={42} strokeWidth={1.3}/><h3>留一个位置，放重要的东西。</h3><p>文档、图片和其他资料，上传后可以在不同设备取用。</p></div>}
-            {filesMore&&!fileLoading&&!fileError&&<p className="hub-file-limit" role="status">当前显示最近 {files.length} 个文件，较早的文件仍保留在空间中。</p>}
+            <div className="hub-section-heading"><div><h2 id="files-title">我的文件 <span className="hub-count">{files?.length??0}{filesMore?'+':''}</span></h2><p>每个文件最多 25 MB。知证中的论文附件仍在知证内管理。</p></div><button className="hub-button primary" onClick={()=>uploadRef.current?.click()} disabled={!session?.authenticated||uploading}>{uploading?<LoaderCircle size={18} className="hub-spin"/>:<Upload size={18}/>} {uploading?'正在上传':'上传文件'}</button><input type="file" hidden ref={uploadRef} onChange={upload}/></div>
+            {fileLoading?<div className="hub-empty"><LoaderCircle size={28} className="hub-spin"/><p>正在读取文件…</p></div>:fileError?<div className="hub-empty" role="alert"><CloudOff size={32}/><h3>暂时无法读取文件</h3><p>{fileError}</p><button className="hub-button" onClick={()=>void loadFiles()}>重试</button></div>:files?.length?<div className="hub-file-list"><div className="hub-file-header"><span>文件名称</span><span>大小</span><span>保存时间</span><span/></div>{files.map(file=>{const Icon=file.mimeType?.startsWith('image/')?ImageIcon:file.mimeType?.startsWith('audio/')?Music2:file.mimeType?.includes('pdf')?FileText:File;return <div className="hub-file-row" key={file.id}><span><Icon size={23}/><strong title={file.name}>{file.name}</strong></span><span>{sizeLabel(file.size)}</span><span>{file.createdAt?new Date(file.createdAt).toLocaleDateString('zh-CN'):'—'}</span><a className="hub-icon-button" href={'/api/hub/files/'+encodeURIComponent(file.id)} download={file.name} title={'下载'+file.name} aria-label={'下载'+file.name}><Download size={21}/></a></div>;})}</div>:<div className="hub-empty"><FolderOpen size={42} strokeWidth={1.3}/><h3>留一个位置，放重要的东西。</h3><p>文档、图片和其他资料，上传后可以在不同设备取用。</p></div>}
+            {filesMore&&files&&!fileError&&<p className="hub-file-limit" role="status">当前显示最近 {files.length} 个文件，较早的文件仍保留在空间中。</p>}
           </section>
           <section className="hub-backup" aria-labelledby="backup-section-title">
             <div className="hub-backup-intro"><div><h2 id="backup-section-title">应用存档</h2><p>导出已同步的应用存档和工作空间偏好。导入前，先核对内容。</p><p className="hub-scope-note">不包含应用内业务记录、附件或历史版本。论文、账单和对话等记录，在对应应用内管理。</p></div><button className="hub-button" disabled={!session?.authenticated} onClick={()=>void exportBackup()}><Download size={18}/>导出云端存档</button></div>
             <div className="hub-import-toolbar"><label>旧游戏存档来源<select value={legacyGame} onChange={event=>setLegacyGame(event.target.value)} disabled={readingBackup||importing}><option value="auto">自动识别</option>{GAME_IMPORT_METADATA.map(game=><option key={game.moduleId} value={game.moduleId}>{game.title}</option>)}</select></label><button className="hub-button primary" disabled={!session?.authenticated||readingBackup||importing} onClick={()=>importRef.current?.click()}>{readingBackup?<LoaderCircle size={18} className="hub-spin"/>:<Upload size={18}/>} {readingBackup?'正在读取':'选择备份文件'}</button><input ref={importRef} type="file" accept=".json,application/json" hidden onChange={readBackup}/></div>
-            <details className="hub-paste-disclosure"><summary>或粘贴 JSON 存档</summary><BackupPasteInput key={session?.userId||'signed-out'} onSubmitRaw={previewBackupRaw} disabled={!session?.authenticated||!ready||!preferencesReady.current||importing} busy={readingBackup} disabledReason={!session?.authenticated?'请先登录私人空间。':undefined}/></details>
+            <details className="hub-paste-disclosure"><summary>或粘贴 JSON 存档</summary><BackupPasteInput key={session?.userId||'signed-out'} onSubmitRaw={previewBackupRaw} disabled={!session?.authenticated||!ready||!preferencesReady.current||importing} busy={readingBackup} disabledReason={!session?.authenticated?'请先登录工作空间。':undefined}/></details>
           </section>
         </div>:<>
-          <HubLaunchpad theme={theme} motion={moving} section={section} search={search} searchRef={searchRef} favorites={favorites} recents={recents}
+          <HubLaunchpad theme={theme} motion={section==='lantern'||section==='tide'?appearance.motion&&!reducedMotion:moving} section={section} search={search} searchRef={searchRef} favorites={favorites} recents={recents}
             disabled={controlsDisabled} hidden={cozyHome&&!cozyDirectoryOpen} onCloseDirectory={()=>setCozyDirectoryOpen(false)}
-            onSearch={setSearch} onSection={selectSection} onLaunch={launch} onFavorite={toggleFavorite}/>
-          {section==='all'&&!search.trim()&&<div id="hub-workspace-calendar" data-kinetic-section="true"><WorkspaceCalendar calendar={calendar} authenticated={!!session?.authenticated} onSignIn={()=>void leaveFor('/signin-with-chatgpt?return_to=/')}/></div>}
-          {section==='all'&&!search.trim()&&(!cozyHome||cozyDirectoryOpen)&&<div className="hub-content"><HubArchive disabled={controlsDisabled} onLaunch={launch}/></div>}
+            onSearch={setSearch} onSection={selectSection} onLaunch={launch} onFavorite={toggleFavorite} onShare={share} authenticated={!!session?.authenticated}/>
+          {section==='personal'&&!search.trim()&&<div id="hub-workspace-calendar" data-kinetic-section="true"><WorkspaceCalendar calendar={calendar} authenticated={!!session?.authenticated} onSignIn={()=>void leaveFor(accountPath())}/></div>}
+          {(section==='all'||section==='portfolio')&&!search.trim()&&(!cozyHome||cozyDirectoryOpen)&&<div className="hub-content"><HubArchive disabled={controlsDisabled} onLaunch={launch}/></div>}
         </>}
         <footer className="hub-footer"><span className="hub-footer-name">丁康 · {theme.identity}</span><FeedbackTrigger/><button onClick={()=>selectSection('data')}>管理文件与存档<ArrowUpRight size={18}/></button></footer>
       </>}
@@ -436,7 +472,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
       <div className="hub-dialog-heading"><h2 id="appearance-title">外观与账号</h2><button className="hub-icon-button" onClick={()=>settingsRef.current?.close()} aria-label="关闭外观设置"><X size={22}/></button></div>
       <div className="hub-theme-options" role="group" aria-label="工作空间外观">{hubThemes.map(item=><div className="hub-theme-option" key={item.id}><button className={appearance.theme===item.id?'selected':''} aria-pressed={appearance.theme===item.id} disabled={!ready||importing||readingBackup||navigating} onClick={()=>changeTheme(item.id)}><span className={'hub-theme-preview preview-'+item.id}>{item.scene.src&&<img src={item.scene.src} alt=""/>}<span/><span/></span><strong>{item.name}{appearance.theme===item.id&&<Check size={18}/>}</strong></button><a className="hub-style-link" href={buildHubUrl(null,item.id,routeSearch.current)} target="_blank" rel="noopener noreferrer">独立打开<ArrowUpRight size={15}/></a></div>)}</div>
       <div className="hub-motion-control"><div><h3>场景动效</h3>{reducedMotion&&<p>已遵循系统的减少动效设置。</p>}</div><button className="hub-switch" role="switch" aria-checked={appearance.motion&&!reducedMotion&&theme.motion.supported} aria-label="场景动效" disabled={!ready||reducedMotion||!theme.motion.supported||importing||navigating} onClick={()=>persist({appearance:{...appearanceRef.current,motion:!appearanceRef.current.motion}})}><span/></button></div>
-      <div className="hub-settings-account"><div><ShieldCheck size={21}/><span><strong>{session?.displayName||'私人空间'}</strong><small>{session?.authenticated?'外观随账号保存':'登录后保存外观与应用偏好'}</small></span></div><button className="hub-button" disabled={navigating} onClick={()=>{settingsRef.current?.close();void leaveFor(session?.authenticated?'/signout-with-chatgpt?return_to=/':'/signin-with-chatgpt?return_to=/');}}>{session?.authenticated?<LogOut size={18}/>:<ArrowUpRight size={18}/>} {session?.authenticated?'退出':'登录'}</button></div>
+      <div className="hub-settings-account"><div><ShieldCheck size={21}/><span><strong>{session?.displayName||'工作空间'}</strong><small>{session?.authenticated?'外观随账号保存':'登录后保存外观与应用偏好'}</small></span></div><button className="hub-button" disabled={navigating} onClick={()=>{settingsRef.current?.close();void leaveFor(accountPath(!!session?.authenticated));}}>{session?.authenticated?<LogOut size={18}/>:<ArrowUpRight size={18}/>} {session?.authenticated?'退出':'登录'}</button></div>
     </dialog>
 
     <dialog ref={backupDialogRef} className="hub-dialog hub-import-dialog" aria-labelledby="backup-title" onCancel={event=>{if(importing)event.preventDefault();else setBackup(null);}}>

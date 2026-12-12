@@ -10,6 +10,6 @@ export const metadata: Metadata = {
 export default function YunquePage() {
   return <>
     <link rel="stylesheet" href="/assets/yunque-sanguo/game.css" />
-    <ModuleStorageGate moduleId="yunque-sanguo"><Game /></ModuleStorageGate>
+    <ModuleStorageGate moduleId="yunque-sanguo" allowGuest><Game /></ModuleStorageGate>
   </>;
 }

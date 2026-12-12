@@ -14,6 +14,7 @@
   const icon = name => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.library}</svg>`;
   const links = [
     ['canvas','创作画布','canvas.html'],
+    ['advanced','高级创作','advanced.html'],
     ['library','我的作品','consistency.html?view=overview'],
     ['write','正文编辑','consistency.html?view=write'],
     ['knowledge','设定资料','consistency.html?view=records'],

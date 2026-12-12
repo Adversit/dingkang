@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>立体时光手记 · 西李庄到口头集</title>
+  <link rel="stylesheet" href="diorama.css">
+</head>
+<body>
+  <header class="mast">
+    <a class="back" href="../index.html">← 回到赶集</a>
+    <h1><span class="seal" aria-hidden="true">集</span>立体时光手记</h1>
+    <span class="origin">西李庄到口头集</span>
+  </header>
+  <main>
+    <section class="stage" aria-label="可旋转的村集立体模型">
+      <canvas id="world" tabindex="0" aria-label="立体村集。方向键旋转及俯仰，加减号缩放，空格播放或暂停。" aria-describedby="action-state"></canvas>
+      <p class="sr-only" id="action-state"></p>
+      <div class="caption"><span class="phase-counter" id="counter">第一幕</span><h2 id="phase">走过村巷</h2></div>
+      <div class="camera-tools" role="group" aria-label="镜头">
+        <button id="zoom-in" aria-label="放大模型" title="放大">＋</button><button id="zoom-out" aria-label="缩小模型" title="缩小">−</button>
+        <button id="reset" aria-label="恢复全景" title="恢复全景">全景</button>
+      </div>
+      <output class="engine" id="engine" aria-live="polite">正在打开场景…</output>
+    </section>
+    <section class="desk" aria-label="演出与日光控制">
+      <div class="timeline">
+        <div class="control-head"><label for="time">演出时间</label><output id="clock" for="time">0.0 / 12 秒</output></div>
+        <div class="play-row"><button id="play" type="button" aria-label="播放演出">▶</button><input id="time" type="range" min="0" max="12" step=".05" value="0"></div>
+        <nav class="bookmarks" aria-label="跳至动作特写"><button data-chapter="0">村巷步行</button><button data-chapter="1">摊前递包</button><button data-chapter="2">纪念册落章</button></nav>
+      </div>
+      <div class="light-desk">
+        <div class="control-head"><label for="light">日光</label><output id="light-label" for="light">上午 09:00</output></div>
+        <input id="light" type="range" min="6" max="18" step=".25" value="9" aria-label="日光时刻">
+        <div class="ticks" aria-hidden="true"><span>晨</span><span>午</span><span>暮</span></div>
+      </div>
+    </section>
+    <footer><span>原创微缩场景 · 非地理测绘</span><details><summary>操作说明</summary><p>拖动绕行、俯仰，滚轮或双指缩放。点动作名称看特写，点全景复位。键盘聚焦画面后用方向键、加减号和空格操作，滑块支持方向键、Home 和 End。</p></details></footer>
+  </main>
+  <script src="model.js"></script><script src="renderers.js"></script><script src="controls.js"></script>
+</body>
+</html>

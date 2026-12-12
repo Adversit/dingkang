@@ -35,7 +35,7 @@ export class CloudSave {
   updateStatus(status = window.HubStorage?.status) {
     if (this.closed) return;
     const state = status?.state ?? 'error';
-    this.status = labels[state] ?? labels.error;
+    this.status = state === 'guest' ? status.message : labels[state] ?? labels.error;
     this.busy = state === 'loading' || state === 'pending';
     this.ready = state !== 'loading';
     this.record.revision = status?.revision ?? this.record.revision;

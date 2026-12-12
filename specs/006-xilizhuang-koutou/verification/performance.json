@@ -1,0 +1,36 @@
+{
+  "browser": "158.0.8127.88",
+  "platform": "Windows build 26100",
+  "viewport": [
+    390,
+    844
+  ],
+  "dpr": 2,
+  "cpuSlowdown": 4,
+  "rttMs": 170,
+  "downMbps": 9,
+  "upMbps": 1.5,
+  "rounds": [
+    {
+      "firstPlayableMs": 1271,
+      "sampleMs": 60010,
+      "intervals": 7893,
+      "p95Ms": 8.1,
+      "medianMs": 7.6
+    },
+    {
+      "firstPlayableMs": 1389,
+      "sampleMs": 60012,
+      "intervals": 7871,
+      "p95Ms": 8.1,
+      "medianMs": 7.6
+    },
+    {
+      "firstPlayableMs": 1292,
+      "sampleMs": 60002,
+      "intervals": 7872,
+      "p95Ms": 8.1,
+      "medianMs": 7.6
+    }
+  ]
+}

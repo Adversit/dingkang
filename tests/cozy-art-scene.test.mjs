@@ -11,7 +11,7 @@ import {cozyBuildings, COZY_ART_ASPECT} from '../lib/hub/cozy-world.ts';
 // These points identify the visible focal objects in the finished paintings.
 // They are independent click fixtures, not centroids derived from hit polygons.
 const objectPoints = {
-  'jlu-campus': [.620, .871],
+  'jlu-campus': [.620, .871], 'xilizhuang-koutou': [.240, .552],
   'zhiliu-radar': [.12, .4], 'zhizheng-research': [.53, .67],
   'agent-architecture-journey': [.88, .28], 'aipm-studio-dk': [.14, .4],
   'evopm-workbench': [.50, .4], 'ai-dev-collaboration-workbench': [.815, .4], 'novel-studio': [.66, .69],

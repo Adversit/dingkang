@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import {webcrypto} from 'node:crypto';
-const code=await readFile(new URL('../public/apps/novel-studio/canvas.js',import.meta.url),'utf8');
+const code=await readFile(new URL('../public/apps/novel-studio/advanced.js',import.meta.url),'utf8');
 const reply=(body,status=200)=>({ok:status<400,status,json:async()=>body});
 const pause=()=>new Promise(setImmediate);
 function eventStream(events){let sent=false;return {ok:true,status:200,body:{getReader:()=>({read:async()=>sent?{done:true}:(sent=true,{done:false,value:new TextEncoder().encode(events.map(([kind,data])=>`event: ${kind}\ndata: ${JSON.stringify(data)}\n\n`).join(''))})})}}}

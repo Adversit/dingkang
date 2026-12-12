@@ -46,3 +46,7 @@ Served optionally by Google Fonts; system fonts are always available as fallback
 
 License reference: https://creativecommons.org/publicdomain/zero/1.0/
 Sources verified 2026-10-02. CC0 attribution is not mandatory, but authors and origins are retained here for transparency.
+
+DEPLOYMENT PREVIEW
+Crosshair Pack — Kenney, CC0 1.0. https://kenney.nl/assets/crosshair-pack
+Two source sprites (PNG/Light/crosshair-086.png and crosshair-071.png) are tinted by the renderer. The placement animation uses the existing Adventurers Cheer clip.

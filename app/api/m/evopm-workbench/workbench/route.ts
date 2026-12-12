@@ -55,7 +55,7 @@ function checkOrigin(request:Request){
 }
 export async function GET(){
   try{
-    const user=await getChatGPTUser();if(!user)return json({error:'请先使用 ChatGPT 登录再进入你的工作台'},401);
+    const user=await getChatGPTUser();if(!user)return json({error:'请先登录工作空间，再打开研发项目。'},401);
     return json(snapshot(await read(database(),user.userId),user.displayName,providerEnv()));
   }catch(error){return errorResponse(error);}
 }
@@ -63,7 +63,7 @@ export async function POST(request:Request){
   let releaseLease:(()=>Promise<unknown>)|undefined;
   try{
     checkOrigin(request);
-    const user=await getChatGPTUser();if(!user)return json({error:'登录已失效，请重新使用 ChatGPT 登录'},401);
+    const user=await getChatGPTUser();if(!user)return json({error:'登录已失效，请重新登录工作空间。'},401);
     const parsed=requestSchema.safeParse(await body(request));
     if(!parsed.success)throw new DomainError(parsed.error.issues.slice(0,3).map(i=>`${i.path.join('.')}: ${i.message}`).join('；'),400);
     const {revision,requestId,action}=parsed.data;

@@ -1,12 +1,17 @@
-# Unified storage API
+# Workspace catalog and storage API
 
 This layer stores bridge/legacy browser state and user-uploaded attachments. It does not replace native module business tables, copy original production databases, or include attachments in state backups.
 
-All endpoints use Sites-injected `oai-authenticated-user-id` and `oai-authenticated-user-email`. If `X-Hub-User-Id` is supplied, it must match the verified user ID or the request returns 401. POST, PUT, PATCH and DELETE require an Origin equal to the current request origin. No client-supplied owner ID controls a database query.
+The catalog and game list are public. Private operations use the verified identity from Sites or the Vercel proxy. If `X-Hub-User-Id` is supplied, it must match the verified user ID or the request returns 401. POST, PUT, PATCH and DELETE require an Origin equal to the current request origin. No client-supplied owner ID controls a database query.
 
 | Endpoint | Contract |
 | --- | --- |
-| `GET /api/hub/session` | `{authenticated,userId,displayName}`; anonymous reads return false/null/null. |
+| `GET /api/hub/catalog` | `{spaces,modules,showcases}` contains public labels, usage groups, display metadata and paths from [the registry](catalog.ts). No personal records or account state. |
+| `GET /api/hub/recommend` | Authenticated availability check. Returns `{enabled}` without model configuration or credentials. |
+| `POST /api/hub/recommend` | Authenticated, same-origin `{query}` request. Returns a single active `{moduleId}` after validating the model response. |
+| `GET /api/games` | `{games}` contains the same [game entries](game-catalog.ts) as the game hall, including artwork and multiplayer or state endpoints. |
+| `GET /api/hub/session` | `{authenticated,userId,displayName}`. Anonymous reads return false/null/null. Vercel returns 503 when a session cookie cannot be verified because authentication is unavailable. |
+| `GET, PUT /api/games/:gameId/state` | Game-only alias of the [shared state handlers](state-route.ts). Campus multiplayer uses `/api/games/jlu-campus/*` instead. |
 | `GET /api/hub/state/:moduleId` | `{values,revision,updatedAt}`; no saved state returns `{values:{},revision:0,updatedAt:null}`. |
 | `PUT /api/hub/state/:moduleId` | `{values,expectedRevision}`; successful response is the saved state. Stale writes return 409 with `{error,current}`. |
 | `PATCH /api/hub/calendar` | Apply one calendar entry operation with a stable ID and `expectedRevision`. Returns the saved state or HTTP 409 with the latest snapshot. See the [calendar contract](../../specs/002-kinetic-spatial-ux-v4/contracts/calendar.md). |
@@ -21,6 +26,10 @@ All endpoints use Sites-injected `oai-authenticated-user-id` and `oai-authentica
 | `GET /api/hub/health` | Authenticated D1 table/read and R2 head checks; `{ok,database,storage}`, HTTP 503 when a check fails. |
 
 [The unified-state registry](state-modules.ts) is shared by the server and the import preview. It includes the workspace calendar, preferences, and supported application state. Campus multiplayer data is managed by the campus API.
+
+The seven opted-in bridge games load temporary progress only after an explicit anonymous session response. Their entry scripts need `data-guest="true"` and a matching ID on the allowlist in [the browser bridge](../../public/hub-storage.js). Guests use tab storage under `hub.guest.v1:<moduleId>` or an in-memory copy when unavailable. They can export a copy. Logging in loads independent account data and never uploads the guest copy. Xilizhuang and campus retain their own visitor flows.
+
+The Agent architecture lab opts into `data-guest="memory"` for notes and mastery flags on the current page. It never writes guest notes to browser storage. Reference chapters allow reading without a session. Signed-in notes and reading progress use the original account-scoped state. Evening and other private tools still require sign-in.
 
 Limits: 200 keys per module, 200 characters per key, string values only, 512 KiB per value, 2 MiB serialized values per module, 25 MiB per nonempty attachment. Request bodies are read with byte caps even if Content-Length is absent. JSON metadata adds an 8 KiB allowance; multipart overhead adds a 1 MiB allowance.
 

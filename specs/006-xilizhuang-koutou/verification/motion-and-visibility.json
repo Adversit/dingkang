@@ -1,0 +1,85 @@
+{
+  "url": "http://127.0.0.1:5184/apps/xilizhuang-koutou/index.html",
+  "viewport": [
+    390,
+    844
+  ],
+  "cases": {
+    "visibility": [
+      {
+        "visibility": "hidden",
+        "draws": 51,
+        "now": 851.7000000476837
+      },
+      {
+        "visibility": "visible",
+        "draws": 51,
+        "now": 2267.600000023842
+      }
+    ],
+    "resumedDraws": 153,
+    "normal": [
+      {
+        "draws": 76,
+        "distance": "直线 56 米",
+        "visibility": "visible"
+      },
+      {
+        "draws": 114,
+        "distance": "直线 56 米",
+        "visibility": "visible"
+      }
+    ],
+    "reducedIdle": [
+      {
+        "draws": 114,
+        "distance": "直线 56 米",
+        "visibility": "visible"
+      },
+      {
+        "draws": 114,
+        "distance": "直线 56 米",
+        "visibility": "visible"
+      }
+    ],
+    "reducedManual": [
+      {
+        "draws": 114,
+        "distance": "直线 56 米",
+        "visibility": "visible"
+      },
+      {
+        "draws": 2394,
+        "distance": "直线 18 米",
+        "visibility": "visible"
+      }
+    ],
+    "reducedStamp": "村口晨光 · 已落印",
+    "hubMotionOff": [
+      {
+        "draws": 3686,
+        "distance": "直线 2.41 公里",
+        "visibility": "visible"
+      },
+      {
+        "draws": 3686,
+        "distance": "直线 2.41 公里",
+        "visibility": "visible"
+      }
+    ],
+    "hubMotionOn": [
+      {
+        "draws": 3686,
+        "distance": "直线 2.41 公里",
+        "visibility": "visible"
+      },
+      {
+        "draws": 3914,
+        "distance": "直线 2.41 公里",
+        "visibility": "visible"
+      }
+    ]
+  },
+  "browser": "158.0.8127.88",
+  "ok": true
+}

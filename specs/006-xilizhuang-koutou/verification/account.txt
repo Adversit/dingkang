@@ -1,0 +1,16 @@
+UI choice persisted through game API
+Fresh browser context reopened the same one-card album
+A stale revision returned 409 and preserved the other choice
+Conflict control loaded the latest cloud card into gameplay
+Archived revision returned the original choice
+Registered game + saved card accessible under classic
+Registered game + saved card accessible under kinetic
+Registered game + saved card accessible under night-harbor
+Registered game + saved card accessible under cozy
+Anonymous account-state GET returned 401
+
+Within one live iframe: Chrome retained the same document identity, 1/3 progress and open album across all four switches.
+PASS 夜航港湾 1 / 3
+PASS 脉冲轨道 1 / 3
+PASS 暖居海岛 1 / 3
+PASS 澄明手札 1 / 3

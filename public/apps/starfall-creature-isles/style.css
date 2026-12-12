@@ -30,3 +30,59 @@
     transform: none !important;
   }
 }
+
+.capture-change{display:block;font-size:14px;color:var(--ink,#354039)}
+.capture-feedback{display:flex;align-items:center;justify-content:center;gap:8px;margin:4px 0 8px;font-weight:700}
+.capture-feedback img{width:34px;height:34px;object-fit:contain}
+
+.quick-route{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.quick-route .btn{min-height:44px;font-size:16px}
+@media(max-width:580px){.walking-section>.section-head{align-items:stretch;flex-direction:column;gap:8px}.quick-route .btn{flex:1}.walking-section>.section-head p{font-size:14px}}
+
+.sprite svg svg{filter:none}
+.sprite>svg{overflow:hidden}
+.starter-heading p,.starter-card p{font-size:16px;line-height:1.6}
+.starter-card .btn{font-size:16px;min-height:44px}
+.starter-heading>p:first-of-type{font-size:14px}
+.save-mobile{font-size:14px}
+@media(max-width:580px){
+ .starter-screen{padding:8px 0}
+ .starter-heading{margin:4px 0 18px}
+ .starter-heading h1{font-size:26px;margin:0 auto 8px}
+ .starter-heading p{margin:4px auto}
+ .starter-heading .name-field{margin:14px auto 0}
+ .starter-card{padding:14px}
+ .world-controls .world-control-copy small{font-size:14px}
+}
+
+#walking-map{cursor:crosshair}
+#walking-map [data-poi]{cursor:pointer}
+#walking-map [data-poi]:hover .world-label rect{fill:#a56427;opacity:1}
+.walk-picker{display:flex;gap:8px;background:#f3eddf;padding:10px 12px 0;align-items:center}
+.walk-picker select{flex:1;min-width:0;border:1px solid #adc4b0;border-radius:12px;padding:8px 12px;min-height:44px;font-size:16px;background:#fffef7;color:#264d43}
+.walk-picker [hidden]{display:none}
+.walk-picker button{min-height:44px}
+.world-controls{border:0}
+@media(max-width:580px){
+ .battle-console{display:flex;flex-direction:column;padding:12px;gap:10px}
+ .battle-console .battle-log{min-height:0;margin:0;padding:10px}
+ .battle-console .resonance-row{order:2;margin:0}
+ .battle-console .battle-menu{margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+ .battle-menu button{min-height:42px;font-size:15px}
+ .battle-stage{height:302px}
+ .battle-menu+.capture-feedback{margin:0}
+ .world-toolbar{font-size:14px;letter-spacing:0;flex-wrap:wrap;gap:4px}
+}
+
+.walking-section{container-type:inline-size}
+@container (min-width:900px){
+ .world-frame{display:grid;grid-template-columns:minmax(0,1fr) 246px;grid-template-rows:auto auto 1fr auto}
+ .world-toolbar{grid-column:1/-1}
+ #world-surface{grid-column:1;grid-row:2/5;align-self:center;width:100%}
+ .walk-picker,.world-controls,.map-legend{grid-column:2}
+ .walk-picker{display:grid;grid-template-columns:minmax(0,1fr);padding:18px 16px 0}
+ .world-controls{flex-direction:column;gap:16px;padding:14px}
+ .world-control-copy{align-items:center;text-align:center}
+ .world-control-copy small{color:#52644d}
+ .world-frame .map-legend{display:grid;grid-template-columns:1fr;gap:5px;padding:12px 16px}
+}

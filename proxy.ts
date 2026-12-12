@@ -1,11 +1,17 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import type { CookieOptions } from '@supabase/ssr';
-import { isOwnerAccount, isVercelWorkspace, sessionCookie, workspaceAuth } from '@/lib/platform/supabase-auth';
+import { isEndedSession, isOwnerAccount, isVercelWorkspace, sessionCookie, workspaceAuth } from '@/lib/platform/supabase-auth';
 
 const userIdHeader = 'oai-authenticated-user-id';
 const emailHeader = 'oai-authenticated-user-email';
 const fullNameHeader = 'oai-authenticated-user-full-name';
 const nameEncodingHeader = 'oai-authenticated-user-full-name-encoding';
+
+function sessionUnavailable() {
+  return NextResponse.json({ error: '暂时无法核实账号，请稍后重试。' }, {
+    status: 503, headers: { 'Cache-Control': 'private, no-store' },
+  });
+}
 
 export async function proxy(request: NextRequest) {
   if (!isVercelWorkspace()) return NextResponse.next();
@@ -19,7 +25,10 @@ export async function proxy(request: NextRequest) {
   const hasSession = request.cookies.getAll().some(({ name }) =>
     name === sessionCookie || name.startsWith(sessionCookie + '.'),
   );
-  if (hasSession && !request.nextUrl.pathname.startsWith('/auth/workspace')) {
+  const { pathname } = request.nextUrl;
+  const authRoute = pathname.startsWith('/auth/workspace') || pathname === '/signin-with-chatgpt' || pathname === '/signout-with-chatgpt';
+  if (hasSession && !authRoute) {
+    const sessionProbe = pathname === '/api/hub/session';
     const auth = workspaceAuth({
       getAll: () => request.cookies.getAll(),
       setAll(updates) {
@@ -29,8 +38,19 @@ export async function proxy(request: NextRequest) {
         }
       },
     });
+    if (!auth && sessionProbe) return sessionUnavailable();
     if (auth) {
-      const { data: { user }, error } = await auth.auth.getUser();
+      let result;
+      try {
+        result = await auth.auth.getUser();
+      } catch (error) {
+        if (sessionProbe) return sessionUnavailable();
+        throw error;
+      }
+      const { data: { user }, error } = result;
+      if (sessionProbe && error && !isEndedSession(error)) {
+        return sessionUnavailable();
+      }
       if (!error && isOwnerAccount(user)) {
         requestHeaders.set(userIdHeader, user.id);
         requestHeaders.set(emailHeader, user.email);

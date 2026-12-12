@@ -5,7 +5,7 @@ import {webcrypto} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {initialState,applyCommand} from '../modules/novel-studio/server/domain.mjs';
 import {preparePlanRevision} from '../modules/novel-orchestration/plan-revision.mjs';
-const code=await readFile(new URL('../public/apps/novel-studio/canvas.js',import.meta.url),'utf8');
+const code=await readFile(new URL('../public/apps/novel-studio/advanced.js',import.meta.url),'utf8');
 const base={bookOutline:{title:'返回的标题',premise:'作者可见提要',rules:['上层生成下层'],volumes:[{title:'甲卷',turn:'卷一转折',reveal:'幕后甲'},{title:'乙卷',turn:'卷二转折',reveal:'幕后二'}],convergence:'终点',ending:'DO-NOT-SEND-TO-WRITER'},scenes:[{title:'第一章',goal:'FIRST-CARD'},{title:'第二章',goal:'SECOND-CARD'}],source:{role:'book-planner',template:'book-outline-v1',model:'qa-model',round:2,previewHash:'a'.repeat(64)},model:'qa-model'};
 const response=(body)=>({ok:true,status:200,json:async()=>body});
 function disk(){

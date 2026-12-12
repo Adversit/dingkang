@@ -1,3 +1,4 @@
+import { moduleSignInPath } from '@/lib/hub/auth-path';
 import { getChatGPTUser } from '../../chatgpt-auth';
 import { z } from 'zod';
 import { CATEGORIES,FEEDBACK,dateRange,digestMarkdown,normalizeUrl,type Event } from '@/modules/zhiliu-radar/lib/domain';
@@ -5,13 +6,13 @@ import { ALLOWED_HOSTS,assertPublicUrl,collectSource } from '@/modules/zhiliu-ra
 import { database,rows,one,run,now,uid,snapshot,initializeSources,importSourceCatalog,ingest,summarize } from '@/modules/zhiliu-radar/lib/server';
 export const dynamic='force-dynamic';
 const json=(body:unknown,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
-export async function GET(){try{const user=await getChatGPTUser();if(!user)return json({error:'请使用 ChatGPT 登录后读取私人空间'},401);return json({...await snapshot(user?.userId||null),user:user?{name:user.displayName}:null,allowedHosts:ALLOWED_HOSTS})}catch(e){return json({error:e instanceof Error?e.message:'读取失败'},500)}}
+export async function GET(){try{const user=await getChatGPTUser();if(!user)return json({error:'请先登录工作空间，再读取知流数据。'},401);return json({...await snapshot(user?.userId||null),user:user?{name:user.displayName}:null,allowedHosts:ALLOWED_HOSTS})}catch(e){return json({error:e instanceof Error?e.message:'读取失败'},500)}}
 const id=z.string().min(1).max(100);
 const sourceSchema=z.object({name:z.string().trim().min(1).max(80),url:z.string().url().max(2000),kind:z.enum(['rss','json','url']),category:z.enum(CATEGORIES),quality:z.number().int().min(10).max(30),official:z.boolean()});
 export async function POST(req:Request){
  try {
   const origin=req.headers.get('origin');if(!origin||origin!==new URL(req.url).origin)return json({error:'请求来源不匹配'},403);
-  const user=await getChatGPTUser();if(!user)return json({error:'请使用 ChatGPT 登录后保存与操作',signIn:'/signin-with-chatgpt?return_to=%2Fm%2Fzhiliu-radar'},401);
+  const user=await getChatGPTUser();if(!user)return json({error:'请先登录工作空间，再保存更改。',signIn:moduleSignInPath('zhiliu-radar')},401);
   if(Number(req.headers.get('content-length')||0)>50000)return json({error:'请求过大'},413);const text=await req.text();if(text.length>50000)return json({error:'请求过大'},413);
   const body=JSON.parse(text);const action=z.string().max(40).parse(body.action);const requestId=z.string().regex(/^[a-zA-Z0-9_-]{12,80}$/).parse(body.requestId);const key=user.userId+':'+action+':'+requestId;
   await run("DELETE FROM zhiliu_radar__idempotency WHERE key=? AND response='pending' AND created_at<?",key,new Date(Date.now()-600000).toISOString());const existing=await one('SELECT response FROM zhiliu_radar__idempotency WHERE key=?',key);if(existing){if(existing.response==='pending')return json({error:'相同操作正在处理，请稍后刷新'},409);return json(JSON.parse(existing.response))}

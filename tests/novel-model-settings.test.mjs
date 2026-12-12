@@ -100,7 +100,7 @@ test('website authentication failure shows sign-in and never reads private model
   const app=await ready(environment({statusCode:401}));
   assert.equal(app.get('settings-form').hidden,true);
   assert.equal(app.get('settings-access').hidden,false);
-  assert.match(app.get('settings-access').innerHTML,/signin-with-chatgpt\?return_to=/);
+  assert.match(app.get('settings-access').innerHTML,/signin-with-chatgpt\?return_to=%2Fapps%2Fnovel-studio%2Fmodel-settings\.html">登录工作空间/);
   assert.equal(app.calls.some(call=>call.path.endsWith('/model-preference')),false);
   assert.equal(writes(app).length,0);
 });

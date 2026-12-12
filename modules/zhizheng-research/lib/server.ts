@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 export const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
-export function identity(req:Request){const id=req.headers.get('oai-authenticated-user-id'),email=req.headers.get('oai-authenticated-user-email');if(!id||!email)throw new ApiError('请先使用 ChatGPT 登录',401);return id;}
+export function identity(req:Request){const id=req.headers.get('oai-authenticated-user-id'),email=req.headers.get('oai-authenticated-user-email');if(!id||!email)throw new ApiError('请先登录工作空间。',401);return id;}
 export function mutation(req:Request){const origin=req.headers.get('Origin');if(!origin||origin!==new URL(req.url).origin)throw new ApiError('请求来源不匹配',403);}
 export class ApiError extends Error {constructor(message:string,public status=400){super(message)}}
 export function failure(e:unknown){if(e instanceof ApiError)return json({error:e.message},e.status);if(e instanceof Error&&e.name==='ZodError')return json({error:'输入不符合格式或超过长度限制'},400);return json({error:'操作失败，数据未确认保存。请重试或保留当前内容。'},500);}

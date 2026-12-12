@@ -160,7 +160,7 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
     async (operation: CalendarOperation, sourceDraft: CalendarDraft | null = null, expectedRevision = revisionRef.current): Promise<boolean> => {
       const userId = session?.authenticated ? session.userId : undefined;
       if (!userId || ownerRef.current !== userId) {
-        setError('请先登录私人空间后再保存日历记录。');
+        setError('请先登录工作空间，再保存日历记录。');
         return false;
       }
       if (savingRequestRef.current || loading) return false;

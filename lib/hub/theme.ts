@@ -107,6 +107,7 @@ export function themeVariables(theme:HubTheme):Record<string,string> {
 }
 export type HubArtwork={src:string;position?:string;label:string};
 export const moduleArtwork:Record<string,HubArtwork> = {
+  'xilizhuang-koutou':{src:'/assets/xilizhuang-koutou/village.webp',position:'50% 55%',label:'西李庄到口头集水彩场景插画'},
   'jlu-campus':{src:'/apps/jlu-campus/data/overview.svg',position:'50% 50%',label:'吉林大学前卫南区真实 OSM 几何地图'},
   'yourwar-battle-forge':{src:'/assets/hub/yourwar.webp',position:'50% 52%',label:'YourWar 战术沙盘场景'},
   'pocket-arcade-ten':{src:'/assets/hub/pocket-arcade.webp',position:'50% 48%',label:'游乐场中的游戏场景'},

@@ -4,7 +4,7 @@
   --shadow: 0 5px 20px rgba(38,53,39,.14), inset 0 1px #fffaf0;
   --gutter: clamp(12px,3vw,40px);
   position: relative; isolation:isolate; width:100%;
-  height:var(--cozy-available-height,calc(100svh - 60px)); min-height:380px;
+  min-height:212px;
   overflow:clip; background:#cbdad0; color:#344839;
   font: 16px/1.65 'Noto Sans SC','PingFang SC',sans-serif;
 }
@@ -17,7 +17,6 @@
 .scene[data-renderer="fallback"] .canvas {pointer-events:none}
 .edgeShade {pointer-events:none; background:linear-gradient(0deg,#233b3455,transparent 20%)}
 
-/* The shared 60px header precedes the scene in normal document flow. */
 .header {position:absolute; z-index:4; inset:12px var(--gutter) auto; display:flex; align-items:center; justify-content:space-between; gap:8px; pointer-events:none}
 .heading,.toolbar,.dock,.nameplate,.rooms,.objectList,.soundNote,.fallbackNote {
   background:var(--paper); border:var(--edge); box-shadow:var(--shadow); backdrop-filter:blur(14px);
@@ -56,9 +55,9 @@
 .seal {display:grid; place-items:center; color:#6d7753}
 .scene .enterButton {flex-shrink:0; padding-inline:14px}
 .rooms,.objectList {position:absolute; z-index:6; right:var(--gutter); top:70px; padding:6px; border-radius:18px; max-width:calc(100% - 2 * var(--gutter))}
-.rooms {display:grid; width:172px; gap:2px}
+.rooms {display:grid; width:172px; gap:2px; max-height:calc(100% - 76px); overflow:auto; overscroll-behavior:contain}
 .scene .roomTab {justify-content:flex-start; border-radius:12px}
-.objectList {width:300px; max-height:calc(100% - 220px); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin}
+.objectList {width:300px; max-height:calc(100% - 148px); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin}
 .scene[data-renderer="fallback"] .objectList {top:112px}
 .listHeading {display:flex; align-items:center; justify-content:space-between; min-height:44px; padding-inline:10px}
 .listHeading h2 {margin:0}
@@ -71,12 +70,22 @@
 @media (max-width:640px) {
   .header {top:8px}
   .heading {padding-inline:10px}
-  /* Leave the bottom corner and its safe-area inset to the global feedback button. */
-  .bottomHud {bottom:calc(max(14px, env(safe-area-inset-bottom)) + 54px)}
   .dock {max-width:100%; gap:1px}
   .scene .dock button {flex-direction:column; gap:1px; min-width:0; padding:4px 9px; border-radius:19px; line-height:1.25}
   .rooms,.objectList,.soundNote,.fallbackNote {top:64px}
-  .objectList {max-height:calc(100% - 268px)}
+}
+@media (max-height:440px) {
+  .rooms {width:min(328px,50%); grid-template-columns:1fr 1fr}
+  .hint {display:none}
+  .scene[data-renderer="fallback"] .objectList {top:68px}
+  .scene:has(.rooms,.objectList) .fallbackNote {max-width:42%; line-height:1.25}
+}
+@media (max-height:440px) and (max-width:800px) {
+  .objectList {width:50%; max-height:calc(100% - 76px)}
+  .scene:has(.rooms,.objectList) .bottomHud {right:54%; bottom:max(6px,env(safe-area-inset-bottom))}
+  .scene:has(.rooms,.objectList) .nameplate {display:none}
+  .scene:has(.rooms,.objectList) .dock {display:grid; grid-template-columns:1fr 1fr; border-radius:16px}
+  .scene:has(.rooms,.objectList) .fallbackNote {top:60px; padding:4px}
 }
 @media (max-width:360px) {
   .scene {--gutter:8px}
