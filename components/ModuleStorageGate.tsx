@@ -97,7 +97,7 @@ export function ModuleStorageGate({
   }
   const error = current?.stage === 'error' && current.message;
   return (
-    <div style={{ minHeight: "100dvh", display: "grid", placeItems: "center", padding: 24, background: "#faf9f6", color: "#242424", fontFamily: "system-ui, sans-serif" }}>
+    <div data-hub-storage-gate={moduleId} style={{ minHeight: "100dvh", display: "grid", placeItems: "center", padding: 24, background: "#faf9f6", color: "#242424", fontFamily: "system-ui, sans-serif" }}>
       {current?.stage === 'signin' ? (
         <section style={{ maxWidth: 380 }}>
           <h1 style={{ fontSize: 26, fontWeight: 600 }}>{moduleId === 'wandeng-evening' ? '打开晚灯' : '打开应用'}</h1>

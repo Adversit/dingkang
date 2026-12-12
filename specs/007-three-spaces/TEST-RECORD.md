@@ -47,6 +47,12 @@ node --experimental-strip-types --test --test-concurrency=3 @files
 - 10:27–10:28 最终源码两套构建均退出 0，Next 类型检查通过。Windows 749/751，两条仍为创建文件符号链接权限及父测试。Linux 95 文件 751/751，0 跳过、取消、失败，耗时 23.761 秒，TAP SHA-256 为 `d380286bf119d49990bba7075829333f5d1aae1493f7dbfa71fc09ce946f0260`。第二轮全量 ESLint 564 文件、197 个原有错误、1878 个警告。错误按文件、规则及消息与第一轮比较，新增 0 个。
 - 发布后用 `python scripts/verify-spaces.py https://dingkang.vercel.app` 复验。代码版本、托管回执和实际线上结果另记在本机任务账本，避免回执反复触发新构建。
 
+### 冷启动与离开检查
+
+- 10:30–10:32 确认 GitHub main 为 `b705d84`，Vercel 生产页面 Ready，Supabase 主库 Healthy。正式域名通过 18 项 HTTP 和主流程检查。补做 390 宽的九个游戏直链首次进入和快速返回，七个成功。YourWar 有时报告存档脚本未就绪，西李庄首次点击可能无响应。10:33 延迟 1.3 秒加载存档脚本，复现并定位到操作栏过早开放，见[修订方案](plan.md)。
+- 10:36–10:39 更新后新增三项存档用例，覆盖西李庄保存顺序、独立手记、游客退出、动态加载与冲突。Windows 95 文件 752/754，两项为文件符号链接 EPERM 和所属父测试。WSL Ubuntu 22.04 运行同一集合 754/754，0 跳过或取消，耗时 20.198 秒，TAP SHA-256 为 `ef0b129148cbfb130f6d21bf22ca569dd21b2ffdf214a9ee9f3edae804ee9ff3`。本轮四个 TS、TSX 和测试文件专项 ESLint 退出 0。`pnpm typecheck`、`pnpm build:vercel`、`pnpm build` 均退出 0。
+- 10:38–10:39 在 127.0.0.1:3287 的 Next 生产构建上运行 `python scripts/verify-spaces.py http://127.0.0.1:3287`。Chrome 拦住两款游戏的实际存档脚本，确认返回按钮处于禁用状态。放行后按钮就绪，一次触摸均回到游戏空间。四种主题、三档首页宽度、四种游戏视口、暂停换肤、分享、音频和视频降级检查通过。另测九个游戏直链打开与退出，9/9 成功。正式站最终回执记录在本机 `outputs/v5/RELEASE.md`。
+
 ## 体验路径
 
 1. 在[技术作品集](https://dingkang.vercel.app/?space=portfolio)展开“项目原理”，输入“我想查论文”后回车打开知证。未登录可查看入口，私有记录按账号授权。

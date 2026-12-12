@@ -147,12 +147,31 @@ def check_game_frame(browser, width, height):
     page.close()
 
 
+def check_startup(browser):
+    page = browser.new_page(viewport=dict(width=390, height=844), is_mobile=True, has_touch=True)
+    pending = []
+    # Hold the real script until the outer page has rendered a usable navigation bar.
+    page.route('**/hub-storage.js', lambda route: pending.append(route))
+    for game in ['yourwar-battle-forge', 'xilizhuang-koutou']:
+        with page.expect_request('**/hub-storage.js'):
+            page.goto(BASE+'/?app='+game, wait_until='commit')
+        back = button(page.get_by_role('navigation', name='游戏操作'),'返回')
+        expect(back).to_be_disabled()
+        pending.pop().continue_()
+        expect(back).to_be_enabled(timeout=30000)
+        back.tap()
+        expect(page.locator('.lantern-cover')).to_be_visible(timeout=12000)
+    page.close()
+    print('Cold start and first return OK', flush=True)
+
+
 with sync_playwright() as p:
     chrome = p.chromium.launch(channel='chrome',args=['--enable-unsafe-swiftshader'])
     for w,h in [(1440,960),(375,812),(390,844)]:
         check(chrome,w,h)
     for w,h in [(390,844),(812,375),(1440,960),(320,640)]:
         check_game_frame(chrome,w,h)
+    check_startup(chrome)
     fallback = chrome.new_page(viewport=dict(width=375,height=812))
     fallback.add_init_script("""const context=HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext=function(kind,...opts) {

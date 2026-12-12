@@ -175,3 +175,48 @@ test('cancellation cleanup cannot mask the original navigation failure', () => {
   const root = frame(); root.HubCancelLeave = () => {throw new Error('stale cleanup');};
   assert.doesNotThrow(() => cancelHubModuleLeave(root, origin));
 });
+
+test('village gameplay saves position before bridge flush, its read-only diorama exits independently', async () => {
+  const id = 'xilizhuang-koutou';
+  const storage = bridge(id);
+  const calls = [];
+  const game = frame(storage, [], {origin, pathname: '/apps/xilizhuang-koutou/index.html'});
+  game.HubBeforeLeave = () => { calls.push('position'); return true; };
+  storage.flush = async () => { calls.push('flush'); };
+  assert.equal(hubStorageMode(id,game), 'bridge');
+  await flushHubModule(game,id,origin);
+  assert.deepEqual(calls,['position','flush']);
+  storage.status.state = 'conflict';
+  await assert.rejects(flushHubModule(game,id,origin), /存档/);
+  assert.deepEqual(calls,['position','flush','position']);
+  for (const suffix of ['', '/', '/index', '/index.html']) {
+    const album = frame(undefined, [], {origin, pathname: '/apps/xilizhuang-koutou/diorama'+suffix});
+    assert.equal(hubStorageMode(id,album), 'native');
+    await flushHubModule(album,id,origin);
+  }
+  assert.equal(hubStorageMode(id,frame(undefined,[],{origin,pathname:'/apps/xilizhuang-koutou/diorama-copy'})), 'bridge');
+});
+
+test('village temporary play can exit after signed-out initialization without sending data', async () => {
+  const id = 'xilizhuang-koutou';
+  const visitor = bridge(id);
+  visitor.canLeaveWithoutSaving = true;
+  visitor.userId = null;
+  visitor.ready = Promise.reject(new DOMException('Sign in', 'SecurityError'));
+  visitor.flush = () => assert.fail('visitor must not upload');
+  await flushHubModule(frame(visitor),id,origin);
+});
+
+test('only the same-origin pre-editor gate may close without its dynamic storage script', async () => {
+  const id = 'yunque-sanguo';
+  const root = frame(undefined);
+  root.document.querySelector = () => ({dataset: {hubStorageGate: id}});
+  await flushHubModule(root,id,origin);
+  await assert.rejects(flushHubModule(root,'wandeng-evening',origin),/尚未连接/);
+  await assert.rejects(flushHubModule(root,id,'https://foreign.test'),/尚未连接/);
+  root.HubStorage = bridge('other');
+  await assert.rejects(flushHubModule(root,id,origin),/尚未连接/);
+  root.HubStorage = bridge(id);
+  root.HubStorage.status.state = 'conflict';
+  await assert.rejects(flushHubModule(root,id,origin),/云端存档/);
+});

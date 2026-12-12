@@ -382,9 +382,10 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   const controlsDisabled=!ready||navigating||importing;
   const cozyHome=!open&&theme.id==='cozy'&&section==='all';
   const gameOpen=open?.category==='games';
+  const gameStarting=gameOpen&&(frameLoading||!ready);
   const moduleMenu=open&&(open.id!=='novel-studio'||legacyNovelPage)&&(
     <button ref={moduleToolsButtonRef} type="button" className={'hub-module-launcher'+(hasIssue?' has-issue':'')}
-      onClick={toggleModuleTools} disabled={!ready||navigating} title="工作台菜单"
+      onClick={toggleModuleTools} disabled={!ready||navigating||gameStarting} title="工作台菜单"
       aria-label={moduleToolsOpen?'收起工作台菜单':hasIssue?'打开工作台菜单，连接需要留意':'打开工作台菜单'}
       aria-expanded={moduleToolsOpen} aria-controls="hub-module-tools">
       <Menu size={21}/>{hasIssue&&<span className="hub-module-alert-dot" aria-hidden="true"/>}
@@ -432,12 +433,12 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
 
     <main id="hub-main">
       {open?<div className="hub-app-stage" data-game={gameOpen||undefined}>
-        {gameOpen?<nav className="hub-game-bar" aria-label="游戏操作">
-          <button type="button" className="hub-game-back" onClick={()=>void navigateTo(null)} disabled={navigating} aria-label="返回" title="返回">
-            {navigating?<LoaderCircle size={19} className="hub-spin"/>:<ChevronLeft size={20}/>}<span>返回</span>
+        {gameOpen?<nav className="hub-game-bar" aria-label="游戏操作" aria-busy={gameStarting}>
+          <button type="button" className="hub-game-back" onClick={()=>void navigateTo(null)} disabled={gameStarting||navigating} aria-label="返回" title="返回">
+            {gameStarting||navigating?<LoaderCircle size={19} className="hub-spin"/>:<ChevronLeft size={20}/>}<span>{gameStarting?'加载中':'返回'}</span>
           </button>
           <strong>{open.name}</strong>
-          <button type="button" onClick={()=>void share(open)} title="分享游戏" aria-label="分享游戏"><Share2 size={18}/></button>
+          <button type="button" disabled={gameStarting} onClick={()=>void share(open)} title="分享游戏" aria-label="分享游戏"><Share2 size={18}/></button>
           {moduleMenu}
         </nav>:moduleMenu}
         <section ref={moduleToolsRef} id="hub-module-tools" className="hub-module-tools" hidden={!moduleToolsOpen} aria-label="工作台菜单" onKeyDown={event=>{if(event.key==='Escape'&&!(event.target as HTMLElement).closest('dialog[open]')){event.preventDefault();event.stopPropagation();closeModuleTools();}}}>

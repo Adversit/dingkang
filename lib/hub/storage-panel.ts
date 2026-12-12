@@ -37,11 +37,20 @@ export function cancelHubModuleLeave(root: Window | null, origin?: string): void
 const bridgeModules = new Set([
   'agent-architecture-journey', 'aipm-studio-dk', 'wandeng-evening',
   'cloudrush-runner', 'starfall-creature-isles', 'pocket-arcade-ten',
-  'yourwar-battle-forge', 'mistbound-letters', 'moonlit-immortal-chronicle', 'yunque-sanguo',
+  'xilizhuang-koutou', 'yourwar-battle-forge', 'mistbound-letters', 'moonlit-immortal-chronicle', 'yunque-sanguo',
 ]);
 
 /** Unknown/business modules must not be reported as synced by the state bridge. */
 export function hubStorageMode(moduleId: string, root?: Window | null): HubStorageMode {
+  // The village has already saved before opening its separate read-only album.
+  if (moduleId === 'xilizhuang-koutou' && root) {
+    try {
+      if (/^\/apps\/xilizhuang-koutou\/diorama(?:\/|$)/.test(root.location.pathname)) return 'native';
+    } catch {
+      // Without a readable document, require the bridge check before leaving.
+      return 'bridge';
+    }
+  }
   // The current novel workspace saves through its own APIs. Only its original
   // index document still edits bridge-backed archives. Settings has no bridge.
   if (moduleId === 'novel-studio') {
@@ -86,7 +95,12 @@ export async function flushHubModule(root: Window | null, moduleId: string, orig
   }
   if (mode === 'native') return;
   const binding = findModuleStorage(root, moduleId, origin);
-  if (!binding) throw new Error('存档组件尚未连接，请稍后再离开此应用。');
+  if (!binding) {
+    // The React gate renders no editing UI before its asynchronous script attaches.
+    const gate = document?.querySelector?.<HTMLElement>('[data-hub-storage-gate]');
+    if (gate?.dataset.hubStorageGate === moduleId && !root?.HubStorage) return;
+    throw new Error('存档组件尚未连接，请稍后再离开此应用。');
+  }
   const requireCurrentDocument = () => {
     const current = findModuleStorage(root, moduleId, origin);
     if (!current || current.window !== binding.window || current.bridge !== binding.bridge) {
