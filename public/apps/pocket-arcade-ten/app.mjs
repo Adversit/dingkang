@@ -1,3 +1,4 @@
+import { Puzzle } from './games/puzzle.mjs';
 import { WaterSort, Parking, Arrows } from './puzzles.mjs';
 import { setAtlas, W, H, reducedMotion } from './core.mjs';
 import { Garden, Carrot, Frontline } from './defense.mjs';
@@ -10,30 +11,30 @@ import { ArcadeSound } from './sound.mjs';
 const $ = s => document.querySelector(s);
 const canvas = $('#stage'), ctx = canvas.getContext('2d');
 const games=[
-{id:'garden',title:'向阳花园',tag:'策略塔防',desc:'种花、攒阳光，守住五条防线',time:'3–5 分钟',color:'#84ab55',class:Garden,music:'garden',hint:'选卡点草地种植，或让系统帮你种一株。换季时选择强化。',intro:'种下向阳花发展经济，用种子炮、铁栗盾和冰晶花守住 8 波进攻。每条防线有一次应急清场机会。',steps:['选植物卡牌','点击草地种植','击退 8 波敌人']},
-{id:'carrot',title:'冰原萝卜堡',tag:'策略塔防',desc:'造塔、升级，护送萝卜过寒冬',time:'4–6 分钟',color:'#aed2da',class:Carrot,music:'garden',hint:'选塔后点地基，或快速布防。点已建的塔升级或出售，准备好后开始下一波。',intro:'敌人沿雪路靠近萝卜。连弩点杀，冰晶减速，轰鸣炮负责群伤。每波结束都有建设时间。',steps:['点地基建塔','搭配减速与群攻','保卫萝卜 8 波']},
-{id:'frontline',title:'最后一道线',tag:'动作射击',desc:'移动火线，接补给叠加火力',time:'2–3 分钟',color:'#bd8a62',class:Frontline,music:'battle',hint:'A / D 或方向键左右移动 · 触屏拖动 · 自动开火 · 空格震荡 · 接住下落补给',intro:'在防线后左右移动，自动向前开火。金色补给提供三选一增益，绿色补给修复防线。坚持 6 轮攻势。',steps:['左右移动扫射','接住增益补给','守住 6 轮攻势']},
-{id:'potato',url:'./rogue/',title:'土豆武装部',tag:'肉鸽生存',desc:'灰烬远征：刷装备，构筑六大流派',time:'8–12 分钟',color:'#d6a352'},
-{id:'night',title:'月蚀幸存者',tag:'肉鸽生存',desc:'拾星升级，在长夜中走到黎明',time:'3–4 分钟',color:'#615a9b',class:Night,music:'battle',hint:'WASD / 方向键移动 · 触屏拖动摇杆 · 自动攻击 · 拾取蓝色经验 · 空格月光新星',intro:'探索月下墓园，拾取经验三选一升级。叠加法杖、环绕法书与幽光领域，击败月蚀骑士并坚持 150 秒。',steps:['游走收集经验','每次升级三选一','击败骑士等天亮']},
-{id:'runner',title:'增幅冲冲队',tag:'轻松挑战',desc:'过数学门，把一人变成一队',time:'1–2 分钟',color:'#72c9d7',class:Runner,music:'garden',hint:'A / D 或方向键左右移动 · 触屏拖动 · 空格跳跃或点按钮 · 终点需至少 60 人',intro:'左右选更划算的加法或乘法门，避开会削减队伍的红色障碍。带至少 60 人冲破终点守卫。',steps:['左右选增幅门','跳过红色障碍','带 60 人到终点']},
-{id:'merge',title:'合成哨塔',tag:'策略塔防',desc:'同级合成，搭起自己的火力网',time:'2–3 分钟',color:'#9c6fbd',class:Merge,music:'battle',hint:'购买新哨塔 · 点击一座，再点同级哨塔合成 · 点空位移动 · 更高级火力更强',intro:'用金币招募 Lv.1 哨塔，点选两座同级哨塔将它们合成为更高等级。升级火力，扛住八轮敌人。',steps:['购买一级哨塔','点两座同级合成','守住核心 8 轮']},
-{id:'bricks',title:'弹珠遗迹',tag:'轻松挑战',desc:'一发入魂，墙角都是好角度',time:'3–5 分钟',color:'#377c81',class:Bricks,music:'garden',hint:'拖动瞄准，松开发射 · 也可点发射按钮 · 弹珠返回后砖块下移 · 不要让砖块触底',intro:'借墙壁反弹清理数字砖块，绿色加号增加弹珠。每四回合拿一次宝箱祝福，撑过十六回合。',steps:['瞄准反弹角度','收集更多弹珠','16 回合别触底']},
-{id:'conquest',title:'数字群岛',tag:'策略塔防',desc:'半数出征，用兵力拿下群岛',time:'4–8 分钟',color:'#8cc4b5',class:Conquest,music:'garden',hint:'先点蓝色城堡，再点目标派兵 · 可拖动派兵 · 城堡持续产兵 · 选择城堡可升级',intro:'蓝色是你，红色是对手。调兵占领中立岛屿，升级城堡增加产兵，把三座群岛逐一统一。',steps:['选我方再点目标','升级城堡产兵','占领三座群岛']},
-{id:'archery',title:'林间神射手',tag:'轻松挑战',desc:'抛物线、风向，还有那个靶心',time:'3–5 分钟',color:'#c9a66a',class:Archery,music:'garden',hint:'按住拖动调整角度与力度，松手射箭 · 虚线预览抛物线 · 风会影响飞行 · 每关 8 支箭',intro:'把箭越过峡谷和石柱，命中三个靶子。观察风向，给移动靶留提前量，五关之间还能学习新箭术。',steps:['沿虚线调整轨迹','考虑风向与移动','8 支箭命中 3 靶']},
-{id:'watersort',title:'流光调色局',tag:'解谜益智',desc:'把流动的宝石色，倒回各自的瓶中',time:'3–6 分钟',color:'#72dbc0',class:WaterSort,music:'garden',cover:'watersort',hint:'点选或按 1–7 选瓶，再选同色或空瓶。卡住时点「帮我走一步」。',intro:'六只玻璃瓶，四种流光。每次只能把顶层同色液体倒入空瓶或同色瓶。六关逐步增加变化，所有瓶子归为单色就能过关。',steps:['选一瓶流光','倒入同色或空瓶','六关归色，挑战三星']},
-{id:'parking',title:'泊车解围',tag:'解谜益智',desc:'挪开拥堵，让那辆红车回家',time:'2–5 分钟',color:'#f18496',class:Parking,music:'garden',cover:'parking',hint:'拖动车辆，或按数字选车后用方向键移动。红车是 1 号，朝右驶出。',intro:'红车被困在六乘六的停车场。顺着车身方向腾挪，给它让出一条去往右侧的路。卡住时可撤销，或请求一步解法。',steps:['点选挡路的车','沿车身方向挪动','送红车抵达出口']},
-{id:'arrows',title:'箭头出逃',tag:'解谜益智',desc:'解开方向迷阵，放所有方块自由',time:'2–4 分钟',color:'#ad98e8',class:Arrows,music:'garden',cover:'arrows',hint:'点箭头，或用方向键定位、回车移除。先找前方没有阻挡的方块。',intro:'看清每一枚箭头的方向，先释放前方没有阻挡的方块。六关从十六格到三十六格，所有关卡都能完整解开。',steps:['找前方无阻的箭头','逐步腾出通道','清空六座方向棋盘']}
+{id:'garden',title:'向阳花园',tag:'策略塔防',desc:'引金蜂换行，守住四季花田',time:'3–5 分钟',color:'#84ab55',class:Garden,music:'garden',hint:'点草地种花，再点左侧花徽让金蜂换行。它能加快产光和攻击、修复护盾。守住 8 波。',intro:'种下向阳花发展经济，用种子炮、铁栗盾和冰晶花守住 8 波进攻。每条防线有一次应急清场机会。',steps:['选植物再点草地', '点花徽调动金蜂', '守住 8 波进攻']},
+{id:'carrot',title:'冰原萝卜堡',tag:'策略塔防',desc:'造塔和冰封，护送萝卜过冬',time:'2–3 分钟',color:'#aed2da',class:Carrot,music:'garden',hint:'快速布防后开始下一波。每波点一次雪花，冻住三只奖励 30 金币。守住 8 波。',intro:'敌人沿雪路靠近萝卜。连弩点杀，冰晶减速，轰鸣炮负责群伤。每波结束都有建设时间。',steps:['点地基建塔', '点雪花冻住敌人', '保卫萝卜 8 波']},
+{id:'frontline',title:'最后一道线',tag:'轻松挑战',desc:'看符号接星，点亮最后一道线',time:'约 40 秒',color:'#bd8a62',class:Frontline,music:'battle',hint:'点轨道或左右拖动，接住顶部指定的符号。连对三次修复一格，守住 18 轮。',intro:'每轮只有一盏灯与顶部符号相同。沿虚线找落点，第 7 轮起，两条轨迹可能交叉。',steps:['看顶部符号', '点轨道接同形灯', '守住 18 轮']},
+{id:'potato',url:'./rogue/',title:'土豆武装部',tag:'肉鸽生存',desc:'单指巡山，收齐三颗星薯回营',time:'约 1 分钟',color:'#d6a352'},
+{id:'night',title:'月蚀幸存者',tag:'肉鸽生存',desc:'拾星连成三幅星座',time:'45 秒',color:'#615a9b',class:Night,music:'battle',hint:'点金星或拖动引路，45 秒内集齐 12 颗。月光新星能冻住夜影 3 秒，每幅星图可用一次。',intro:'走过四颗金星点亮一幅星图，避开追来的夜影。每点亮一幅星图，月光新星重新充能。',steps:['点金星引路', '冻住夜影', '点亮 3 幅星图']},
+{id:'runner',title:'增幅冲冲队',tag:'轻松挑战',desc:'连对三扇门，赢得护圈',time:'约 1 分钟',color:'#72c9d7',class:Runner,music:'garden',hint:'点左右换道，上划跳红栏。连选三次人数更多的门，获得护圈。带 60 人到终点。',intro:'从 12 人出发，过门前选人数更多的一侧。连对三次获得护圈，可抵消一次碰撞。',steps:['轻点左边或右边选门', '上划跳过红栏', '带 60 人过桥']},
+{id:'merge',title:'合成哨塔',tag:'策略塔防',desc:'合成灯塔，驱散冰湾雾潮',time:'约 1 分钟',color:'#9c6fbd',class:Merge,music:'battle',hint:'点空格建塔。依次点两座同级塔，合成时驱散目标列的雾。守住 8 波。',intro:'每座灯塔照亮一列。把两座同级塔合成在雾最浓的那一列，或者保留多座塔为同列加速。',steps:['点空位建塔', '点两座同级塔合成', '保护核心 8 波']},
+{id:'bricks',title:'弹珠遗迹',tag:'轻松挑战',desc:'一发入魂，墙角都是好角度',time:'3–5 分钟',color:'#377c81',class:Bricks,music:'garden',hint:'拖动瞄准，松开发射。金色雷纹能震碎同排砖块，绿色加号增加弹珠。守住底线 16 回合。',intro:'瞄准金色雷纹，让一排砖块同时受击。利用墙面反弹收集绿色加号，每四回合选一次祝福。',steps:['沿虚线瞄准', '打碎金色雷纹', '守住底线 16 回合']},
+{id:'conquest',title:'数字群岛',tag:'解谜益智',desc:'算好航线，让三座岛屿相连',time:'约 1 分钟',color:'#8cc4b5',class:Conquest,music:'garden',hint:'任选三座岛，让数字之和等于目标。点错可撤回，连过三片海域。',intro:'看清本片海域的目标，选出三座数字之和正好等于目标的岛。选第三座前可以撤回。',steps:['看目标数字', '选三座岛相加', '穿过三片海域']},
+{id:'archery',title:'林间神射手',tag:'轻松挑战',desc:'跟着光圈敲响林间风铃',time:'约 30 秒',color:'#c9a66a',class:Archery,music:'garden',hint:'点亮起的风铃，敲完 12 拍。光圈合拢时敲准有加分，错三次就结束。',intro:'先敲中间的星铃，再按明亮光圈提示换铃。每四拍提速，判定圈重合时可额外得 80 分。',steps:['点中间的星铃开始', '看光圈换铃', '奏完三段共 12 拍']},
+{id:'watersort',title:'流光调色局',tag:'解谜益智',desc:'选对瓶子，共鸣归色',time:'3–6 分钟',color:'#72dbc0',class:WaterSort,music:'garden',cover:'watersort',hint:'点瓶子再点同色瓶或空瓶。每关可共鸣一次，把多瓶相同的顶色收进选中的瓶子。',intro:'普通倒色把顶层连在一起的同色流光倒到目标瓶。选瓶后可用一次共鸣，将多瓶相同顶色汇到一起。',steps:['选一瓶流光', '倒入同色瓶或空瓶', '用共鸣节省步数']},
+{id:'parking',title:'泊车解围',tag:'解谜益智',desc:'给红车让路，停进金色号码位',time:'2–5 分钟',color:'#f18496',class:Parking,music:'garden',cover:'parking',hint:'点车再点箭头，或沿车身拖动。送红车向右出场。第 4 关起，先把指定车停进金色号码位。',intro:'红车被困在六乘六的停车场。顺着车身方向腾挪，给它让出一条去往右侧的路。卡住时可撤销，或请求一步解法。',steps:['点选车辆', '沿车身移动', '停好指定车辆再出场']},
+{id:'arrows',title:'箭头出逃',tag:'解谜益智',desc:'放行同向队伍，一步送走多枚箭头',time:'2–4 分钟',color:'#ad98e8',class:Arrows,music:'garden',cover:'arrows',hint:'点前方畅通的箭头，后方同向箭头会一起飞走。先清掉队伍中间的阻挡，能省步数。',intro:'每次放行一枚畅通的箭头，同一直线上后方相同方向的队伍会跟着出逃。选好次序能少走几步。',steps:['点金框箭头', '移开阻挡，连成同向队伍', '清空六座方向棋盘']}
 
 ];
 const data = loadBook(localStorage);
-const sound = new ArcadeSound(data);
+const sound = new ArcadeSound(data, toast);
 const overlay = $('#overlay');
 const lobby = $('#lobby');
 const player = $('#player');
 const storage = window.HubStorage;
 let current, definition, suggestion, lastTime = 0, frameId = 0, toastTimer;
 let category = '全部游戏', mode = 'lobby', hudLast = '', controlLast = '';
-let lastScroll = 0;
+let lastScroll = 0, pointerId = null;
 const atlas = new Image();
 setAtlas(atlas);
 atlas.onload = () => draw();
@@ -74,7 +75,7 @@ const panel = (title, content) => {
 };
 const stampsLabel = s => s.stars !== undefined ? `${s.solved}/6 关 · ★ ${s.stars}` :
   s.wave ? `可继续第 ${s.wave} 波` : !s.plays ? '尚未游玩' :
-  s.id === 'potato' ? `最深 ${s.best} 波` : s.best ? `最佳 ${s.best} 分` : `玩过 ${s.plays} 次`;
+  s.id === 'potato' ? (s.best ? `最深 ${s.best} 波` : `玩过 ${s.plays} 次`) : s.best ? `最佳 ${s.best} 分` : `玩过 ${s.plays} 次`;
 
 function suggest(id, collection) {
   const game = gameById(id);
@@ -125,14 +126,14 @@ $('#categories').onclick = event => {
 };
 $('#games').onclick = event => {
   const button = event.target.closest('[data-game]');
-  if (button) openGame(button.dataset.game);
+  if (button) openGame(button.dataset.game, true);
 };
 $('#collection').onclick = () => $('#album').showModal();
 $('#stamps').onclick = event => {
   const button = event.target.closest('[data-stamp]');
   if (!button) return;
   $('#album').close();
-  openGame(button.dataset.stamp);
+  openGame(button.dataset.stamp, true);
 };
 $('#shuffle').onclick = () => {
   const i = games.indexOf(gameById(suggestion));
@@ -252,14 +253,17 @@ function toast(text) {
   toastTimer = setTimeout(() => $('#toast').classList.remove('show'), 2200);
 }
 
+function releasePointer() {
+  if (pointerId === null) return;
+  const id = pointerId;
+  pointerId = null;
+  if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+  if (current?.pointer.down) current.onPointer('cancel', current.pointer.x, current.pointer.y);
+}
 function stop() {
   cancelAnimationFrame(frameId);
-  if (current) {
-    current.keys = {};
-    current.pointer.down = false;
-    current.dragStart = null;
-    current.start = null;
-  }
+  if (current) current.keys = {};
+  releasePointer();
   sound.pause();
 }
 
@@ -269,7 +273,7 @@ function enterPlay() {
   $('#pause').textContent = 'Ⅱ';
   canvas.focus({preventScroll:true});
   sound.unlock();
-  sound.playMusic(definition.music || 'battle');
+  sound.playMusic(definition.music || 'battle', definition.id);
   lastTime = performance.now();
   frameId = requestAnimationFrame(frame);
 }
@@ -309,13 +313,17 @@ function finish({win, score, text}) {
     <div class="result"><span>本局 <strong>${score}</strong></span><span>${improved?'新纪录':'最佳'} <strong>${r.best}</strong></span></div>
     <div class="buttons"><button class="primary" data-retry>再玩一次</button><button data-lobby>返回大厅</button></div>`);
   overlay.onclick = event => {
-    if (event.target.closest('[data-retry]')) start();
+    if (event.target.closest('[data-retry]')) retry();
     else if (event.target.closest('[data-lobby]')) back();
   };
 }
 const ui = {hud, controls, toast, choose, finish, sound:(name,level) => {
   if (!['win','lose'].includes(name)) sound.effect(name,level);
 }};
+
+function retry() {
+  start(!relay && current instanceof Puzzle ? current.stage : 0);
+}
 
 function newGame(startStage) {
   hudLast = '';
@@ -343,9 +351,9 @@ async function openGame(id, quick = false) {
   }
   definition = game;
   mode = 'tutorial';
-  sizeBoard();
   lobby.hidden = true;
   player.hidden = false;
+  sizeBoard();
   $('#game-title').textContent = game.title;
   $('#game-hint').textContent = game.hint;
   const stamp = progress().stamps.find(s => s.id === id);
@@ -388,7 +396,7 @@ function pause(reason = 'pause') {
     ${reason !== 'restart' ? '<button data-lobby>返回大厅</button>' : ''}</div>`);
   overlay.onclick = event => {
     if (event.target.closest('[data-resume]')) enterPlay();
-    else if (event.target.closest('[data-retry]')) start();
+    else if (event.target.closest('[data-retry]')) retry();
     else if (event.target.closest('[data-lobby]')) back();
   };
 }
@@ -427,7 +435,8 @@ overlay.oncancel = event => {
 
 function sizeBoard() {
   if (!definition) return;
-  const compact = {arrows:514, parking:648, watersort:654};
+  releasePointer();
+  const compact = {arrows:514, parking:648, watersort:654, runner:706};
   canvas.width = (innerWidth <= 660 && innerWidth < innerHeight && compact[definition.id]) || W;
   draw();
 }
@@ -441,29 +450,28 @@ function point(event) {
   };
 }
 canvas.onpointerdown = event => {
-  if (mode !== 'play' || !event.isPrimary) return;
+  if (mode !== 'play' || !event.isPrimary || event.button !== 0 || pointerId !== null) return;
   event.preventDefault();
-  canvas.setPointerCapture(event.pointerId);
+  pointerId = event.pointerId;
+  canvas.setPointerCapture(pointerId);
   canvas.focus({preventScroll:true});
   const {x,y} = point(event);
   current.onPointer('down', x, y);
 };
 canvas.onpointermove = event => {
-  if (mode !== 'play' || !event.isPrimary) return;
+  if (mode !== 'play' || !event.isPrimary || (pointerId !== null && pointerId !== event.pointerId)) return;
   const {x,y} = point(event);
   if (current.pointer.down) current.onPointer('move', x, y);
   else Object.assign(current.pointer,{x,y});
 };
 canvas.onpointerup = event => {
-  if (mode !== 'play' || !event.isPrimary || !current.pointer.down) return;
+  if (mode !== 'play' || pointerId !== event.pointerId) return;
+  pointerId = null;
   const {x,y} = point(event);
-  current.onPointer('up', x, y);
+  if (current.pointer.down) current.onPointer('up', x, y);
 };
-canvas.onpointercancel = () => {
-  if (!current) return;
-  current.pointer.down = false;
-  current.dragStart = null;
-  current.start = null;
+canvas.onpointercancel = canvas.onlostpointercapture = event => {
+  if (event.pointerId === pointerId) releasePointer();
 };
 
 window.addEventListener('keydown', event => {
@@ -474,18 +482,19 @@ window.addEventListener('keydown', event => {
     pause();
     return;
   }
-  if (key === ' ' && event.target.closest('button')) return;
+  if ((key === ' ' || key === 'Enter') && event.target.closest('button')) return;
   if (key.startsWith('Arrow') || key === ' ') event.preventDefault();
   current.keys[key.toLowerCase()] = current.keys[key] = true;
   if (event.repeat) return;
   if (definition.id === 'arrows') current.navigate(key);
+  if (!relay && ['archery', 'frontline'].includes(definition.id) && /^[1-3]$/.test(key)) current.action(String(+key-1));
   if (definition.id === 'garden' && /^[1-5]$/.test(key)) current.action(String(+key-1));
   if (definition.id === 'watersort' && /^[1-7]$/.test(key)) {
     const bottle = current.positions()[+key-1];
     if (bottle) current.tap(bottle.x, bottle.y);
   }
   if (definition.id === 'parking') {
-    const car = current.cars[+key-1];
+    const car = /^[1-9]$/.test(key) && current.cars[+key-1];
     if (car) current.tap(270 + (car.x+.5)*70, 112 + (car.y+.5)*70);
     const selected = current.cars[current.selected];
     if (selected && (selected.h ? ['ArrowLeft','ArrowRight'] : ['ArrowUp','ArrowDown']).includes(key)) {
@@ -508,7 +517,7 @@ function draw() {
   ctx.save();
   ctx.clearRect(0,0,canvas.width,H);
   ctx.translate((canvas.width - W) / 2, 0);
-  if (current.shake > 0 && !reducedMotion()) ctx.translate((Math.random()-.5)*current.shake,(Math.random()-.5)*current.shake);
+  if (current.shake > 0 && !reducedMotion()) ctx.translate(Math.sin(current.time*83)*current.shake/2,Math.cos(current.time*107)*current.shake/2);
   current.draw(ctx);
   ctx.restore();
 }
@@ -527,9 +536,20 @@ function frame(now) {
 }
 
 function openSettings() {
-  pause();
+  if (mode === 'play') {
+    mode = 'settings';
+    stop();
+  }
   $('#settings').showModal();
 }
+$('#settings').onclose = () => {
+  sound.pause();
+  if (mode !== 'settings') return;
+  if (document.hidden || !document.hasFocus()) {
+    mode = 'play';
+    pause();
+  } else enterPlay();
+};
 $('#sound-open').onclick = openSettings;
 $('#game-sound').onclick = openSettings;
 $('#score').value = data.score === 'classic' ? 'classic' : 'bells';
@@ -539,13 +559,34 @@ $('#score').onchange = event => {
   sound.effect('upgrade');
   save();
 };
+let previousVolumes;
+const mute = $('#mute');
+function showVolumes() {
+  mute.textContent = data.music || data.sfx ? '全部静音' : '恢复声音';
+  for (const kind of ['music','sfx']) {
+    $('#'+kind+'-volume').value = data[kind];
+    $('#'+kind+'-value').textContent = data[kind]+'%';
+  }
+}
+showVolumes();
+mute.onclick = () => {
+  if (data.music || data.sfx) {
+    previousVolumes = [data.music, data.sfx];
+    data.music = data.sfx = 0;
+    sound.pause();
+  } else {
+    [data.music, data.sfx] = previousVolumes || [40,65];
+    sound.unlock();
+    sound.effect('place');
+  }
+  showVolumes();
+  save();
+};
 for (const kind of ['music','sfx']) {
-  const input = $('#'+kind+'-volume'), output = $('#'+kind+'-value');
-  input.value = data[kind];
-  output.textContent = data[kind]+'%';
+  const input = $('#'+kind+'-volume');
   input.oninput = () => {
     data[kind] = +input.value;
-    output.textContent = input.value+'%';
+    showVolumes();
     save();
     if (kind === 'sfx') {
       sound.unlock();

@@ -1,0 +1,44 @@
+.quick-run a.primary {display:inline-block;padding:12px;border-radius:9px}
+.patrol {
+  width: min(100% - 24px, 520px, max(310px, 100dvh - 225px));
+  margin: auto;
+  padding-block: 12px;
+  color: #fff7e0;
+}
+.patrol header,.trail-actions {display:flex;align-items:center;gap:8px}
+.patrol h1 {font-size:20px;margin:0 auto 0 0}
+.patrol :is(a,button) {display:inline-grid;place-items:center;padding:8px 12px;font-size:16px;min-height:44px}
+.patrol a {color:#bde6cf}
+#trail-status {font-size:16px;font-weight:700;color:#ffda98;text-align:center;margin-block:14px}
+#trail-board {
+  display:grid;grid-template-columns:repeat(5,1fr);gap:5px;padding:8px;
+  border-radius:20px;background:#24392f;border:2px solid #7c9f7a;
+  box-shadow:0 6px #112920,0 12px 22px #08111170;
+}
+#trail-board button {
+  width:100%;min-height:0;aspect-ratio:1;padding:2px;opacity:1;position:relative;
+  background:radial-gradient(circle at 80% 15%,#bae89333 2%,transparent 4%),linear-gradient(155deg,#689769,#3e7459);
+  border:2px solid transparent;border-radius:19%;box-shadow:inset 0 -4px #00282035;
+}
+#trail-board button:nth-child(even) {background:linear-gradient(145deg,#74aa77,#487f55)}
+#trail-board .reachable {border-color:#fff8ac;box-shadow:inset 0 0 12px #fff19e80}
+#trail-board button.risk {background:linear-gradient(145deg,#f9ae80,#b75a51)}
+#trail-board svg {width:95%;filter:drop-shadow(0 3px 1px #17343060);pointer-events:none}
+#trail-hint {line-height:1.5;font-size:16px;margin:18px 0 8px}
+.trail-actions {justify-content:space-between}
+.patrol dialog {background:#1d3632;border:1px solid #8dafa5;border-radius:20px;color:inherit;text-align:center;width:min(94%,410px);padding:24px}
+.patrol dialog::backdrop {background:#08171ace}
+.patrol dialog h2 {margin:0}
+.patrol dialog p {margin:16px 0;font-size:16px;line-height:1.6}
+.patrol dialog [hidden] {display:none}
+@media (max-width:380px) {
+  .patrol header :is(a,button) {padding:7px}
+  .patrol h1 {font-size:18px}
+}
+@media (orientation:landscape) and (max-height:550px) {
+  .patrol {width:min(98%,820px);padding-block:4px}
+  .patrol header {height:44px}
+  .patrol section {display:grid;grid-template-columns:min(51%,100dvh - 62px) 1fr;align-items:center;gap:0 12px}
+  #trail-board {grid-row:1/4;grid-column:1}
+  #trail-status,#trail-hint {margin:0}
+}
