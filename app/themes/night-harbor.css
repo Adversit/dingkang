@@ -23,25 +23,42 @@
   margin-inline: calc(-1 * var(--edge));
   padding: 32px var(--edge);
   min-height: clamp(206px, 21vw, 320px);
-  background: #10252d url(/assets/hub/night-harbor.webp) 64% 52% / cover no-repeat;
+  background: #10252d;
   overflow: hidden;
 }
 .theme-night-harbor .harbor-stage[data-home=true] {
   min-height: clamp(362px, 34vw, 70svh);
   margin-bottom: 36px;
 }
-.harbor-stage::before, .harbor-lights {
+.harbor-stage::before, .harbor-frame, .harbor-lights {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
+}
+/* The frame crops the panorama. Moon, windows and boat share the same 3:1 plane. */
+.harbor-frame {
   z-index: -2;
+  container-type: size;
+}
+.harbor-view {
+  position: absolute;
+  left: 52%;
+  top: 58%;
+  transform: translate(-52%, -58%);
+  width: max(100cqw, 300cqh);
+  aspect-ratio: 3;
+  background:
+    radial-gradient(circle at 59.2% 12%, #fffde8 .45%, #eff8f8 1.32%, #dcf5ffbd 1.38%, #ade0ff57 1.5%, #89d5ff20 4.8%, transparent 13%),
+    linear-gradient(175deg, #04153270, transparent 40%, #0d3f5d19 74%, transparent),
+    url(/assets/hub/night-harbor.webp) center / cover no-repeat;
 }
 .harbor-stage::before {
   content: '';
   z-index: -1;
-  background: linear-gradient(90deg,#030c10ab,transparent 59%), linear-gradient(0deg,#071014,transparent 19%);
+  background: linear-gradient(90deg,#030c108f,transparent 54%),
+              linear-gradient(0deg,#071014,transparent 16%);
 }
 .harbor-intro {
   width: min(41%,480px);
@@ -57,13 +74,13 @@
 }
 .harbor-stage[data-home=true] h1 {font-size: clamp(41px,5.3vw,84px)}
 .theme-night-harbor .harbor-intro .hub-catalog-search {
-  background: #091a20b8;
+  background: #06171ed9;
   border: 1px solid #e6f5ee54;
   border-radius: 8px;
   backdrop-filter: blur(16px);
   width: 100%;
 }
-.harbor-intro input[type=search]::placeholder {color: #b9cece}
+.harbor-intro input[type=search]::placeholder {color: #c7d9e0;opacity: 1}
 .harbor-stage .harbor-continue {
   display: flex;
   gap: 16px;
@@ -71,19 +88,26 @@
   align-items: center;
   text-align: left;
   align-self: end;
-  background: linear-gradient(120deg,#142b2ee8,#0b1a1bc9);
+  background: linear-gradient(115deg,#193337f2,#081719dc);
   backdrop-filter: blur(16px);
-  border: 1px solid #e6f5ee40;
+  border: 1px solid #ffdfae5c;
   border-radius: 8px;
   color: #c0d3cf;
   box-shadow: 0 8px 36px #04101150;
   min-width: min(265px,42%);
 }
 .harbor-continue svg {color: var(--hub-accent);flex: none}
-.harbor-continue span {font-size: 14px;display: grid;gap: 4px}
+.harbor-continue svg:first-child {
+  color: #ffdc95;
+  filter: drop-shadow(0 0 8px #ffbd5766);
+}
+.harbor-continue span {font-size: 14px;display: grid;gap: 4px;min-width: 0}
 .harbor-continue strong {color: var(--hub-text);font-size: 18px}
 .harbor-continue svg:last-child {margin-left: auto}
-.harbor-stage .harbor-continue:hover {border-color: var(--hub-accent)}
+.harbor-stage .harbor-continue:enabled:hover {border-color: var(--hub-accent)}
+.harbor-stage .harbor-continue:enabled:active {background: #254649}
+.theme-night-harbor .hub-launch-action:focus-visible {outline-offset: -4px}
+.theme-night-harbor .hub-launch-action:enabled:active {background: #94edff17}
 @media(prefers-reduced-motion: no-preference) {
   .theme-night-harbor[data-motion=on] .harbor-continue svg:last-child {
     transition: transform .3s var(--ease-out-expo);
@@ -95,20 +119,37 @@
 .theme-night-harbor .hub-launch-grid {gap: 18px}
 .theme-night-harbor .hub-launch-grid .hub-launch-card {
   border-radius: 9px;
-  background: linear-gradient(155deg, #142427, #09171a);
+  --poster-light: color-mix(in srgb,var(--app-accent) 46%,#193c48);
+  background: radial-gradient(ellipse 86% 68% at 50% 28%,var(--poster-light),transparent 98%),#09181d;
 }
 .theme-night-harbor .hub-launch-action .project-print {
-  color: #cce3d8;
-  background: radial-gradient(ellipse at 50% 100%, color-mix(in srgb,var(--app-accent) 34%,#15333b),transparent 82%),
-              linear-gradient(0deg, #142428, #0d1c22);
+  color: #edfcf7;
+  background: none;
+  filter: drop-shadow(0 4px 10px #00151c66);
 }
-.theme-night-harbor .hub-launch-action h2 {font-family: "STSong","Songti SC","SimSun",serif}
+.theme-night-harbor .hub-launch-action h2 {
+  font-family: "STSong","Songti SC","SimSun",serif;
+  color: #fff9eb;
+  letter-spacing: .01em;
+  text-shadow: 0 2px 8px #021013;
+}
+.theme-night-harbor .hub-launch-action span,
+.theme-night-harbor .project-actions {color: #c3d9dd}
+.theme-night-harbor .hub-launch-action:is(:hover,:focus-visible) span,
+.theme-night-harbor .project-actions details[open] summary {color: var(--hub-accent)}
+.theme-night-harbor .featured-play .studio-cover strong {
+  font-family: "STSong","Songti SC","SimSun",serif;
+  letter-spacing: .04em;
+  color: #fffaef;
+  text-shadow: 0 2px 12px #021013;
+}
+.theme-night-harbor .featured-play .studio-cover:is(:hover,:focus-visible) b {background: #fcf5ce}
 .theme-night-harbor .featured-play .studio-cover,
 .theme-night-harbor .personal-actions button {border-radius: 9px}
 @media(min-width:1021px) {
   .theme-night-harbor .hub-launch-grid {grid-template-columns: repeat(5, minmax(0, 1fr))}
   .theme-night-harbor .hub-launch-grid .hub-launch-card:nth-child(n) {grid-column: span 1}
-  .theme-night-harbor .hub-launch-action h2 {font-size: 20px;margin: 18px 12px 6px}
+  .theme-night-harbor .hub-launch-action h2 {font-size: clamp(18px,1.52vw,22px);margin: 0 14px 6px}
   .theme-night-harbor .hub-launch-action span {margin-inline: 12px;gap: 4px}
   .theme-night-harbor .project-actions {margin-inline: 12px}
   .theme-night-harbor .hub-launch-action :is(.project-print,img) {height: clamp(138px,12vw,172px)}
@@ -117,26 +158,29 @@
   .theme-night-harbor .harbor-stage {
     flex-direction: column;
     align-items: start;
-    background-position: 73% 52%;
     padding-block: 22px;
     min-height: 162px;
   }
   .theme-night-harbor .harbor-stage[data-home=true] {
-    min-height: clamp(310px,46svh,440px);
-    padding-top: 28px;
+    min-height: clamp(330px,46svh,440px);
+    padding-block: 28px 12px;
     margin-bottom: 20px;
   }
-  .harbor-stage::before {background: linear-gradient(180deg,#06141abc,transparent 48%,#07101499 92%,#071014)}
+  .harbor-stage::before {background: linear-gradient(110deg,#06141a99,transparent 50%),linear-gradient(0deg,#071014,transparent 22%)}
+  .harbor-stage[data-home=true] h1 {font-size: clamp(35px,10.5vw,46px)}
   .harbor-intro {width: min(100%,410px);gap: 14px}
-  .harbor-stage .harbor-continue {padding: 10px 14px;width: min(100%,290px)}
-  .harbor-continue span {display: flex;align-items: center;gap: 12px;flex-wrap: wrap}
-  .harbor-continue strong {font-size: 16px}
+  .harbor-stage .harbor-continue {padding: 10px 14px;width: min(100%,315px);gap: 10px}
+  .harbor-continue span {display: flex;align-items: center;gap: 8px;white-space: nowrap}
+  .harbor-continue strong {font-size: 16px;min-width: 0;overflow: hidden;text-overflow: ellipsis}
 }
 @media(max-width:575px) {
   .theme-night-harbor .hub-launch-grid {gap: 12px}
-  .theme-night-harbor .hub-launch-action {grid-template-columns: 92px 1fr}
-  .theme-night-harbor .hub-launch-action h2 {font-size: 19px}
-  .theme-night-harbor .hub-launch-action span {font-size: 16px}
+  .theme-night-harbor .hub-launch-grid .hub-launch-card {
+    background: radial-gradient(ellipse 53% 88% at 11% 30%,var(--poster-light),transparent),#09181d;
+  }
+  .theme-night-harbor .hub-launch-action {grid-template-columns: 29% 1fr}
+  .theme-night-harbor .hub-launch-action h2 {font-size: clamp(18px,5.3vw,21px);margin-left: 8px}
+  .theme-night-harbor .hub-launch-action span {margin-left: 8px;font-size: 16px}
 }
 @media(max-height:500px) {
   .theme-night-harbor .harbor-stage[data-home=true] {min-height: 216px;margin-bottom: 12px}
