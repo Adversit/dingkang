@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 BASE = sys.argv[1].rstrip('/') if len(sys.argv) > 1 else 'http://127.0.0.1:5173'
-OUT = Path('outputs/v5') / urlsplit(BASE).hostname
+OUT = Path('outputs/v6/spaces') / urlsplit(BASE).hostname
 OUT.mkdir(parents=True, exist_ok=True)
 THEMES = ['classic', 'night-harbor', 'kinetic', 'cozy']
 
@@ -50,7 +50,7 @@ def check(browser, width, height):
         expect(page.get_by_text('工作空间日历', exact=True).first).to_be_visible()
         width_check(page)
         button(nav, '游戏与 Demo').click()
-        expect(page.locator('.studio-cover:not(.lantern-cover)')).to_be_visible()
+        expect(page.locator('.tide-cover')).to_be_visible()
         width_check(page)
         page.go_back()
         expect(button(nav,'个人管理')).to_have_attribute('aria-current','page')
@@ -58,7 +58,7 @@ def check(browser, width, height):
         expect(button(nav,'游戏与 Demo')).to_have_attribute('aria-current','page')
         print(width, theme, 'navigation OK', flush=True)
     page.get_by_role('radio').nth(1).click()
-    page.locator('.studio-cover:not(.lantern-cover)').tap()
+    page.locator('.tide-cover').tap()
     studio = page.locator('section[aria-label="潮汐剧场"]')
     studio.locator('canvas').wait_for()
     expect(button(studio,'播放')).to_be_visible()
@@ -70,6 +70,8 @@ def check(browser, width, height):
     for label, hour in zip(['夜航','日出','晴昼','落日'],['00','06','12','18']):
         button(studio,label).click()
         expect(studio.locator('output')).to_have_text(hour+':00')
+    button(studio,'鲸跃').click()
+    expect(studio.locator('output')).to_have_text('20:00')
     angle=studio.get_by_role('slider',name='镜头角度')
     angle.press('ArrowRight')
     expect(angle).to_have_value('1')
@@ -102,7 +104,7 @@ def check(browser, width, height):
     page.reload()
     expect(button(game,'暂停')).to_be_attached()
     page.keyboard.press('Escape')
-    expect(page.locator('.studio-cover:not(.lantern-cover)')).to_be_visible()
+    expect(page.locator('.tide-cover')).to_be_visible()
     assert not errors, errors
     print(width, 'tide, lantern, audio, share, resume, keyboard OK', flush=True)
     ctx.close()

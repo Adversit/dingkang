@@ -87,37 +87,29 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
     noticeTimerRef.current = setTimeout(() => setSaveNotice(''), 3200);
   }, []);
 
-  const resetAccountData = useCallback(() => {
-    savingRequestRef.current = null;
-    editBase.current = null;
+  const userId = hubReady && session?.authenticated ? session.userId : undefined;
+  const [displayOwner, setDisplayOwner] = useState<string>();
+  if (userId !== displayOwner) {
+    setDisplayOwner(userId);
+    setLoading(!!userId);
     setSaving(false);
-    revisionRef.current = 0;
-    ++loadSeqRef.current;
     setFailedChange(null);
     setMonths({});
     setDraft(null);
     setConflict(null);
     setError('');
     setSaveNotice('');
-  }, []);
+    setSelectedDate(today);
+    setCurrentMonth(monthKeyOf(today));
+  }
 
-  const userId = session?.authenticated ? session.userId : undefined;
-  const loadCalendar = useCallback(async (afterImport = false) => {
-    if (!userId) {
-      ownerRef.current = undefined;
-      resetAccountData();
-      setLoading(false);
-      return;
-    }
+  const loadCalendar = useCallback((afterImport = false) => {
+    if (!userId) return Promise.resolve();
     const seq = ++loadSeqRef.current;
-    ownerRef.current = userId;
-    setLoading(true);
-    if (!afterImport) setError('');
-    try {
-      const response = await fetch(`/api/hub/state/${WORKSPACE_CALENDAR_MODULE_ID}`, {
+    return fetch(`/api/hub/state/${WORKSPACE_CALENDAR_MODULE_ID}`, {
         cache: 'no-store',
         headers: { 'X-Hub-User-Id': userId },
-      });
+    }).then(async response => {
       const body = (await response.json().catch(() => ({}))) as Partial<StoredState> & { error?: string };
       if (!response.ok) {
         throw new Error(typeof body.error === 'string' ? body.error : '暂时无法读取工作台日历。');
@@ -133,28 +125,33 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
       } else {
         setConflict(null);
       }
-    } catch (cause) {
+    }).catch(cause => {
       if (seq === loadSeqRef.current && ownerRef.current === userId) {
         setError(cause instanceof Error ? cause.message : '暂时无法读取工作台日历。');
       }
-    } finally {
-      if (seq === loadSeqRef.current) setLoading(false);
-    }
-  }, [resetAccountData, userId]);
+    }).finally(() => {
+      if (seq === loadSeqRef.current && ownerRef.current === userId) setLoading(false);
+    });
+  }, [userId]);
 
   useEffect(() => {
-    if (!hubReady) return;
-    if (userId !== ownerRef.current) {
-      resetAccountData();
-    }
+    ownerRef.current = userId;
     void loadCalendar();
-  }, [hubReady, userId, loadCalendar, resetAccountData]);
-
-  useEffect(() => {
     return () => {
+      ownerRef.current = undefined;
+      savingRequestRef.current = null;
+      editBase.current = null;
+      revisionRef.current = 0;
       if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
     };
-  }, []);
+  }, [userId, loadCalendar]);
+
+  function reload(afterImport = false) {
+    if (!userId) return Promise.resolve();
+    setLoading(true);
+    if (!afterImport) setError('');
+    return loadCalendar(afterImport);
+  }
 
   const commitOperation = useCallback(
     async (operation: CalendarOperation, sourceDraft: CalendarDraft | null = null, expectedRevision = revisionRef.current): Promise<boolean> => {
@@ -391,7 +388,7 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
     retryFailedOperation,
     resolveConflictOverwrite,
     resolveConflictAdoptCloud,
-    reload: () => loadCalendar(),
-    reloadAfterImport: () => loadCalendar(true),
+    reload: () => reload(),
+    reloadAfterImport: () => reload(true),
   };
 }

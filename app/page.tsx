@@ -499,7 +499,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
             <details className="hub-paste-disclosure"><summary>或粘贴 JSON 存档</summary><BackupPasteInput key={session?.userId||'signed-out'} onSubmitRaw={previewBackupRaw} disabled={!session?.authenticated||!ready||!preferencesReady.current||importing} busy={readingBackup} disabledReason={!session?.authenticated?'请先登录工作空间。':undefined}/></details>
           </section>
         </div>:<>
-          <HubLaunchpad theme={theme} motion={section==='lantern'||section==='tide'?appearance.motion&&!reducedMotion:moving} section={section} search={search} searchRef={searchRef} favorites={favorites} recents={recents}
+          <HubLaunchpad theme={theme} motion={section==='lantern'||section==='tide'||section==='bloom'?appearance.motion&&!reducedMotion:moving} section={section} search={search} searchRef={searchRef} favorites={favorites} recents={recents}
             disabled={controlsDisabled} hidden={cozyHome&&!cozyDirectoryOpen} onCloseDirectory={()=>setCozyDirectoryOpen(false)} onExplore={exploreCatalog}
             onSearch={setSearch} onSection={selectSection} onLaunch={launch} onFavorite={toggleFavorite} onShare={share} authenticated={!!session?.authenticated}/>
           {section==='personal'&&!search.trim()&&<div id="hub-workspace-calendar" data-kinetic-section="true"><WorkspaceCalendar calendar={calendar} authenticated={!!session?.authenticated} onSignIn={()=>void leaveFor(accountPath())}/></div>}

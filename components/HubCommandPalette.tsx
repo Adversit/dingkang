@@ -28,6 +28,7 @@ const actions = [
   {name: '技术作品集', section: 'portfolio', icon: Sparkles},
   {name: '游戏与 Demo · 游戏大厅', section: 'play', icon: Gamepad2},
   {name: '潮汐灯港 · 海岛益智', section: 'lantern', icon: Gamepad2},
+  {name: '光蝶星云 · 交互光绘', section: 'bloom', icon: Sparkles},
   {name: '潮汐剧场 · 代码动画', section: 'tide', icon: Sparkles},
   {name: '数据中心', section: 'data', icon: FolderOpen},
 ];

@@ -159,10 +159,10 @@ test('cozy integration: list search and style changes preserve the chosen room a
 });
 
 test('immersive controls toggle without changing the active module, URL or storage bridge',()=>{
-  const {context:c,state}=harness(),module=c.openRef.current,frame=c.frameRef.current,url=c.location.search;
+  const {context:c,state}=harness(),openModule=c.openRef.current,frame=c.frameRef.current,url=c.location.search;
   c.toggleModuleTools();assert.equal(state.moduleToolsOpen,true);
   c.toggleModuleTools();assert.equal(state.moduleToolsOpen,false);
-  assert.equal(c.openRef.current,module);assert.equal(c.frameRef.current,frame);assert.equal(c.location.search,url);
+  assert.equal(c.openRef.current,openModule);assert.equal(c.frameRef.current,frame);assert.equal(c.location.search,url);
   assert.equal(state.openedCalls,0);assert.equal(state.fetches.length,0);
 });
 

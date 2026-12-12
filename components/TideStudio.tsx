@@ -162,7 +162,7 @@ export default function TideStudio({motion,onBack,onShare}:Props){
       }}
       onLostPointerCapture={()=>{drag.current=null;}}>
       {status==='loading'&&<p role="status">正在点亮灯塔…</p>}
-      {status==='video'&&<video ref={film} controls playsInline loop onError={()=>setFilmError(true)} src="/assets/hub/tide.mp4" poster="/assets/hub/tide.webp" aria-label="潮汐剧场上一版标准镜头"/>}
+      {status==='video'&&<video ref={film} controls playsInline loop onError={()=>setFilmError(true)} src="/assets/hub/tide.mp4" poster="/assets/hub/tide.webp" aria-label="潮汐剧场标准镜头"/>}
     </div>
     {status==='ready'?<div className={styles.controls}>
       <div className={styles.row}>
@@ -181,18 +181,18 @@ export default function TideStudio({motion,onBack,onShare}:Props){
         <button aria-label="重置镜头" onClick={()=>rotate(0)}><RotateCcw size={17}/></button>
       </div>
       {soundError&&<p role="status">部分声音无法播放，请重新开启配乐。</p>}
-    </div>:status==='video'?<p role="status">{filmError?'视频加载失败，可下载上一版标准镜头的动图。':'实时 3D 暂不可用，可播放上一版标准镜头《灯塔一昼夜》。'}</p>:null}
+    </div>:status==='video'?<p role="status">{filmError?'视频加载失败，可下载标准镜头的动图。':'实时 3D 暂不可用，可播放标准镜头《星鲸越塔》。'}</p>:null}
     <div className={styles.info}>
       <div><h2>星鲸越塔</h2>
-        <p>黄昏，星鲸从礁石后破水。20 点，它跃过塔尖，星轨合拢。{status==='ready'&&'横拖画面转动镜头，点「鲸跃」定格这一刻。'}</p>
+        <p>黄昏，星鲸从礁石后破水。20 点，它跃过塔尖，鲸尾甩开一弧水光。{status==='ready'&&'横拖画面转动镜头，点「鲸跃」定格这一刻。'}</p>
         <details><summary>查看制作方式与灵感来源</summary>
           <p>借鉴代码动画案例的镜头编排方式，用 Three.js 构建原创鲸体和岛屿。18 秒内，同一条时间轴驱动鲸尾弯曲、潮位和运镜。着色器绘制极光与波纹，开启配乐后，时段切换伴有合成钟声。浏览器本地渲染，无需调用模型。</p>
           <a href="https://news.ycombinator.com/item?id=50858936" target="_blank" rel="noreferrer">社区讨论</a>
           <a href="https://openai.com/index/introducing-gpt-6-3-astra/" target="_blank" rel="noreferrer">模型案例</a>
         </details>
       </div>
-      <div className={styles.downloads}><span>上一版标准镜头 · 灯塔一昼夜</span><a href="/assets/hub/tide.mp4" download="潮汐剧场-上一版标准镜头.mp4"><Download size={17}/>下载短片</a>
-        <a href="/assets/hub/tide.gif" download="潮汐剧场-上一版标准镜头.gif"><Download size={17}/>下载动图</a></div>
+      <div className={styles.downloads}><span>标准镜头 · 星鲸越塔</span><a href="/assets/hub/tide.mp4" download="潮汐剧场-星鲸越塔.mp4"><Download size={17}/>下载短片</a>
+        <a href="/assets/hub/tide.gif" download="潮汐剧场-星鲸越塔.gif"><Download size={17}/>下载动图</a></div>
     </div>
   </section>;
 }

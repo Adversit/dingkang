@@ -22,7 +22,8 @@ const purposes: Record<string, RegExp> = {
 };
 export function matchesAction(section:string, query:string) {
   if(section==='personal')return /日历|日程|待办|安排今天|今日计划|今天的计划|明天的计划|记个计划/.test(query);
-  if(section==='tide')return /动图|动画|视频|剧场|潮汐剧场|demo|gif|3d/i.test(query);
+  if(section==='bloom')return /光蝶|蝴蝶|星尘|星云|粒子|光绘|bloom|chatgpt|新技能|demo|动画/i.test(query);
+  if(section==='tide')return /动图|动画|视频|鲸|剧场|潮汐剧场|demo|gif|3d/i.test(query);
   if(section==='lantern')return /灯塔|灯港|水道|海岛益智|转岛|益智/.test(query);
   if(section==='play')return /^游戏(与 demo|大厅)?$/i.test(query);
   return false;

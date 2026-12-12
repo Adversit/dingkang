@@ -9,6 +9,8 @@ export type HubSpaceId = typeof hubSpaces[number]['id'];
 export const lanternGame = {id:'lantern', name:'潮汐灯港',space:'play',path:'/?space=play&demo=lantern'} as const;
 export const tideDemo = {id:'tide', name:'潮汐剧场', space:'play', path:'/?space=play&demo=tide'} as const;
 
+export const bloomDemo = {id:'bloom', name:'光蝶星云',space:'play',path:'/?space=play&demo=bloom'} as const;
+
 export type HubModule = {
   id: string;
   name: string;

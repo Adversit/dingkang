@@ -118,6 +118,9 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
     }
     const events=['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'] as const;
     for (const name of events)node.addEventListener(name,pointer);
+    // A finishing touch can synthesize a click on the newly mounted replay button.
+    const suppressCanvasClick=(event:TouchEvent)=>event.preventDefault();
+    node.addEventListener('touchstart',suppressCanvasClick,{passive:false});
     node.addEventListener('keydown',key);
     window.addEventListener('blur',blur);
     document.addEventListener('visibilitychange',visibility);
@@ -146,6 +149,7 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
       cancelAnimationFrame(frame);
       observer.disconnect();
       for(const name of events)node.removeEventListener(name,pointer);
+      node.removeEventListener('touchstart',suppressCanvasClick);
       node.removeEventListener('keydown',key);
       window.removeEventListener('blur',blur);
       document.removeEventListener('visibilitychange',visibility);

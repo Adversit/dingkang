@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {modules,hubSpaces,lanternGame,tideDemo} from '../lib/hub/catalog.ts';
+import {modules,hubSpaces,lanternGame,tideDemo,bloomDemo} from '../lib/hub/catalog.ts';
 import {launchpadEntries, matchesAction} from '../lib/hub/launchpad.ts';
 import {routeSection,sectionSearch,spaceFor} from '../lib/hub/space-navigation.ts';
 import {moduleNavigationAction} from '../lib/hub/module-navigation.ts';
@@ -17,14 +17,14 @@ test('each active app occurs once across spaces while historical aliases stay re
   assert.equal(modules.filter(m=>m.archived).length,3);
 });
 test('module, space, demo, theme and secondary views keep their own URL state',()=>{
-  for(const section of ['personal','portfolio','play','lantern','tide','data','favorites','all']){
+  for(const section of ['personal','portfolio','play','lantern','tide','bloom','data','favorites','all']){
     const url=new URL(buildHubUrl(null,'classic',sectionSearch(section,'?foo=ok&demo=old&view=data&app=old&style=gone')), 'https://site.test');
     const q=url.searchParams;
     assert.equal(routeSection(q.get('space'),q.get('demo'),q.get('view')),section);
     assert.equal(q.has('app'),false);assert.equal(q.get('style'),'classic');assert.equal(q.get('foo'),'ok');
     if(section!=='all')assert.equal(q.get('space'),spaceFor(section));
   }
-  for(const demo of [tideDemo,lanternGame])assert.equal('/?'+sectionSearch(demo.id,''),demo.path);
+  for(const demo of [tideDemo,lanternGame,bloomDemo])assert.equal('/?'+sectionSearch(demo.id,''),demo.path);
   assert.equal(routeSection('other','tide','data'),'all');
   assert.equal(routeSection('play','other','data'),'play');
 });
@@ -32,7 +32,7 @@ test('tasks work with natural phrasing without a configured model',()=>{
   for (const [query,id] of [['查找文献','zhizheng-research'],['我想查论文','zhizheng-research'],['写个故事','novel-studio'],['记日记','wandeng-evening'],['我想玩跑酷','cloudrush-runner'],['我想学 Agent 架构','agent-architecture-journey']]){
     assert.deepEqual(launchpadEntries(modules,'all',query,[]).entries.map(m=>m.id),[id]);
   }
-  for(const [action,q] of [['tide','我想看动画'],['lantern','灯港'],['personal','今天的计划']])assert.ok(matchesAction(action,q));
+  for(const [action,q] of [['tide','我想看动画'],['bloom','我想看光蝶'],['lantern','灯港'],['personal','今天的计划']])assert.ok(matchesAction(action,q));
   assert.equal(launchpadEntries(modules,'favorites','查论文',[]).entries.length,0);
 });
 test('the agent lab can return from the active document without extra navigation privileges',()=>{

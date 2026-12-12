@@ -30,3 +30,7 @@
 本地 5173，`python -X utf8 outputs/v6/calendar-ui.py` 为临时 Chrome 自动化脚本，模拟会话、状态读取与 PATCH。首轮访客输入过早，改为等待会话响应后复测。375 和 1440 像素下，登录用户预览日期、保留时刻、回车零写、取消、歧义拦截、手动填写、503 原样重试、普通标题回车、409 确认重新应用均符合预期，四次 PATCH 版本依次为 3、3、4、6。375 像素访客显示明日与时间，写入 0 次。三个场景均无页面水平溢出。脚本关闭页面时 Playwright 输出 Target closed 异步清理警告，断言均通过。
 
 定向 `pnpm exec eslint lib/hub/calendar-intent.ts lib/hub/use-workspace-calendar.ts components/WorkspaceCalendar.tsx tests/calendar-intent.test.mjs` 在原有日历加载 effect 仍报 1 条 react-hooks/set-state-in-effect。git diff --check 通过。未使用真实账号、远程模型或生产数据库。真机、集成构建、部署和用户验收另计。
+
+## T904 账号切换复核
+
+日历读取以已就绪的登录身份为准。旧实现在首次绘制后清空旧账号的月份与草稿，可能短暂显示旧内容。在 use-workspace-calendar.ts 内用当前身份作为渲染状态所属人的标识，变化时同一轮重置界面，副作用只负责请求与撤销。历史响应继续由 owner 与序号校验，访客无读取与写入，手动及导入后重读仍保留失败重试。按上面的登录、访客和冲突脚本复核，另跑类型检查和 ESLint。

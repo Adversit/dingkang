@@ -41,8 +41,8 @@ export default function KineticStage({title,section,search,motion,searchBox,rece
         <h1>{home?'灵感轨道':title}</h1>
         {searchBox}
         {showLinks&&<div className="orbit-actions">
-          <button type="button" disabled={disabled} onClick={()=>recent?onLaunch(recent):onSection('tide')}>
-            <Orbit size={20}/><span>{recent?'继续 · '+recent.name:'进入潮汐剧场'}</span>
+          <button type="button" disabled={disabled} onClick={()=>recent?onLaunch(recent):onSection('bloom')}>
+            <Orbit size={20}/><span>{recent?'继续 · '+recent.name:'体验光蝶星云'}</span>
           </button>
           <button type="button" disabled={disabled} onClick={()=>onSection('data')}><FolderOpen size={20}/>我的数据</button>
         </div>}
