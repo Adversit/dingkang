@@ -70,3 +70,20 @@ pnpm exec eslint lib/hub/auth-path.ts components/ModuleStorageGate.tsx component
 ### 复核边界
 
 登录请求按服务端身份和同源校验处理，未核实的邮箱、客户端自报账号、可编辑资料都不能授予所有者权限。PKCE 回调与写入 Cookie 前再次检查站主 ID 和验证信息。真实第三方客户注册、链接策略和授权服务均属于部署配置，实际提供方登录需单独验收。实验室访客笔记在页面刷新、离开和登录时主动丢弃，当前页面已提示保存时限。原有登录账号的离线缓存、版本检查、冲突恢复和失败离开守卫继续有效。
+
+### 手机项目页补充规格
+
+两轮检查覆盖 390×844 生产截图、三个页面的初次加载与匿名分支、示例和真实账号入口、各自样式以及共用菜单的预留边距。此段限定 `modules/evopm-workbench/app/{page.tsx,styles.css}`、`modules/zhizheng-research/app/{workbench.tsx,globals.css}`、`modules/zhiliu-radar/app/{home.tsx,globals.css}`。原接口的 401、成功和错误结果决定展示状态，保留共享登录回跳、示例数据、保存机制和菜单，不修改 API、数据库或工作流程。
+
+- [x] AUTH7 SpecKit 移动端保留菜单安全区与单行标题。登录区让说明与操作分别占一行，保留五个阶段和示例能力说明。移除访客无法使用的创建操作。
+- [x] AUTH8 知证访客直接打开预置示例或登录，清晰说明示例修改的保存范围。个人课题创建需要登录。网络故障提供重试。登录后保留原有新建、切换和导出。
+- [x] AUTH9 知流在身份确认前和 401 后不显示采集、导入或空信源提示。明确告知登录用途，数据请求异常可重试，已登录空信源仍显示接入操作。
+- [x] AUTH10 在 5173 开发环境核对窄屏与账户分支。生产只读查看 [小说工坊](https://dingkang.vercel.app/?app=novel-studio) 公开画布是否完成加载。
+
+10:21 生产公开页通过独立未登录浏览器查看。390×844 下创作画布、小说创作导航、工作空间返回入口和登录按钮均完成渲染，控制台错误与警告均为 0。截图保存在本机 `work/v5auth/novel-prod.png`。未进入私人作品。
+
+10:24–10:27 本机 5173 上通过 Playwright CLI 检查 320×640、375×812、390×844 和 1440×900。三个页面各尺寸均无横向溢出，主标题单行，登录按钮高 48 px，原工作空间菜单留白保留。知证点击示例成功载入两篇文献，示例内仍有登录入口。知流访客可见采集按钮为 0。截图见本机 `work/v5auth/guest-*-*.png` 和 `work/v5auth/research-demo.png`。
+
+375×812 模拟三个模块初次 503 后重试收到正常空数据，分别恢复新建课题、接入信源、从空白需求开始，未写入业务数据。另用完全拦截的知流模拟请求，分别在采集 POST 和采集后的 GET 返回 401。两次均清空旧页面数据、显示登录入口，旧操作栏和采集按钮数量均为 0。未向实际采集接口发出请求。真实账号数据另验。
+
+`node --experimental-strip-types --test tests/workspace-auth.test.mjs tests/hub-session-proxy.test.mjs` 13/13 通过。最终 `pnpm exec tsc --noEmit --incremental false --pretty false` 和本段文件的 `git diff --check` 均退出 0。

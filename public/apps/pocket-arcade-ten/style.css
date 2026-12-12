@@ -260,15 +260,6 @@ dialog p, .credits-line { line-height: 1.7; color: #c9dfd6; margin-block: 14px 2
   .tips { order: 3 }
   .stat { padding: 4px; font-size: 14px }
 }
-@media (max-width:1310px) {
-  html[data-hub-embedded=true] :is(.topbar,.player-header) { padding-inline-start: 50px }
-}
-@media (max-width:390px) {
-  html[data-hub-embedded=true] .player-header { padding-inline-start: 48px }
-  html[data-hub-embedded=true] #player .player-header button { min-height: 39px; padding-inline: 5px }
-  html[data-hub-embedded=true] .player-actions { gap: 4px }
-  html[data-hub-embedded=true] .player-actions button { width: 37px }
-}
 @media (max-width:360px) {
   #collection { grid-column: 1 / -1 }
   h1 svg { display: none }

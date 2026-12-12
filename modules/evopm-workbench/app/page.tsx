@@ -774,8 +774,22 @@ export default function SpecKitWorkbench() {
         </div></details>}
       </header>
 
-      {/* 4-Stage SpecKit Pipeline Navigation */}
-      <nav className="sk-pipeline-nav" aria-label="SpecKit 研发五步流程">
+      {needsLogin ? (
+        <main className="sk-access">
+          <h2><ShieldCheck size={22} />管理研发项目</h2>
+          <p>登录后可从示例或空白需求创建产品，同步需求规格、审批方案并导出工程文档。</p>
+          <a className="sk-btn is-primary" href={moduleSignInPath('evopm-workbench')} target="_top">
+            <LogIn size={18} /> 登录工作空间
+          </a>
+          <ol aria-label="SpecKit 研发五步流程">
+            <li><Inbox size={18} />需求信号</li>
+            <li><Layers3 size={18} />规范草案</li>
+            <li><GitBranch size={18} />实施计划</li>
+            <li><Workflow size={18} />架构画布</li>
+            <li><Rocket size={18} />交付核验</li>
+          </ol>
+        </main>
+      ) : <nav className="sk-pipeline-nav" aria-label="SpecKit 研发五步流程">
         <button
           className={`sk-stage-tab ${activeStage === 'signals' ? 'is-active' : ''}`}
           onClick={() => setActiveStage('signals')}
@@ -835,25 +849,7 @@ export default function SpecKitWorkbench() {
           </div>
           <em className="sk-count">{releases.length + outcomes.length}</em>
         </button>
-      </nav>
-
-      {/* Auth / Error Banners */}
-      {needsLogin && (
-        <div className="sk-banner is-warn" role="status">
-          <ShieldCheck size={20} />
-          <div>
-            <strong>请先登录以同步你的 SpecKit 研发项目</strong>
-            <p>登录后可创建产品、保存需求规格、审批技术方案并导出 SpecKit 工程文档。</p>
-          </div>
-          <a
-            className="sk-btn is-primary"
-            href={moduleSignInPath('evopm-workbench')}
-            target="_top"
-          >
-            <LogIn size={16} /> 登录工作空间
-          </a>
-        </div>
-      )}
+      </nav>}
 
       {loadError && !needsLogin && (
         <div className="sk-banner is-error" role="alert">
@@ -866,7 +862,7 @@ export default function SpecKitWorkbench() {
       )}
 
       {/* Main Content */}
-      {loading ? (
+      {needsLogin ? null : loading ? (
         <div className="sk-empty-hero">
           <LoaderCircle size={32} className="sk-spin" />
           <h2>正在同步 SpecKit 研发工作区…</h2>

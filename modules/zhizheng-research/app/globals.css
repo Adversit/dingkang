@@ -1023,6 +1023,17 @@ textarea {
   color: var(--zz-muted);
 }
 
+.zz-access {
+  max-width: 540px;
+  margin: 0 auto;
+  padding: clamp(22px, 5vw, 44px);
+}
+.zz-access > svg {color: var(--zz-primary);}
+.zz-access h2 {font-weight: 650;}
+.zz-access p {max-width: 35ch; text-wrap: balance;}
+.zz-access .zz-btn {width: min(100%, 300px); font-size: 16px;}
+.zz-access button + p {border-top: 1px solid var(--zz-line); margin-top: 10px; padding-top: 20px;}
+
 .zz-empty-box {
   padding: 38px 20px;
   text-align: center;
@@ -1177,6 +1188,13 @@ textarea {
   .zz-shell {
     padding: 14px 14px 40px;
   }
+  .zz-header {padding: 14px; gap: 12px;}
+  .zz-brand {gap: 10px;}
+  .zz-brand-icon {width: 36px; height: 36px; border-radius: 10px;}
+  .zz-brand-title h1 {font-size: 21px;}
+  .zz-alert.is-demo {display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: start; font-size: 16px;}
+  .zz-alert.is-demo > svg {margin-top: 4px;}
+  .zz-alert.is-demo .zz-btn {grid-column: 1 / -1; min-height: 44px;}
   .zz-form-row-two {
     grid-template-columns: 1fr;
   }

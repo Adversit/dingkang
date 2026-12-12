@@ -108,10 +108,51 @@ def check(browser, width, height):
     ctx.close()
 
 
+def check_game_frame(browser, width, height):
+    page = browser.new_page(viewport=dict(width=width, height=height), has_touch=True, is_mobile=True)
+    page.context.grant_permissions(['clipboard-read', 'clipboard-write'], origin=BASE)
+    page.set_default_timeout(20000)
+    page.goto(BASE+'/?app=pocket-arcade-ten&style=classic',wait_until='domcontentloaded')
+    bar = page.get_by_role('navigation', name='游戏操作')
+    iframe = page.locator('.hub-frame-wrap iframe')
+    arcade = iframe.content_frame
+    arcade.locator('#relay-start').tap()
+    arcade.locator('[data-run]').tap()
+    arcade.locator('#pause').tap()
+    button(bar,'分享游戏').tap()
+    page.wait_for_function("""async()=>{
+        const link=new URL(await navigator.clipboard.readText())
+        return link.origin === location.origin && link.searchParams.get('space') === 'play'
+            && link.searchParams.get('app') === 'pocket-arcade-ten'
+    }""")
+    first_doc = iframe.element_handle()
+    assert first_doc
+    bounds, game = bar.bounding_box(), iframe.bounding_box()
+    assert bounds and game
+    assert (bounds['y'] + bounds['height'] <= game['y'] or
+            bounds['x'] + bounds['width'] <= game['x']), (bounds, game)
+    assert game['x'] + game['width'] <= width and game['y'] + game['height'] <= height
+    bar.locator('.hub-module-launcher').tap()
+    page.locator('#hub-module-tools').get_by_text('外观与账号', exact=True).tap()
+    page.locator('.hub-theme-option button').nth(1).tap()
+    button(page,'关闭外观设置').tap()
+    bar.locator('.hub-module-launcher').tap()
+    assert first_doc.evaluate('el => el.isConnected && el === document.querySelector(".hub-frame-wrap iframe")')
+    expect(arcade.locator('#player')).to_be_visible()
+    expect(button(arcade,'继续游戏')).to_be_visible()
+    expect(page.locator('.hub-shell')).to_have_attribute('data-theme','night-harbor')
+    button(bar,'返回').tap()
+    expect(page.locator('.lantern-cover')).to_be_visible()
+    print(width, height, 'relay, pause, theme, frame bounds and return OK', flush=True)
+    page.close()
+
+
 with sync_playwright() as p:
     chrome = p.chromium.launch(channel='chrome',args=['--enable-unsafe-swiftshader'])
     for w,h in [(1440,960),(375,812),(390,844)]:
         check(chrome,w,h)
+    for w,h in [(390,844),(812,375),(1440,960),(320,640)]:
+        check_game_frame(chrome,w,h)
     fallback = chrome.new_page(viewport=dict(width=375,height=812))
     fallback.add_init_script("""const context=HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext=function(kind,...opts) {

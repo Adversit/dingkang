@@ -11,6 +11,7 @@ import {
   ExternalLink,
   FileText,
   LoaderCircle,
+  LogIn,
   Newspaper,
   Plus,
   Radar,
@@ -64,6 +65,7 @@ export default function Home() {
   const [data, setData] = useState<any>(null);
   const [view, setView] = useState<View>('feed');
   const [loading, setLoading] = useState(true);
+  const [needsLogin, setNeedsLogin] = useState(false);
   const [busy, setBusy] = useState('');
   const [collectProgress, setCollectProgress] = useState('');
   const [error, setError] = useState('');
@@ -86,10 +88,16 @@ export default function Home() {
   const [sourceUrl, setSourceUrl] = useState('');
   const [sourceCategory, setSourceCategory] = useState<string>(CATEGORIES[0]);
 
+  function requireSignIn() {
+    setNeedsLogin(true);
+    setData(null);
+  }
+
   async function load() {
     const res = await fetch('/api/m/zhiliu-radar/radar', { cache: 'no-store' });
+    if (res.status === 401) return requireSignIn();
     const json: any = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(json.error || '暂时无法读取知流数据，请确认已登录。');
+    if (!res.ok) throw new Error(json.error || '暂时无法读取知流数据，请稍后重试。');
     setData(json);
     if (json.digests?.length && !selectedDigestId) {
       setSelectedDigestId(json.digests[0].id);
@@ -121,6 +129,7 @@ export default function Home() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, requestId: makeReqId(), ...payload }),
       });
+      if (res.status === 401) { requireSignIn(); return null; }
       const result: any = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(result.error || '请求未完成');
       const fresh = await load();
@@ -153,6 +162,7 @@ export default function Home() {
             cycleId,
           }),
         });
+        if (res.status === 401) return requireSignIn();
         const r: any = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(r.error || '采集失败');
         if (r.busy) {
@@ -228,19 +238,41 @@ export default function Home() {
     );
   }
 
+  const brand = <div className="zl-brand-group">
+    <span className="zl-brand-icon"><Radar size={22} /></span>
+    <h1>知流</h1>
+  </div>;
+
+  if (!data || needsLogin) {
+    return <div className="zl-shell">
+      <header className="zl-header">{brand}</header>
+      <main className="zl-main">
+        <section className="zl-empty-card zl-access" role={loading || needsLogin ? 'status' : 'alert'}>
+          {loading ? <>
+            <LoaderCircle size={28} className="spin" />
+            <h2>正在读取情报…</h2>
+          </> : needsLogin ? <>
+            <Newspaper size={36} />
+            <h2>查看你的 AI 情报</h2>
+            <p>登录后接入信源，查看今日精选。<br />收藏文章，生成每日简报。</p>
+            <a className="zl-btn primary" href={moduleSignInPath('zhiliu-radar')} target="_top">
+              <LogIn size={18} /> 登录工作空间
+            </a>
+          </> : <>
+            <AlertCircle size={32} />
+            <h2>暂时无法读取情报</h2>
+            <p>请检查网络连接后重试。</p>
+            <button type="button" className="zl-btn" onClick={() => window.location.reload()}>重新连接</button>
+          </>}
+        </section>
+      </main>
+    </div>;
+  }
+
   return (
     <div className="zl-shell">
-      {/* 顶部 Bento 导航舱 */}
       <header className="zl-header">
-        <div className="zl-brand-group">
-          <span className="zl-brand-icon">
-            <Radar size={22} />
-          </span>
-          <div>
-            <h1>知流</h1>
-
-          </div>
-        </div>
+        {brand}
 
         <nav className="zl-tabs" aria-label="知流主视图">
           {([['today','今日精选'],['all','全部情报'],['saved','收藏夹'],['sources','信源管理']] as const).map(([id,label]) => {

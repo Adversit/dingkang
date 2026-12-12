@@ -1,7 +1,7 @@
 'use client';
 
 import {use,useEffect,useRef,useState,type ChangeEvent,type CSSProperties} from 'react';
-import {ArrowUpRight,ChevronLeft,CloudCheck,CloudOff,LoaderCircle,RefreshCw,Upload,Download,File,FileText,Image as ImageIcon,Music2,ShieldCheck,X,Sparkles,Pause,ExternalLink,Check,AlertCircle,FolderOpen,SlidersHorizontal,Maximize2,Minimize2,LogOut,Menu,Search} from 'lucide-react';
+import {ArrowUpRight,ChevronLeft,CloudCheck,CloudOff,LoaderCircle,RefreshCw,Upload,Download,File,FileText,Image as ImageIcon,Music2,ShieldCheck,X,Sparkles,Pause,ExternalLink,Check,AlertCircle,FolderOpen,SlidersHorizontal,Maximize2,Minimize2,LogOut,Menu,Search,Share2} from 'lucide-react';
 import {routeSection, sectionSearch, spaceFor} from '@/lib/hub/space-navigation';
 import {hubSpaces,moduleById,type HubModule,type ModuleCategory} from '@/lib/hub/catalog';
 import {hubThemes,defaultAppearance,parseAppearance,themeById,themeVariables,parseThemeId,appearanceForRoute,buildHubUrl,type HubThemeId,type HubAppearance} from '@/lib/hub/theme';
@@ -381,6 +381,15 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   const status=!ready||health==='checking'?'正在连接':saving?'正在保存偏好':hasIssue?'连接需要留意':session?.authenticated&&health==='ready'?'工作空间已连接':session?.authenticated?'保存服务待确认':'尚未登录';
   const controlsDisabled=!ready||navigating||importing;
   const cozyHome=!open&&theme.id==='cozy'&&section==='all';
+  const gameOpen=open?.category==='games';
+  const moduleMenu=open&&(open.id!=='novel-studio'||legacyNovelPage)&&(
+    <button ref={moduleToolsButtonRef} type="button" className={'hub-module-launcher'+(hasIssue?' has-issue':'')}
+      onClick={toggleModuleTools} disabled={!ready||navigating} title="工作台菜单"
+      aria-label={moduleToolsOpen?'收起工作台菜单':hasIssue?'打开工作台菜单，连接需要留意':'打开工作台菜单'}
+      aria-expanded={moduleToolsOpen} aria-controls="hub-module-tools">
+      <Menu size={21}/>{hasIssue&&<span className="hub-module-alert-dot" aria-hidden="true"/>}
+    </button>
+  );
   const sceneProps={motion:moving,recentModules,onLaunch:launch,onExplore:exploreCatalog,onSelectCategory:selectSection,onOpenData:()=>selectSection('data'),disabled:controlsDisabled};
 
   return <div ref={shellRef} className={'hub-shell theme-'+theme.id+(open?' module-open':'')+(open?.id==='novel-studio'&&!legacyNovelPage?' module-native-navigation':'')+(cozyHome?' cozy-space-open':'')+(cozyHome&&cozyDirectoryOpen?' cozy-directory-open':'')} style={themeVariables(theme) as CSSProperties} data-theme={theme.id} data-motion={moving?'on':'off'}>
@@ -422,8 +431,15 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     {!open&&(error||healthError)&&<div className="hub-error" role="alert"><AlertCircle size={21}/><p>{error||healthError}</p><button onClick={()=>void initialize()} disabled={!ready}><RefreshCw size={16}/>重新连接</button>{error&&<button className="hub-icon-button" onClick={()=>setError('')} aria-label="关闭提示"><X size={18}/></button>}</div>}
 
     <main id="hub-main">
-      {open?<div className="hub-app-stage">
-        {(open.id!=='novel-studio'||legacyNovelPage)&&<button ref={moduleToolsButtonRef} type="button" className={'hub-module-launcher'+(hasIssue?' has-issue':'')} onClick={toggleModuleTools} disabled={!ready||navigating} aria-label={moduleToolsOpen?'收起工作台菜单':hasIssue?'打开工作台菜单，连接需要留意':'打开工作台菜单'} aria-expanded={moduleToolsOpen} aria-controls="hub-module-tools" title="工作台菜单"><Menu size={21}/>{hasIssue&&<span className="hub-module-alert-dot" aria-hidden="true"/>}</button>}
+      {open?<div className="hub-app-stage" data-game={gameOpen||undefined}>
+        {gameOpen?<nav className="hub-game-bar" aria-label="游戏操作">
+          <button type="button" className="hub-game-back" onClick={()=>void navigateTo(null)} disabled={navigating} aria-label="返回" title="返回">
+            {navigating?<LoaderCircle size={19} className="hub-spin"/>:<ChevronLeft size={20}/>}<span>返回</span>
+          </button>
+          <strong>{open.name}</strong>
+          <button type="button" onClick={()=>void share(open)} title="分享游戏" aria-label="分享游戏"><Share2 size={18}/></button>
+          {moduleMenu}
+        </nav>:moduleMenu}
         <section ref={moduleToolsRef} id="hub-module-tools" className="hub-module-tools" hidden={!moduleToolsOpen} aria-label="工作台菜单" onKeyDown={event=>{if(event.key==='Escape'&&!(event.target as HTMLElement).closest('dialog[open]')){event.preventDefault();event.stopPropagation();closeModuleTools();}}}>
           <div className="hub-module-tools-heading"><div><h1>{open.id==='novel-studio'?'工作空间':open.name}</h1></div><button className="hub-icon-button" onClick={closeModuleTools} aria-label="收起工作台菜单"><X size={21}/></button></div>
           <button ref={moduleBackRef} className="hub-module-return" onClick={()=>void navigateTo(null)} disabled={navigating}>{navigating?<LoaderCircle size={20} className="hub-spin"/>:<ChevronLeft size={21}/>}<span>{cozyHome||theme.id==='cozy'&&section==='all'?(cozyRoom.current?'返回房间':'返回基地'):'返回'+hubSpaces.find(item=>item.id===spaceFor(section))?.name}</span></button>

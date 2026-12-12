@@ -71,7 +71,7 @@ function download(name: string, text: string, type = 'text/plain;charset=utf-8')
 async function request(url: string, options: RequestInit = {}) {
   const res = await fetch(url, options);
   const data: any = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || '请求失败');
+  if (!res.ok) throw Object.assign(new Error(data.error || '请求失败'), {status: res.status});
   return data;
 }
 
@@ -119,7 +119,7 @@ export default function Workbench() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [auth, setAuth] = useState(true);
+  const [auth, setAuth] = useState<boolean | null>(true);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
   const [demo, setDemo] = useState(false);
@@ -218,7 +218,7 @@ export default function Workbench() {
         await loadProject(data.projects[0].id, true);
       }
     } catch (e) {
-      setAuth(false);
+      setAuth((e as {status?: number}).status === 401 ? false : null);
       setError((e as Error).message);
     } finally {
       setLoading(false);
@@ -522,6 +522,9 @@ export default function Workbench() {
     [state.papers, libraryQuery],
   );
 
+  const signIn = <a className="zz-btn" href={moduleSignInPath('zhizheng-research')} target="_top">
+    <LogIn size={17} /> 登录工作空间
+  </a>;
   return (
     <div className="zz-shell">
       {/* Top Header */}
@@ -539,8 +542,8 @@ export default function Workbench() {
           </div>
         </div>
 
-        <div className="zz-header-controls">
-          <div className="zz-project-switcher">
+        {!loading && (auth || demo) && <div className="zz-header-controls">
+          {auth && <div className="zz-project-switcher">
             <FolderOpen size={16} />
             <select
               aria-label="切换研究课题"
@@ -559,12 +562,12 @@ export default function Workbench() {
                 </option>
               ))}
             </select>
-          </div>
+          </div>}
 
-          <button className="zz-btn" onClick={() => setModal('new')}>
+          {auth && <button className="zz-btn" onClick={() => setModal('new')}>
             <Plus size={16} />
             新建课题
-          </button>
+          </button>}
 
           {!demo && (
             <button className="zz-btn" onClick={openDemo}>
@@ -581,11 +584,11 @@ export default function Workbench() {
             <Download size={16} />
             导出
           </button>
-        </div>
+        </div>}
       </header>
 
       {/* Main 3-Step Pipeline Navigation Bar */}
-      <div className="zz-nav-bar">
+      {!loading && (auth || demo) && <div className="zz-nav-bar">
         <div className="zz-tabs" role="tablist" aria-label="研究流程步骤">
           <button
             role="tab"
@@ -643,18 +646,13 @@ export default function Workbench() {
             </>
           )}
         </div>
-      </div>
+      </div>}
 
       {/* Alerts */}
-      {error && (
+      {error && (auth || demo) && (
         <div className="zz-alert is-error" role="alert">
           <AlertTriangle size={18} />
           <span>{error}</span>
-          {!auth && !demo && (
-            <a className="zz-btn is-small" href={moduleSignInPath('zhizheng-research')} target="_top">
-              <LogIn size={14} /> 登录工作空间
-            </a>
-          )}
           <button aria-label="关闭错误提示" onClick={() => setError('')}>
             <X size={16} />
           </button>
@@ -665,11 +663,11 @@ export default function Workbench() {
         <div className="zz-alert is-demo">
           <FlaskConical size={17} />
           <span>
-            当前正在浏览<strong>示例课题</strong>（含预置论文、精读卡与证据摘录）。需要持久保存自己的研究时，请点击右上角「新建课题」。
+            示例课题含论文、精读卡与证据摘录。修改仅保留在本页。{auth ? '新建课题可长期保存研究。' : '登录后可创建并保存自己的课题。'}
           </span>
-          <button className="zz-btn is-small is-primary" onClick={() => setModal('new')}>
+          {auth ? <button className="zz-btn is-small is-primary" onClick={() => setModal('new')}>
             创建正式课题 <ArrowRight size={14} />
-          </button>
+          </button> : signIn}
         </div>
       )}
 
@@ -711,6 +709,20 @@ export default function Workbench() {
           <h2>正在读取知证研究工作区…</h2>
           <p>同步课题、文献列表与精读笔记</p>
         </div>
+      ) : !auth && !project ? (
+        <main className="zz-empty-stage zz-access">
+          <FlaskConical size={36} />
+          <h2>体验文献研究流程</h2>
+          <p>检索文献、摘录 PDF 原文，用证据矩阵整理综述。示例修改仅保留在本页。</p>
+          <button className="zz-btn is-primary" onClick={openDemo}>加载示例课题</button>
+          {auth === false ? <>
+            <p>登录后可保存课题、文献和笔记。</p>
+            {signIn}
+          </> : <>
+            <p role="alert">暂时无法读取你的研究课题。</p>
+            <button className="zz-btn" onClick={() => { setError(''); void loadProjects(); }}>重新连接</button>
+          </>}
+        </main>
       ) : !project ? (
         <div className="zz-empty-stage">
           <BookMarked size={40} />

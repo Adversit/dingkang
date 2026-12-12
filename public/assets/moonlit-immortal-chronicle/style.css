@@ -36,6 +36,19 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #efd0
 }
 
 #score-toggle[aria-pressed="true"]{background:#d4b375;color:#0b222b;border-color:#f2da98}
+.topbar .icon-button{flex:0 0 44px}
+@media(min-width:761px) and (max-width:1040px){
+  .topbar{height:auto;min-height:76px;padding:8px 16px;gap:10px}
+  .brand{min-width:0;flex:none}
+  .top-meta{flex-direction:column;align-items:flex-end;gap:2px;white-space:nowrap}
+  .top-sep{display:none}
+  .topbar .save-indicator{max-width:275px;font-size:14px;padding:6px 10px}
+}
+@media(min-width:761px) and (max-height:500px){
+  .scene{height:195px}
+  .scene-bottom{bottom:10px}
+  .scene-top{padding:14px 34px}
+}
 .journey-guide .button,.journey-guide button{font-size:16px;min-height:44px}
 @media(max-width:550px){.journey-guide{flex-wrap:wrap;gap:8px}.journey-guide button{width:100%}.topbar .save-indicator{font-size:14px;white-space:normal;line-height:1.55}}
 

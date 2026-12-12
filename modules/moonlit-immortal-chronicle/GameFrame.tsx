@@ -1,5 +1,6 @@
 'use client';
 import {useEffect, useRef} from 'react';
+import styles from './GameFrame.module.css';
 
 export default function MoonlitGameFrame() {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -23,6 +24,6 @@ export default function MoonlitGameFrame() {
     src="/apps/moonlit-immortal-chronicle/index.html"
     title="月下问仙录 · 文字修仙模拟器"
     allow="autoplay; fullscreen"
-    style={{ display: "block", width: "100%", height: "calc(100dvh - 64px)", minHeight: "760px", border: 0, background: "#081117" }}
+    className={styles.game}
   />;
 }

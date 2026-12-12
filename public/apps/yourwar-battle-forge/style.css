@@ -85,3 +85,32 @@
  #app .unit-card{height:80px}
  .unit-card img{height:64px;top:-14px}
 }
+
+@media(orientation:landscape) and (max-height:500px){
+ .topbar{height:56px;padding:5px 10px}
+ .mode-tabs button{padding:8px 10px;white-space:nowrap}
+ #app .stage-panel{left:8px;top:58px;width:188px;padding:7px 10px}
+ #app .stage-panel h1{font-size:17px;margin:2px 0}
+ .stage-panel #stage-hint{display:none}
+ .stage-picker{margin-top:4px}
+ .stage-picker>button{width:34px;height:34px}
+ #app .army-bar{left:auto;right:8px;top:58px;transform:none;width:220px;padding:5px 10px 10px;gap:4px}
+ .army b{font-size:20px}
+ .versus b,.camera-controls span{display:none}
+ #app .camera-controls{top:129px;right:8px;width:220px;padding:2px;justify-content:space-evenly}
+ #app .camera-controls button{width:20%;min-width:0;min-height:40px}
+ #app:not(.fighting) .deployment-panel{left:8px;right:8px;bottom:6px;display:grid;grid-template-columns:280px minmax(0,1fr)}
+ .deploy-toolbar{display:flex;grid-column:1/-1;flex-wrap:nowrap;gap:6px;padding:4px 8px}
+ #app .deploy-toolbar .budget{min-width:0;gap:4px}
+ .budget>span,.unit-card kbd{display:none}
+ .tool-actions{width:auto;gap:4px}
+ #app .tool-actions button,#app .start-btn{min-height:38px;padding:4px 8px;font-size:14px;white-space:nowrap}
+ #app .formation-plans{flex-wrap:wrap;gap:4px;padding:6px 7px}
+ #app .formation-plans button,#app .formation-plans select{padding:4px;min-height:36px;font-size:14px}
+ #app .formation-plans small{display:block;width:100%;margin:0;line-height:1.25}
+ .unit-roster{display:flex;gap:6px;padding:4px 8px;scroll-snap-type:x proximity}
+ #app .unit-card{height:80px;min-width:70px;padding:4px;scroll-snap-align:start}
+ .unit-card img{height:61px;width:72px;top:-10px}
+ .unit-card strong,.unit-card small{font-size:14px;margin:0}
+ .battle-controls{bottom:12px}
+}

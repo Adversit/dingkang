@@ -1,0 +1,11 @@
+.game {
+  display: block;
+  width: 100%;
+  height: calc(100dvh - 54px - max(10px, env(safe-area-inset-bottom)));
+  border: 0;
+  background: #081117;
+}
+
+[data-hub-embedded="true"] .game {
+  height: 100dvh;
+}

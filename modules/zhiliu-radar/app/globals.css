@@ -444,6 +444,17 @@ h1, h2, h3, h4, p {
   color: var(--zl-text);
 }
 
+.zl-access {
+  max-width: 540px;
+  margin: 0 auto;
+  padding: clamp(24px, 5vw, 44px);
+  border-style: solid;
+}
+.zl-access > svg {color: var(--zl-accent);}
+.zl-access h2 {font-size: 22px; font-weight: 650; color: var(--zl-text);}
+.zl-access p {font-size: 16px; line-height: 1.7; max-width: 35ch; text-wrap: balance;}
+.zl-access .zl-btn {font-size: 16px; min-height: 46px; width: min(100%, 300px); margin-top: 6px; text-decoration: none;}
+
 .zl-empty-actions {
   display: flex;
   gap: 12px;
