@@ -1,15 +1,82 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { link, mkdir, mkdtemp, readFile, readdir, rm, symlink, unlink, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { setImmediate } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { unzipSync } from 'three/addons/libs/fflate.module.js';
-import { archiveLantern, buildLantern } from '../scripts/build-lantern.mjs';
+import { archiveLantern, buildLantern, packageLantern } from '../scripts/build-lantern.mjs';
 
 const saveKey = 'dingkang.lantern.v1';
 const noop = () => {};
 const platforms = ['douyin', 'kuaishou'];
 const sdkName = { douyin: 'tt', kuaishou: 'ks' };
+
+test('dual package preflight checks disk contents without creating or repairing files', async t => {
+  const parent = dirname(fileURLToPath(import.meta.url));
+  const workspace = await mkdtemp(join(parent, '.lantern-check-'));
+  t.after(async () => {
+    assert.equal(dirname(workspace), parent);
+    await rm(workspace, { recursive: true });
+  });
+  const output = join(workspace, 'outputs', 'lantern');
+  const check = () => packageLantern(workspace, { check: true });
+  await assert.rejects(check(), /outputs/);
+  assert.deepEqual(await readdir(workspace), []);
+  const reports = await packageLantern(workspace);
+  assert.deepEqual(await check(), reports);
+  assert.deepEqual(reports.map(r => [r.platform, r.count, r.ads]), [['douyin', 7, false], ['kuaishou', 6, false]]);
+  for (const report of reports) {
+    const archive = await readFile(join(output, report.platform + '.zip'));
+    assert.equal(report.sha256, createHash('sha256').update(archive).digest('hex'));
+    const entries = Object.entries(unzipSync(archive));
+    assert.equal(entries.length, report.count);
+    for (const [name, data] of entries) {
+      assert.deepEqual(await readFile(join(output, report.platform, name)), Buffer.from(data));
+    }
+  }
+
+  const zip = join(output, 'kuaishou.zip');
+  const original = await readFile(zip);
+  const corrupt = Buffer.from(original);
+  corrupt[100] ^= 1;
+  await writeFile(zip, corrupt);
+  await assert.rejects(check(), /kuaishou\.zip/);
+  assert.deepEqual(await readFile(zip), corrupt);
+  await writeFile(zip, original);
+  const extra = join(output, 'douyin', 'audio', 'unexpected.txt');
+  await writeFile(extra, 'fixture');
+  await assert.rejects(check(), /unexpected\.txt/);
+  await unlink(extra);
+  const script = join(output, 'douyin', 'game.js');
+  await writeFile(script, 'old build');
+  await assert.rejects(check(), /game\.js/);
+  const config = join(output, 'kuaishou', 'game.json');
+  await writeFile(config, '{"edited":true}');
+  await assert.rejects(packageLantern(workspace), /kuaishou.*game\.json/);
+  assert.equal(await readFile(script, 'utf8'), 'old build', 'second project must be checked before writing the first');
+  assert.equal(await readFile(config, 'utf8'), '{"edited":true}');
+
+  await unlink(config);
+  const outside = join(workspace, 'keep.txt');
+  await writeFile(outside, 'keep');
+  await unlink(zip);
+  await link(outside, zip);
+  await assert.rejects(packageLantern(workspace), /kuaishou\.zip/);
+  assert.equal(await readFile(outside, 'utf8'), 'keep');
+
+  const redirect = join(workspace, 'redirect');
+  const project = join(redirect, 'outputs', 'lantern', 'douyin');
+  const shared = join(workspace, 'media');
+  await mkdir(project, { recursive: true });
+  await mkdir(shared);
+  await symlink(shared, join(project, 'audio'), 'junction');
+  await assert.rejects(packageLantern(redirect), /audio/);
+  assert.deepEqual(await readdir(shared), []);
+});
 
 // Execute the actual distribution in a fresh game-like JS VM. No DOM or
 // network, simulated native canvas and controllable platform clock/events.
@@ -29,12 +96,13 @@ function run(files, platform, { stored = '', quota = false, sidebar = false, ads
   const canvas = { getContext: type => { assert.equal(type, '2d'); return ctx; } };
   const viewport = { windowWidth: 390, windowHeight: 800, pixelRatio: 2, safeArea: { top: 30, bottom: 780 } };
   const video = {
-    close, errors, requests: [], shows: 0, reject: false,
+    close, errors, requests: [], shows: 0, failure: '',
     onClose: fn => close.add(fn), offClose: fn => close.delete(fn),
     onError: fn => errors.add(fn), offError: fn => errors.delete(fn),
     show() {
       this.shows++;
-      return this.reject ? Promise.reject(Error('no fill')) : Promise.resolve();
+      if (this.failure === 'throw') throw Error('failed before display');
+      return this.failure === 'no-fill' ? Promise.reject(Error('no fill')) : Promise.resolve();
     },
   };
   let visits = 0;
@@ -97,6 +165,31 @@ for (const platform of platforms) {
   const unit = 'fixture-' + platform;
   const normal = () => regular ??= buildLantern(platform);
   const withVideo = () => configured ??= buildLantern(platform, unit);
+
+  test(platform + ' touch preview starts the clock but persists only a confirmed move', async () => {
+    const game = run(await normal(), platform);
+    game.tick(12000);
+    game.callbacks.hide();
+    assert.equal(game.data.get(saveKey), '');
+    game.callbacks.show({});
+    game.tap(175, 30);
+    game.tap(195, 416);
+    assert.ok(game.labels.some(label => label.includes('试转后')));
+    game.tick(650);
+    game.callbacks.hide();
+    const before = game.saved();
+    assert.equal(before.rounds[before.active].moves, 0);
+    assert.equal(before.rounds[before.active].ms, 650);
+    assert.deepEqual(before.best, {});
+    game.tick(18000);
+    game.callbacks.show({});
+    game.win();
+    const after = game.saved();
+    assert.equal(after.rounds[after.active].moves, 1);
+    assert.equal(after.rounds[after.active].ms, 650);
+    assert.equal(after.best[after.active], 3);
+    assert.deepEqual(game.video.requests, []);
+  });
 
   test(platform + ' default build boots offline, contains only game files and omits advertising code', async () => {
     const files = await normal();
@@ -215,24 +308,25 @@ for (const platform of platforms) {
     const { video, tap, tick, labels } = game;
     game.win();
     let stale;
-    for (const reason of ['skip', 'empty', 'no-fill', 'error']) {
+    for (const reason of ['skip', 'empty', 'malformed', 'throw', 'no-fill', 'error']) {
       labels.length = 0;
-      video.reject = reason === 'no-fill';
+      video.failure = reason;
       tap(195, 517);
       const close = [...video.close][0];
       stale?.({ isEnded: true });
       if (reason === 'skip') close(platform === 'kuaishou' ? { count: 0, isEnded: true } : { isEnded: false });
       if (reason === 'empty') close();
+      if (reason === 'malformed') close(platform === 'kuaishou' ? { count: 0.5, isEnded: true } : { isEnded: 'true' });
       if (reason === 'error') [...video.errors][0]();
       stale = close;
       await setImmediate();
       tick(1100);
-      const expected = ['skip', 'empty'].includes(reason) ? '未完整观看' : '广告暂不可用';
+      const expected = ['skip', 'empty', 'malformed'].includes(reason) ? '未完整观看' : '广告暂不可用';
       assert.ok(labels.some(s => s.includes(expected)), reason);
       assert.ok(!Object.values(game.saved().rounds).some(r => r.coral || r.claimed));
       assert.equal(video.close.size + video.errors.size, 0);
     }
-    assert.equal(video.shows, 4);
+    assert.equal(video.shows, 6);
     game.gradients.length = 0;
     tap(195, 384);
     assert.ok(!game.gradients.includes('#452b71'));

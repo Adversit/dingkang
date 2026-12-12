@@ -1,6 +1,8 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
+import {tideShot} from './tide-timeline';
+
 const TAU=Math.PI*2;
 const {sin,cos,PI}=Math;
 
@@ -34,6 +36,9 @@ export function buildTideScene(mount:HTMLElement){
       vec2 skyUv=d.xy/(.35+abs(d.z))*145.;
       float star=hash(floor(skyUv));
       col+=step(.98,star)*(1.-smoothstep(.01,.23,length(fract(skyUv)-.5)))*night*(.6+.4*cos(phase*6.+star*3000.));
+      float band=d.y-.32-.092*sin(5.*d.x+phase*2.)-.038*sin(11.*d.x-phase*3.);
+      float silk=exp(-abs(band)*10.)*(.7+.19*sin(d.x*85.+phase*7.)+.11*sin(d.x*155.-phase*9.));
+      col+=night*silk*mix(vec3(.03,.6,.46),vec3(.32,.09,.52),smoothstep(-.05,.09,band));
       gl_FragColor=vec4(col,1.);
       #include <colorspace_fragment>
     }`,
@@ -55,6 +60,9 @@ export function buildTideScene(mount:HTMLElement){
       float line=1.-smoothstep(.02,.22,abs(fract(p.y*8.+wave*2.)-.5));
       float spec=exp(-abs(normalize(d.xz).x-orb.x+wave*.13)*13.);
       col+=glow*spec*(.07+line*rip*.85)+(.08+.35*(1.-night))*vec3(.54,.91,.99)*(step(.80,rip)*line+foam*shore);
+      float streak=abs(p.x-.58+wave*.55);
+      col+=vec3(1.,.45,.10)*night*exp(-streak*2.)*line*rip;
+      col+=vec3(.05,.39,.42)*night*(.45+.5*wave)*(1.-smoothstep(0.,6.,streak));
       col=mix(col,bottom,smoothstep(9.,58.,length(p))*.86);
       gl_FragColor=vec4(col,1.);
       #include <colorspace_fragment>
@@ -173,6 +181,118 @@ export function buildTideScene(mount:HTMLElement){
   box(1.53,.12,.47,0xfce7c4,0,.25,0);cyl(.023,.025,1.65,iron,0,1,0,7);
   box(.27,.13,.02,red,.14,1.74,0);
   const ship=collect();
+  // Sculpt the whale along the spine, using separate facets for the ventral pleats.
+  const stations=[
+    [-3.3,.09,.12],[-2.85,.16,.16],[-2.2,.21,.22],[-1.4,.44,.46],
+    [-.48,.75,.73],[.32,.88,.86],[1.24,.83,.85],[2.05,.57,.66],[2.41,.32,.45],[2.56,.04,.05],
+  ];
+  const panels=[0x122d62,0x125092,0x117da5,0x2caebe,0x9af9e8,0xffedca,0xabe8e9,0xffedca];
+  function skin([x,h,w]:number[],a:number){
+    return [x,h*cos(a),w*sin(a)];
+  }
+  for(let j=0;j<16;j++){
+    const verts:number[]=[];
+    for(let i=1;i<stations.length;i++){
+      const a=j*TAU/16,b=(j+1)*TAU/16;
+      const p=skin(stations[i-1],a),q=skin(stations[i],a);
+      const r=skin(stations[i-1],b),s=skin(stations[i],b);
+      verts.push(...p,...r,...q,...q,...r,...s);
+    }
+    const facet=new T.BufferGeometry();
+    facet.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+    add(facet,panels[Math.min(j,15-j)],0,0,0);
+  }
+  // Swept flukes and paired pectoral fins. Rotation exposes both surfaces in flight.
+  for(const side of [-1,1]){
+    const tail=new T.Shape();
+    tail.moveTo(-2.8,0);tail.quadraticCurveTo(-2.65,1.18,-3.66,1.78);
+    tail.quadraticCurveTo(-3.37,.97,-3.54,.19);tail.lineTo(-3.2,0);
+    add(new T.ExtrudeGeometry(tail,{depth:.1,bevelEnabled:false}),0x1587aa,0,0,0,side*1.14);
+    const fin=new T.Shape();
+    fin.moveTo(0,0);fin.quadraticCurveTo(-.24,1.12,-1.94,1.75);
+    fin.quadraticCurveTo(-1.16,.74,-.73,0);
+    add(new T.ExtrudeGeometry(fin,{depth:.09,bevelEnabled:false}),0x1e8aa9,.9,-.09,.61*side,side*2.25);
+    add(new T.SphereGeometry(.085,8,6),0x071934,1.74,.08,side*.74);
+    add(new T.SphereGeometry(.037,8,6),0xffd78a,1.776,.10,side*.805);
+  }
+  const dorsal=new T.Shape();
+  dorsal.moveTo(-1.8,.23);dorsal.lineTo(-1.38,.93);dorsal.lineTo(-.66,.59);
+  add(new T.ExtrudeGeometry(dorsal,{depth:.13,bevelEnabled:false}),0x125092,0,0,-.065);
+  const whale=collect();
+  whale.material.emissive.set(0x092337);
+  // Morph the tail progressively along the spine without breaking the silhouette.
+  const positions=whale.geometry.getAttribute('position');
+  const bend=new Float32Array(positions.count*3);
+  for(let i=0;i<positions.count;i++)bend[i*3+1]=Math.pow(Math.max(0,-positions.getX(i))/3.4,2);
+  whale.geometry.morphTargetsRelative=true;
+  whale.geometry.morphAttributes.position=[new T.BufferAttribute(bend,3)];
+  whale.updateMorphTargets();
+
+  const gold=new T.MeshBasicMaterial({color:0xffda86});
+  const ice=new T.MeshBasicMaterial({color:0x83fff0});
+  // A dotted constellation follows each cheek, lifted just above the faceted skin.
+  const freckles=new T.InstancedMesh(new T.OctahedronGeometry(1),ice,48);
+  const mark=new T.Object3D();
+  let index=0;
+  for(const side of [-1,1]){
+    for(let k=0;k<24;k++){
+      const u=k/24;
+      const x=-.45+2.08*u;
+      const h=.72+.16*sin(PI*u),a=1.04+.23*sin(8*u)+.16*(k%2);
+      mark.position.set(x,h*cos(a),side*(h+.05)*sin(a));
+      mark.scale.setScalar(k%4===0?.056:.027);
+      mark.updateMatrix();
+      freckles.setMatrixAt(index++,mark.matrix);
+    }
+  }
+  whale.add(freckles);
+  const halo=new T.Group();
+  scene.add(halo);
+  for(let i=0;i<3;i++){
+    const ring=new T.Mesh(new T.TorusGeometry(3.62+i*.21,i===0?.036:.012,5,128,i===0?TAU:PI*1.48),i===1?ice:gold);
+    ring.rotation.z=i*PI;halo.add(ring);
+  }
+  const beads=new T.InstancedMesh(new T.OctahedronGeometry(1),gold,36);
+  for(let i=0;i<36;i++){
+    const a=i*TAU/36;
+    mark.position.set(3.83*cos(a),3.83*sin(a),0);
+    mark.rotation.z=a;mark.scale.setScalar(i%9===0?.18:.055);
+    mark.updateMatrix();
+    beads.setMatrixAt(i,mark.matrix);
+  }
+  halo.add(beads);
+  const veil=new T.Mesh(new T.PlaneGeometry(11,11),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
+    vertexShader:`varying vec2 v;void main(){
+      v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    }`,
+    fragmentShader:`varying vec2 v;void main(){
+      float r=length(v);
+      float glow=exp(-42.*abs(r-.33));
+      float rays=pow(.5+.5*cos(36.*atan(v.y,v.x)),6.);
+      float inner=1.-smoothstep(.05,.36,r);
+      gl_FragColor=vec4(mix(vec3(.1,.75,1.),vec3(1.,.6,.15),glow),
+        .62*glow+inner*(.28+.11*rays));
+    }`,
+  }));
+  halo.add(veil);
+  const sparks=new Float32Array(540*3);
+  const dust=new T.BufferGeometry();
+  dust.setAttribute('position',new T.BufferAttribute(sparks,3).setUsage(T.DynamicDrawUsage));
+  const spray=new T.Points(dust,new T.ShaderMaterial({
+    transparent:true,blending:T.AdditiveBlending,depthWrite:false,
+    vertexShader:`varying float hue;void main(){
+      vec4 v=modelViewMatrix*vec4(position,1.);
+      gl_Position=projectionMatrix*v;
+      gl_PointSize=clamp((60.+38.*sin(float(gl_VertexID)*76.))/(-v.z),1.,12.);
+      hue=fract(float(gl_VertexID)*.618);
+    }`,
+    fragmentShader:`varying float hue;void main(){
+      vec2 p=gl_PointCoord-.5;
+      gl_FragColor=vec4(mix(vec3(.25,1.,1.),vec3(1.,.74,.19),hue),1.-smoothstep(.02,.48,length(p)));
+    }`,
+  }));
+  spray.frustumCulled=false;scene.add(spray);
   const flare=new T.Mesh(new T.ConeGeometry(.84,7,32,1,true).rotateZ(PI/2).translate(3.5,0,0),
     new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,uniforms,
       vertexShader:`varying vec2 tex;void main(){tex=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -191,16 +311,36 @@ export function buildTideScene(mount:HTMLElement){
   }
   resize();
   const palette=[
-    [0x06102c,0x494978,0x12233f,0x1e686e,0xffedc5],
+    [0x041330,0x574485,0x091834,0x065074,0xffedc5],
     [0xf58f7b,0xffdea3,0x436584,0x61c8c1,0xffdb86],
     [0x319be9,0xf8f9db,0x006795,0x36cbb7,0xfff5d8],
-    [0x955ea7,0xff9965,0x293e6b,0x497e8d,0xffb754],
+    [0x472c94,0xff955b,0x1a325d,0x368890,0xffb754],
   ].map(row=>row.map(hex=>new T.Color(hex)));
   function render(hour:number,angle:number){
-    const t=hour*TAU/24,az=angle*PI/180+.17+.22*sin(t);
-    const radius=12.4+Math.max(0,1.55-camera.aspect)*5.2+.32*sin(2*t);
-    camera.position.set(radius*sin(az),4.80+.38*sin(t+.7),radius*cos(az));
-    camera.lookAt(.05,1.88,0);
+    const shot=tideShot(hour,angle,camera.aspect);
+    const {phase:t,azimuth:az,distance:radius,flight,x,y,z}=shot;
+    camera.position.set(radius*sin(az),shot.cameraHeight,radius*cos(az));
+    camera.lookAt(shot.targetX,shot.targetY,0);
+    whale.visible=y>-3.4;
+    whale.position.set(x,y,z);
+    whale.rotation.set(.25*sin(4*t)-.24,.22*cos(3*t),shot.pitch,'ZYX');
+    whale.morphTargetInfluences![0]=.75*sin(6*t);
+    halo.visible=flight>.16;
+    halo.position.set(x*.51,4.9,-7.5);
+    halo.scale.setScalar(T.MathUtils.smoothstep(flight,.16,.92));
+    halo.rotation.set(.22*sin(t*3),az*.7,t*2);
+    spray.visible=flight>.12;
+    if(spray.visible){
+      for(let j=0;j<sparks.length/3;j++){
+        const age=(hour/3+j*.618)%1,a=j*2.4+2*t;
+        const tail=j<320;
+        const r=tail ? .5+1.1*age : age*2.1;
+        sparks[j*3]=tail?x-(1+age*5.1)*cos(shot.pitch):Math.sign(x)*5.6+r*cos(a);
+        sparks[j*3+1]=tail?y+r*cos(a)-age*(2.8+3*sin(shot.pitch)):age*(1-age)*15*(1-flight);
+        sparks[j*3+2]=tail?z+r*sin(a):-3.9+r*sin(a);
+      }
+      dust.attributes.position.needsUpdate=true;
+    }
     const f=hour/6,i=Math.floor(f)%4;
     let blend=f-Math.floor(f);
     if (i===0||i===2)blend=blend**2.5;else blend=1-(1-blend)**2.5;
@@ -214,7 +354,7 @@ export function buildTideScene(mount:HTMLElement){
     fog.color.copy(uniforms.bottom.value);
     warm.intensity=night*3;light.intensity=night*5;
     flare.rotation.y=-4*t;
-    const waterY=.05+.095*sin(2*t);
+    const waterY=shot.tide;
     water.position.y=waterY;
     ship.position.set(-.2+4.75*cos(t+.66),waterY+.055*sin(t*13),3.76*sin(t+.66)-.02);
     ship.rotation.set(.07*sin(12*t),-t-.66-PI/2,.038*cos(16*t));
@@ -222,7 +362,10 @@ export function buildTideScene(mount:HTMLElement){
   }
   function dispose(){
     const materials=new Set<T.Material>();
-    scene.traverse(item=>{if(item instanceof T.Mesh){item.geometry.dispose();materials.add(item.material);}});
+    scene.traverse(item=>{
+      if(item instanceof T.InstancedMesh)item.dispose();
+      if(item instanceof T.Mesh||item instanceof T.Points){item.geometry.dispose();materials.add(item.material);}
+    });
     materials.forEach(material=>material.dispose());renderer.dispose();renderer.domElement.remove();
   }
   return {render,resize,dispose};
