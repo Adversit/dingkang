@@ -130,8 +130,9 @@ export async function ownedFile(owner: string, id: string): Promise<FileRow> {
   return row;
 }
 export async function listFiles(owner: string, id?: string) {
-  if (id) moduleId(id);
-  const query = id
+  if (id === '') throw new HubError('请选择模块，或取消筛选。');
+  if (id !== undefined) moduleId(id);
+  const query = id !== undefined
     ? database().prepare('SELECT * FROM hub_files WHERE owner_id=? AND module_id=? ORDER BY created_at DESC LIMIT 201').bind(owner, id)
     : database().prepare('SELECT * FROM hub_files WHERE owner_id=? ORDER BY created_at DESC LIMIT 201').bind(owner);
   const result = await query.all<FileRow>();
@@ -143,8 +144,11 @@ export async function uploadFile(req: Request, owner: string) {
   const body = await readBoundedBody(req, MAX_FILE_BYTES + 1024 * 1024);
   let form: FormData;
   try { form = await new Response(body as BodyInit, { headers: { 'content-type': contentType } }).formData(); } catch { throw new HubError('上传表单格式错误。'); }
-  const id = moduleId(form.get('moduleId'));
-  const file = form.get('file');
+  const modules = form.getAll('moduleId');
+  const files = form.getAll('file');
+  if (modules.length !== 1 || files.length !== 1) throw new HubError('请选择一个模块和一份文件。');
+  const id = moduleId(modules[0]);
+  const [file] = files;
   if (!(file instanceof File) || file.size < 1) throw new HubError('请选择非空文件。');
   if (file.size > MAX_FILE_BYTES) throw new HubError('文件不能超过 25 MiB。', 413);
   const fileId = crypto.randomUUID();

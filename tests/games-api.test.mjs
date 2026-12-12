@@ -20,7 +20,7 @@ function statement(sql, args = []) {
     bind(...values) { return statement(sql, values); },
     async first() { return sqlite.prepare(sql).get(...args) || null; },
     async all() { return { results: sqlite.prepare(sql).all(...args), success: true, meta: { changes: 0 } }; },
-    async run() { const result = sqlite.prepare(sql).run(...args); return { results: [], success: true, meta: { changes: Number(result.changes) } }; },
+    run() { const result = sqlite.prepare(sql).run(...args); return { results: [], success: true, meta: { changes: Number(result.changes) } }; },
   };
 }
 
@@ -30,8 +30,8 @@ globalThis.__gamesTestEnv = {
     async batch(statements) {
       sqlite.exec('BEGIN');
       try {
-        const results = [];
-        for (const item of statements) results.push(await item.run());
+        // A single SQLite connection completes each transaction before accepting the next batch.
+        const results = statements.map(item => item.run());
         sqlite.exec('COMMIT');
         return results;
       } catch (error) {
@@ -256,4 +256,51 @@ test('both state routes enforce the same user, origin, limits, history and stale
     assert.equal((await gameStateRoute.GET(makeReq(path), context)).status, expected);
     assert.equal((await gameStateRoute.PUT(makeReq(path, payload(0, 'test')), context)).status, expected);
   }
+});
+
+test('state aliases reject ambiguous selectors and never write through a historical URL', async () => {
+  const id = 'mistbound-letters';
+  for (const [route, path, params] of [
+    [gameStateRoute, '/api/games/' + id + '/state', {gameId: id}],
+    [hubStateRoute, '/api/hub/state/' + id, {moduleId: id}],
+  ]) {
+    const context = {params: Promise.resolve(params)};
+    for (const query of ['history=', 'history=2', 'history=1&revision=0', 'history=1&history=1', 'revision=0&revision=1']) {
+      assert.equal((await route.GET(makeReq(path + '?' + query), context)).status, 400, query);
+    }
+    for (const query of ['history=1', 'revision=0']) {
+      const req = makeReq(path + '?' + query, {method: 'PUT', body: {expectedRevision: 0, values: {save: 'invalid'}}});
+      assert.equal((await route.PUT(req, context)).status, 400, query);
+    }
+    assert.equal((await (await route.GET(makeReq(path), context)).json()).revision, 0);
+  }
+});
+
+test('two aliases racing to save and restoring an old version keep each account private', async () => {
+  const id = 'cloudrush-runner';
+  const gamePath = '/api/games/' + id + '/state', hubPath = '/api/hub/state/' + id;
+  const game = {params: Promise.resolve({gameId: id})}, hub = {params: Promise.resolve({moduleId: id})};
+  const put = (path, expectedRevision, values, user) => makeReq(path, {method: 'PUT', user, body: {expectedRevision, values}});
+  const original = {save: 'first', legacy: '{"custom":1}'};
+  assert.equal((await hubStateRoute.PUT(put(hubPath, 0, original), hub)).status, 200);
+  const responses = await Promise.all([
+    gameStateRoute.PUT(put(gamePath, 1, {save: 'game'}), game),
+    hubStateRoute.PUT(put(hubPath, 1, {save: 'hub'}), hub),
+  ]);
+  assert.deepEqual(responses.map(r => r.status).sort(), [200, 409]);
+  const winner = await responses.find(r => r.ok).json();
+  assert.equal(winner.revision, 2);
+  assert.deepEqual((await responses.find(r => !r.ok).json()).current, winner);
+  const old = await (await gameStateRoute.GET(makeReq(gamePath + '?revision=1'), game)).json();
+  assert.deepEqual(old.values, original);
+  const restored = await hubStateRoute.PUT(put(hubPath, winner.revision, old.values), hub);
+  assert.equal((await restored.json()).revision, 3);
+  assert.deepEqual((await (await gameStateRoute.GET(makeReq(gamePath), game)).json()).values, original);
+  assert.deepEqual(await (await hubStateRoute.GET(makeReq(hubPath + '?revision=2'), hub)).json(), winner);
+  const other = {user: 'bob'};
+  assert.equal((await gameStateRoute.GET(makeReq(gamePath + '?revision=1', other), game)).status, 404);
+  assert.deepEqual(await (await hubStateRoute.GET(makeReq(hubPath + '?history=1', other), hub)).json(), {history: [], revision: 0});
+  const stale = await gameStateRoute.PUT(put(gamePath, 3, original, 'bob'), game);
+  assert.equal(stale.status, 409);
+  assert.deepEqual((await stale.json()).current, {values: {}, revision: 0, updatedAt: null});
 });

@@ -3,6 +3,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {Command,defaultFilter} from 'cmdk';
 import {matchesAction,matchesPurpose} from '@/lib/hub/launchpad';
+import {shortGames} from '@/lib/short-games/registry';
 import {ArrowUpRight, CalendarDays, Check, FolderOpen, Gamepad2, Search, Sparkles, Star, X} from 'lucide-react';
 import {hubSpaces, modules, type HubModule} from '@/lib/hub/catalog';
 import {hubThemes, type HubThemeId} from '@/lib/hub/theme';
@@ -70,7 +71,7 @@ export default function HubCommandPalette({disabled, recentIds, currentTheme, on
   function item(module: HubModule) {
     return <Command.Item key={module.id} value={module.id} keywords={[module.name, module.subtitle, module.description, initials[module.id] || '']}
       disabled={disabled} onSelect={() => choose(() => onLaunch(module))}>
-      <span>{module.name}</span><ArrowUpRight size={16} aria-hidden="true"/>
+      <span>{module.name}{shortGames[module.id] && ` · ${shortGames[module.id].title}`}</span><ArrowUpRight size={16} aria-hidden="true"/>
     </Command.Item>;
   }
 
@@ -80,7 +81,7 @@ export default function HubCommandPalette({disabled, recentIds, currentTheme, on
     <Command loop filter={(value,search,keywords)=>{
       const entry=modules.find(item=>item.id===value);
       const action=actions.find(item=>item.name===value);
-      if((entry&&matchesPurpose(entry,search))||(action&&matchesAction(action.section,search)))return 1;
+      if((entry&&matchesPurpose(entry,search,shortGames))||(action&&matchesAction(action.section,search)))return 1;
       return defaultFilter(value,search,keywords);
     }} label="查找应用或操作" className="hub-command-surface">
       <div className="hub-command-input">

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {modules} from '../lib/hub/catalog.ts';
-import {launchpadEntries} from '../lib/hub/launchpad.ts';
+import {launchpadEntries, matchesPurpose} from '../lib/hub/launchpad.ts';
 import {applyFrameAppearance,canOpenHubCommands} from '../components/hub-viewport.ts';
 
 test('the landing directory groups registered games in one hall and keeps the other six active entries unique', () => {
@@ -22,6 +22,22 @@ test('search includes game titles and registry IDs, favorites and categories sco
   assert.equal(launchpadEntries(modules, 'all', 'unmatched-keyword', []).showGameHall, false);
   assert.deepEqual(launchpadEntries(modules, 'favorites', '', ['yunque-sanguo','roommate-housekeeper']).entries.map(item => item.id), ['yunque-sanguo']);
   assert.equal(launchpadEntries(modules, 'research', '星屿', []).entries.length, 0);
+});
+
+test('short round and original titles find the same module without a second favorite or archived hit', () => {
+  const id = 'starfall-creature-isles';
+  const round = {title:'星屿大营救',instruction:'让水珠沿着圆环滚动'};
+  const index = {[id]:round,'roommate-housekeeper':round};
+  const game = modules.find(entry => entry.id === id);
+  for (const search of ['我想玩星宇 同行','星屿大营救','大营 救','水珠','沿着圆环']) {
+    assert.ok(matchesPurpose(game, search, index), search);
+    assert.deepEqual(launchpadEntries(modules, 'all', search, [],index).entries, [game]);
+  }
+  assert.equal(matchesPurpose(game,' ',index),false);
+  assert.equal(matchesPurpose(game,'水珠'),false);
+  assert.deepEqual(launchpadEntries(modules,'favorites','水珠',[],index).entries, []);
+  assert.deepEqual(launchpadEntries(modules,'favorites','水珠',[id],index).entries, [game]);
+  assert.deepEqual(launchpadEntries(modules,'personal','水珠',[],index).entries, []);
 });
 
 test('portal shortcuts recognize Windows, macOS and slash without stealing editing, composition or existing dialogs', () => {

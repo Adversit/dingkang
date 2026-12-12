@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Circle, Clock3, History, Pencil, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { buildMonthGrid, formatDateHeading, formatMonthHeading, getAllPlans, getAllRecords, getDayItems, type PlanStatus, type WorkPlan } from '@/lib/hub/workspace-calendar';
 import type { useWorkspaceCalendar } from '@/lib/hub/use-workspace-calendar';
+import { parseCalendarIntent } from '@/lib/hub/calendar-intent';
 import styles from './WorkspaceCalendar.module.css';
 
 type Controller = ReturnType<typeof useWorkspaceCalendar>;
@@ -11,6 +12,19 @@ type EntryKind = 'plan' | 'record';
 const statusText = { todo: '待办', in_progress: '进行中', done: '已完成' };
 const nextStatus: Record<PlanStatus, PlanStatus> = { todo: 'in_progress', in_progress: 'done', done: 'todo' };
 const weekdays = ['一', '二', '三', '四', '五', '六', '日'];
+
+function GuestCalendar({ today, onSignIn }: { today: string; onSignIn: () => void }) {
+  const [text, setText] = useState('');
+  const intent = parseCalendarIntent(text, today);
+  return <div className={styles.guest}>
+    <p>本机试填，登录后可记录日程并同步到云端。</p>
+    <input data-calendar-quick-add aria-label="试填日程" autoComplete="off" placeholder="明天下午三点开会"
+      value={text} maxLength={120} onChange={e => setText(e.target.value)} />
+    {intent && <div role="status" className={styles.intent}>{'problem' in intent ? intent.problem :
+      <><strong>{formatDateHeading(intent.date)}</strong><p>{intent.title}</p></>}</div>}
+    <button type="button" className="hub-button primary" onClick={onSignIn}>登录工作空间</button>
+  </div>;
+}
 
 export default function WorkspaceCalendar({ calendar, authenticated, onSignIn }: {
   calendar: Controller;
@@ -31,6 +45,7 @@ export default function WorkspaceCalendar({ calendar, authenticated, onSignIn }:
     || allPlans.filter(p => p.status !== 'done').sort((a, b) => a.date.localeCompare(b.date))[0];
   const addDraft = draft?.mode === 'create' ? draft : null;
   const editDraft = draft?.mode === 'edit' ? draft : null;
+  const intent = addDraft?.kind === 'plan' && !options ? parseCalendarIntent(addDraft.title, today) : null;
   const history = [
     ...allPlans.map(item => ({ item, kind: 'plan' as const })),
     ...allRecords.map(item => ({ item, kind: 'record' as const })),
@@ -59,7 +74,7 @@ export default function WorkspaceCalendar({ calendar, authenticated, onSignIn }:
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!locked) void calendar.submitDraft();
+    if (!locked && !intent) void calendar.submitDraft();
   }
 
   function fields() {
@@ -147,12 +162,30 @@ export default function WorkspaceCalendar({ calendar, authenticated, onSignIn }:
           <div className={styles.kinds} role="group" aria-label="新增类型">
             {(['plan','record'] as const).map(k => <button type="button" disabled={locked || !!editDraft} aria-pressed={(addDraft?.kind || kind) === k} key={k} onClick={() => startQuick(k)}>{k === 'plan' ? '计划' : '记录'}</button>)}
           </div>
-          <div className={styles.quickLine}><input data-calendar-quick-add aria-label="快速新增标题" placeholder="写下标题，回车即存…" required maxLength={120} disabled={loading || !!editDraft} value={addDraft?.title || ''}
+          <div className={styles.quickLine}><input data-calendar-quick-add aria-label="快速新增标题" aria-describedby={intent ? 'calendar-preview' : undefined}
+              placeholder={(addDraft?.kind || kind) === 'plan' && !options ? '明天下午三点开会' : '写下标题，回车即存…'} required autoComplete="off" maxLength={120} disabled={locked || !!editDraft} value={addDraft?.title || ''}
               onFocus={() => startQuick(kind)} onChange={e => {const title=e.target.value; if (!addDraft) startQuick(kind); calendar.setDraft(prev => prev?.mode === 'create' ? {...prev,title} : prev);}}/>
             <button type="button" aria-label="更多选项" aria-expanded={options} disabled={locked || !!editDraft} onClick={() => {startQuick(kind);setOptions(!options);}}><SlidersHorizontal/></button>
-            <button className="hub-button primary" disabled={locked || !!editDraft}><Plus size={16}/>添加</button>
-          </div>{addDraft && options && fields()}
-        </form> : <div className={styles.guest}><p>登录后可记录日程并同步到云端。</p><button type="button" className="hub-button primary" data-calendar-quick-add onClick={onSignIn}>登录工作空间</button></div>}
+            {!intent && <button className="hub-button primary" disabled={locked || !!editDraft}><Plus size={16}/>添加</button>}
+          </div>
+          {addDraft && intent && <div className={styles.intent}>
+            <div id="calendar-preview" role="status">{'problem' in intent ? intent.problem :
+              <><strong>本机识别 · {formatDateHeading(intent.date)}</strong><p>{intent.title}</p></>}</div>
+            <div className={styles.actions}>
+              {'date' in intent && <button type="button" className="hub-button primary" disabled={locked} onClick={() => {
+                const prepared = { ...addDraft, ...intent };
+                calendar.setDraft(prepared);
+                void calendar.submitDraft(prepared).then(ok => { if (!ok) setOptions(true); });
+              }}>确认添加</button>}
+              <button type="button" disabled={locked} onClick={() => {
+                if ('date' in intent) calendar.setDraft({ ...addDraft, ...intent });
+                setOptions(true);
+              }}>手动填写</button>
+              <button type="button" disabled={locked} onClick={() => calendar.setDraft(null)}>取消</button>
+            </div>
+          </div>}
+          {addDraft && options && fields()}
+        </form> : <GuestCalendar today={today} onSignIn={onSignIn}/>}
         {renderItems('plan')}{renderItems('record')}
       </div>
     </div>

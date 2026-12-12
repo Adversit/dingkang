@@ -1,4 +1,7 @@
 import type {HubModule} from './catalog';
+import type {ShortDefinition} from '../short-games/types';
+
+type ShortGameIndex = Readonly<Record<string,Pick<ShortDefinition,'title'|'instruction'>>>;
 
 const purposes: Record<string, RegExp> = {
   'evopm-workbench': /产品经理|产品规划|做产品|写需求|用户反馈|架构图|需求文档|研发计划|prd/i,
@@ -12,7 +15,7 @@ const purposes: Record<string, RegExp> = {
   'jlu-campus': /吉大|校园|吉林大学/,
   'cloudrush-runner': /跑酷|跳跃|跑一会/,
   'mistbound-letters': /送信|邮船/,
-  'starfall-creature-isles': /宠物|精灵/,
+  'starfall-creature-isles': /宠物|精灵|星宇同行|星屿/,
   'moonlit-immortal-chronicle': /修仙|修行/,
   'yunque-sanguo': /三国|武将/,
   'yourwar-battle-forge': /布阵|沙盘/,
@@ -24,18 +27,24 @@ export function matchesAction(section:string, query:string) {
   if(section==='play')return /^游戏(与 demo|大厅)?$/i.test(query);
   return false;
 }
-export function matchesPurpose(module: HubModule, query: string) {
-  return purposes[module.id]?.test(query.replace(/\s+/g,'')) ?? false;
+export function matchesPurpose(module: HubModule, query: string, shortGames?: ShortGameIndex) {
+  const term = query.replace(/\s+/g,'').toLowerCase();
+  if (!term) return false;
+  if (purposes[module.id]?.test(term)) return true;
+  const round = shortGames?.[module.id];
+  if (!round) return false;
+  const title = round.title.replace(/\s+/g,'').toLowerCase();
+  return title.includes(term) || term.includes(title) || round.instruction.replace(/\s+/g,'').toLowerCase().includes(term);
 }
 
 /** The landing view represents the games by a single hall. Searches and favorites
  * always return the individual games, so a player can launch a known title directly. */
-export function launchpadEntries(modules: readonly HubModule[], section: string, search: string, favorites: readonly string[]) {
+export function launchpadEntries(modules: readonly HubModule[], section: string, search: string, favorites: readonly string[], shortGames?: ShortGameIndex) {
   const query = search.trim().toLocaleLowerCase();
   const active = modules.filter(module => !module.archived);
   const grouped = section === 'all' && !query;
   const matches = (module: HubModule) =>
-    [module.id, module.name, module.subtitle, module.description].some(value => value.toLocaleLowerCase().includes(query)) || matchesPurpose(module,query);
+    [module.id, module.name, module.subtitle, module.description].some(value => value.toLocaleLowerCase().includes(query)) || matchesPurpose(module,query,shortGames);
   const entries = active.filter(module =>
     (section === 'all' || module.space === section || module.category === section || (section === 'favorites' && favorites.includes(module.id))) &&
     !(grouped && module.category === 'games') && matches(module));

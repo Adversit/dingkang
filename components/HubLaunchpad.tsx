@@ -4,6 +4,7 @@ import {lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type Re
 import {ArrowRight, ArrowUpRight, ChevronDown, FolderOpen, Gamepad2, LoaderCircle, Play, Search, Share2, Sparkles, Star, X} from 'lucide-react';
 import {modules, moduleById, lanternGame, tideDemo, type HubModule} from '@/lib/hub/catalog';
 import {moduleArtwork, type HubTheme} from '@/lib/hub/theme';
+import {shortGames} from '@/lib/short-games/registry';
 import {launchpadEntries,matchesAction} from '@/lib/hub/launchpad';
 import ClassicStage from './hub-scenes/ClassicStage';
 import NightHarborStage from './hub-scenes/NightHarborStage';
@@ -65,7 +66,7 @@ export default function HubLaunchpad({
   const personal=section==='personal';
   const directory=section==='all'&&theme.id==='cozy';
   const scope=query&&!favoriteView?'all':section==='all'&&!directory?'portfolio':section;
-  const {entries,showGameHall}=launchpadEntries(modules,scope,query,favorites);
+  const {entries,showGameHall}=launchpadEntries(modules,scope,query,favorites,shortGames);
   const title=favoriteView?'我的收藏':play?'游戏与 Demo':personal?'个人管理':directory?'应用目录':'技术作品集';
   const recent=recents.map(moduleById).filter((item):item is HubModule=>!!item&&!item.archived).slice(0,3);
   const [aiReady,setAiReady]=useState(false);
@@ -162,7 +163,7 @@ export default function HubLaunchpad({
           style={{'--app-accent':module.color,'--stagger-index':index} as CSSProperties}>
           <button className="hub-launch-action" disabled={disabled} onClick={()=>onLaunch(module)} aria-label={'打开'+module.name}>
             {project?<ProjectPrint id={module.id}/>:<img src={moduleArtwork[module.id]?.src} alt=""/>}
-            <h2>{module.name}</h2><span>{project?.action||module.subtitle}<ArrowUpRight size={17}/></span>
+            <h2>{module.name}</h2><span>{project?.action||shortGames[module.id]?.title||module.subtitle}<ArrowUpRight size={17}/></span>
           </button>
           {favorite(module)}
           <div className="project-actions">

@@ -1,7 +1,12 @@
-import { requireUser, requireMutation, listFiles, uploadFile, json, failure } from '@/lib/hub/server';
+import { requireUser, requireMutation, listFiles, uploadFile, json, failure, HubError } from '@/lib/hub/server';
 export const dynamic = 'force-dynamic';
 export async function GET(req: Request) {
-  try { const owner = requireUser(req).userId; return json(await listFiles(owner, new URL(req.url).searchParams.get('moduleId') ?? undefined)); }
+  try {
+    const owner = requireUser(req).userId;
+    const modules = new URL(req.url).searchParams.getAll('moduleId');
+    if (modules.length > 1) throw new HubError('一次只能筛选一个模块。');
+    return json(await listFiles(owner, modules[0]));
+  }
   catch (error) { return failure(error); }
 }
 export async function POST(req: Request) {

@@ -1,4 +1,6 @@
 .workspace{width:min(100% - clamp(32px,5.6vw,64px),1380px);margin:24px auto 16px;position:relative;scroll-margin-top:78px;color:var(--hub-text);font-size:16px;line-height:1.65}
+.intent{width:100%;min-width:0;margin-top:8px;padding:12px;border-inline-start:3px solid var(--hub-accent);border-radius:8px;background:var(--hub-bg-subtle,var(--hub-raised));overflow-wrap:anywhere}
+.intent p{font-size:16px;margin:4px 0}.intent strong{font-size:14px}.intent .actions{margin-top:10px}
 .header,.heading,.actions,.monthNav,.arrows,.quickLine,.kinds,.tools,.guest,.alert{display:flex;align-items:center;gap:8px}
 .header,.monthNav,.guest,.alert{justify-content:space-between}.header,.actions,.guest,.alert{flex-wrap:wrap}.heading{gap:10px}.heading svg{color:var(--hub-accent)}.header{margin-bottom:14px}
 .workspace h2,.workspace h3,.workspace h4,.workspace p{margin:0}.workspace h2{font-size:clamp(20px,2vw,24px)}.workspace h3{font-size:18px}.workspace h4{font-size:16px}
