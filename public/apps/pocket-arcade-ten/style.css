@@ -207,7 +207,7 @@ dialog p, .credits-line { line-height: 1.7; color: #c9dfd6; margin-block: 14px 2
   .controls { grid-template-columns: repeat(auto-fit,minmax(130px,1fr)) }
   .control { justify-content: center; gap: 6px; padding: 8px; text-align: center }
   .control .symbol { display: none }
-  .game-hint { font-size: 14px; line-height: 1.5 }
+  .game-hint { line-height: 1.5 }
   .rail { gap: 12px }
   .game-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 17px 12px }
   .card-meta strong { font-size: 16px }
@@ -242,10 +242,13 @@ dialog p, .credits-line { line-height: 1.7; color: #c9dfd6; margin-block: 14px 2
   .player-header,.player-actions { gap: 6px }
   .player-header h2 { font-size: 17px; line-height: 1.3 }
   .player-header button { padding: 6px 8px }
-  .player-actions button { width: 40px; font-size: 20px }
+  .player-actions button { width: 44px; font-size: 20px }
   .stage-wrap { width: 100% }
   canvas { border-radius: 13px }
   .control { min-height: 54px }
+  .rail { gap: 10px }
+  .controls { gap: 6px }
+  .controls:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3,minmax(0,1fr)) }
   dialog { padding: 22px 18px }
   #stamps button { font-size: 16px }
 }
@@ -264,6 +267,7 @@ dialog p, .credits-line { line-height: 1.7; color: #c9dfd6; margin-block: 14px 2
   #collection { grid-column: 1 / -1 }
   h1 svg { display: none }
   .player-header h2 { font-size: 16px; text-wrap: balance }
+  .controls:has(> :nth-child(3):last-child) .control { padding-inline: 4px }
 }
 html[data-hub-motion=off] *,body:has(dialog[open]) .landscape * { animation: none; transition: none }
 @media (prefers-reduced-motion: reduce) {

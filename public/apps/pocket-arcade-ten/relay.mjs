@@ -135,8 +135,8 @@ class SnowTrail extends Carrot {
     this.info();
   }
   onPointer(type,x,y) {
-    this.pointer.down=type!=='up';
-    if (type==='up') return;
+    this.pointer.down=type==='down'||type==='move';
+    if (!this.pointer.down) return;
     const i=lanterns.findIndex(([lx,ly])=>Math.hypot(x-lx,y-ly)<57);
     const prev=this.trail.at(-1);
     if (i<0||i===prev) return;
@@ -269,40 +269,6 @@ class Forager extends Potato {
   }
 }
 
-class Targets extends Archery {
-  onPointer(type,x,y) {
-    this.pointer.down=type!=='up';
-    if (type!=='up'||!this.ready) return;
-    // Snap the short challenge to the closest visible bell. The full game
-    // retains free dragging, wind, skill choices and moving targets.
-    const bell=this.targets.filter(t=>!t.dead).sort((a,b)=>
-      Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
-    if(!bell || Math.hypot(bell.x-x,bell.y-y)>88) return this.toast('轻点圆形铃铛');
-    this.ring(bell);
-  }
-  ring(bell) {
-    this.pierce=true;
-    const travel=1.08;
-    this.aim={x:this.origin.x+(bell.x-this.origin.x-this.wind*travel**2/2)/travel/1.2,
-      y:this.origin.y+(bell.y-this.origin.y-170*travel**2)/travel/1.2};
-    this.shoot();
-  }
-  info(){this.hud([['响铃',this.hits+' / 3']]);this.controls([{id:'bell',label:'点下一只铃',disabled:!this.ready}])}
-  action(id){
-    const bell=this.targets.find(t=>!t.dead);
-    if(id==='bell'&&bell&&this.ready)this.ring(bell);
-  }
-  draw(c) {
-    super.draw(c);
-    this.targets.forEach((t,i)=>{
-      if (!t.dead) {
-        circle(c,t.x,t.y,42,'#8a4c27','#ffd272');
-        beacon(this,c,t.x,t.y,i+1);
-      }
-    });
-  }
-}
-
 class SparkBricks extends Bricks {
   constructor(ui) {
     super(ui);
@@ -342,7 +308,7 @@ export const tasks = {
     play:Merge,done:g=>g.turrets.some(t=>t?.lv>=3),
   },
   conquest: {
-    title:'三岛连心',goal:'点数字较小的浅色城堡派出蓝队。让三座岛都归蓝队。',
+    title:'三岛连心',goal:'点数字 2 和 3 的小岛，让三座岛都升起蓝旗。',
     play:Conquest,done:g=>g.nodes.filter(n=>n.owner===1).length>=3,
   },
   frontline:{
@@ -374,7 +340,7 @@ export const tasks = {
     play:Parking,done:g=>g.cars[0].x===4,
   },
   archery:{
-    title:'暮色三响',goal:'逐个轻点山谷里的三只金铃，送出最后一束光。',
-    play:Targets,done:g=>g.hits>=3,
+    title:'暮色三响',goal:'点三只风铃，每只敲一次。',
+    play:Archery,done:g=>g.hits>=3,
   },
 };

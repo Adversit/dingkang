@@ -38,7 +38,8 @@ export function collectGarden(games, records, storage) {
     if (id === 'potato') {
       const {runs, wins, best} = expedition.stats || {};
       const wave = count(expedition.run?.wave);
-      return {id, plays: count(runs) + (wave ? 1 : 0), wins: count(wins), best: count(best), wave};
+      const patrol = scoreRecord(records[id]);
+      return {id, plays: count(runs) + (wave ? 1 : 0) + patrol.plays, wins: count(wins) + patrol.wins, best: count(best), wave};
     }
     const stamp = {id, ...scoreRecord(records[id])};
     if (puzzleKeys[id]) {

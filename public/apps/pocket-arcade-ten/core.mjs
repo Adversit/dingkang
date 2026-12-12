@@ -32,7 +32,16 @@ export function sprite(c,id,x,y,size=70,angle=0,flip=false,alpha=1) {
 export function shadow(c,x,y,r=25){c.save();c.scale(1,.38);circle(c,x,y/.38,r,'#00000025');c.restore()}
 export class BaseGame{
  constructor(ui){this.ui=ui;this.time=0;this.score=0;this.done=false;this.frozen=false;this.particles=[];this.popups=[];this.shake=0;this.keys={};this.pointer={x:480,y:310,down:false};this.level=1;this.wave=1;this.flash=0;this.seed=Array.from({length:60},(_,i)=>({x:(i*137+43)%960,y:(i*71+97)%620,r:2+(i%4)}))}
- emit(x,y,color='#ffe58a',n=12,force=100){if(reducedMotion())return;for(let i=0;i<n;i++){let a=rnd(0,6.28),s=rnd(force*.3,force);this.particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rnd(.25,.7),max:.7,color,r:rnd(2,5)})}}
+ emit(x,y,color='#ffe58a',n=12,force=100) {
+   if (reducedMotion()) return;
+   // Decoration must not advance the gameplay random stream.
+   for (let i=0;i<n;i++) {
+     const a=i*2.39996 + this.time;
+     const speed=force*(.3 + .7*((i*7)%13)/12);
+     this.particles.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,
+       life:.25+((i*11)%17)*.028,max:.7,color,r:2+(i%4)});
+   }
+ }
  popup(s,x,y,color='#ffe499'){this.popups.push({s,x,y,life:1,color})}
  sfx(id='hit',v=1){this.ui.sound?.(id,v)}
  damage(e,d){e.hp-=d;e.flash=.12;this.emit(e.x,e.y,'#ffe494',3,45)}
@@ -43,7 +52,7 @@ export class BaseGame{
  finish(win,text=''){if(this.done)return;this.done=true;this.frozen=true;this.sfx(win?'win':'lose');this.ui.finish?.({win,score:Math.round(this.score),text})}
  choices(title,text,items,cb){this.frozen=true;this.ui.choose?.(title,text,items,i=>{if(this.done)return;this.frozen=false;cb(i)})}
  movePlayer(p,dt,speed=190){let dx=0,dy=0;if(this.keys.ArrowLeft||this.keys.a)dx--;if(this.keys.ArrowRight||this.keys.d)dx++;if(this.keys.ArrowUp||this.keys.w)dy--;if(this.keys.ArrowDown||this.keys.s)dy++;if(this.pointer.down&&this.dragStart){dx=(this.pointer.x-this.dragStart.x)/45;dy=(this.pointer.y-this.dragStart.y)/45;if(Math.hypot(dx,dy)<.1){dx=0;dy=0}}let m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}p.x=clamp(p.x+dx*speed*dt,35,W-35);p.y=clamp(p.y+dy*speed*dt,35,H-35);return m>0}
- onPointer(type,x,y){this.pointer.x=x;this.pointer.y=y;this.pointer.down=type!=='up';if(type==='down')this.dragStart={x,y};if(type==='up')this.dragStart=null}
+ onPointer(type,x,y){this.pointer.x=x;this.pointer.y=y;this.pointer.down=type==='down'||type==='move';if(type==='down')this.dragStart={x,y};if(!this.pointer.down)this.dragStart=null}
  joystick(c){if(this.pointer.down&&this.dragStart){let s=this.dragStart,dx=this.pointer.x-s.x,dy=this.pointer.y-s.y,n=Math.hypot(dx,dy);circle(c,s.x,s.y,44,'#ffffff16','#ffffff33');circle(c,s.x+dx*Math.min(1,38/(n||1)),s.y+dy*Math.min(1,38/(n||1)),18,'#ffffff66')}}
  update(dt){this.tick(dt)} draw(c){this.back(c);this.effects(c)} action(){}
 }
