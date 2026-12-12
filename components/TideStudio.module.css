@@ -6,6 +6,8 @@
 .studio button,.studio a{border-radius:12px;font-size:16px;min-height:42px;padding:8px 14px;justify-content:center;white-space:nowrap;background:var(--hub-raised);color:var(--hub-text)}
 .studio button:hover,.studio a:hover{box-shadow:inset 0 0 0 1px var(--hub-accent)}
 .screen{position:relative;aspect-ratio:16/8.5;max-height:65vh;overflow:hidden;background:#102233;border-radius:20px 20px 0 0;color:white}
+.screen[data-interactive=true]{cursor:grab;touch-action:pan-y;user-select:none}
+.screen[data-interactive=true]:active{cursor:grabbing}
 .screen p{position:absolute;inset:40% 0;text-align:center}
 .screen canvas,.screen video{display:block;width:100%;height:100%}
 .controls{padding:16px 24px;background:var(--hub-surface);border:1px solid var(--hub-border);border-radius:0 0 20px 20px}
@@ -17,9 +19,12 @@
 .info{align-items:flex-start;padding:22px 4px}
 .info h2{font-size:21px;margin:0}
 .info p{line-height:1.8;max-width:46em;color:var(--hub-muted);font-size:16px;margin:8px 0}
+.studio .crest{color:var(--hub-accent);box-shadow:inset 0 0 0 1px var(--hub-accent)}
+.downloads{display:grid;grid-template-columns:1fr 1fr;flex-shrink:0}
+.downloads span{grid-column:1/-1;font-size:14px;text-align:center}
 .info summary{cursor:pointer;font-size:15px}
 .info details a{display:inline-flex;margin:8px 8px 0 0}
-@media(max-width:740px){
+@media(max-width:935px){
  .heading{gap:4px}
  .studio button,.studio a{padding:8px;gap:5px;font-size:14px}
  .heading button{background:transparent;padding-inline:0}
@@ -29,4 +34,6 @@
  .phases button{flex:1}
  .row label{flex:1;min-width:0}
  .screen{aspect-ratio:1.15}
+ .downloads{width:100%}
+ .phases button{padding-inline:4px}
 }

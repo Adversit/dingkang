@@ -19,7 +19,7 @@ const date = '2026-12-12';
 function openGame({saved = null, day = date, width = 390, height = 730, ...options} = {}) {
   let now = 0, frame = 0, depth = 0;
   const pending = new Map(), sound = [], labels = [], islands = [];
-  let palette;
+  let palette, town;
   const ctx = {
     beginPath() {}, closePath() {}, clip() {}, rect() {}, arc() {}, arcTo() {},
     translate() {}, scale() {}, rotate() {}, moveTo() {}, lineTo() {}, stroke() {}, fill() {},
@@ -36,7 +36,7 @@ function openGame({saved = null, day = date, width = 390, height = 730, ...optio
         islands.push({x, y, mask, lit, marked});
         drawing.island(x, y, unit, cell, mask, lit, marked, rotation, t);
       },
-      harbor(t, index) { palette = index; drawing.harbor(t, index); },
+      harbor(t, index, stage) { palette = index; town = stage; drawing.harbor(t, index, stage); },
     }),
   };
   const exports = {};
@@ -62,6 +62,7 @@ function openGame({saved = null, day = date, width = 390, height = 730, ...optio
   return {
     game, pending, sound, find, islands, tap,
     get palette() { return palette; },
+    get town() { return town; },
     get raw() { return saved; },
     get progress() { return JSON.parse(saved); },
     get round() { return this.progress.rounds[this.progress.active]; },
@@ -164,9 +165,88 @@ test('all 30 levels clear through on-screen hints, including a paired turn and u
     if (level !== levels.at(-1)) p.press('下一关');
   }
   assert.ok(p.find(/三片海域已点亮/));
+  assert.equal(p.town,6);
+  assert.ok(p.find(/极光天幕/));
   assert.ok(!p.find(/广告/));
   p.press('查看航海图');
   assert.ok(p.find(/星光 90 \/ 90/));
+  p.game.dispose();
+});
+
+test('a restored soundtrack and timer wait for an actual gesture', () => {
+  const p = openGame();
+  p.press('声音');
+  p.tick(750);
+  p.game.dispose();
+  const q = openGame({saved:p.raw});
+  q.tick(20000);
+  q.island(0);
+  assert.equal(q.raw, p.raw);
+  assert.ok(!q.sound.includes('harbor'));
+  q.press('提示');
+  assert.equal(q.sound.at(-1), 'harbor');
+  q.tick(400);
+  q.game.visible(false);
+  assert.equal(q.round.ms, 1150);
+  q.game.dispose();
+});
+
+test('trial reveals the whole route, but only confirmation can win or grow the harbor', () => {
+  const p = openGame({reducedMotion:true});
+  assert.equal(p.town, 0);
+  p.press('试转');
+  p.island(4);
+  assert.ok(p.find(/再点.*确认/));
+  assert.equal(p.islands.filter(i=>i.lit).length,3);
+  assert.equal(p.raw, null);
+  p.press('取消试转');
+  assert.equal(p.islands.filter(i=>i.lit).length,1);
+  p.press('试转');
+  p.island(4);
+  p.island(4);
+  assert.equal(p.round.moves,1);
+  assert.equal(p.town,1);
+  assert.ok(p.find(/归帆码头/));
+  p.tick(500);
+  p.press('再玩一次');
+  p.island(4);
+  assert.equal(p.town,1);
+  p.game.dispose();
+  const q = openGame({saved:p.raw});
+  assert.equal(q.town,1);
+  q.tick(500);
+  q.press('选关');
+  assert.ok(q.find(/海风磨坊/));
+  q.game.dispose();
+});
+
+test('shell trial compares candidates from one board and is discarded by menus or hints', () => {
+  const level = levels[20], pair = level.cells.findIndex(c=>c.pair!==undefined);
+  const saved = JSON.stringify({version:1,best:{20:3},rounds:{},active:'21',music:false});
+  const p = openGame({saved});
+  const board = initialBoard(level);
+  const read = () => p.islands.map(i=>i.mask);
+  p.press('试转');
+  p.island(pair);
+  assert.deepEqual(read(),rotate(level,board,pair));
+  assert.equal(p.islands.filter(i=>i.marked).length,2);
+  p.island(2);
+  assert.deepEqual(read(),rotate(level,board,2));
+  assert.equal(p.raw,saved);
+  p.press('暂停');
+  p.press('继续航行');
+  assert.deepEqual(read(),board);
+  p.press('试转');
+  p.island(2);
+  p.press('提示');
+  assert.deepEqual(read(),board);
+  p.press('试转');
+  p.island(pair);
+  p.island(pair);
+  assert.equal(p.round.moves,1);
+  assert.deepEqual(p.round.board,rotate(level,board,pair));
+  p.press('撤销');
+  assert.deepEqual(read(),board);
   p.game.dispose();
 });
 
@@ -213,6 +293,7 @@ test('daily challenge resumes on the same date and never advances campaign progr
   assert.deepEqual(q.islands.map(tile => tile.mask), p.round.board);
   for (let i = 1; i < daily.par; i++) q.useHint(daily);
   assert.ok(q.find('今日航线完成'));
+  assert.equal(q.town,0);
   assert.ok(!q.find(/广告/));
   assert.deepEqual(q.progress.best, {[daily.id]: 3});
   q.tick(500);
@@ -229,7 +310,12 @@ test('daily challenge resumes on the same date and never advances campaign progr
 });
 
 test('damaged or unwritable storage is reported, playable and left intact', () => {
-  for (const saved of ['{', '{"version":1,"best":{},"rounds":{"01":{"board":[],"moves":0,"ms":0}}}']) {
+  const valid = {version:1, active:'01', music:false, best:{}, rounds:{}};
+  for (const saved of ['{', '{"version":1,"best":{},"rounds":{"01":{"board":[],"moves":0,"ms":0}}}',
+    JSON.stringify({...valid, best:{'01':99}}),
+    JSON.stringify({...valid, rounds:[]}),
+    JSON.stringify({...valid, rounds:{'01':{board:[],moves:0,ms:0}}}),
+  ]) {
     const p = openGame({saved});
     assert.ok(p.find(/存档读取失败/));
     p.island(4);
