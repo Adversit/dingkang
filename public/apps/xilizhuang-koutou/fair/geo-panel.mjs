@@ -90,7 +90,10 @@ export function mapPanel(){
           <button data-geo="market">${badge('market')}镇上赶集</button>
           <button data-geo="lake">${badge('lake')}水边放风筝</button>
         </section>
-        <h3>对照卫星图看村镇</h3>
+        <h3>对照村镇布局</h3>
+        <nav class="geo-links" aria-label="三维沙盘">
+          <a href="./compare.html"${external}>并排看村镇 · 保存三维模型 ↗</a>
+        </nav>
         <p>把路线文件导入 Google Earth 等支持 KML 的地图，照着橘线找村口、街巷和水库。也可以在高德地图查地名。</p>
         <nav class="geo-links" aria-label="地图与路线">
           <a href="./data/route.kml" download="西李庄村到口头镇-行唐-20261201.kml">${badge('download')}下载路线 KML</a>

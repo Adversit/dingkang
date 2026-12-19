@@ -404,3 +404,7 @@ Chrome 159 正式构建运行于 127.0.0.1:3287。四主题作品集 `scripts/ve
 - GitHub main 93cc29e，Vercel 于 02:34:47 对应生产 READY，Supabase ACTIVE_HEALTHY。匿名直读 75/75，四种主题展示和启动 16/16、登录入口 8/8、搜索 5/5、手机尺寸集章 4 枚，选编、摘录、信纸、灯港和双 PDF 可下载。三维手机短片 H.264 + AAC，445 帧，18.834 秒。平面 VP9 + Opus，449 帧，18.839 秒，两条片尾均能扫码。作品直达检查一次网络中断后重测 4/4。页面布局两次公网导航超时，回访中途失败，日志和后续单测另记。
 - T74 本机 xingtang-homecinema.zip 33,036,577 字节，原片 1080×1920、四张 1200×1600 卡片与 KML 均保留。独立解压、断网 Chrome 390 和 1366 播放、放大、下载、二种扫码器核对。见 outputs/v7/hometown-kit/TEST.md。灯港抖音与快手开发包另有 51/51 和 CRC 记录，未接真实平台，见 outputs/v7/lantern-r4/03-验证记录.md。
 - T75 正式站地图首测 6/8。桌面和触屏均在保存 KML 的文件名处失败，响应头给出 route.kml。新增测试先在原 vercel.json 得到 5/6，保留失败日志 kml-r5-before.log。独立的 Windows 检出副本为 58,984 字节，去掉换行归一化后 --check 按预期拒绝。按路径固定 LF 并重新生成，与 HEAD 文件同为 Git 对象 f84056ac84045615473966d280e34bae71a47bd7，57,410 字节。新增精确资源下载头后 Windows node --test tests/hometown*.test.mjs 97/97，相关两个文件 ESLint 与 pnpm typecheck 通过。详见 outputs/v7/{hometown-r5b,lint-r5b,type-r5}.log。网站交互代码、地图资产和 Supabase 未改，原两目标构建仍对应这套前端。变更发布以 Vercel 回执和保留原断言的双端实测为准。
+
+### T76 · 03:04 北京时间
+
+- [同尺沙盘的实现与验收](village-compare-test.md)。站内路径 /apps/xilizhuang-koutou/compare.html，地图资料页「并排看村镇」可进入。两平台构建、类型检查、家乡 99 项和 Linux 1,206 项通过。Windows 1,204 项通过，创建符号链接 EPERM 及其父项未通过。完整回执与线上复查见本机 outputs/v7/RELEASE.md。

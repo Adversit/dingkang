@@ -99,3 +99,7 @@ T41 已完成两平台构建、自动检查和浏览器联测。Windows 文件�
 - [知流选编](press-product.md)、[晚灯信笺](letter-product.md)、[知证摘录](excerpts-product.md)。
 - [乡土地图](village-atlas.md)、[KML](village-earth.md)、[配乐短片](village-film.md)、[绘制与启动](village-performance.md)。
 - [触屏演奏](portfolio-touch.md)、[作品回访与用途查找](visitor-return.md)、[整合记录](TEST-RECORD.md)。网站发布和用户体验分别登记。
+
+### T76 · [同尺村镇模型](village-compare.md)
+
+- [x] 相机同步的两件模型，游戏资料页可进入。对照距离、下载原件、触屏手感、失败恢复、断网交付。见[验收记录](village-compare-test.md)。

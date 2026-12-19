@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <title>行唐 · 西李庄村与口头镇</title>
+    <link rel="stylesheet" href="./compare/view.css" />
+    <script type="importmap">
+      { "imports": { "three": "/apps/yourwar-battle-forge/assets/vendor/three.module.js" } }
+    </script>
+  </head>
+  <body>
+    <header>
+      <h1><i>行唐</i>村镇沙盘</h1>
+      <nav aria-label="对照地点">
+        <button data-mode="both" aria-pressed="true">两地对照</button
+        ><button data-mode="village" aria-pressed="false">西李庄村</button
+        ><button data-mode="town" aria-pressed="false">口头镇</button>
+      </nav>
+      <button id="papers">资料与署名</button>
+    </header>
+    <main id="stage" tabindex="0" aria-label="拖动旋转，双指缩放，放大后拖动平移。方向键调整，数字零复位。">
+      <section></section>
+      <section></section>
+      <div id="labels"></div>
+      <p id="status" role="status">正在打开两座沙盘… <a href="./compare.html">重试</a></p>
+    </main>
+    <div class="bar">
+      <div class="buttons" aria-label="视角">
+        <button id="tilt" aria-pressed="true">斜看</button><button id="north" aria-pressed="false">俯视</button
+        ><button id="route" aria-pressed="true">路线</button>
+      </div>
+      <div class="legend"><i class="swatch"></i>候选路段　·　每块边长 1.2 公里</div>
+      <div class="controls">
+        <button id="minus" aria-label="缩小">−</button><span id="meter">1×</span
+        ><button id="plus" aria-label="放大">＋</button><button id="reset">复位</button>
+      </div>
+    </div>
+    <footer>
+      <p id="guide">拖动旋转，两地同步。放大后可平移。</p>
+      <span>© OpenStreetMap · 估算高度 · 不能导航</span
+      ><a rel="noopener noreferrer" target="_blank" href="/?app=xilizhuang-koutou&amp;map=route">沿路飞览 ↗</a>
+    </footer>
+    <dialog id="credits">
+      <header>
+        <h2>资料与署名</h2>
+        <button id="close">关闭</button>
+      </header>
+      <pre>
+河北行唐 · 西李庄村与口头镇
+三维沙盘的资料来源、署名和使用说明
+
+每座沙盘覆盖边长 1,200 米的正方形。模型采用当地米制坐标，X 向东，Z 向南，Y 向上。
+西李庄村以村名点为中心，含 302 个整栋轮廓。146 个按遥感估高表现，142 个无高度，14 个为复核面。
+口头镇以镇名点附近的地形网格为中心，含 802 个整栋轮廓。546 个按遥感估高表现，202 个无高度，54 个为复核面。
+两个窗口均仅取完整落在边界内的轮廓。重复识别、院落合并、年份差异及漏识可能影响数量。楼高均未现场测量。浅灰屋面代表高度资料缺失，低平标记代表待复核细碎轮廓。道路沿窗口边缘裁剪，橙色候选路线按公开相连道路推算。
+本作品可供观察村镇布局，不能用于导航、测绘、施工、地块权属或住户识别。屋顶、门窗、色彩、植被、路宽和沙盘底座为视觉设计。地形与楼高可能叠加。
+
+本作使用公开资料制作地形、道路与建筑场景。下载模型时请同时保留对应署名。
+
+道路与地名
+© OpenStreetMap contributors · ODbL 1.0
+GeoNames · CC BY 4.0
+河北路网快照 2026-12-01，两地候选路线于 12 月 18 日再次核对。
+
+建筑
+Che 等，3D-GloBFP 第四版，CC BY 4.0
+Shi 等，东亚建筑，CC BY 4.0
+Overture Maps Foundation · ODbL 1.0，补层 2026-12-16.0
+
+地表
+© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium
+
+高程
+produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+依法或经委托负责哥白尼计划的组织对 Copernicus WorldDEM-30 的任何使用均不承担责任。</pre
+      >
+      <nav class="map-source" aria-label="地理资料">
+        <a target="_blank" rel="noopener noreferrer" href="./data/SOURCES.txt">路网与地名</a>
+        <a target="_blank" rel="noopener noreferrer" href="./data/FOOTPRINTS.txt">建筑</a>
+        <a target="_blank" rel="noopener noreferrer" href="./data/TERRAIN.txt">高程</a>
+        <a target="_blank" rel="noopener noreferrer" href="./data/COVER.txt">地表</a>
+        <a target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/copyright"
+          >© OpenStreetMap contributors</a
+        >
+      </nav>
+    </dialog>
+    <script type="module" src="./compare/view.mjs"></script>
+  </body>
+</html>
