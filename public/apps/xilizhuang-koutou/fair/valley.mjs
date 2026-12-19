@@ -1,3 +1,4 @@
+import {villager} from './people.mjs';
 import * as T from 'three';
 import {surface,makeCloth} from './prints.mjs';
 import {actor,instancer} from './models.mjs';
@@ -74,7 +75,7 @@ export function valley(scene,models,fair) {
   const tags=[],cloth=[],actors=[],banners=[],tails=[];
   const drawShadow=(x,z,r,w=r*.75)=>stone('#977942',x,.008,z,r,.023,w);
   function resident(id,x,z,h,angle) {
-    const model=actor(scene,models,id,x,z,h,angle);
+    const model=models.has(id)?actor(scene,models,id,x,z,h,angle):villager(scene,id,x,z,h,angle);
     actors.push(model);
     return model;
   }
@@ -196,7 +197,7 @@ export function valley(scene,models,fair) {
   for(let i=0;i<22;i++)prop('corn',1.94+random()*.31,1.3+random()*.61,4.5+random()*.12,.32,random()*2);
   for(let i=0;i<4;i++)prop('Bush_1',3.56+random()*2.3,0,4.69+random()*.51,.67+random()*.44);
   wild(-5.93,9,3.1,2.55,35);wild(4.71,9.65,3.8,1.99,30);
-  const dyer=resident('character-female-d',-2.18,6.89,1.41,.44);
+  const dyer=resident('lan',-2.18,6.89,1.41,.44);
   locals.village=dyer;
 
   // Grove. All five harvestable clusters have stable world positions on the front boughs.
@@ -226,7 +227,7 @@ export function valley(scene,models,fair) {
   });
   const donkey=resident('Donkey',-20.74,3.41,1.69,1.3);
   donkey.play('eating');
-  const grower=resident('character-male-b',-15.43,3.43,1.49,-.66);
+  const grower=resident('shun',-15.43,3.43,1.49,-.66);
   locals.orchard=grower;
   fence(-15.37,2.9,7);fence(-27,3.13,5);
   wild(-20.2,2.1,2,1.55,32);wild(-14,2.1,2.51,1.45,30);
@@ -238,7 +239,7 @@ export function valley(scene,models,fair) {
   for(const side of [-1,1]){
     const x=18.32+3.8*side;
     prop('MarketStand_2',x,0,.25,2.79,Math.PI/2-side*.28+Math.PI);
-    const stand=resident(side<0?'character-male-f':'character-female-f',x-1.51*side,1.06,1.42,-side*.74);
+    const stand=resident(side<0?'vendor':'man',x-1.51*side,1.06,1.42,-side*.74);
     if(side>0) {
       stand.body.position.set(20.49,0,2.08);
       locals.market=stand;
@@ -256,7 +257,7 @@ export function valley(scene,models,fair) {
   box('#b15332',18.33,.12,.95,2.91,.24,.67);
   build.board('口头集',18.33,2.72,.566,2.18,.54,'#8d271c','#ffdda1');
   showPrint(18.32,-1.17,3.16,2.67,2.95,'market');
-  const singer=resident('character-female-c',18.33,.17,1.67,0);
+  const singer=resident('singer',18.33,.17,1.67,0);
   singer.body.position.y=.35;tags.push({object:singer.body,place:'market'});
   cable(11.63,2.87,23.47,2.49,4.74,17);
   tree(13.21,-2.05,5.59);tree(24.24,-2.06,6.81,'BirchTree_2');
@@ -291,7 +292,7 @@ export function valley(scene,models,fair) {
   fence(-7,-16.07,14);
   build.board('口头水库',1.993,1.21,-15.86,1.61,.49,'#263936',cream);
   post(earth,1.993,.73,-15.94,.072,1.32,.07);
-  locals.lake=resident('character-female-e',-1.93,-15.3,1.43,.44);
+  locals.lake=resident('qing',-1.93,-15.3,1.43,.44);
   const kite=new T.Group(),wing=paintedPlane(makeCloth(fair.print),1.46,1.46);
   wing.rotation.z=Math.PI/4;kite.add(wing);
   for(let j=0;j<3;j++){
@@ -335,7 +336,7 @@ export function valley(scene,models,fair) {
     if(i%2===0)prop('Corn_4',x+.16,0,z+.36,.53+random()*.24,random()*6);
   }
   p.finish();
-  const traveler=resident('character-female-b',0,8.3,1.29,.2);
+  const traveler=resident('guest',0,8.3,1.29,.2);
   const pup=resident('ShibaInu',1,8.4,.78,-.31);
   for(const [place,npc] of Object.entries(locals))tags.unshift({kind:'meet',object:npc.body,place});
   const placeGifts=keepsakes(scene,locals,tags);
@@ -353,12 +354,12 @@ export function valley(scene,models,fair) {
     }
   }
   const atmosphere=air(scene,actors,build.lamps);
-  function animate(time,dt,place,currentKite,dusk,mode) {
+  function animate(time,dt,place,currentKite,dusk,mode,bearing) {
     for(const npc of actors) {
       const visitor=npc===traveler||npc===pup;
       const visible=visitor?mode!=='meet':npc.body.position.distanceToSquared(traveler.body.position)<128;
       npc.body.visible=visible;
-      if(visible)npc.update(dt);
+      if(visible)npc.update(dt,bearing,dusk,mode==='meet'&&npc===locals[place]);
     }
     const {x,z}=traveler.body.position;
     const strolling=mode==='walk';

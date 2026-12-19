@@ -82,7 +82,7 @@ export function shell() {
     <div class="fair-locations">
       <button data-fair="activity" class="fair-action"><span></span>${icon('arrow',20)}</button>
       <button data-fair="meet" class="fair-person"></button>
-      <button data-fair="atlas" class="fair-overview">${icon('overview',19)}飞览全景</button>
+      <button data-fair="geo" class="fair-overview">${icon('route',19)}真实路线</button>
       <button data-fair="walk" class="fair-walk" hidden>${icon('walk',19)}漫步</button>
       <button data-fair="album" class="fair-collection">${icon('diary',19)}<span></span></button>
       <nav class="fair-dock" aria-label="自由换景">

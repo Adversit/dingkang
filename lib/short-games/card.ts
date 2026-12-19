@@ -41,17 +41,29 @@ export function resultCard(game:ShortDefinition,round:ShortRound,layer:HTMLCanva
   return page;
 }
 
+export function downloadBlob(blob:Blob,filename:string) {
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement('a');
+  link.href=url;
+  link.download=filename;
+  try {
+    link.click();
+  } finally {
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+}
+
 export function downloadCard(card:HTMLCanvasElement,filename:string,signal:AbortSignal) {
   return new Promise<void>((resolve,reject)=>{
     card.toBlob(blob=>{
       if(signal.aborted)return resolve();
       if(!blob)return reject(new Error('无法生成纪念卡，请重试。'));
-      const url=URL.createObjectURL(blob);
-      const link=document.createElement('a');
-      link.href=url;
-      link.download=filename;
-      link.click();
-      setTimeout(()=>URL.revokeObjectURL(url),0);
+      try {
+        downloadBlob(blob,filename);
+      } catch(error) {
+        reject(error);
+        return;
+      }
       resolve();
     },'image/png');
   });

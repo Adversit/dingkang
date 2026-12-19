@@ -8,7 +8,7 @@ import {walking} from './walking.mjs';
 import {encounters} from './encounters.mjs';
 import {mountEncounter} from './encounter-ui.mjs';
 
-export function createFair(root,state,{reduced,save,onRoad}) {
+export function createFair(root,state,{reduced,save,onRoad,onMap}) {
   root.innerHTML=shell();
   const one=selector=>root.querySelector(selector);
   const fair=state.fair,sound=fairMusic();
@@ -26,7 +26,7 @@ export function createFair(root,state,{reduced,save,onRoad}) {
     save();
   }});
   let view=paper,valley,loading=false,active=false,info='',warning='';
-  let frame=0,last=0,drag,noticeTimer,endMeeting;
+  let frame=0,last=0,moving=false,drag,noticeTimer,endMeeting;
   const atlas=one('.fair-atlas'), flyButtons=Array.from(atlas.querySelectorAll('[data-place]'));
   const mode=()=>roam.active?'walk':endMeeting?'meet':!atlas.hidden?'atlas':game.playing?'play':'look';
   const paused=()=>!active||book.visible||document.hidden;
@@ -57,6 +57,7 @@ export function createFair(root,state,{reduced,save,onRoad}) {
   function draw(dt=0) {
     if(roam.active)roam.update(dt);
     const result=view.draw({dt,route:roam.route,reduced:reduced(),progress:game.display,beat:game.beat,kite:game.kite});
+    moving=result.moving;
     if(result.step)sound.effect('step');
     game.locate(result);
     if(result.points){
@@ -80,7 +81,8 @@ export function createFair(root,state,{reduced,save,onRoad}) {
     frame=0;
     if(paused())return;
     const quiet=reduced();
-    if(last&&now-last<30&&!quiet){wake();return;}
+    const idle=!moving&&!roam.busy&&!drag&&!game.playing;
+    if(idle&&!quiet&&last&&now-last<33){wake();return;}
     const dt=last?Math.min((now-last)/1000,.1):0;
     last=now;
     game.update(dt,quiet);
@@ -113,7 +115,6 @@ export function createFair(root,state,{reduced,save,onRoad}) {
     one('.fair-locations').hidden=!near&&!roam.active;
     one('.fair-dock').setAttribute('aria-label',roam.active?'沿路漫步到':'自由换景');
     one('.fair-walk').hidden=view===paper;
-    one('.fair-overview').hidden=view===paper;
     one('.fair-name b').textContent=place.title;
     one('.fair-action span').textContent=place.action;
     const friend=encounters[fair.place],done=Boolean(fair.encounters&friend.bit);
@@ -252,7 +253,8 @@ export function createFair(root,state,{reduced,save,onRoad}) {
       case 'time':
         fair.night=!fair.night;
         sound.effect('change');save();tools();wake();break;
-      case 'atlas':flyover();break;
+      case 'geo':book.close();onMap();break;
+      case 'atlas':book.close();flyover();break;
       case 'walk':wander();break;
       case 'visit':leave();break;
       case 'stop':roam.stop();world.focus({preventScroll:true});break;
@@ -349,6 +351,7 @@ export function createFair(root,state,{reduced,save,onRoad}) {
   new MutationObserver(wake).observe(document.documentElement,{attributes:true,attributeFilter:['data-hub-motion']});
   let started=false;
   return {
+    arrive,
     show(){
       root.hidden=false;active=true;
       if(!started){

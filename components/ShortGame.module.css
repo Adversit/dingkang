@@ -181,3 +181,47 @@
 }
 :global(.theme-cozy) .classic{border-radius:9px 9px 4px 4px;background:#fff9e7}
 :global(.theme-cozy) .board{border-radius:7px 16px;box-shadow:0 0 0 4px #fff6dc,0 8px 20px #5029104a}
+
+/* Interactive companions sit at the same centres in the live art and print. */
+.board .resident,.board .resident:hover,.board .resident:active{
+  position:absolute;
+  transform:translate(-50%,-50%);
+  width:22%;
+  height:13%;
+  padding:0;
+  border:none;
+  border-radius:26%;
+  background:transparent;
+}
+.board .resident:focus-visible{outline:3px solid #fff1a5;outline-offset:-3px;box-shadow:inset 0 0 0 5px #16485b}
+@media (hover:hover){
+  .board .resident:hover{background:#fff8be24;box-shadow:inset 0 0 0 2px #fff3b3}
+}
+[data-island] .board .resident{height:20%;border-radius:50%}
+.game[data-short-game='starfall-creature-isles'] .summary p[aria-live]{min-height:3em}
+.game .album p{margin:7px 0 12px;min-height:3em}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.summary .actions button{border-radius:14px;line-height:1.2}
+.game .summary .actions button:last-child{background:#136853;color:#fff;border-color:#136853}
+.game .summary .actions button:last-child:hover{background:#0e5242}
+:global(.theme-night-harbor) .game .summary h2{color:#fff3bb}
+:global(.theme-night-harbor) .game .summary .actions button:last-child{color:#0b3440;background:#ffdf93;border-color:#ffdf93}
+:global(.theme-classic) .summary .actions button{border-radius:8px}
+:global(.theme-kinetic) .game .summary .actions button:last-child{background:#443bb7;border-color:#443bb7}
+:global(.theme-cozy) .game .summary .actions button:last-child{background:#803b20;border-color:#803b20}
+@container (max-aspect-ratio:6/5) {
+  .layout[data-island]{width:min(100%,540px,calc((100cqh - 346px)*.857 + 24px))}
+}
+@container (max-height:725px) and (max-aspect-ratio:6/5) {
+  .layout[data-island]{width:min(100%,calc((100cqh - 305px)*.857 + 24px));min-width:min(268px,100%)}
+  .layout[data-island] .row{gap:5px}
+  .layout[data-island] .score{font-size:19px}
+  .layout[data-island] h2{font-size:21px;white-space:nowrap}
+  .game .album p{margin:3px 0 6px}
+  .actions{gap:5px}
+  .actions svg{width:17px;height:17px}
+}
+@container (max-height:430px) and (min-aspect-ratio:6/5) {
+  .game .album p{margin:3px 0 6px}
+  .actions{gap:4px}
+}

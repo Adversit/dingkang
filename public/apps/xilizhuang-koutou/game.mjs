@@ -20,6 +20,7 @@ import {
   detourKey,
   takeDetour,
 } from './world.mjs';
+import { mapEntry, openMap } from './fair/geo.mjs';
 import { createFair } from './fair/main.mjs';
 import { createScore } from '../game-score.mjs';
 const music = createScore('village');
@@ -628,7 +629,33 @@ mapCanvas?.addEventListener('click', (e) => {
 });
 canvas?.addEventListener('click', () => canvas.focus({ preventScroll: true }));
 
-function showTown() {
+function showRoad(pause) {
+  fair.hide();
+  road.hidden = false;
+  if (!state.sound && music.enabled) void music.setEnabled(false);
+  setPanel(pause ? 'pause' : null);
+  syncSave();
+  wake();
+}
+
+function showGeography(place = 'route') {
+  fair.hide();
+  openMap(document.querySelector('#geo'), world, {
+    place,
+    reduced,
+    onReturn(destination) {
+      if (destination === 'road') {
+        showRoad(false);
+        return;
+      }
+      showTown();
+      if (destination) fair.arrive(destination);
+      town.querySelector('.fair-overview').focus({ preventScroll: true });
+    },
+  });
+}
+
+function showTown(entry = null) {
   keys.clear();
   touches.clear();
   guide = [];
@@ -646,15 +673,13 @@ function showTown() {
       dirty = true;
       safeSave();
     },
-    onRoad(pause) {
-      fair.hide();
-      road.hidden = false;
-      if (!state.sound && music.enabled) void music.setEnabled(false);
-      setPanel(pause ? 'pause' : null);
-      syncSave();
-      wake();
-    },
+    onRoad: showRoad,
+    onMap: showGeography,
   });
+  if (entry) {
+    showGeography(entry);
+    return;
+  }
   fair.show();
   syncSave();
 }
@@ -691,6 +716,10 @@ document.addEventListener('click', async (e) => {
     } else if (unreadableSave) return;
     else if (a === 'fair') {
       showTown();
+      return;
+    } else if (a === 'geography') {
+      setPanel(null);
+      showTown('route');
       return;
     } else if (a === 'retry') {
       persist();
@@ -845,7 +874,7 @@ async function boot() {
   }
   document.documentElement.dataset.gameReady = 'true';
   if (!unreadableSave && !fromDiorama) {
-    showTown();
+    showTown(mapEntry());
     return;
   }
   road.hidden = false;

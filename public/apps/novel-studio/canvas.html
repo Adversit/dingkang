@@ -7,10 +7,72 @@
   <title>小说工坊 · 写作</title>
   <link rel="stylesheet" href="studio.css">
   <link rel="stylesheet" href="canvas.css">
-<link rel="stylesheet" href="/apps/hub-workbench-unified.css"></head>
+  <link rel="stylesheet" href="/apps/hub-workbench-unified.css">
+  <link rel="stylesheet" href="edition.css">
+  <link rel="modulepreload" href="edition.mjs">
+  <link rel="modulepreload" href="edition-book.mjs">
+  <link rel="modulepreload" href="edition-cover.mjs">
+</head>
 <body>
   <div id="root"><div class="loading" role="status">正在打开创作画布…</div></div>
+  <template id="nv-edition-template">
+    <dialog class="nv-edition" aria-labelledby="ed-heading">
+      <header class="ed-head">
+        <h2 id="ed-heading">一稿成书</h2>
+        <span>本机制作，保留原稿</span>
+        <button type="button" data-ed="close" autofocus>返回写作</button>
+      </header>
+      <div class="ed-body">
+        <section class="ed-stage" aria-label="样书预览">
+          <div class="ed-display">
+            <button type="button" class="ed-jacket" data-ed="read" aria-label="翻开样书试读">
+              <canvas width="1200" height="1800" aria-hidden="true"></canvas>
+            </button>
+            <button type="button" data-ed="read" class="ed-turn">翻开试读 <span aria-hidden="true">→</span></button>
+          </div>
+          <div class="ed-reader" hidden>
+            <article tabindex="0" aria-labelledby="ed-chapter"></article>
+            <nav aria-label="样书翻页">
+              <button type="button" data-ed="back">回封面</button>
+              <span class="ed-folio" aria-live="polite"></span>
+              <button type="button" data-ed="prev">上一章</button>
+              <button type="button" data-ed="next">下一章</button>
+            </nav>
+          </div>
+        </section>
+        <section class="ed-tools" aria-label="装帧与选章">
+          <fieldset>
+            <div class="ed-details">
+              <label>书名<input name="title" type="text" required autocomplete="off"></label>
+              <label>署名<input name="author" type="text" placeholder="可留空" autocomplete="off"></label>
+            </div>
+            <div class="ed-label">
+              <h3>封面</h3>
+              <button type="button" data-ed="jpeg">保存封面图</button>
+            </div>
+            <div class="ed-styles" role="group" aria-label="选择封面">
+              <button type="button" data-style="ferry"><i aria-hidden="true"></i>烟渡</button>
+              <button type="button" data-style="orbit"><i aria-hidden="true"></i>星轨</button>
+              <button type="button" data-style="swallows"><i aria-hidden="true"></i>燕归</button>
+            </div>
+            <div class="ed-label">
+              <h3>目录</h3>
+              <label><input type="checkbox" name="split" checked>按标题分章</label>
+              <button type="button" data-ed="select"></button>
+            </div>
+            <p class="ed-origin" hidden></p>
+            <ol class="ed-contents" aria-label="勾选要收录的章节"></ol>
+          </fieldset>
+        </section>
+      </div>
+      <footer class="ed-footer">
+        <div role="status"><span class="ed-count"></span><span class="ed-message"></span></div>
+        <button type="button" data-ed="epub">下载 EPUB</button>
+      </footer>
+    </dialog>
+  </template>
   <script src="studio-shell.js" defer></script>
+  <script src="vendor/fflate-0.8.3.js" defer></script>
   <script src="canvas.js" defer></script>
 </body>
 </html>

@@ -11,16 +11,38 @@ export type VoyageView = {
   reducedMotion: boolean;
 };
 
+export type RescueTurn = { kind: number; total: number; loop: boolean };
+export type RescueResident = SeaPoint & { name: string; count: number; remaining: number };
+export type RescueHome = {
+  readonly residents: readonly RescueResident[];
+  readonly turns: readonly RescueTurn[];
+  readonly assisted: boolean;
+  readonly ring: readonly number[];
+  readonly visiting: number;
+  readonly name: string;
+  readonly message: string;
+};
+
+export type IslandView = {
+  home: RescueHome;
+  time: number;
+  visitTime: number;
+  snapshot: boolean;
+  portrait: (kind: number, x: number, y: number, width: number) => void;
+};
+
 export type ShortHost = {
   random: () => number;
   chime: (...notes: number[]) => void;
   readonly reducedMotion: boolean;
+  drawIsland?(ctx: CanvasRenderingContext2D, view: IslandView): void;
   drawHarbor?(view: VoyageView, snapshot?: boolean): boolean;
 };
 
 export type ShortRound = {
   score: number;
   status: string;
+  readonly home?: RescueHome;
   readonly progress?: number;
   result?: {won: boolean; text: string};
   draw(ctx: CanvasRenderingContext2D, snapshot?: boolean): void;

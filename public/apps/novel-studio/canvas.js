@@ -47,7 +47,6 @@
   let aiModel = '';
   let defaultModel = '';
   let availableModels = [];
-  let aiPreview = null;
   let aiCandidate = '';
   let candidateBasis = null;
   let aiIssues = [];
@@ -107,7 +106,6 @@
     draftBody = s?.draft ?? s?.revisions?.at(-1)?.body ?? '';
     dirty = false;
     selection = null;
-    aiPreview = null;
     aiCandidate = '';
     candidateBasis = null;
     aiIssues = [];
@@ -338,7 +336,6 @@
       if (!ctxRes.ok || !ctxData?.previewHash) {
         throw new Error(ctxData?.error || '上下文编译失败，请检查模型设置');
       }
-      aiPreview = ctxData;
       if (ctxData.revisionId !== rev.id || ctxData.stateVersion !== version ||
           draftBody !== rev.body || draftTitle !== rev.title || sceneId !== s.id || projectId !== p.id ||
           aiInstruction !== inputInstruction || aiModel !== ctxInput.model || aiStyle !== ctxInput.writingProfile.styleId) {
@@ -505,6 +502,10 @@
       <button type="button" data-nv-act="proofread" aria-pressed="${proofing}" ${draftBody.trim()?'':'disabled'}>${proofing?'收起校对':'本地校对'}</button>
       <button type="button" data-nv-act="download-md" ${disabled}>下载 MD</button>
       <button type="button" data-nv-act="download-txt" title="Ctrl / ⌘ + S" ${disabled}>下载 TXT</button>
+      <button type="button" data-nv-act="edition" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true" width="19" height="19"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
+        一稿成书
+      </button>
     </div>`;
   }
 
@@ -1230,7 +1231,7 @@
             button.setAttribute('aria-pressed','false');
             button.textContent='本地校对';
           }
-        } else if (button.dataset.nvAct!=='read-chapter') button.disabled = empty;
+        } else if (button.dataset.nvAct.startsWith('download-')) button.disabled = empty;
       }
       if (localMode) {
         dirty = !empty && exportedDraft !== JSON.stringify([draftTitle, draftBody]);
@@ -1271,6 +1272,27 @@
     if (!btn) return;
     const act = btn.dataset.nvAct;
 
+    if (act === 'edition') {
+      if (busy) return showToast('请等当前操作完成后再制作样书。');
+      const project = getProject();
+      const current = {title:draftTitle, body:draftBody, current:true};
+      const source = {
+        local:!!localMode, name:project?.name || '', conflict:!!(pending || conflict),
+        scenes:localMode ? [current] : project.scenes.map(scene => scene.id === sceneId ? current : {
+          title:scene.title, body:scene.draft ?? scene.revisions?.at(-1)?.body ?? '', current:false,
+        }),
+      };
+      btn.disabled = true;
+      try {
+        const {openEdition} = await import('./edition.mjs');
+        await openEdition(source);
+      } catch (error) {
+        showToast(error instanceof TypeError ? '未能打开制书工具。请先下载原稿，重新打开工坊后再试。' : error.message);
+      } finally {
+        btn.disabled = false;
+      }
+      return;
+    }
     if (act === 'download-md' || act === 'download-txt') {
       downloadChapter(act === 'download-md');
       return;

@@ -7,12 +7,14 @@
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./fair/fair.css">
   <link rel="stylesheet" href="./fair/encounter.css">
+  <link rel="stylesheet" href="./fair/geo.css">
   <script type="importmap">{"imports":{"three":"/apps/yourwar-battle-forge/assets/vendor/three.module.js"}}</script>
 </head>
 <body>
   <main id="hometown" aria-label="行唐乡集">
     <div class="fair-wait" role="status">正在打开西李庄…</div>
   </main>
+  <section id="geo" aria-label="西李庄村到口头镇路线图" hidden></section>
   <div class="xk-app" hidden>
     <main class="xk-stage" aria-label="西李庄到口头集漫游画面">
       <canvas
@@ -204,6 +206,7 @@
             ></canvas>
           </div>
           <div class="xk-map-footer">
+            <button type="button" class="xk-secondary-btn" data-action="geography">真实路线</button>
             <button type="button" class="xk-secondary-btn" data-action="guide">指向下一处目标</button>
             <button type="button" class="xk-primary-btn" data-action="close">回到路上</button>
           </div>

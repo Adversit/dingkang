@@ -1,8 +1,11 @@
-import {useRef, useState} from 'react';
-import {Braces, ClipboardCopy, Download, FileText, ListPlus, PencilLine} from 'lucide-react';
+import {useEffect, useRef, useState} from 'react';
+import {ArrowLeft, Braces, ClipboardCopy, Download, FileArchive, FileText, FileUp, ListPlus, PencilLine} from 'lucide-react';
 import {moduleSignInPath} from '@/lib/hub/auth-path';
 import {renderReport} from '@/components/tool-report';
-import {useToolExport} from '@/components/tool-draft';
+import {useDraftGuard,useToolExport} from '@/components/tool-draft';
+import {fromMeeting,limits,readPacket,readText,type Draft} from '../lib/meeting';
+import EngineeringDesk from './engineering-desk';
+import styles from './engineering.module.css';
 import {groups, parseBrief, type BriefGroup} from '../lib/brief';
 
 const example = '在地铁里离线记下灵感\n用户：通勤的写作者\n一键新建便签，自动记录时间\n验收：飞行模式下关闭再打开，原文仍在\n暂不做：跨设备同步';
@@ -25,15 +28,70 @@ export function Blueprint() {
   </svg>;
 }
 
-export default function BriefBoard({restricted}: {restricted: boolean}) {
-  const [source, setSource] = useState('');
-  const [title, setTitle] = useState('');
+type Entry={restricted:boolean;seed?:{title:string;source:string};onBack?:()=>void};
+type Session={draft:Draft;fromFile:boolean;restored:boolean};
+
+export default function BriefBoard({restricted,seed,onBack}:Entry) {
+  const [source, setSource] = useState(seed?.source??'');
+  const [title, setTitle] = useState(seed?.title??'');
   const [code, setCode] = useState(false);
+  const [session,setSession]=useState<Session|null>(null);
+  const [issue,setIssue]=useState('');
+  const [reading,setReading]=useState(false);
+  const pending=useRef<File|null>(null);
+  const fileField=useRef<HTMLInputElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
+  const token=JSON.stringify([source,title]);
+  const [delivered,setDelivered]=useState(token);
   const {sections, markdown, count} = parseBrief(source, title);
   const name = title.trim() || '需求简报';
-  const {download, report, copy, message} = useToolExport(name+'.md', markdown,
-    (!!sections.length && source !== example) || !!title.trim());
+  const {download, report, copy, message} = useToolExport(name+'.md',markdown,false,()=>setDelivered(token));
+  const dirty=token!==delivered&&!!(source.trim()||title.trim())&&(source!==example||!!title.trim());
+  useDraftGuard(!session&&dirty);
+  useEffect(()=>()=>{pending.current=null;},[]);
+
+  function begin() {
+    try {
+      setSession({draft:fromMeeting(source,title),fromFile:false,restored:false});
+      setIssue('');
+    } catch(error) {
+      setIssue((error as Error).message);
+    }
+  }
+
+  async function open(file:File) {
+    setIssue('');
+    const restored=/\.json$/i.test(file.name);
+    if(!restored&&!/\.(txt|md|markdown)$/i.test(file.name)) {
+      setIssue('请选择 UTF-8 的 TXT、Markdown，或工程包里的 review.json。');
+      return;
+    }
+    if(file.size>(restored?limits.packet:limits.bytes)) {
+      setIssue(restored?'复核清单最多 2 MiB。':'单份原稿上限 128 KiB、3 万字符。请按议题拆分。');
+      return;
+    }
+    setReading(true);
+    pending.current=file;
+    try {
+      const buffer=await file.arrayBuffer();
+      if (pending.current!==file) return;
+      const raw=readText(new Uint8Array(buffer));
+      const draft=restored?readPacket(raw):fromMeeting(raw,source.trim()?'':title);
+      if (!restored&&!source.trim()) {
+        setSource(raw);
+        setDelivered(JSON.stringify([raw,title]));
+      }
+      setSession({draft,fromFile:true,restored});
+    } catch(error) {
+      if(pending.current===file) setIssue((error as Error).message);
+    } finally {
+      if(pending.current===file) {pending.current=null;setReading(false);}
+    }
+  }
+
+  if(session) return <EngineeringDesk initial={session.draft} restored={session.restored}
+    keepOriginal={dirty} separateOriginal={session.fromFile}
+    onClose={saved=>{if(saved&&!session.fromFile) setDelivered(token);setSession(null);}}/>;
 
   function handoff() {
     const rows = sections.flatMap(section=>section.rows.filter(row=>!row.excluded));
@@ -66,25 +124,36 @@ export default function BriefBoard({restricted}: {restricted: boolean}) {
   return <main className="sk-desk">
     <header>
       <div className="sk-brand"><Braces size={26}/><h1>SpecKit 研发台</h1></div>
-      {restricted ? <span>项目同步仅对站主开放</span> :
+      {onBack?<button type="button" className={styles.back} onClick={()=>{
+        if(!dirty||confirm('原稿尚未带走，确定返回项目吗？')) onBack();
+      }}><ArrowLeft size={17}/>返回项目</button>:restricted ? <span>项目同步仅对站主开放</span> :
         <a target="_top" href={moduleSignInPath('evopm-workbench')}>登录工作空间</a>}
     </header>
     <div className="sk-desk-grid">
       <section className="sk-drawing">
         <div className="sk-intro">
           <div><h2><label htmlFor="brief-source">写下需求</label></h2>
-            <p>每行一条，按关键词分类。</p></div>
+            <p>粘贴会议纪要，或每行写一条。</p></div>
           <Blueprint />
         </div>
-        <textarea ref={editor} id="brief-source" value={source} placeholder={'例如：让便签离线可用\n验收：关掉网络后仍能读写'}
-          onChange={e=>setSource(e.target.value)} aria-describedby="brief-lifetime" />
+        <textarea ref={editor} id="brief-source" value={source} spellCheck={false} autoComplete="off"
+          placeholder={'例如：让便签离线可用\n验收：关掉网络后仍能读写'}
+          onChange={e=>{setSource(e.target.value);setIssue('');}} aria-describedby="brief-lifetime" />
+        <div className={styles.entry}>
+          <input type="file" accept=".txt,.md,.markdown,.json" ref={fileField} hidden aria-label="选择原稿文件"
+            onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void open(file);}}/>
+          <button type="button" onClick={()=>fileField.current?.click()} disabled={reading} title="本机读取 TXT、MD 或 review.json">
+            <FileUp size={18}/>{reading?'正在读取':'导入文件'}</button>
+          <button type="button" disabled={reading||!source.trim()} onClick={begin}><FileArchive size={18}/>生成工程包</button>
+        </div>
+        {issue&&<p role="alert" className={styles.entryError}>{issue}</p>}
         <div className="sk-helpers">
           {!source.trim() && <button type="button" onClick={()=>{setSource(example); editor.current?.focus();}}>
             <PencilLine size={16}/>填入示例</button>}
           {(['用户', '验收', '暂不做'] as const).map(group =>
             <button key={group} type="button" onClick={()=>insert(group)}><ListPlus size={16}/>{group}</button>)}
         </div>
-        <p id="brief-lifetime">内容只留在本页，离开前请下载或复制。</p>
+        <p id="brief-lifetime">在本机读取 TXT、MD 或工程包的 review.json。离开前请下载或复制。</p>
       </section>
       <section className="sk-sheet" aria-label="需求简报">
         <div className="sk-sheet-head">

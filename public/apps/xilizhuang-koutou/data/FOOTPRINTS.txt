@@ -1,0 +1,46 @@
+西李庄村与口头镇 · 建筑轮廓和估计高度
+
+地图使用约 2020 年的遥感识别轮廓。主层 2,963 个轮廓保留模型估高。补层 1,120 个轮廓缺少高度，用浅灰低屋面示意。两层均缺实地测高记录。相邻的院落可能合并，屋顶也可能遗漏或被拆分。材质、瓦色、屋顶与门窗形式是游戏美术设计。
+
+建筑资料　CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+Che, Yangzi, Li, Xuecao, Liu, Xiaoping, Wang, Yuhao, Liao, Weilin, Zheng, Xianwei, et al. (2025).
+3D-GloBFP: the first global three-dimensional building footprint dataset (PART Ⅸ, grid ID: 2000-2299), v4, figshare.
+https://doi.org/10.6084/m9.figshare.28904453.v4
+方法与评估　https://doi.org/10.5194/essd-16-5357-2024
+
+Shi, Qian, Zhu, Jiajun, Liu, Zhengyu, Guo, Haonan, et al. (2023).
+A first high-quality vector data of buildings in East Asian countries based on a comprehensive large-scale mapping framework. Zenodo.
+https://doi.org/10.5281/zenodo.8174931
+东亚轮廓论文　https://doi.org/10.34133/remotesensing.0138
+
+校核数据库　© OpenStreetMap contributors，Open Database License 1.0
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
+道路与口头水库使用本站同目录的 roads.json。提取记录见 SOURCES.txt。同目录的 footprints.json 和 footprints-extra.json 提供两份完整机器可读数据库。建筑内容保留上述原始署名与许可。作者与数据发布者未对游戏或实地用途作认证。
+
+修改记录
+
+从图幅 2282 筛选经度 114.33–114.40、纬度 38.58–38.62 范围内完整轮廓，分开外环，省略跨边界及不足 1 平方米的细碎图形。转换为与游戏道路共用的局部米坐标，向东为正 X，向南为正 Z，坐标保留两位小数。每项 id 和 part 对应源档中从 1 开始的形状记录与外环序号。高度保留到 0.1 米。heightM 为实测高度，当前均为空。estimatedHeightM 为遥感模型估高，与测绘结果可能有差异。
+
+waterOverlap 表示轮廓的面积质心落入口头水库外环。roadOverlap 表示道路中心线穿过轮廓边界或有端点落在内部。只在命中时记录 true。复核标记用于提示不同年份、识别与标注间的差异，原始轮廓仍保留。此类轮廓在沙盘中用浅色平面示意。极细面或面积过小的尖高碎片在沙盘上也显示为复核面。
+
+来源分块　https://ndownloader.figshare.com/files/54101498
+转换脚本　https://github.com/Adversit/dingkang/blob/main/scripts/build-xilizhuang-footprints.py
+数据文件　https://github.com/Adversit/dingkang/blob/main/public/apps/xilizhuang-koutou/data/footprints.json
+
+独立建筑补层　Overture Maps Foundation，2026-12-16.0，ODbL 1.0
+© OpenStreetMap contributors · Shi et al. (2023) 东亚建筑轮廓，CC BY 4.0
+https://docs.overturemaps.org/attribution/
+https://stac.overturemaps.org/2026-12-16.0/collections.parquet
+
+补层取自 Overture 建筑分块 00478，限定 Shi 等人公开成果的单外环记录，沿用主层的投影和校核方法。先保留主层，再按分块原顺序保留与已有轮廓没有交叠或接触的面。source 为 supplement，id 是该分块从 1 开始的原始行号，gersId 为 Overture 的公开标识，part 为 1。两个高度字段均为空。浅灰轮廓的 1.65 米厚度为游戏示意，不代表真实楼高或层数。
+
+主层与补层来自同一批东亚遥感成果的不同整理版本。资料时间、树木遮挡、屋面相连、识别误差或算法筛选都可能导致图上缺屋、多屋和边角失真。空白处也可能有建筑。房屋数量和位置需以实地核对为准。
+
+来源分块　https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/release/2026-12-16.0/theme=buildings/type=building/part-00478-fe9ae384-a429-51c8-9e33-cb19b3c707b2-c000.zstd.parquet
+转换脚本　https://github.com/Adversit/dingkang/blob/main/scripts/build-xilizhuang-footprints-extra.py
+几何校核　https://github.com/Adversit/dingkang/blob/main/scripts/xilizhuang_footprint_geometry.py
+数据文件　https://github.com/Adversit/dingkang/blob/main/public/apps/xilizhuang-koutou/data/footprints-extra.json

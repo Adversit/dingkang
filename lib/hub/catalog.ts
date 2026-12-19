@@ -12,7 +12,8 @@ export const tideDemo = {id:'tide', name:'潮汐剧场', space:'play', path:'/?s
 export const bloomDemo = {id:'bloom', name:'光蝶星云',space:'play',path:'/?space=play&demo=bloom'} as const;
 
 export const astraDemo = {id:'astra', name:'Astra 万花琴',space:'play',path:'/?space=play&demo=astra'} as const;
-export const showcases = [lanternGame, tideDemo, bloomDemo, astraDemo] as const;
+export const porcelainDemo = {id:'porcelain',name:'音乐瓷',space:'play',path:'/?space=play&demo=porcelain'} as const;
+export const showcases = [lanternGame, tideDemo, bloomDemo, astraDemo, porcelainDemo] as const;
 
 export type HubModule = {
   id: string;
