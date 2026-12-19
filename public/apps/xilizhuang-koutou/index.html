@@ -5,9 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>西李庄到口头集</title>
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./fair/fair.css">
+  <script type="importmap">{"imports":{"three":"/apps/yourwar-battle-forge/assets/vendor/three.module.js"}}</script>
 </head>
 <body>
-  <div class="xk-app">
+  <main id="hometown" aria-label="行唐乡集">
+    <div class="fair-wait" role="status">正在打开西李庄…</div>
+  </main>
+  <div class="xk-app" hidden>
     <main class="xk-stage" aria-label="西李庄到口头集漫游画面">
       <canvas
         id="village-world"
@@ -28,6 +33,7 @@
         </div>
 
         <nav class="xk-toolbar" aria-label="快捷工具">
+          <button type="button" class="xk-tool-btn" data-action="fair">回村镇</button>
           <button type="button" class="xk-tool-btn" data-action="guide" aria-label="路线指引">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
               <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/>

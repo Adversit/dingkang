@@ -16,7 +16,7 @@ function harness(){
   const state={theme:null,opened:null,openedCalls:0,error:'',saved:[],fetches:[],directoryOpen:false,catalogRequest:0,moduleToolsOpen:false,moduleToolsFocusCalls:0};
   const context={
     URL,URLSearchParams,appearanceForRoute,parseAppearance,parseList:raw=>JSON.parse(raw||'[]'),
-    sectionSearch,
+    sectionSearch,inExhibition:false,
     moduleUrl:(module,theme,search)=>buildHubUrl(module?.id||null,theme,search),
     readyRef:{current:true},navigationLock:{current:false},importLock:{current:false},
     explicitTheme:{current:'cozy'},routeSearch:{current:'?style=cozy&from=bookmark&app=game-a'},
@@ -217,4 +217,18 @@ test('short rounds exit as in-memory only, while an original game still requires
     assert.equal(state.openedCalls,inRound?1:0);
     if(!inRound)assert.equal(c.openRef.current.id,'starfall-creature-isles');
   }
+});
+
+test('a shared presentation changes style while disconnected and never saves personal preferences',async()=>{
+  const {context:c,state}=harness();
+  c.inExhibition=true;
+  c.readyRef.current=false;
+  c.openRef.current=null;
+  c.routeSearch.current='?space=portfolio&view=show&work=agent&style=cozy';
+  c.changeTheme('kinetic');
+  await c.queue.current;
+  assert.equal(state.theme.theme,'kinetic');
+  assert.equal(state.fetches.length,0);
+  assert.equal(state.openedCalls,0);
+  assert.deepEqual(Object.fromEntries(new URLSearchParams(c.location.search)),{space:'portfolio',view:'show',work:'agent',style:'kinetic'});
 });

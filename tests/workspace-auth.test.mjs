@@ -209,3 +209,15 @@ test('members cannot sign in with passwords, claim another account, or bypass th
     assert.equal(a.entries.has('workspace-auth'), false);
   }
 });
+
+test('visitors see a clear boundary between an owner-only deployment and member access', async () => {
+  const ordinary = authFixture();
+  const form=await (await ordinary.get('signin',path)).text();
+  assert.match(form,/<h1>站主登录<\/h1>/);
+  assert.match(form,/访客可直接试玩/);
+  assert.doesNotMatch(form,/data-oai-siwc-button/);
+  const open = authFixture({chatgpt:true,env:members,user:member(2)});
+  const publicLogin=await (await open.get('signin',path)).text();
+  assert.match(publicLogin,/data-oai-siwc-button/);
+  assert.doesNotMatch(publicLogin,/只开放站主登录/);
+});

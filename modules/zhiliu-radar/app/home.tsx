@@ -11,12 +11,12 @@ import {
   ExternalLink,
   FileText,
   LoaderCircle,
-  LogIn,
-  Newspaper,
+  Download,
   Plus,
   Radar,
   RefreshCw,
-  Rss,
+  ArrowUp,
+  ArrowDown,
   Search,
   Sparkles,
   X,
@@ -28,7 +28,13 @@ import {
   type Source,
 } from '@/modules/zhiliu-radar/lib/domain';
 
+import {downloadText, useDraftGuard} from '@/components/tool-draft';
+import {Press, PressActions, PressMark} from './press';
+import {clipEvent, digestInfo, pressMarkdown, type DigestRow} from '../lib/press';
+
 type View = 'feed' | 'digests' | 'sources';
+const NO_EVENTS:Event[]=[];
+const NO_DIGESTS:DigestRow[]=[];
 
 const CATEGORY_BADGE: Record<string, string> = {
   'AI 产品': 'badge-purple',
@@ -65,7 +71,11 @@ export default function Home() {
   const [data, setData] = useState<any>(null);
   const [view, setView] = useState<View>('feed');
   const [loading, setLoading] = useState(true);
-  const [needsLogin, setNeedsLogin] = useState(false);
+  const [access, setAccess] = useState<'guest' | 'restricted' | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [edition, setEdition] = useState('');
+  const [summaries, setSummaries] = useState<Record<string,string>>({});
+  const [delivered, setDelivered] = useState('');
   const [busy, setBusy] = useState('');
   const [collectProgress, setCollectProgress] = useState('');
   const [error, setError] = useState('');
@@ -88,14 +98,14 @@ export default function Home() {
   const [sourceUrl, setSourceUrl] = useState('');
   const [sourceCategory, setSourceCategory] = useState<string>(CATEGORIES[0]);
 
-  function requireSignIn() {
-    setNeedsLogin(true);
+  function restrict(status: number) {
+    setAccess(status === 403 ? 'restricted' : 'guest');
     setData(null);
   }
 
   async function load() {
     const res = await fetch('/api/m/zhiliu-radar/radar', { cache: 'no-store' });
-    if (res.status === 401) return requireSignIn();
+    if (res.status === 401 || res.status === 403) return restrict(res.status);
     const json: any = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(json.error || '暂时无法读取知流数据，请稍后重试。');
     setData(json);
@@ -120,6 +130,7 @@ export default function Home() {
 
   async function act(action: string, payload: Record<string, unknown> = {}, notice = '操作已完成') {
     if (busy) return null;
+    if (action==='model-summary' && !window.confirm('向已连接的模型提交这条内容并生成摘要？可能产生模型费用。')) return null;
     setBusy(action);
     if (action === 'model-summary') setSummaryItemId(String(payload.itemId));
     setError('');
@@ -129,7 +140,10 @@ export default function Home() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, requestId: makeReqId(), ...payload }),
       });
-      if (res.status === 401) { requireSignIn(); return null; }
+      if (res.status === 401 || res.status === 403) {
+        setError(res.status === 401 ? '登录已失效，请复制未保存的编辑后重新登录。' : '当前账号无权执行此操作。');
+        return null;
+      }
       const result: any = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(result.error || '请求未完成');
       const fresh = await load();
@@ -162,7 +176,7 @@ export default function Home() {
             cycleId,
           }),
         });
-        if (res.status === 401) return requireSignIn();
+        if (res.status === 401 || res.status === 403) return restrict(res.status);
         const r: any = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(r.error || '采集失败');
         if (r.busy) {
@@ -187,15 +201,32 @@ export default function Home() {
     }
   }
 
-  const events: Event[] = data?.events || [];
+  const events: Event[] = data?.events || NO_EVENTS;
   const sources: Source[] = data?.sources || [];
-  const digests: any[] = data?.digests || [];
+  const digests = useMemo(()=>(data?.digests as DigestRow[] || NO_DIGESTS).map(digestInfo),[data]);
   const today: string = data?.today || shanghaiDate();
 
-  const savedEvents = useMemo(
-    () => events.filter(e => e.feedback.includes('saved')),
-    [events],
-  );
+  const selectedArticles = picked.flatMap(id => {
+    const event = events.find(item => item.id === id);
+    return event ? [{...clipEvent(event), summary:summaries[id] ?? event.summary}] : [];
+  });
+  const headline = edition.trim() || '知流选读 · '+today;
+  const undelivered = !!selectedArticles.length && pressMarkdown(headline,selectedArticles)!==delivered;
+
+  function changePosition(position:number, offset:number) {
+    const keys = selectedArticles.map(article=>article.key);
+    const other = position+offset;
+    [keys[other],keys[position]]=[keys[position],keys[other]];
+    setPicked(keys);
+  }
+  function clearSelection() {
+    if (undelivered && (edition || Object.keys(summaries).length) &&
+        !window.confirm('这份选编还有未导出的修改，确定清空吗？')) return;
+    setPicked([]);
+    setSummaries({});
+    setEdition('');
+    setDelivered('');
+  }
 
   const filteredEvents = useMemo(() => {
     return events
@@ -229,6 +260,12 @@ export default function Home() {
     [digests, selectedDigestId],
   );
 
+  const changed = !!activeDigest && digestDraft !== (activeDigest.content || '');
+  useDraftGuard(changed || undelivered);
+  function confirmReplace() {
+    return !changed || window.confirm('这份简报有未保存的编辑。确定切换吗？');
+  }
+
   function toggleFeedback(e: Event, kind: 'saved' | 'read' | 'useful') {
     const active = !e.feedback.includes(kind);
     void act(
@@ -243,21 +280,15 @@ export default function Home() {
     <h1>知流</h1>
   </div>;
 
-  if (!data || needsLogin) {
+  if (access) return <Press restricted={access === 'restricted'}/>;
+  if (!data) {
     return <div className="zl-shell">
       <header className="zl-header">{brand}</header>
       <main className="zl-main">
-        <section className="zl-empty-card zl-access" role={loading || needsLogin ? 'status' : 'alert'}>
+        <section className="zl-empty-card zl-access" role={loading ? 'status' : 'alert'}>
           {loading ? <>
             <LoaderCircle size={28} className="spin" />
             <h2>正在读取情报…</h2>
-          </> : needsLogin ? <>
-            <Newspaper size={36} />
-            <h2>查看你的 AI 情报</h2>
-            <p>登录后接入信源，查看今日精选。<br />收藏文章，生成每日简报。</p>
-            <a className="zl-btn primary" href={moduleSignInPath('zhiliu-radar')} target="_top">
-              <LogIn size={18} /> 登录工作空间
-            </a>
           </> : <>
             <AlertCircle size={32} />
             <h2>暂时无法读取情报</h2>
@@ -296,7 +327,7 @@ export default function Home() {
             ) : (
               <RefreshCw size={16} />
             )}
-            <span>{busy === 'ingest' ? collectProgress || '采集中…' : '一键采集最新情报'}</span>
+            <span>{busy === 'ingest' ? collectProgress || '采集中…' : '更新情报'}</span>
           </button>}
         </div>
       </header>
@@ -326,6 +357,33 @@ export default function Home() {
         {/* 视图 1：情报流 */}
         {view === 'feed' && (
           <div className="zl-feed-container">
+            <div className="zl-frontpage">
+              <h2>{filterMode === 'saved' ? '收藏夹' : filterMode === 'unread' ? '未读' : filterMode === 'today' ? '今日精选' : '全部情报'}</h2>
+              <div className="zl-date"><PressMark/><time dateTime={today}>{today}</time></div>
+            </div>
+            {selectedArticles.length>0 && <section className="zl-feed-clips" aria-label="选编简报">
+              <details className="zl-edition">
+                <summary>调整顺序与摘要</summary>
+                <label>简报标题<input value={edition} placeholder={headline} maxLength={80}
+                  onChange={e=>setEdition(e.target.value)}/></label>
+                {selectedArticles.map((item,i)=><section key={item.key}>
+                  <strong>{i+1}. {item.title}</strong>
+                  <div className="zl-sort">
+                    <button type="button" disabled={i===0} onClick={()=>changePosition(i,-1)}
+                      aria-label={'上移第'+(i+1)+'条'}><ArrowUp size={18}/></button>
+                    <button type="button" disabled={i===selectedArticles.length-1} onClick={()=>changePosition(i,1)}
+                      aria-label={'下移第'+(i+1)+'条'}><ArrowDown size={18}/></button>
+                    <button type="button" aria-label={'移除第'+(i+1)+'条'}
+                      onClick={()=>setPicked(picked.filter(id=>id!==item.key))}><X size={18}/></button>
+                  </div>
+                  <textarea aria-label={'第'+(i+1)+'条摘要'} rows={2} value={item.summary}
+                    onChange={e=>setSummaries({...summaries,[item.key]:e.target.value})}/>
+                </section>)}
+                <p>调整仅用于本次导出，保留原始情报。</p>
+                <button type="button" className="zl-btn" onClick={clearSelection}>清空选择</button>
+              </details>
+              <PressActions title={headline} selected={selectedArticles} onDelivered={setDelivered}/>
+            </section>}
             <details className="zl-toolbar-card"><summary>搜索与筛选</summary>
               <div className="zl-category-pills" role="tablist" aria-label="情报分类">
                 {['全部', ...CATEGORIES].map(cat => (
@@ -370,7 +428,7 @@ export default function Home() {
                 <p>
                   {sources.length === 0
                     ? '点击下方按钮一键导入精选 AI 信源并抓取最新动态。'
-                    : '可以切换分类筛选，或点击右上角「一键采集最新情报」。'}
+                    : '可以切换分类筛选，或点击右上角「更新情报」。'}
                 </p>
                 <div className="zl-empty-actions">
                   {!events.length ? <button type="button" className="zl-btn primary" disabled={!!busy} onClick={ingestAll}><Sparkles size={16}/>一键接入推荐信源并立即采集</button>
@@ -386,6 +444,7 @@ export default function Home() {
 
                   const isSaved = ev.feedback.includes('saved');
                   const isRead = ev.feedback.includes('read');
+                  const pickedHere = picked.includes(ev.id);
 
                   return (
                     <article
@@ -415,6 +474,11 @@ export default function Home() {
 
                       <div className="zl-card-foot">
                         <div className="zl-card-btns">
+                          <button type="button" aria-pressed={pickedHere} className={pickedHere?'active':''}
+                            onClick={()=>setPicked(pickedHere ? picked.filter(id=>id!==ev.id) : [...picked,ev.id])}>
+                            {pickedHere?<Check size={16}/>:<Plus size={16}/>}
+                            {pickedHere?'已选编':'加入选编'}
+                          </button>
                           <button
                             type="button"
                             className={isSaved ? 'active' : ''}
@@ -424,7 +488,7 @@ export default function Home() {
                             <Bookmark size={15} />
                             <span>{isSaved ? '已收藏' : '收藏'}</span>
                           </button>
-                          {ev.items[0]?.id && (
+                          {data.model?.connected && ev.items[0]?.id && (
                             <button
                               type="button"
                               disabled={!!busy}
@@ -455,13 +519,14 @@ export default function Home() {
           <div className="zl-digest-workspace">
             <aside className="zl-digest-sidebar">
               <div className="zl-digest-create-box">
-                <h3>生成今日 AI 简报</h3>
-                <p>从当前高优情报自动汇总生成结构化 Markdown 简报。</p>
+                <h3>今日选读</h3>
+                <p>按评分选取今天发布的前 8 条情报。</p>
                 <button
                   type="button"
                   className="zl-btn primary full"
                   disabled={!!busy}
                   onClick={async () => {
+                    if (!confirmReplace()) return;
                     const res = await act(
                       'digest-create',
                       { date: today, count: 8 },
@@ -474,7 +539,7 @@ export default function Home() {
                   }}
                 >
                   <Sparkles size={16} />
-                  <span>一键生成今日简报</span>
+                  <span>整理今日简报</span>
                 </button>
               </div>
 
@@ -488,13 +553,14 @@ export default function Home() {
                       type="button"
                       className={`zl-digest-item ${activeDigest?.id === d.id ? 'active' : ''}`}
                       onClick={() => {
+                        if (d.id === selectedDigestId || !confirmReplace()) return;
                         setSelectedDigestId(d.id);
                         setDigestDraft(d.content || '');
                         setEditingDigest(false);
                       }}
                     >
-                      <strong>{d.title || `${d.digest_date} 简报`}</strong>
-                      <span>{d.digest_date} · {d.item_count || 0} 条精选</span>
+                      <strong>{d.title}</strong>
+                      <span>{d.date} · {d.count===null ? '来源数量待核对' : d.count+' 条精选'}</span>
                     </button>
                   ))
                 )}
@@ -506,18 +572,23 @@ export default function Home() {
                 <>
                   <div className="zl-digest-toolbar">
                     <div>
-                      <h2>{activeDigest.title || `${activeDigest.digest_date} 简报`}</h2>
-                      <span>支持直接编辑与一键复制 Markdown</span>
+                      <h2>{activeDigest.title}</h2>
+                      {changed && <span>尚未保存</span>}
                     </div>
                     <div className="zl-digest-actions">
+                      <button type="button" className="zl-btn" onClick={()=>downloadText('知流简报.md',digestDraft)}>
+                        <Download size={16}/> 下载
+                      </button>
                       <button
                         type="button"
                         className="zl-btn"
-                        onClick={() => {
-                          navigator.clipboard?.writeText(
-                            editingDigest ? digestDraft : activeDigest.content || '',
-                          );
-                          setToast('已复制简报 Markdown');
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(digestDraft);
+                            setToast('已复制简报 Markdown');
+                          } catch {
+                            setToast('无法访问剪贴板，请下载文件。');
+                          }
                         }}
                       >
                         <Copy size={15} />
@@ -527,24 +598,23 @@ export default function Home() {
                         type="button"
                         className="zl-btn"
                         onClick={() => {
-                          setDigestDraft(activeDigest.content || '');
                           setEditingDigest(!editingDigest);
                         }}
                       >
                         <span>{editingDigest ? '预览简报' : '编辑内容'}</span>
                       </button>
-                      {editingDigest && (
+                      {(editingDigest || changed) && (
                         <button
                           type="button"
                           className="zl-btn primary"
                           disabled={!!busy}
                           onClick={async () => {
-                            await act(
+                            const saved = await act(
                               'digest-save',
                               { id: activeDigest.id, content: digestDraft },
                               '简报已保存',
                             );
-                            setEditingDigest(false);
+                            if (saved) setEditingDigest(false);
                           }}
                         >
                           <Check size={15} />
@@ -561,14 +631,14 @@ export default function Home() {
                       onChange={e => setDigestDraft(e.target.value)}
                     />
                   ) : (
-                    <pre className="zl-digest-preview">{activeDigest.content}</pre>
+                    <pre className="zl-digest-preview">{digestDraft}</pre>
                   )}
                 </>
               ) : (
                 <div className="zl-empty-card">
                   <FileText size={34} />
                   <h3>还没有简报</h3>
-                  <p>点击左侧「一键生成今日简报」，自动汇总今日最重要的 AI 进展。</p>
+                  <p>点击左侧「整理今日简报」，自动汇总今日最重要的 AI 进展。</p>
                 </div>
               )}
             </section>
@@ -746,7 +816,7 @@ export default function Home() {
                     <p className={summaryItemId === item.id ? 'zl-skeleton' : undefined}>{item.model_summary || item.excerpt}</p>
                   </div>
                   <div className="zl-drawer-item-actions">
-                    <button
+                    {data.model?.connected && <button
                       type="button"
                       className="zl-btn"
                       disabled={!!busy}
@@ -756,7 +826,7 @@ export default function Home() {
                     >
                       <Sparkles size={14} />
                       <span>AI 提炼</span>
-                    </button>
+                    </button>}
                     <a
                       href={item.canonical_url || item.raw_url}
                       target="_blank"

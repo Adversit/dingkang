@@ -1,75 +1,108 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#172537"><meta name="description" content="口袋游乐场 · 13 款原创小游戏，塔防、生存、竞速和解谜。探索游戏，点亮月灯花园。"><title>口袋游乐场 · 13 款即玩小游戏</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23172537'/%3E%3Cpath d='M9 11h14l4 12h-6l-2-3h-6l-2 3H5z' fill='%23ffd36a'/%3E%3Cpath d='M10 13v6m-3-3h6' stroke='%23172537' stroke-width='2'/%3E%3Ccircle cx='22' cy='15' r='2' fill='%23ee7553'/%3E%3C/svg%3E"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="/apps/hub-workbench-unified.css"></head>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#081633">
+  <meta name="description" content="选三座岛定下航线，躲开夜影收集星光，敲响属于你的十二拍风铃曲。">
+  <title>星海三章</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23172537'/%3E%3Cpath fill='%23ffd478' d='M16 2Q17 15 30 16Q17 17 16 30Q15 17 2 16Q15 15 16 2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/apps/hub-workbench-unified.css">
+  <link rel="stylesheet" href="style.css">
+</head>
 <body>
-  <section id="loading" role="status"><h1>口袋游乐场</h1><p>正在读取游玩记录…</p></section>
+  <svg hidden aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="sound-icon" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m2-10q7 7 0 14"/></symbol>
+    <symbol id="silent-icon" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m-6 0 6-6"/></symbol>
+    <symbol id="route" viewBox="0 0 24 24"><path d="m3 8 6-3 6 3 6-3v14l-6 3-6-3-6 3zM9 5v14m6-11v14"/></symbol>
+    <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.7 5.8 21 7 14.2 2 9.3l6.9-1Z"/></symbol>
+    <symbol id="bell" viewBox="0 0 24 24"><path d="M5 11a7 7 0 1 1 14 0l2 6H3zm5 9q2 2 4 0M12 4V2"/></symbol>
+  </svg>
+  <section id="loading" role="status"><h1>星海三章</h1><p>正在读取记录…</p></section>
   <main id="lobby" hidden>
-    <header class="topbar">
-      <h1><svg viewBox="0 0 44 44" aria-hidden="true"><rect x="2" y="2" width="40" height="40" rx="13" fill="#ffda83"/><path d="M11 15Q12 12 17 13L22 14L27 13Q32 12 33 15L37 28Q37 35 31 32L26 27H18L13 32Q7 35 7 28Z" fill="#123335"/><path d="M13 20H19M16 17V23" stroke="#ffda83" stroke-width="2.5" stroke-linecap="round"/><g fill="#ffda83"><circle cx="27" cy="22" r="1.8"/><circle cx="31" cy="18" r="1.8"/></g></svg>口袋游乐场</h1>
-      <div class="top-actions"><span class="save-label"></span><button id="sound-open" aria-label="音乐与音效设置">♫ 声音</button></div>
-    </header>
-
-    <section id="garden" aria-labelledby="garden-title">
-      <div class="landscape" aria-hidden="true">
-        <div class="flicker"></div><div id="blossoms"></div>
-        <div class="mascot"></div>
-      </div>
-      <div class="invite">
-        <h2 id="garden-title">月灯花园</h2>
-        <button id="collection" aria-label="查看花园图鉴"><span id="played-count"></span><span id="star-count"></span><span>图鉴 ›</span></button>
-        <button id="relay-start" class="primary">月灯接力 · 90 秒三关</button>
-        <p id="suggestion"></p>
-        <div class="quick-actions"><button id="quick"></button><button id="shuffle" aria-label="换一个推荐游戏">换一个</button></div>
-      </div>
-    </section>
-    <nav id="categories" aria-label="游戏分类"></nav>
-    <section id="games" class="game-grid" aria-label="小游戏列表"></section>
-    <footer>
-      <button id="credits-open">素材与鸣谢</button>
-      <a href="/apps/starfall-creature-isles/index.html" target="_blank" rel="noopener">去玩星屿同行 ↗</a>
-      <a href="https://github.com/Adversit/dingkang/tree/main/public/apps/pocket-arcade-ten" target="_blank" rel="noopener">GitHub ↗</a>
-    </footer>
+    <div class="book">
+      <section class="cover" aria-label="开始游戏">
+        <div class="shimmer" aria-hidden="true"></div>
+        <button class="icon" id="sound-open" aria-label="音乐与音效设置"><svg><use href="#sound-icon"/></svg></button>
+        <div class="title">
+          <h1>星海三章</h1>
+          <p>选航线，拾星光，把星星奏成一首曲子。</p>
+          <button class="primary" id="relay-start">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18l14-9Z" fill="currentColor"/></svg>开始接力<span>限时 90 秒</span>
+          </button>
+          <p id="record" hidden></p>
+        </div>
+      </section>
+      <section class="practice" aria-labelledby="practice-label">
+        <h2 id="practice-label">单章练习</h2>
+        <div id="games">
+          <button data-run="conquest"><svg><use href="#route"/></svg>数字群岛</button>
+          <button data-run="night"><svg><use href="#star"/></svg>追星海湾</button>
+          <button data-run="archery"><svg><use href="#bell"/></svg>林间风铃</button>
+        </div>
+      </section>
+      <footer>
+        <span class="save-label"></span>
+        <button id="history-open" hidden>旧记录</button>
+        <button id="credits-open">鸣谢</button>
+      </footer>
+    </div>
   </main>
-
   <main id="player" hidden aria-label="游戏区">
-    <header class="player-header">
+    <header>
       <button id="back" aria-label="返回游戏大厅">‹ 大厅</button>
       <h2 id="game-title"></h2>
-      <div class="player-actions">
-        <button id="game-sound" aria-label="声音设置">♫</button>
-        <button id="pause" aria-label="暂停游戏">Ⅱ</button>
-        <button id="restart" aria-label="重新开始">↻</button>
-      </div>
+      <button class="icon" id="game-sound" aria-label="声音设置"><svg><use href="#sound-icon"/></svg></button>
+      <button class="icon" id="pause" aria-label="暂停游戏"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></svg></button>
     </header>
     <div class="stage-wrap">
-      <canvas id="stage" width="960" height="620" tabindex="0" aria-label="游戏画面" aria-describedby="game-hint"></canvas>
+      <canvas id="stage" width="960" height="876" tabindex="0" aria-label="星海航线" aria-describedby="game-hint"></canvas>
     </div>
-    <aside class="rail">
-      <div id="relay-hud" hidden>
-        <strong id="station"></strong><span id="countdown"></span>
-        <progress id="relay-time" value="30" max="30"></progress>
+    <aside>
+      <div id="relay-hud">
+        <strong id="goal"></strong><span id="points"></span><span id="countdown"></span>
       </div>
-      <div id="hud" aria-live="off"></div>
-      <div class="tips"><p id="game-hint" class="game-hint"></p><div id="toast" role="status"></div></div>
-      <div id="controls" class="controls"></div>
+      <progress id="relay-time" max="20" value="20" aria-label="剩余时间"></progress>
+      <p id="game-hint"></p>
+      <div id="controls"></div>
+      <div id="toast" role="status"></div>
+      <p class="save-label" hidden></p>
     </aside>
   </main>
-
-  <dialog id="overlay" aria-labelledby="panel-title"></dialog>
+  <dialog id="overlay" aria-labelledby="panel-title">
+    <h2 id="panel-title"></h2>
+    <p id="result-text"></p>
+    <p id="result-score"></p>
+    <div id="song" hidden></div>
+    <div class="actions"></div>
+  </dialog>
   <dialog id="settings" aria-labelledby="sound-title">
     <form method="dialog">
-      <button class="close-button" aria-label="关闭设置">×</button>
       <h2 id="sound-title">音乐与音效</h2>
-      <label>配乐<select id="score"><option value="bells">萤火铃音 · 原创</option><option value="classic">经典原声</option></select></label>
+      <label>配乐<select id="score"><option value="bells">星海铃音 · 原创</option><option value="classic">经典原声</option></select></label>
       <label>背景音乐 <output id="music-value"></output><input id="music-volume" type="range" min="0" max="100"></label>
       <label>游戏音效 <output id="sfx-value"></output><input id="sfx-volume" type="range" min="0" max="100"></label>
-      <div class="buttons"><button type="button" id="mute">全部静音</button><button class="primary">完成</button></div>
+      <div class="actions"><button type="button" id="mute">全部静音</button><button class="primary">完成</button></div>
     </form>
   </dialog>
-  <dialog id="credits" aria-labelledby="credit-title">
-    <form method="dialog"><button class="close-button" aria-label="关闭鸣谢">×</button><h2 id="credit-title">素材与鸣谢</h2><div id="credits-body"></div><button class="primary">返回大厅</button></form>
+  <dialog id="archive" aria-labelledby="history-title">
+    <h2 id="history-title">旧记录</h2>
+    <ul id="history"></ul>
+    <button id="expedition" hidden>继续远征</button>
+    <form method="dialog"><button class="primary">返回大厅</button></form>
   </dialog>
-  <dialog id="album" aria-labelledby="album-title">
-    <form method="dialog"><button class="close-button" aria-label="关闭花园图鉴">×</button><h2 id="album-title">花园图鉴</h2><p>首次游玩种下一棵芽，通关后开花。解谜需完成全部六关。点选图鉴即可挑战。</p></form>
-    <div id="stamps"></div>
+  <dialog id="credits" aria-labelledby="credit-title">
+    <form method="dialog">
+      <h2 id="credit-title">素材与鸣谢</h2>
+      <p>星海三章的场景、铃谱、配乐与合成音效为本站原创。</p>
+      <p>经典原声采用 CC0 素材。</p>
+      <ul>
+        <li><a href="https://opengameart.org/content/medieval-fair-loop" target="_blank" rel="noopener">Medieval Fair Loop · Woli34</a></li>
+        <li><a href="https://opengameart.org/content/battle-theme-a" target="_blank" rel="noopener">Battle Theme A · cynicmusic</a></li>
+        <li><a href="https://kenney.nl/assets/impact-sounds" target="_blank" rel="noopener">Impact Sounds · Kenney</a></li>
+      </ul>
+      <button class="primary">返回大厅</button>
+    </form>
   </dialog>
   <p id="notice" role="alert" hidden></p>
   <script src="/hub-storage.js" data-module="pocket-arcade-ten" data-guest="true"></script>
@@ -79,9 +112,9 @@
       await import('./app.mjs');
       document.querySelector('#loading').remove();
     } catch (error) {
-      console.error('游乐场初始化失败', error);
-      document.querySelector('#loading').innerHTML = '<h1>游乐场未能打开</h1><p>请检查网络与存档状态，再重新载入。</p><button class="primary">重试</button>';
-      document.querySelector('#loading button').onclick = () => location.reload();
+      console.error('星海三章初始化失败',error);
+      document.querySelector('#loading').innerHTML='<h1>未能进入星海三章</h1><p>请检查网络或工作台里的存档状态。原记录保持不变。</p><button class="primary">重新载入</button>';
+      document.querySelector('#loading button').onclick=()=>location.reload();
     }
   </script>
 </body>

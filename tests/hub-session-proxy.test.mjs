@@ -129,3 +129,32 @@ test('only the owner reaches private administration and services billed to the s
     }
   }
 });
+
+test('the sign-in hint is deployment-owned and only sent on session responses', async () => {
+  const noLogin=()=>assert.fail('anonymous visit queried Supabase');
+  const ownerHint=await sessionProbe(noLogin,'');
+  assert.equal(ownerHint.headers.get('x-workspace-login'),'owner');
+  const memberHint=await sessionProbe(noLogin,'','/api/hub/session',members);
+  assert.equal(memberHint.headers.get('x-workspace-login'),'chatgpt');
+  const unavailable=authFixture({chatgpt:true,env:{WORKSPACE_CHATGPT_MEMBERS:'true',WORKSPACE_CHATGPT_CALLBACK_URL:''}});
+  const incomplete=await sessionProbe(noLogin,'','/api/hub/session',unavailable.platform);
+  assert.equal(incomplete.headers.get('x-workspace-login'),'owner');
+  assert.equal((await sessionProbe(noLogin,'','/api/hub/files')).headers.has('x-workspace-login'),false);
+});
+
+test('the public display skips the account lookup only for the bare exhibition document',async()=>{
+  const verifyCookie=()=>{
+    calls++;
+    return {data:{user:null},error:null};
+  };
+  let calls=0;
+  const cookie='workspace-auth.0=part';
+  const view='?space=portfolio&view=show&work=hometown';
+  const page=await sessionProbe(verifyCookie,cookie,'/'+view);
+  assert.equal(calls,0);
+  assert.equal(page.headers.has('x-middleware-request-oai-authenticated-user-id'),false);
+  for(const path of ['/'+view+'&app=wandeng-evening','/?space=portfolio','/api/hub/session'+view,'/api/hub/files'+view]){
+    await sessionProbe(verifyCookie,cookie,path);
+  }
+  assert.equal(calls,4);
+});

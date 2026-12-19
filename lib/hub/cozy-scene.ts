@@ -24,9 +24,9 @@ export async function createCozyScene(host:HTMLElement,options:SceneOptions):Pro
   const setBusy=(value:boolean)=>{if(busy!==value){busy=value;options.transition?.(value);}};
   let transition=0,transitionTarget=0,transitionNonce=0,viewU=.5,targetViewU=.5,parallaxX=0,parallaxY=0,targetParallaxX=0,targetParallaxY=0;
   let dragging:{x:number;y:number;view:number;moved:boolean}|null=null;
-  let syncContext:(()=>void)|undefined;
-  const lost=(event:Event)=>{event.preventDefault();contextLost=true;dragging=null;syncContext?.();options.context?.(false);};
-  const restored=()=>{contextLost=false;syncContext?.();if(syncContext)options.context?.(true);};
+  let sceneReady=false;
+  const lost=(event:Event)=>{event.preventDefault();contextLost=true;dragging=null;if(sceneReady)update();options.context?.(false);};
+  const restored=()=>{contextLost=false;if(sceneReady){resize();update();options.context?.(true);}};
   canvas.addEventListener('webglcontextlost',lost);canvas.addEventListener('webglcontextrestored',restored);
   const drawable=()=>alive&&visible&&!contextLost&&!document.hidden;
   const animationAllowed=()=>options.state().motion&&!reduced.matches&&drawable();
@@ -45,7 +45,7 @@ export async function createCozyScene(host:HTMLElement,options:SceneOptions):Pro
     const hotspot:Hotspot={mesh,glow,halo,center:centroid,weight:0,target:0,...identity};layer.hotspots.push(hotspot);return hotspot;
   };
   const makeLayer=async(src:string,category:ModuleCategory|null)=>{const texture=await textureLoader.loadAsync(src);if(!alive){texture.dispose();throw new Error('Scene disposed');}texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());const group=new T.Group();scene.add(group);const material=createArtMaterial(T,texture,waterMask,category?cozyRoomArt[category].lights:cozyIslandLights,Boolean(category));const photo=new T.Mesh(new T.PlaneGeometry(COZY_ART_ASPECT,1),material);photo.renderOrder=1;group.add(photo);const layer:ArtLayer={group,material,atmosphere:createAtmosphere(T,group,Boolean(category)),hotspots:[],opacity:category?0:1,texture};layers.add(layer);
-    if(category){for(const app of modules.filter(m=>m.category===category)){const art=cozyRoomArt[category].hotspots[app.id];if(art)addHotspot(layer,art.polygon,{moduleId:app.id},app.id==='moonlit-immortal-chronicle'?[.825,.2]:undefined);}}
+    if(category){for(const app of modules.filter(m=>m.category===category)){const art=cozyRoomArt[category].hotspots[app.id];if(art)addHotspot(layer,art.polygon,{moduleId:app.id});}}
     else for(const key of Object.keys(cozyBuildings) as ModuleCategory[])addHotspot(layer,cozyBuildings[key].polygon,{category:key},cozyBuildings[key].center);
     return layer;
   };
@@ -88,7 +88,7 @@ export async function createCozyScene(host:HTMLElement,options:SceneOptions):Pro
   const move=(event:PointerEvent)=>{if(options.state().disabled)return;const r=canvas.getBoundingClientRect();targetParallaxX=(event.clientX-r.left)/r.width*2-1;targetParallaxY=-((event.clientY-r.top)/r.height*2-1);if(dragging){const dx=event.clientX-dragging.x;dragging.moved ||=Math.hypot(dx,event.clientY-dragging.y)>6;if(dragging.moved){targetViewU=clampView(dragging.view-dx/r.width*(viewBounds().halfW*2/COZY_ART_ASPECT));clearHover();wake();return;}}const hit=pick(event);if(hit?.category){if(hoverCategory!==hit.category){highlight(hit.category);options.hover(hit.category);}}else if(hit?.moduleId){if(hoverId!==hit.moduleId){hoverId=hit.moduleId;refreshTargets();options.hoverModule(modules.find(m=>m.id===hit.moduleId)||null);canvas.style.cursor='pointer';wake();}}else if(hoverCategory||hoverId)clearHover();};
   const up=(event:PointerEvent)=>{if(!dragging)return;const moved=dragging.moved;dragging=null;if(canvas.hasPointerCapture(event.pointerId))canvas.releasePointerCapture(event.pointerId);if(moved||options.state().disabled)return;const hit=pick(event);if(hit?.category){setSelected(hit.category);if(options.preview)options.preview(hit.category);else options.select(hit.category);}else if(hit?.moduleId){const app=modules.find(m=>m.id===hit.moduleId);if(app)options.launch(app);}};
   const leave=()=>{targetParallaxX=0;targetParallaxY=0;if(!dragging)clearHover();};const cancel=()=>{dragging=null;leave();};
-  syncContext=()=>{if(!contextLost)resize();update();};
+  sceneReady=true;
   canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',cancel);canvas.addEventListener('pointerleave',leave);
   const intersection=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(entries=>{visible=entries.some(entry=>entry.isIntersecting);update();});
   intersection?.observe(host);

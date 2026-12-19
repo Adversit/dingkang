@@ -1,28 +1,451 @@
-.workspace{width:min(100% - clamp(32px,5.6vw,64px),1380px);margin:24px auto 16px;position:relative;scroll-margin-top:78px;color:var(--hub-text);font-size:16px;line-height:1.65}
-.intent{width:100%;min-width:0;margin-top:8px;padding:12px;border-inline-start:3px solid var(--hub-accent);border-radius:8px;background:var(--hub-bg-subtle,var(--hub-raised));overflow-wrap:anywhere}
-.intent p{font-size:16px;margin:4px 0}.intent strong{font-size:14px}.intent .actions{margin-top:10px}
-.header,.heading,.actions,.monthNav,.arrows,.quickLine,.kinds,.tools,.guest,.alert{display:flex;align-items:center;gap:8px}
-.header,.monthNav,.guest,.alert{justify-content:space-between}.header,.actions,.guest,.alert{flex-wrap:wrap}.heading{gap:10px}.heading svg{color:var(--hub-accent)}.header{margin-bottom:14px}
-.workspace h2,.workspace h3,.workspace h4,.workspace p{margin:0}.workspace h2{font-size:clamp(20px,2vw,24px)}.workspace h3{font-size:18px}.workspace h4{font-size:16px}
-.workspace button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:36px;padding:5px 10px;font-weight:550;font-size:14px;border-radius:10px;color:inherit;cursor:pointer}.workspace button:disabled{opacity:.55;cursor:not-allowed}
-.workspace button:focus-visible,.workspace summary:focus-visible,.workspace input:focus-visible,.workspace select:focus-visible,.workspace textarea:focus-visible{outline:2px solid var(--hub-accent);outline-offset:2px}
-.status,.empty,.workspace small,.workspace summary{color:var(--hub-muted);font-size:14px}.workspace small{display:block}.empty{margin-top:7px!important}.status:empty{display:none}
-.grid{display:grid;grid-template-columns:minmax(320px,360px) minmax(0,1fr);gap:16px;align-items:start}.left{display:grid;gap:12px}
-.month,.focus,.agenda,.history,.alert{min-width:0;border:1px solid var(--hub-border,var(--hub-line));border-radius:18px;background:var(--hub-surface);box-shadow:var(--hub-specular),var(--hub-shadow-card);padding:clamp(14px,2vw,22px)}
-.heading,.entryBody,.items,.quick,.edit{min-width:0}.monthNav h3{margin-right:auto}.arrows{gap:2px}.arrows button,.tools button,.check{width:36px;padding:4px}.arrows svg,.tools svg,.check svg,.quickLine svg{width:17px;height:17px}
-.monthNav .monthToggle{display:none}.days{margin-top:12px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;font-size:14px}
-.days>span{padding-bottom:4px;color:var(--hub-muted)}.days button{position:relative;padding:3px;min-height:34px;font-variant-numeric:tabular-nums}.days button[data-outside=true]{color:var(--hub-muted)}.days button[aria-current=date]{box-shadow:inset 0 0 0 1px var(--hub-accent)}
-.days button[aria-pressed=true],.kinds button[aria-pressed=true]{background:var(--hub-accent);color:var(--hub-accent-ink,var(--hub-accent-text))}
-.days i{position:absolute;bottom:2px;display:flex;gap:2px}.days i[data-plan=true]::before,.days i[data-record=true]::after{content:'';width:4px;height:4px;border-radius:50%;background:currentColor}.days i[data-record=true]::after{background:transparent;border:1px solid currentColor}
-.focus>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}.focus .focusTitle{justify-content:start;text-align:left;font-size:16px;padding:0;overflow-wrap:anywhere}.focus small{grid-row:2}.focus>div>button:last-child{grid-column:2;grid-row:1/3}
-.quick,.guest{padding:14px 0;border-bottom:1px solid var(--hub-border,var(--hub-line))}.kinds{display:inline-flex;gap:2px;border-radius:999px;padding:2px;background:var(--hub-bg-subtle,var(--hub-raised))}.kinds button{min-height:28px;padding:3px 13px;border-radius:999px}
-.quickLine{margin-top:8px}.quickLine>input{flex:1;min-width:0}.workspace input,.workspace select,.workspace textarea{width:100%;min-width:0;background:var(--hub-surface-strong,var(--hub-surface));color:var(--hub-text);border:1px solid var(--hub-border,var(--hub-line));border-radius:10px;padding:8px 11px;font:inherit;font-size:16px}
-.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}.wide{grid-column:1/-1}.fields label,.edit>label{display:grid;gap:4px;font-size:14px}
-.items{margin-top:16px}.items ul,.history ul{list-style:none;padding:0;margin:0}.entry{display:flex;align-items:start;gap:8px;padding:8px 0;border-bottom:1px solid var(--hub-border,var(--hub-line))}
-.entryBody{flex:1;overflow-wrap:anywhere}.entryBody strong{font-size:16px}.entryBody strong[data-done=true]{text-decoration:line-through;color:var(--hub-muted)}.entryBody summary{cursor:pointer}.entryBody p{white-space:pre-wrap}
-.tools{gap:2px;color:var(--hub-muted)}.tools button{color:inherit}.edit{margin:8px 0;padding:12px;background:var(--hub-bg-subtle,var(--hub-raised));border-radius:14px}.edit>.actions{justify-content:end;margin-top:10px}
-.history{margin-top:12px}.history .kinds{margin:8px 0}.history li button{text-align:left;justify-content:start;width:100%;border-bottom:1px solid var(--hub-border,var(--hub-line));border-radius:0;overflow-wrap:anywhere}.alert{margin:12px 0}
-@media(hover:hover){.workspace button:not(:disabled):hover{box-shadow:inset 0 0 0 1px var(--hub-border-strong,var(--hub-accent))}}
-@media(max-width:1023px){.grid{display:flex;flex-direction:column}.agenda,.left{width:100%}.left{display:contents}.agenda{order:1}.focus{order:0;width:100%}.month{order:2;width:100%}.monthNav .monthToggle{display:inline-flex}.month[data-expanded=false] .monthBody,.month[data-expanded=false] .arrows{display:none}}
-@media(max-width:540px){.workspace{width:calc(100% - 28px);margin-top:16px}.header{gap:6px}.workspace button{min-height:42px}.fields{grid-template-columns:1fr}.kinds button{min-height:32px}.quickLine{gap:3px}.quickLine>button{padding-inline:6px}.tools button{width:32px}.days button{min-height:36px}}
-@media(prefers-reduced-motion:no-preference){.history,.edit,.fields{animation:reveal .24s cubic-bezier(.22,1,.36,1)}@keyframes reveal{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}}
+.workspace {
+  --paper:var(--hub-surface-strong);
+  --raised:var(--hub-raised);
+  --rule:var(--hub-line);
+  --edge:var(--hub-border-strong);
+  --accent:var(--hub-accent);
+  --ink:var(--hub-accent-text);
+  --muted:var(--hub-muted);
+  --inset:clamp(16px,2.2cqw,26px);
+  --radius:12px;
+  position:relative;
+  margin:20px auto;
+  container:daybook / inline-size;
+  scroll-margin-top:112px;
+  color:var(--hub-text);
+  font:400 16px/1.55 "Manrope","PingFang SC","Microsoft YaHei",sans-serif;
+}
+.workspace :is(h2,h3,h4,p,ul,ol,fieldset) {margin:0;padding:0;border:0}
+.workspace :is(ul,ol) {list-style:none}
+.workspace :is(h2,h3,h4,label,strong,button,span,time) {overflow-wrap:anywhere}
+.workspace h2 {font-size:clamp(20px,2.4cqw,26px);line-height:1.25;font-weight:750}
+.workspace h3 {font-size:18px;font-weight:700;line-height:1.4}
+.workspace h4 {font-size:16px;font-weight:700}
+.workspace button {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:40px;padding:6px 10px;
+  color:inherit;border:1px solid transparent;border-radius:8px;
+  font-size:14px;font-weight:600;line-height:1.4;
+  touch-action:manipulation;
+}
+.workspace button:disabled {opacity:.5;cursor:not-allowed}
+.workspace svg {width:17px;height:17px}
+.workspace :is(button,input,textarea,select,summary):focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+.workspace :is(input:not([type=checkbox]),textarea,select) {
+  display:block;
+  width:100%;
+  min-width:0;
+  min-height:44px;
+  background:var(--paper);
+  color:inherit;
+  font:400 16px/1.55 "Manrope","PingFang SC","Microsoft YaHei",sans-serif;
+  padding:10px 12px;
+  border:1px solid var(--edge);
+  border-radius:9px;
+}
+.workspace textarea {resize:vertical;field-sizing:content;max-height:196px}
+.workspace :is(input,textarea)::placeholder {color:var(--muted);opacity:.9}
+.workspace :is(input,textarea):disabled {opacity:.8}
+.workspace :is(small,summary),.status,.tip,.workspace .tip {font-size:14px;line-height:1.5;color:var(--muted);font-weight:500}
+.workspace :is(.outline,.primary) {min-height:44px;padding:8px 14px}
+.workspace .outline {border-color:var(--edge);color:var(--accent)}
+.workspace .primary {background:var(--accent);color:var(--ink);font-size:16px}
+.workspace fieldset {min-width:0}
+.header,.heading,.headerActions,.monthNav,.weekNav,.dateHead,.actions,.tabs,.composeHead,.composeFoot,
+.entry,.tools,.historyHead,.items h4,.next>div,.alert,.sending li {
+  display:flex;align-items:center;gap:8px;
+}
+.header,.dateHead,.composeHead,.composeFoot,.items h4,.weekNav,.monthNav,.historyHead,.alert {
+  justify-content:space-between;
+}
+.header {margin-bottom:12px}
+.heading {gap:10px}
+.heading svg {width:24px;height:24px;color:var(--accent)}
+.headerActions {gap:4px}
+.headerActions button {border-color:var(--rule);background:var(--paper)}
+.grid {
+  display:grid;
+  grid-template-columns:minmax(304px,36fr) minmax(0,64fr);
+  align-items:start;gap:18px;
+}
+.rail,.agenda {display:grid;align-content:start;gap:15px;min-width:0}
+.dates,.next,.agenda,.history {
+  background:var(--paper);
+  border:1px solid var(--rule);
+  border-radius:var(--radius);
+  min-width:0;
+}
+.dates {padding:clamp(14px,1.6cqw,22px)}
+.agenda {gap:0}
+.compose,.list,.history,.next {padding:var(--inset);min-width:0}
+.list {padding-top:0}
+.dateHead {flex-wrap:wrap;gap:4px 10px;margin-bottom:12px}
+.dateHead h3 {font-size:clamp(18px,2.1cqw,24px);scroll-margin-block:110px 30px}
+.dateHead h3:focus {outline:none}
+.status {text-align:right}
+.monthNav button,.entry .tools button,.entry .check,.next>div>button:last-child,.preview li button {padding:4px;min-width:40px}
+.week {display:none}
+.days,.weekDays {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
+.days {margin-top:9px}
+.days>span,.weekDays span {color:var(--muted);font-size:14px}
+.days>span {padding-block:3px}
+.days button,.weekDays button {
+  position:relative;padding:0;min-width:0;min-height:40px;gap:2px;
+  flex-direction:column;
+}
+.days b,.weekDays b {font-variant-numeric:tabular-nums;font-weight:600}
+.weekDays b {font-size:18px;line-height:1.3}
+.days [data-outside=true] {color:var(--muted)}
+.workspace :is(.days,.weekDays) button[aria-current=date] {border-color:var(--accent)}
+.workspace :is(.days,.weekDays) button[aria-pressed=true],.tabs [aria-pressed=true] {background:var(--accent);color:var(--ink)}
+.weekDays [aria-pressed=true] :is(span,small) {color:inherit}
+.days i,.weekDays i {display:flex;justify-content:center;gap:2px}
+.days i {position:absolute;bottom:3px}
+.days i::before,.days i::after,.weekDays i::before,.weekDays i::after {
+  width:5px;height:5px;border-radius:50%;background:currentColor;
+}
+.workspace i[data-plan=true]::before,.workspace i[data-record=true]::after {content:""}
+.workspace i[data-record=true]::after {border:1px solid currentColor;background:transparent}
+.workspace i[data-done=true]::before {opacity:.45}
+.weekDays button {min-height:66px;padding-block:6px}
+.weekDays i {height:5px}
+.weekDays small {display:none}
+.weekNav {margin-top:7px}
+.weekNav button {padding-inline:8px;color:var(--muted)}
+.weekNav [aria-expanded] {color:inherit}
+.weekNav [aria-expanded=true] svg {transform:rotate(180deg)}
+.tabs {background:var(--raised);padding:3px;gap:3px;border-radius:10px}
+.tabs button {min-height:34px;padding:5px 15px;border-radius:7px}
+.composeHead>button,.exportDay,.workspace .exportDay {font-size:14px;color:var(--muted)}
+.composeHead {margin-bottom:10px}
+.workspace .quick>textarea {min-height:76px;line-height:1.65;padding-inline:14px}
+.workspace .quick>textarea[rows="1"] {min-height:50px}
+.composeFoot,.preview,.fields,.edit .actions,.sending .actions {margin-top:12px}
+.composeFoot {gap:12px}
+.actions {flex-wrap:wrap;gap:6px}
+.composeFoot .actions {flex:none}
+.preview,.sending {border-top:1px solid var(--rule);padding-top:12px}
+.preview>[role=status],.sending>p {font-size:14px;font-weight:700;color:var(--accent)}
+.preview ol,.sending ol {display:grid;margin:3px 0 10px}
+.preview li,.sending li {
+  display:flex;gap:7px;align-items:center;min-width:0;
+  border-bottom:1px solid var(--rule);padding:4px 0;
+}
+.preview label {display:flex;align-items:center;gap:12px;min-height:44px;flex:1;min-width:0;cursor:pointer}
+.preview label span {display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;min-width:0}
+.preview input[type=checkbox] {accent-color:var(--accent);flex:none;width:19px;height:19px;cursor:pointer;margin-inline:3px}
+.preview time,.sending li>span {font-size:14px;color:var(--muted);font-weight:600}
+.preview strong,.sending li strong,.entryBody strong {font-weight:600;line-height:1.55}
+.preview button[aria-label^="修改"] {color:var(--muted)}
+.preview li[data-chosen=false] strong {color:var(--muted);text-decoration:line-through}
+.sending li[data-received=true] small {color:var(--accent);font-weight:700}
+.preview small {color:var(--accent);font-weight:600}
+.preview .actions {margin-top:8px}
+.preview .actions+.tip {margin-top:8px}
+.sending li {min-height:48px;flex-wrap:wrap}
+.sending li strong {flex:1;min-width:85px}
+.sending li small {text-align:right}
+.fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fields label,.edit label {display:grid;gap:5px;font-size:14px}
+.fields .wide {grid-column:1/-1}
+.alert {
+  flex-wrap:wrap;
+  padding:12px;
+  background:var(--raised);
+  border-inline-start:3px solid var(--accent);
+  border-radius:6px;
+  margin:10px 0;
+}
+.alert p {overflow-wrap:anywhere}
+.list>.tip,.items {border-top:1px solid var(--rule);padding-top:16px}
+.items+.items {margin-top:8px}
+.items h4 {margin-bottom:6px}
+.items ul {display:grid}
+.entry {padding:9px 0;align-items:flex-start;gap:5px}
+.entry+.entry {border-top:1px solid var(--rule)}
+.entryBody {flex:1;min-width:0;overflow-wrap:anywhere}
+.entryBody strong {display:block;font-size:16px}
+.entryBody strong[data-done=true] {text-decoration:line-through;color:var(--muted)}
+.entryBody small {display:inline-block;margin-right:12px}
+.entryBody details {display:inline-block;vertical-align:top}
+.entryBody details[open] {display:block}
+.entryBody summary {cursor:pointer}
+.entryBody p {white-space:pre-wrap}
+.entry .check {color:var(--accent);margin-left:-5px}
+.entry .check svg {width:21px;height:21px}
+.entry .check[aria-pressed=true] svg {background:var(--accent);color:var(--ink);border-radius:50%;padding:3px}
+.tools {gap:1px;color:var(--muted)}
+.edit {padding-block:10px}
+.next h3 {font-size:16px}
+.next>div {margin-top:4px}
+.next>div>button:first-child,.history li button {
+  min-width:0;display:grid;grid-template-columns:auto 1fr;justify-items:start;gap:10px;
+  padding:8px 0;text-align:left;font-size:16px;font-weight:550;
+}
+.next>div>button:first-child {flex:1}
+.next time,.history li time {font-size:14px;color:var(--muted)}
+.next>div>button:last-child {color:var(--muted)}
+.history {margin-bottom:14px}
+.historyHead {flex-wrap:wrap}
+.history .search {display:block;max-width:440px;position:relative;flex:1;min-width:min(100%,220px)}
+.history .search svg {position:absolute;top:50%;left:12px;transform:translateY(-50%);color:var(--muted)}
+.history .search input {padding-left:38px}
+.history ul {max-height: min(45vh,340px);overflow:auto;margin-top:12px}
+.history li button {width:100%;grid-template-columns:auto 1fr auto;border-top:1px solid var(--rule);border-radius:0;padding:10px}
+.history>.tip {margin-top:16px}
+@media(hover:hover) {
+  .workspace button:not(:disabled):hover {box-shadow:inset 0 0 0 1px var(--edge)}
+  .workspace .primary:not(:disabled):hover {filter:brightness(1.08)}
+}
+@media(prefers-reduced-motion:no-preference) {
+  :global([data-motion=on]) .workspace :is(.preview,.edit,.month,.history) {animation:reveal .21s ease-out}
+  @keyframes reveal {from{opacity:.4;transform:translateY(-4px)}to{opacity:1;transform:none}}
+}
+
+/* Night Harbor places the week along the shore and the agenda across the desk. */
+:global(.theme-night-harbor) .workspace {--radius:17px;--rule:#83abb338;--paper:#0d1c21;--raised:#182d33}
+:global(.theme-night-harbor) .grid {grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:15px}
+:global(.theme-night-harbor) :is(.rail,.agenda) {display:contents}
+:global(.theme-night-harbor) :is(.dates,.next) {grid-column:1/-1}
+:global(.theme-night-harbor) .dates {
+  background:linear-gradient(0deg,#071519f5,#05151aaa),url("/assets/hub/night-harbor.webp") center 60%/cover;
+  padding:16px 22px 6px;
+}
+:global(.theme-night-harbor) :is(.week,.weekDays small) {display:block}
+:global(.theme-night-harbor) .weekDays {gap:7px}
+:global(.theme-night-harbor) .weekDays button {min-height:95px;border-radius:11px;background:#04181b8c;border-color:#77acb941}
+:global(.theme-night-harbor) .weekDays small {min-height:1.4em}
+:global(.theme-night-harbor) .weekDays b {font-size:24px}
+:global(.theme-night-harbor) .weekDays i {display:none}
+:global(.theme-night-harbor) .weekDays [aria-pressed=true] {box-shadow:0 0 27px #d2fe5330}
+:global(.theme-night-harbor) .weekNav {margin-top:3px}
+:global(.theme-night-harbor) .dates[data-expanded=false] .month {display:none}
+:global(.theme-night-harbor) .month {max-width:560px;margin:auto;padding-block:10px 18px}
+:global(.theme-night-harbor) :is(.compose,.list) {
+  background:var(--paper);border:1px solid var(--rule);border-radius:var(--radius);align-self:stretch;
+}
+:global(.theme-night-harbor) .grid[data-personal=false] .compose {grid-column:1/-1}
+:global(.theme-night-harbor) .list {padding-top:var(--inset)}
+:global(.theme-night-harbor) .list>:first-child {border:0;padding-top:0}
+:global(.theme-night-harbor) .next {order:3}
+:global(.theme-night-harbor) .quick>textarea {background:#071418}
+
+/* Kinetic has a real seven-day orbit. The fine outer arcs track finished items. */
+:global(.theme-kinetic) .workspace {--radius:26px;--paper:#ffffffeb;--raised:#e9edff;--rule:#3e53b024}
+:global(.theme-kinetic) .grid {grid-template-columns:minmax(368px,42fr) minmax(0,58fr)}
+:global(.theme-kinetic) :is(.dates,.agenda,.history,.next) {box-shadow:0 11px 25px -17px #263a8c39}
+:global(.theme-kinetic) .dates {background:radial-gradient(ellipse at center,#fff 9%,#f0efff 63%,#fff9 110%);padding:8px}
+:global(.theme-kinetic) .week {position:relative;display:grid;place-items:center;height:clamp(310px,31cqw,380px)}
+:global(.theme-kinetic) .weekDays {display:block;position:absolute;inset:0}
+:global(.theme-kinetic) .weekDays::before {
+  content:"";position:absolute;inset:12% 10%;pointer-events:none;
+  border:1px solid #536ab955;outline:1px dashed #637acc3b;outline-offset:11px;border-radius:50%;
+}
+:global(.theme-kinetic) .weekDays button {
+  position:absolute;left:50%;top:13%;transform:translate(-50%,-50%);
+  width:clamp(60px,6.3cqw,75px);aspect-ratio:1;min-height:0;
+  padding:0;border-radius:50%;background:#fffffff7;
+  border-color:#bac5f1;box-shadow:0 4px 10px #3437ae19;
+}
+:global(.theme-kinetic) .weekDays button:nth-child(2) {left:80%;top:26%}
+:global(.theme-kinetic) .weekDays button:nth-child(3) {left:89%;top:58%}
+:global(.theme-kinetic) .weekDays button:nth-child(4) {left:68%;top:84%}
+:global(.theme-kinetic) .weekDays button:nth-child(5) {left:32%;top:84%}
+:global(.theme-kinetic) .weekDays button:nth-child(6) {left:11%;top:58%}
+:global(.theme-kinetic) .weekDays button:nth-child(7) {left:20%;top:26%}
+:global(.theme-kinetic) .weekDays b::after {
+  content:"";position:absolute;inset:-4px;pointer-events:none;border-radius:50%;
+  background:conic-gradient(#08a5ac var(--day-progress),transparent 0);
+  mask:radial-gradient(farthest-side,transparent 91%,black 94%);
+}
+:global(.theme-kinetic) .weekDays [aria-pressed=true] {box-shadow:0 5px 17px #3c44dc52}
+:global(.theme-kinetic) .weekNav {position:relative;justify-content:center;gap:0;margin-top:-8px}
+:global(.theme-kinetic) .weekNav button {padding-inline:6px}
+:global(.theme-kinetic) .weekNav button:not([aria-expanded]) {width:36px;gap:0}
+:global(.theme-kinetic) .weekNav button span {display:none}
+:global(.theme-kinetic) .dates[data-expanded=false] .month {display:none}
+:global(.theme-kinetic) .month {padding:10px}
+:global(.theme-kinetic) :is(.primary,.outline,.tabs,.tabs button) {border-radius:28px}
+:global(.theme-kinetic) .quick>textarea {background:#f9faff;border-radius:16px}
+
+/* The town calendar uses a bound date pad and a ruled writing page. */
+:global(.theme-cozy) .workspace {
+  --paper:#fffaec;--raised:#eee6ca;--rule:#ae8c542e;--edge:#b0a174;
+  --accent:#315844;--ink:#fff9e6;--radius:7px 15px 15px 7px;
+}
+:global(.theme-cozy) .workspace :is(h2,h3,h4) {font-family:var(--cozy-hand);color:#30513b}
+:global(.theme-cozy) .workspace h2 {font-size:clamp(22px,2.6cqw,32px)}
+:global(.theme-cozy) .workspace h3 {font-size:clamp(20px,2cqw,26px)}
+:global(.theme-cozy) .grid {grid-template-columns:minmax(0,62fr) minmax(315px,38fr)}
+:global(.theme-cozy) .rail {grid-column:2;grid-row:1;margin-top:6px}
+:global(.theme-cozy) .agenda {grid-column:1;grid-row:1}
+:global(.theme-cozy) :is(.dates,.agenda,.next,.history) {
+  position:relative;
+  box-shadow:0 2px #efe0bf,0 4px #cdbd99,0 10px 20px -12px #75411763;
+  border-color:#d5c6a5;
+}
+:global(.theme-cozy) .dates {
+  background:linear-gradient(#315844 0 11px,#fffaec 12px);
+  padding-top:23px;
+}
+:global(.theme-cozy) .dates::before {
+  content:"";position:absolute;inset:-7px 1% auto;height:20px;
+  background:repeating-linear-gradient(90deg,transparent 0 12px,#8b5922 12px 13px,#ffdc8d 14px,#9a6b31 16px,transparent 17px 26px);
+  filter:drop-shadow(1px 2px 1px #3f220c5c);
+  pointer-events:none;
+}
+:global(.theme-cozy) .agenda {
+  background:linear-gradient(92deg,#f0e6ce80,transparent 6%),
+    repeating-linear-gradient(0deg,transparent 0 29px,#a6874120 29px 30px),var(--paper);
+  border-left:6px solid #b56f42;
+}
+:global(.theme-cozy) .agenda::after {
+  content:"";pointer-events:none;position:absolute;top:-7px;left:35%;width:21%;height:17px;
+  background:repeating-linear-gradient(45deg,#d7bb83b5 0 3px,#e5c998bd 3px 6px);transform:rotate(-3deg);
+}
+:global(.theme-cozy) .quick>textarea {background:#fffef6c9;border-radius:4px 10px 4px 9px}
+:global(.theme-cozy) .workspace .primary {box-shadow:0 2px #203a2d}
+:global(.theme-cozy) .workspace .days button {border-radius:50%}
+:global(.theme-cozy) .workspace .days [aria-pressed=true] {background:#9a4a2d}
+
+@container daybook (max-width:760px) {
+  .workspace .grid {display:flex;flex-direction:column;align-items:stretch;gap:12px}
+  .workspace .grid .rail {display:contents}
+  .workspace .grid .agenda {margin:0}
+  .workspace .grid .next {order:4}
+  .workspace .grid .dates {padding:10px 12px 4px}
+  .workspace .grid .week {display:block}
+  .workspace .grid .month {padding-block:7px}
+  .workspace .grid .dates[data-expanded=false] .month {display:none}
+  .workspace .grid .weekNav {margin-top:3px}
+  .workspace .grid .weekDays button {min-height:60px;padding-block:4px}
+  .workspace .grid .weekDays small {display:none}
+  .workspace .grid .weekDays i {display:flex}
+  .workspace .grid .weekDays b {font-size:18px}
+  .workspace .grid .weekDays {gap:3px}
+  .workspace .grid .weekNav button {min-height:40px}
+  :global(.theme-kinetic) .workspace .grid .weekNav button span {display:inline}
+  .workspace .grid .dateHead h3 {font-size:19px}
+  .header {margin-bottom:10px}
+  :global(.theme-kinetic) .workspace .grid .week {height:auto;justify-items:stretch}
+  :global(.theme-kinetic) .workspace .grid .weekDays {
+    position:relative;display:grid;width:100%;padding-block:6px 19px;
+  }
+  :global(.theme-kinetic) .workspace .grid .weekDays::before {
+    inset:5% 1% 25%;border:0;border-bottom:1px dashed #537bdc7a;outline:none;
+  }
+  :global(.theme-kinetic) .workspace .grid .weekDays button {
+    position:relative;inset:auto;aspect-ratio:auto;
+    padding:4px 0;width:100%;border-radius:40px;transform:none;min-height:62px;
+  }
+  :global(.theme-kinetic) .workspace .weekDays button:nth-child(2n) {translate:0 8px}
+  :global(.theme-kinetic) .workspace .weekDays button:is(:nth-child(3),:nth-child(5)) {translate:0 14px}
+  :global(.theme-kinetic) .workspace .weekDays button:nth-child(4) {translate:0 16px}
+  :global(.theme-kinetic) .workspace .weekDays b::after {inset:-2px;mask:none;border-radius:15px;top:auto;height:3px;background:linear-gradient(90deg,#148283 var(--day-progress),transparent 0)}
+  :global(.theme-kinetic) .workspace .grid .weekNav {width:100%;justify-content:space-between}
+  :global(.theme-kinetic) .workspace .grid .weekNav button {width:auto;font-size:14px}
+  :global(.theme-cozy) .workspace .grid .agenda {display:contents}
+  :global(.theme-cozy) .workspace .agenda::after {display:none}
+  :global(.theme-cozy) .workspace :is(.compose,.list) {
+    position:relative;order:0;border-left:5px solid #b56f42;border-radius:var(--radius);
+    background:repeating-linear-gradient(0deg,transparent 0 29px,#a6874120 29px 30px),var(--paper);
+    box-shadow:0 2px #efe0bf,0 4px #cdbd99,0 10px 20px -12px #75411763;
+  }
+  :global(.theme-cozy) .workspace .compose::after {
+    content:"";pointer-events:none;position:absolute;top:-6px;left:38%;width:24%;height:14px;
+    background:repeating-linear-gradient(45deg,#d7bb83b5 0 3px,#e5c998bd 3px 6px);transform:rotate(-3deg);
+  }
+  :global(.theme-cozy) .workspace .grid .dates {order:1;padding-top:20px;margin-top:12px;margin-bottom:3px}
+  :global(.theme-cozy) .workspace .grid .list {order:2;padding-block:14px}
+  :global(.theme-cozy) .workspace .grid .list>:first-child {padding-top:0;border-top:0}
+  :global(.theme-cozy) .workspace .grid .dateHead h3 {font-size:20px}
+  :global(.theme-night-harbor) .workspace .grid .weekDays button {border-radius:24px 24px 7px 7px}
+  :global(.theme-night-harbor) .workspace .grid .list {padding:16px}
+}
+@container daybook (max-width:480px) {
+  .workspace .grid {gap:10px}
+  .header {gap:3px}
+  .heading {gap:6px}
+  .heading svg {width:20px;height:20px}
+  .headerActions button {padding-inline:8px}
+  .workspace .tabs button {padding-inline:12px;min-height:36px}
+  .workspace .compose,.workspace .list,.workspace .next,.workspace .history {padding-inline:14px}
+  .dateHead {gap:3px 8px}
+  .composeFoot {gap:6px}
+  .composeFoot .actions {gap:1px}
+  .composeFoot .actions button {padding-inline:9px}
+  .workspace .fields {grid-template-columns:1fr}
+  .workspace .quick>textarea {padding:9px 11px}
+  .workspace .actions :is(.primary,.outline) {padding-inline:10px}
+  .workspace .preview .actions button {min-height:44px}
+  .workspace .preview li {gap:3px}
+  .preview label {gap:6px}
+  .preview label span {display:grid;gap:1px}
+  .workspace .alert .actions {display:grid}
+  .workspace .history .tabs {width:100%;justify-content:space-between}
+  .workspace .days {gap:2px}
+  .workspace .days button {min-height:36px}
+  .workspace .grid .weekNav button {padding-inline:4px}
+  .workspace .entry {gap:3px}
+  .entry .tools {gap:0}
+  .entry .tools button {min-width:34px}
+  .workspace .alert {padding:10px}
+  .workspace .history .search {max-width:none}
+}
+@container daybook (max-width:335px) {
+  .workspace .header h2 {font-size:19px}
+  .heading svg,.headerActions svg {display:none}
+  .workspace .headerActions button {padding-inline:6px}
+  .workspace .grid .dates {padding-inline:7px}
+  .workspace .tabs button {padding-inline:9px}
+  .workspace .composeHead>button {padding-inline:4px}
+  .workspace .grid .dateHead h3 {font-size:17px}
+  .workspace .actions :is(.primary,.outline) {padding-inline:8px}
+  .preview .actions :is(.primary,.outline) svg,.entry .check svg {width:17px;height:17px}
+  .workspace .preview .actions button {font-size:14px;gap:4px}
+  .workspace .preview .actions button:last-child {padding-inline:5px}
+  .workspace .composeFoot {flex-wrap:wrap}
+  .workspace .composeFoot .actions {width:100%;justify-content:flex-end}
+  .workspace .composeFoot .actions button:last-child {flex:1}
+  .workspace .historyHead .tabs button {padding-inline:7px}
+}
+
+@media(max-height:520px) and (orientation:landscape) {
+  .workspace {margin-top:6px}
+  @container daybook (min-width:680px) {
+    .workspace .header {margin-bottom:5px}
+    .workspace .grid {
+      display:grid;grid-template-columns:minmax(260px,38fr) minmax(0,62fr);
+      gap:10px;align-items:start;
+    }
+    .workspace .grid .rail,.workspace .grid .agenda {display:grid;grid-row:1}
+    .workspace .grid .rail {grid-column:1;gap:10px}
+    .workspace .grid .agenda {grid-column:2}
+    :global(.theme-cozy) .workspace .grid {grid-template-columns:minmax(0,62fr) minmax(260px,38fr)}
+    :global(.theme-cozy) .workspace .grid .rail {grid-column:2}
+    :global(.theme-cozy) .workspace .grid .agenda {grid-column:1}
+    :global(.theme-night-harbor) .workspace .grid .agenda {border:0;background:none;gap:10px}
+    :global(.theme-night-harbor) .workspace .grid .dates {padding-inline:7px}
+    :global(.theme-night-harbor) .workspace .weekDays {gap:3px}
+    :global(.theme-night-harbor) .workspace .weekDays small {display:none}
+    :global(.theme-night-harbor) .workspace .weekDays i {display:flex}
+    :global(.theme-night-harbor) .workspace .weekNav button {padding-inline:2px}
+    :global(.theme-classic) .workspace .grid .week {display:none}
+    :global(.theme-classic) .workspace .grid .dates .month {display:block}
+    .workspace .grid .days {gap:2px}
+    .workspace .grid .days button {min-height:35px}
+    .workspace .grid .compose {
+      display:grid;grid-template-columns:minmax(0,1fr) auto;
+      align-items:center;gap:5px;padding:8px 12px 11px;
+    }
+    .workspace .grid .dateHead {grid-row:1;grid-column:1;column-gap:11px;row-gap:1px;justify-content:flex-start;margin:0}
+    .workspace .grid .dateHead h3 {font-size:16px}
+    .workspace .grid .quick {display:contents}
+    .workspace .grid .quick>*,.workspace .grid :is(.sending,.alert) {grid-column:1/-1}
+    .workspace .grid .quick .composeHead {grid-column:2;grid-row:1;margin:0;gap:4px}
+    .workspace .grid .composeHead button {padding-inline:6px}
+    .workspace .grid .quick>textarea {min-height:48px}
+    .workspace .grid .composeFoot {margin-top:5px}
+    .workspace .grid .list {padding-inline:12px}
+  }
+}

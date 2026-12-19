@@ -10,11 +10,11 @@ function load(name){
   if(cache.has(name))return cache.get(name);
   const source=readFileSync(new URL(`../lib/hub/${name}.ts`,import.meta.url),'utf8');
   const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-  const module={exports:{}};
-  vm.runInNewContext(code,{module,exports:module.exports,require:specifier=>load(specifier.replace('./','')),TextEncoder,Set,Promise});
-  cache.set(name,module.exports);return module.exports;
+  const loaded={exports:{}};
+  vm.runInNewContext(code,{module:loaded,exports:loaded.exports,require:specifier=>load(specifier.replace('./','')),TextEncoder,Set,Promise});
+  cache.set(name,loaded.exports);return loaded.exports;
 }
-const {parseBackup,prepareBackupPreview,validateBackupValues}=load('backup-preview');
+const {parseBackupText,maxBackupBytes,parseBackup,prepareBackupPreview,validateBackupValues}=load('backup-preview');
 const plain=value=>JSON.parse(JSON.stringify(value));
 const envelope=(modules)=>({format:'dingkang-hub-state-backup',version:1,modules});
 
@@ -78,4 +78,21 @@ test('every server-supported state including calendar and archived apps round-tr
   assert.throws(()=>parseBackup(envelope([{moduleId:'jlu-campus',values:{sample:'saved'}}])),/不支持统一存档/);
   assert.ok(preview.every(item=>item.expectedRevision===0));
   assert.deepEqual(plain(preview.map(({moduleId,values})=>({moduleId,values}))),entries);
+});
+
+test('guest and member file readers share a UTF-8 size limit and never parse active markup',()=>{
+  for(const value of ['', '  ', '\n\t'])assert.throws(()=>parseBackupText(value),/没有存档内容/);
+  assert.throws(()=>parseBackupText('<b>收藏</b>'),/JSON/);
+  const text=JSON.stringify({moduleId:'hub-preferences',values:{note:'📚 <b>收藏</b>'}});
+  const item=parseBackupText(text,'cloudrush-runner').entries[0];
+  assert.deepEqual(plain(item),JSON.parse(text));
+  assert.equal(maxBackupBytes,34*1024*1024);
+  assert.throws(()=>parseBackupText('好'.repeat(Math.floor(maxBackupBytes/3)+1)),/34 MiB/);
+});
+
+test('the local text reader resolves legacy games and does not accept a nonbackup profile',()=>{
+  const legacy=parseBackupText(JSON.stringify(freshProfile()));
+  assert.equal(legacy.entries[0].moduleId,'pocket-arcade-ten');
+  assert.ok(legacy.warnings.length>0);
+  assert.throws(()=>parseBackupText('{"unknown":true}'));
 });

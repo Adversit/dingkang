@@ -11,6 +11,16 @@ export function validateBackupValues(value:unknown):Record<string,string> {
   return validateStateValues(value).values;
 }
 
+export const maxBackupBytes=34*1024*1024;
+
+export function parseBackupText(raw:string,selectedGame?:string) {
+  if(new TextEncoder().encode(raw).byteLength>maxBackupBytes)throw Error('备份文件超过 34 MiB，请分批导入。');
+  if(!raw.trim())throw Error('文件中没有存档内容。');
+  let data:unknown;
+  try{data=JSON.parse(raw);}catch{throw Error('备份不是有效的 JSON，请检查后重新选择。');}
+  return parseBackup(data,selectedGame);
+}
+
 export function parseBackup(data:unknown,selectedGame?:string):{entries:BackupEntry[];warnings:string[]} {
   if(!isObject(data)) throw Error('这份文件没有可识别的存档内容。');
   let entries:unknown[],warnings:string[]=[];

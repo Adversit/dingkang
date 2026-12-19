@@ -220,3 +220,46 @@ test('only the same-origin pre-editor gate may close without its dynamic storage
   root.HubStorage.status.state = 'conflict';
   await assert.rejects(flushHubModule(root,id,origin),/云端存档/);
 });
+
+test('cancelling an empty same-origin launch does not discard any editor or permit leaving a broken save', async () => {
+  const empty = () => ({
+    ...frame(undefined, [], {origin:'null', href:'about:blank'}),
+    frameElement:{localName:'iframe',ownerDocument:{location:{origin}},src:origin+'/m/wandeng-evening'},
+    document:{URL:'about:blank',body:{hasChildNodes:()=>false}},
+  });
+  const leave=root=>flushHubModule(root,'wandeng-evening',origin);
+  await leave(empty());
+  for(const change of [
+    root=>{root.document.body.hasChildNodes=()=>true;},
+    root=>{root.frames.push(frame(bridge('wandeng-evening')));},
+    root=>{root.HubBeforeLeave=()=>false;},
+    root=>{root.HubStorage=bridge('wandeng-evening');},
+    root=>{root.frameElement.src='https://other.test/m/wandeng-evening';},
+    root=>{root.frameElement.ownerDocument.location.origin='https://other.test';},
+    root=>{root.document.URL=origin+'/m/wandeng-evening';},
+    root=>{root.frameElement=null;},
+  ]){
+    const pending=empty();
+    change(pending);
+    await assert.rejects(leave(pending),/尚未连接/);
+  }
+});
+
+test('a same-origin response may be cancelled before the first body node is parsed', async () => {
+  const src=origin+'/m/wandeng-evening';
+  const root={
+    ...frame(undefined,[],{origin,href:src}),
+    frameElement:{localName:'iframe',ownerDocument:{location:{origin}},src},
+    document:{URL:src,readyState:'loading',body:null},
+  };
+  const leave=()=>flushHubModule(root,'wandeng-evening',origin);
+  await leave();
+  root.document.body={hasChildNodes:()=>true};
+  await assert.rejects(leave(),/尚未连接/);
+  root.document.body=null;
+  root.document.readyState='complete';
+  await assert.rejects(leave(),/尚未连接/);
+  root.document.readyState='loading';
+  root.frameElement.src=origin+'/previous';
+  await assert.rejects(leave(),/尚未连接/);
+});

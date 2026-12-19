@@ -1,78 +1,92 @@
 'use client';
 
-import { useState, type CSSProperties } from 'react';
-import { Share2, ArrowUpRight, Star } from 'lucide-react';
-import type { HubModule } from '@/lib/hub/catalog';
-import { gameCatalog as games, type GameCatalogEntry } from '@/lib/hub/game-catalog';
-import { shortGames } from '@/lib/short-games/registry';
+import {useState} from 'react';
+import {BookOpen, Clock3, MapPin, Play, Share2, Star, Users} from 'lucide-react';
+import {astraDemo,bloomDemo,lanternGame,tideDemo,type HubModule} from '@/lib/hub/catalog';
+import type {HubThemeId} from '@/lib/hub/theme';
+import {featuredGames, type GameCatalogEntry} from '@/lib/hub/game-catalog';
 import styles from './GameHall.module.css';
 
 type Props = {
   favorites: readonly string[];
   recentIds: readonly string[];
   disabled?: boolean;
+  theme:HubThemeId;
+  onSection:(id:string)=>void;
   onLaunch: (module: HubModule) => void;
   onToggleFavorite: (id: string) => void;
   onShare: (module: HubModule) => void;
 };
 
-function controlLabel(id: string) {
-  if (id === 'yourwar-battle-forge') return '鼠标 / 触屏布阵';
-  if (['jlu-campus','xilizhuang-koutou','cloudrush-runner','pocket-arcade-ten','starfall-creature-isles'].includes(id)) return '键盘 / 触屏';
-  return '点击 / 触屏';
-}
+const guides: Record<string,string> = {
+  'mistbound-letters':'拖船绕开礁石，送三封信',
+  'starfall-creature-isles':'9 步内连线救出 40 只伙伴',
+  'pocket-arcade-ten':'选航线、拾星光、敲风铃',
+  'xilizhuang-koutou':'河北行唐 · 印蓝布、摘红枣、赶大集',
+  'jlu-campus':'和朋友一起逛前卫校园',
+};
 
-export default function GameHall({
-  favorites,
-  recentIds,
-  disabled = false,
-  onLaunch,
-  onToggleFavorite,
-  onShare,
-}: Props) {
-  const [filter, setFilter] = useState<'all' | 'multiplayer' | 'cloud' | 'favorites'>('all');
+const experiences=[
+  {app:astraDemo,image:'/assets/astra/cover.webp',action:'用照片演奏'},
+  {app:bloomDemo,image:'/assets/hub/bloom.webp',action:'画光轨做请柬'},
+  {app:tideDemo,image:'/assets/hub/tide.webp',action:'制作开场片头'},
+  {app:lanternGame,image:'/assets/hub/lantern.webp',action:'转动小岛解谜'},
+];
 
-  const spotlightGame = recentIds
-    .map(id => games.find(item => item.id === id))
-    .find((item): item is GameCatalogEntry => Boolean(item));
-  const spotlightRound = spotlightGame && shortGames[spotlightGame.id];
-  const originalFilter = filter === 'cloud' || filter === 'multiplayer';
+export default function GameHall({favorites,recentIds,disabled=false,onLaunch,onToggleFavorite,onShare,theme,onSection}: Props) {
+  const [savedOnly,setSavedOnly]=useState(false);
+  const visible=featuredGames.filter(game=>!savedOnly||favorites.includes(game.id));
+  const recent=recentIds.find(id=>featuredGames.some(game=>game.id===id));
+  const village=visible.find(game=>game.id==='xilizhuang-koutou');
+  const campus=visible.find(game=>game.capabilities.multiplayer);
+  const rounds=visible.filter(game=>game!==village&&game!==campus);
 
-  const visibleGames = games.filter(game => {
-    if (filter === 'multiplayer') return game.capabilities.multiplayer;
-    if (filter === 'cloud') return game.capabilities.storage === 'hub-state';
-    if (filter === 'favorites') return favorites.includes(game.id);
-    return true;
-  });
+  function poster(game:GameCatalogEntry) {
+    const saved=favorites.includes(game.id);
+    const Action=game===campus?Users:game===village?MapPin:Play;
+    const background=game===village&&theme==='night-harbor'?'/assets/portfolio/hometown-night.webp':game.artwork?.src;
+    return <article key={game.id} className={styles.card} data-game={game.id}>
+      <button type="button" className={styles.launch} disabled={disabled} aria-label={'开始 '+game.name}
+        aria-describedby={'guide-'+game.id} onClick={()=>onLaunch(game)}>
+        {game.artwork&&<span aria-hidden="true" className={styles.art}
+          style={{backgroundImage:'url("'+background+'")',backgroundPosition:game.artwork.position}}/>}
+        {recent===game.id&&<span className={styles.last}><Clock3 size={16}/>最近玩过</span>}
+        <span className={styles.body}>
+          <strong>{game.name}</strong>
+          <span id={'guide-'+game.id}>{guides[game.id]}</span>
+          <b><Action size={17} fill={Action===Play?'currentColor':'none'}/>{game===campus?'联机漫游':game===village?'走进村庄':'玩一局'}</b>
+        </span>
+      </button>
+      <div className={styles.tools}>
+        <button type="button" aria-label={'分享'+game.name} disabled={disabled} onClick={()=>onShare(game)}><Share2 size={18}/></button>
+        <button type="button" disabled={disabled} aria-label={(saved?'取消收藏':'收藏')+game.name} aria-pressed={saved}
+          onClick={()=>onToggleFavorite(game.id)}><Star size={19} fill={saved?'currentColor':'none'}/></button>
+      </div>
+    </article>;
+  }
 
-  return (
-    <section className={styles.hall} aria-label="游戏大厅">
-      {spotlightGame && filter === 'all' && <div className={styles.recent}><div>{spotlightGame.artwork && <img alt="" src={spotlightGame.artwork.src}/>}<strong>{spotlightRound?.title ?? spotlightGame.name}</strong></div>
-        <button type="button" className="hub-button primary" disabled={disabled} onClick={() => onLaunch(spotlightGame)}>{spotlightRound ? '再玩一局' : '再次打开'}<ArrowUpRight size={16}/></button></div>}
-      <div className={styles.bar}><div className={styles.filters} role="group" aria-label="筛选游戏">
-        {([['all','全部'],['multiplayer','原版多人'],['cloud','原版云存档'],['favorites','收藏']] as const).map(([key,label]) =>
-          <button key={key} type="button" disabled={disabled} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}</button>)}
-      </div></div>
-      {originalFilter && <p role="status" className={styles.hint}>在短局中点「进入原版」即可{filter === 'cloud' ? '使用云存档' : '与好友同游'}。短局进度只保留到本局结束。</p>}
-      <div className={styles.grid}>{visibleGames.map(game => {
-        const saved = favorites.includes(game.id);
-        const round = shortGames[game.id];
-        return <article key={game.id} className={styles.card} style={{'--game-accent':game.color} as CSSProperties}>
-          <button type="button" className={styles.launch} disabled={disabled} aria-label={`开始 ${game.name}`} aria-describedby={`guide-${game.id}`} onClick={() => onLaunch(game)}>
-            <div className={styles.art}>{game.artwork && <img src={game.artwork.src} alt="" decoding="async" style={{objectPosition:game.artwork.position}}/>}</div>
-            <div className={styles.body}>
-              <h3>{game.name}</h3>
-              <span id={`guide-${game.id}`} className={styles.guide}>
-                {round ? <><b>{round.title}</b>{round.instruction}</> : <>{game.subtitle} · {controlLabel(game.id)}</>}
-              </span>
-              <strong>{round ? '玩一局' : '开始'}<ArrowUpRight size={15}/></strong>
-            </div>
-          </button>
-          <button type="button" className={styles.share} aria-label={'分享'+game.name} onClick={() => onShare(game)}><Share2 size={17}/></button>
-          <button type="button" className={styles.favorite} onClick={() => onToggleFavorite(game.id)} disabled={disabled} aria-label={(saved?'取消收藏':'收藏')+game.name} aria-pressed={saved}><Star size={17} fill={saved?'currentColor':'none'}/></button>
-        </article>;
-      })}</div>
-      {!visibleGames.length && <p className={styles.empty}>当前筛选暂无游戏。<button className="hub-button" onClick={() => setFilter('all')}>查看全部游戏</button></p>}
-    </section>
-  );
+  return <section className={styles.hall} aria-label="游戏大厅">
+    {(village||!savedOnly)&&<div className={styles.spotlight}>
+      {village&&poster(village)}
+      {!savedOnly&&<nav className={styles.studios} aria-label="创作与解谜">
+        {experiences.map(({app,image,action})=>
+          <button key={app.id} data-kinetic-interactive="true" type="button" disabled={disabled} onClick={()=>onSection(app.id)} className={app.id+'-cover'}>
+            <img src={image} alt=""/>
+            <strong>{app.name}</strong>
+            <span>{action}</span>
+          </button>)}
+      </nav>}
+    </div>}
+    <div className={styles.bar}>
+      <h2>{savedOnly?'收藏的游戏':'小游戏与漫游'}</h2>
+      <button type="button" aria-pressed={savedOnly} onClick={()=>setSavedOnly(!savedOnly)} disabled={disabled}>
+        {savedOnly?<BookOpen size={18}/>:<Star size={18}/>}{savedOnly?'显示全部':'只看收藏'}
+      </button>
+    </div>
+    {!!rounds.length&&<div className={styles.grid}>{rounds.map(poster)}</div>}
+    {campus&&<section aria-label="校园漫游" className={styles.campus}>{poster(campus)}</section>}
+    {!visible.length&&<p className={styles.empty}>暂无收藏，点游戏旁的星标就能收藏。
+      <button type="button" className="hub-button" onClick={()=>setSavedOnly(false)}>查看全部游戏</button>
+    </p>}
+  </section>;
 }

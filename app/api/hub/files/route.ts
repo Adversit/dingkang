@@ -3,9 +3,11 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: Request) {
   try {
     const owner = requireUser(req).userId;
-    const modules = new URL(req.url).searchParams.getAll('moduleId');
+    const params = new URL(req.url).searchParams;
+    const modules = params.getAll('moduleId'), names = params.getAll('q'), cursors = params.getAll('before');
     if (modules.length > 1) throw new HubError('一次只能筛选一个模块。');
-    return json(await listFiles(owner, modules[0]));
+    if (names.length > 1 || cursors.length > 1) throw new HubError('请只提供一个搜索词和一个翻页位置。');
+    return json(await listFiles(owner, modules[0], { q: names[0], before: cursors[0] }));
   }
   catch (error) { return failure(error); }
 }

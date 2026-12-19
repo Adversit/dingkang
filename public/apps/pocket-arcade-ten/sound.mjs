@@ -1,30 +1,23 @@
+import {pitches,noteMs} from './score.mjs';
+
 // Eight eighth notes per phrase, 0 is a rest. Each theme has a call and a
 // response; the last two bars vary the harmony and resolve to the tonic.
 export const themes = {
-  garden:   {bpm: 94, root:50, call:[62,66,69,73,74, 0,69,66], reply:[66,71,73,69, 0,66,64, 0]},
-  carrot:   {bpm: 84, root:48, call:[72, 0,79,76,74, 0,72, 0], reply:[71,67, 0,74, 0,72,67,64]},
-  frontline:{bpm:128, root:45, call:[57,57,64, 0,67,64,60,64], reply:[62, 0,65,67,69, 0,64,60], reed:true},
-  potato:   {bpm:118, root:43, call:[55,62, 0,67,65,62, 0,58], reply:[60,63,65,67, 0,65,63,60], reed:true},
   night:    {bpm: 86, root:47, call:[71, 0,66, 0,62,64,66, 0], reply:[69, 0,64,62,59, 0,61, 0]},
-  runner:   {bpm:136, root:48, call:[60,64,67, 0,72,67, 0,76], reply:[74,72,69,72, 0,67,64,62], reed:true},
-  merge:    {bpm:100, root:46, call:[58,65,70, 0,74, 0,70,65], reply:[67, 0,70,74,77,74, 0,70]},
-  bricks:   {bpm:114, root:50, call:[62, 0,69,74, 0,66,69, 0], reply:[76, 0,74,71,69,67,66,64], reed:true},
   conquest: {bpm:104, root:41, call:[65,69,72, 0,70, 0,65, 0], reply:[67, 0,72,74,76,72,69,67]},
   archery:  {bpm: 92, root:43, call:[67, 0,69,71, 0,74,76, 0], reply:[74, 0,71,67,69, 0,62, 0]},
-  watersort:{bpm: 78, root:48, call:[60,67, 0,72,76, 0,79, 0], reply:[77,76, 0,72, 0,69,67,64]},
-  parking:  {bpm:108, root:45, call:[57, 0,61,64,66, 0,64,61], reply:[59,62, 0,66, 0,69,66,64], reed:true},
-  arrows:   {bpm:112, root:53, call:[77, 0,72, 0,69, 0,65,67], reply:[69,72, 0,77, 0,79,76,72]},
 };
+// An existing expedition can still start this side quest from the camp.
+const patrolTheme = {bpm:118, root:43, call:[55,62,0,67,65,62,0,58], reply:[60,63,65,67,0,65,63,60], reed:true};
 const audioFile = name => new URL('./assets/audio/' + name + '.mp3', import.meta.url).href;
 
 const tones = {
-  shoot:[80], hit:[45], hurt:[42,36], explosion:[40,28], collect:[76,83],
-  place:[64,69], upgrade:[66,69,74], win:[62,66,69,74,78,81], lose:[64,62,57], dash:[67,74],
+  hurt:[47,40], collect:[pitches[1]],place:[pitches[0]], upgrade:[pitches[2]],
+  win:[62,66,69,74,78,81], lose:[64,62,57],
 };
 const impacts = {
-  shoot:'impactGeneric_light_000', hit:'impactMetal_light_000', hurt:'impactPunch_heavy_000',
-  explosion:'impactPunch_heavy_000', collect:'impactGlass_light_000', place:'impactWood_medium_000',
-  upgrade:'impactBell_heavy_000', win:'impactBell_heavy_000', lose:'impactPunch_heavy_000', dash:'impactGeneric_light_000',
+  hurt:'impactPunch_heavy_000',
+  upgrade:'impactBell_heavy_000', win:'impactBell_heavy_000', lose:'impactPunch_heavy_000',
 };
 
 function note(bus, key, start, duration, volume, shape = 'sine') {
@@ -43,11 +36,10 @@ export class ArcadeSound {
   constructor(book, report = console.warn) {
     this.report = report;
     this.book = book;
-    this.previous = {};
     this.samples = new Set();
   }
   unlock() {
-    if (!window.AudioContext || this.book.score === 'classic') return;
+    if (!window.AudioContext || (!this.book.music&&!this.book.sfx)) return;
     try {
       this.ctx ??= new AudioContext();
       if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => this.report('声音未开启，可在声音设置中重试'));
@@ -56,7 +48,7 @@ export class ArcadeSound {
     }
   }
   playMusic(track, id) {
-    this.pause();
+    this.stopMusic();
     if (!this.book.music || document.hidden) return;
     if (this.book.score === 'classic' || !this.ctx) {
       this.track = new Audio(audioFile(track));
@@ -70,7 +62,7 @@ export class ArcadeSound {
     this.music = this.ctx.createGain();
     this.music.gain.value = this.book.music / 100;
     this.music.connect(this.ctx.destination);
-    const {bpm, root, call, reply, reed} = themes[id];
+    const {bpm, root, call, reply, reed} = id==='potato' ? patrolTheme : themes[id];
     const beat = 30 / bpm;
     let next = this.ctx.currentTime + .03, index = 0;
     const schedule = () => {
@@ -95,36 +87,81 @@ export class ArcadeSound {
     schedule();
     this.timer = setInterval(schedule, 200);
   }
-  pause() {
+  stopMusic() {
     clearInterval(this.timer);
     this.track?.pause();
+    this.track = null;
     this.music?.disconnect();
     this.music = null;
+  }
+  pause() {
+    this.stopMusic();
+    clearInterval(this.tune);
+    this.highlight?.(-1);
+    this.highlight=null;
     for (const clip of this.samples) clip.pause();
     this.samples.clear();
     this.fx?.disconnect();
     this.fx = null;
   }
+  replay(notes,highlight) {
+    if (!this.book.sfx || document.hidden) return;
+    this.pause();
+    this.unlock();
+    this.highlight=highlight;
+    let i=0;
+    const play=()=>{
+      if(i===notes.length) {
+        clearInterval(this.tune);
+        highlight(-1);
+        this.highlight=null;
+        return;
+      }
+      highlight(i);
+      this.effect(['place','collect','upgrade'][notes[i]],i%4===0?1:.77);
+      i++;
+    };
+    play();
+    this.tune=setInterval(play,noteMs);
+  }
+  dispose() {
+    this.pause();
+    if (this.ctx) void this.ctx.close();
+    this.ctx=null;
+  }
   effect(name, strength = 1) {
     if (!this.book.sfx || document.hidden) return;
-    const now = performance.now();
-    if (now - this.previous[name] < (name === 'shoot' ? 115 : 75)) return;
-    this.previous[name] = now;
     const volume = Math.min(1, this.book.sfx / 100 * strength);
-    if (this.book.score === 'classic' || !this.ctx) {
-      const clip = new Audio(audioFile(impacts[name] || impacts.hit));
+    const chime=name==='place'||name==='collect'||name==='upgrade';
+    if (!this.ctx || (this.book.score === 'classic' && !chime)) {
+      const clip = new Audio(audioFile(chime?impacts.upgrade:impacts[name]));
+      if (chime) {
+        clip.preservesPitch=false;
+        clip.playbackRate=2**((tones[name][0]-pitches[1])/12);
+      }
       clip.volume = volume * .55;
       this.samples.add(clip);
       clip.onended = () => this.samples.delete(clip);
-      clip.play().catch(() => this.samples.delete(clip));
+      clip.play().catch(error => {
+        this.samples.delete(clip);
+        if(error.name!=='AbortError') this.report('音效暂时不可用，可以切换到原创配乐');
+      });
       return;
     }
     if (!this.fx) {
       this.fx = this.ctx.createGain();
       this.fx.connect(this.ctx.destination);
     }
-    const keys = tones[name] ?? tones.hit;
-    keys.forEach((pitch,i) => note(this.fx, pitch, this.ctx.currentTime + i*.084,
-      keys.length > 1 ? .38 : .09, volume * (keys.length > 1 ? .32 : .12), 'triangle'));
+    const keys = tones[name];
+    keys.forEach((pitch,i) => {
+      const start=this.ctx.currentTime+(chime?i*.007:i*.09);
+      note(this.fx,pitch,start,chime ? .78 : .35,volume*.25,chime?'sine':'triangle');
+    });
+    if (chime) {
+      const pitch=keys[0], start=this.ctx.currentTime;
+      note(this.fx,pitch+12,start+.007,.67,volume*.095);
+      note(this.fx,pitch+19,start+.025,.27,volume*.044);
+      note(this.fx,pitch+26,start+.006,.17,volume*.018);
+    }
   }
 }

@@ -40,11 +40,12 @@ summary{cursor:pointer;min-height:44px;color:var(--dim)}
 
 export function loginPage(url: URL, path: string, issue = '', status = 200, cleared = false) {
   const signout = workspaceAction(url) === 'signout';
-  const provider = !signout && chatgptConfig(url);
+  const provider = signout ? null : chatgptConfig(url);
   const style = new URL(path, url).searchParams.get('style') ?? '';
   const theme = ['classic', 'cozy', 'kinetic'].includes(style) ? style : 'night-harbor';
-  const title = cleared ? '本机已退出' : signout ? '退出工作空间' : '登录工作空间';
+  const title = cleared ? '本机已退出' : signout ? '退出工作空间' : provider && provider.members ? '登录工作空间' : '站主登录';
   const target = escapeHtml(path);
+  const guest = !signout && !cleared && !provider?.members;
   const returnField = `<input type="hidden" name="return_to" value="${target}">`;
   const oauth = provider ? `<form method="post" action="/auth/workspace?action=chatgpt">
     ${returnField}
@@ -64,7 +65,7 @@ export function loginPage(url: URL, path: string, issue = '', status = 200, clea
 <h1>${title}</h1>
 ${issue ? `<p role="alert">${escapeHtml(issue)}</p>` : ''}
 ${oauth}
-${!provider && !signout ? '<p>目前仅站主可用邮箱登录。访客可返回工作空间浏览作品、试玩游戏。</p>' : ''}
+${guest ? '<p>当前只开放站主登录。访客可直接试玩、制作作品，并把结果下载到自己的设备。</p>' : ''}
 ${provider && !cleared ? '<details><summary>站主邮箱登录</summary>' : ''}
 ${cleared ? '' : `<form method="post" action="/auth/workspace?action=${signout ? 'signout' : 'signin'}">
 ${returnField}${fields}

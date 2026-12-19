@@ -1,4 +1,4 @@
-import { hubSpaces, modules, bloomDemo, tideDemo, lanternGame } from '@/lib/hub/catalog';
+import { hubSpaces, modules, showcases } from '@/lib/hub/catalog';
 import { json } from '@/lib/hub/server';
 
 export const dynamic = 'force-dynamic';
@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   return json({
     spaces: hubSpaces,
-    showcases: [lanternGame, tideDemo, bloomDemo],
+    showcases,
     modules: modules.map(({ id, name, space, category, path, icon, color, subtitle, description, archived, archiveNote }) => ({
       id, name, space, category, path, icon, color, subtitle, description, archived: Boolean(archived), archiveNote,
     })),

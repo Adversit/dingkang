@@ -2,6 +2,7 @@
 import { moduleSignInPath } from '@/lib/hub/auth-path';
 import { useEffect, useRef, useState } from 'react';
 import AvatarStage from './avatar-stage';
+import {Letter, useLetter, localDay} from './letter';
 import { LampDesk, Sun, MessageCircle, BookOpen, Settings, ArrowUpRight, ArrowRight, Plus, ChevronRight, X, Heart, Sparkles, Feather, ShieldCheck, Moon, Search, Pencil, Trash2, Download, Send, Square, LockKeyhole, Check, Link2, Cloud, CircleHelp, RefreshCw, LogOut, Menu, Coffee, Leaf, Wind, FileText, Circle, CheckCircle2 } from 'lucide-react';
 
 type Tab='today'|'chat'|'journal'|'settings';
@@ -10,9 +11,8 @@ type Msg={id:string;role:string;content:string;conversation?:string;created?:str
 type Modal={kind:'memory'|'page'|'sources'|'delete'|'all'|'privacy';data?:any;sources?:string[]};
 const modes=[{id:'listen' as Mode,title:'先听我说',desc:'不用急着解决，先让心事有个落点。',icon:Heart,tag:'只需倾听'},{id:'solve' as Mode,title:'一起想办法',desc:'把缠在一起的事，一点点理清。',icon:Sparkles,tag:'慢慢梳理'},{id:'light' as Mode,title:'轻松聊聊',desc:'没有主题也没关系，随意说点什么。',icon:Coffee,tag:'随意聊聊'}];
 const moods=[['☀','很不错'],['◡','还平静'],['☁','有点累'],['☂','不太好'],['〜','说不清']];
-const errors:Record<string,string>={AUTH_REQUIRED:'请先登录工作空间，再保存记录。',MODEL_NOT_CONNECTED:'AI 还没有连接。你可以先写一页，或查看明确标注的示例。',MODEL_CONSENT_REQUIRED:'请先在设置中确认将对话发送给模型服务。',STORAGE_UNAVAILABLE:'暂时连不上手账，请稍后重试。你的输入仍保留在这里。',INVALID_INPUT:'请检查填写内容和字数后再试。',NOT_FOUND:'这条内容已不存在，或不属于当前账号。',MEMORY_PAUSED:'记忆已暂停。可以在设置中重新开启。',HISTORY_PAUSED:'历史存储已关闭，暂时不能保存留页。',SOURCE_UNAVAILABLE:'来源已被删除、停用或纠正。请用自己的话重新确认。',DUPLICATE_REQUEST:'这条消息已经提交。请查看已有结果，不需要重复发送。',BUSY:'上一条还在处理，可以等待或先停止。',RATE_LIMITED:'模型服务暂时繁忙，请稍后再试。',PROVIDER_AUTH:'模型凭据不可用，请联系站点管理员更新。',TIMEOUT:'这次回复等待太久，已停止。你可以稍后重新发送。',CANCELED:'已停止回复，未完成的回复不会保存。',OUTPUT_LIMIT:'回复达到上限，未完成的回复不会保存。',PROVIDER_ERROR:'模型服务暂时出错，请稍后再试。',STREAM_INTERRUPTED:'连接中断，未完成的回复没有保存。',OPERATION_FAILED:'操作没有完成，请稍后重试。',ORIGIN_DENIED:'此操作必须从本站发起。'};
+const errors:Record<string,string>={AUTH_REQUIRED:'请先登录工作空间，再保存记录。',CHAT_RESTRICTED:'实时对话仅对站主开放。你可以继续写手账。',MODEL_NOT_CONNECTED:'AI 还没有连接。你可以先写一页，或查看明确标注的示例。',MODEL_CONSENT_REQUIRED:'请先在设置中确认将对话发送给模型服务。',STORAGE_UNAVAILABLE:'暂时连不上手账，请稍后重试。你的输入仍保留在这里。',INVALID_INPUT:'请检查填写内容和字数后再试。',NOT_FOUND:'这条内容已不存在，或不属于当前账号。',MEMORY_PAUSED:'记忆已暂停。可以在设置中重新开启。',HISTORY_PAUSED:'历史存储已关闭，暂时不能保存留页。',SOURCE_UNAVAILABLE:'来源已被删除、停用或纠正。请用自己的话重新确认。',DUPLICATE_REQUEST:'这条消息已经提交。请查看已有结果，不需要重复发送。',BUSY:'上一条还在处理，可以等待或先停止。',RATE_LIMITED:'模型服务暂时繁忙，请稍后再试。',PROVIDER_AUTH:'模型凭据不可用，请联系站点管理员更新。',TIMEOUT:'这次回复等待太久，已停止。你可以稍后重新发送。',CANCELED:'已停止回复，未完成的回复不会保存。',OUTPUT_LIMIT:'回复达到上限，未完成的回复不会保存。',PROVIDER_ERROR:'模型服务暂时出错，请稍后再试。',STREAM_INTERRUPTED:'连接中断，未完成的回复没有保存。',OPERATION_FAILED:'操作没有完成，请稍后重试。',ORIGIN_DENIED:'此操作必须从本站发起。'};
 const empty={preferences:{history:1,memory:1,consent:0,nickname:'',tone:'warm',reply_length:'normal'},memories:[],pages:[],conversations:[],messages:[],runs:[],provider:{configured:false,model:null,status:'not_connected'}};
-function day(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'}).format(new Date());}
 function dateLabel(date:string){return new Date(date).toLocaleDateString('zh-CN',{month:'long',day:'numeric'});}
 
 
@@ -23,11 +23,13 @@ export default function EveningApp(){
  const abortRef=useRef<AbortController|null>(null),requestRef=useRef(''),tail=useRef<HTMLDivElement>(null),composer=useRef<HTMLTextAreaElement>(null);
  const [form,setForm]=useState<any>({});
  const [quiet,setQuiet]=useState(false);
+ const letter = useLetter();
  const lastAssistant=messages.filter(m=>m.role==='assistant').at(-1);
- async function refresh(){try{const r=await fetch('/api/m/wandeng-evening/state',{cache:'no-store'});const d:any=await r.json();if(!r.ok){if(r.status===401){setAuth(false);setState(empty);return;}throw new Error(d.error);}setState(d);setDraftPrefs(d.preferences);setAuth(true);setError('');return d;}catch(e){setError(errors[(e as Error).message]||'连接暂时中断，请重试。');}finally{setLoading(false);}}
- useEffect(()=>{setToday(day());refresh().then(d=>{if(!d)return;const params=new URLSearchParams(window.location.search);const v=params.get('view');if(['today','chat','journal','settings'].includes(v||''))setTab(v as Tab);const c=d.conversations.find((x:any)=>x.id===params.get('chat'));if(c){setConversation(c.id);setMode(c.mode);setMessages(d.messages.filter((m:Msg)=>m.conversation===c.id));}});},[]);
+ async function refresh(){try{const r=await fetch('/api/m/wandeng-evening/state',{cache:'no-store'});const d:any=await r.json();if(!r.ok){if(r.status===401){setAuth(false);setState(empty);setMessages([]);setConversation(null);setError(errors.AUTH_REQUIRED);return;}
+ if(r.status===403){setError('当前账号无法访问手账，可下载本页。');return;}throw new Error(d.error);}setState(d);setDraftPrefs(d.preferences);setAuth(true);setError('');return d;}catch(e){setError(errors[(e as Error).message]||'连接暂时中断，请重试。');}finally{setLoading(false);}}
+ useEffect(()=>{setToday(localDay());refresh().then(d=>{if(!d)return;const params=new URLSearchParams(window.location.search);const v=params.get('view');if(['today','chat','journal','settings'].includes(v||''))setTab(v as Tab);const c=d.conversations.find((x:any)=>x.id===params.get('chat'));if(c){setConversation(c.id);setMode(c.mode);setMessages(d.messages.filter((m:Msg)=>m.conversation===c.id));}});},[]);
  useEffect(()=>{if(toast){const t=setTimeout(()=>setToast(''),3800);return ()=>clearTimeout(t);}},[toast]);
- useEffect(()=>{if(tab==='chat'||tab==='today')tail.current?.scrollIntoView({behavior:'smooth',block:'nearest'});},[messages,tab]);
+ useEffect(()=>{if(tab==='chat')tail.current?.scrollIntoView({behavior:'smooth',block:'nearest'});},[messages,tab]);
  useEffect(()=>{if(!modal)return;const fn=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!saving)setModal(null);};window.addEventListener('keydown',fn);return()=>window.removeEventListener('keydown',fn);},[modal,saving]);
  async function action(payload:any){const r=await fetch('/api/m/wandeng-evening/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d:any=await r.json();if(!r.ok)throw new Error(d.error);return d;}
  function navigate(next:Tab){setTab(next);setMobileNav(false);setError('');window.history.replaceState(null,'','?view='+next+(next==='chat'&&conversation?'&chat='+encodeURIComponent(conversation):''));}
@@ -35,7 +37,20 @@ export default function EveningApp(){
  function resume(c:any){if(busy)return;setMode(c.mode);setMood(c.mood||'');setConversation(c.id);setMessages(state.messages.filter((m:Msg)=>m.conversation===c.id));setTemporary(false);setSample(false);navigate('chat');window.history.replaceState(null,'','?view=chat&chat='+encodeURIComponent(c.id));}
  function openModal(m:Modal){setModal(m);setError('');setForm(m.kind==='memory'?{id:m.data?.id,type:m.data?.type||'偏好',topic:m.data?.topic||'',content:m.data?.content||'',expires:m.data?.expires?.slice(0,10)||'',sources:m.sources||[],confirmed:false}:m.kind==='page'?{id:m.data?.id||crypto.randomUUID(),title:m.data?.title||'给今天留一页',content:m.data?.content||'',date:m.data?.date||today,mood:m.data?.mood||mood,sources:m.sources||[]}:m.kind==='delete'?{full:false}:{confirmation:''});}
  function requireLogin(){if(auth)return true;setToast('请先登录工作空间，再保存这一页。');return false;}
- function newPage(){if(!requireLogin())return;if(temporary&&messages.length){setToast('临时对话不会生成持久留页。你可以结束后单独写一页。');return;}const userMessages=messages.filter(m=>m.role==='user'&&!m.context_blocked);openModal({kind:'page',data:{content:(tab==='chat'||tab==='today')&&userMessages.length?userMessages.map(m=>m.content).join('\n\n'):''},sources:tab==='chat'||tab==='today'?userMessages.slice(-24).map(m=>m.id):[]});}
+ function newPage(){if(!requireLogin())return;if(temporary&&messages.length){setToast('临时对话不会生成持久留页。你可以结束后单独写一页。');return;}const userMessages=messages.filter(m=>m.role==='user'&&!m.context_blocked);openModal({kind:'page',data:{content:tab==='chat'&&userMessages.length?userMessages.map(m=>m.content).join('\n\n'):''},sources:tab==='chat'?userMessages.slice(-24).map(m=>m.id):[]});}
+ async function saveLetter() {
+  if (saving || !letter.body.trim() || !auth || !state.preferences.history) return;
+  setSaving(true);
+  setError('');
+  try {
+    await action(letter.payload());
+    letter.clear();
+    setToast('这一页已保存到记忆手账。');
+    await refresh();
+  } catch (cause) {
+    setError(errors[(cause as Error).message] || '手账未保存，文字已留在这里。请再次保存或下载。');
+  } finally { setSaving(false); }
+ }
  async function saveModal(e?:React.FormEvent){e?.preventDefault();if(saving||!modal)return;setSaving(true);try{
   if(modal.kind==='memory'){await action({action:'memory.save',id:form.id,type:form.type,topic:form.topic,content:form.content,sources:form.sources,confirmed:true,expires:form.expires?new Date(form.expires+'T23:59:59+08:00').toISOString():null});setToast('记住了。你随时可以修改或忘记。');}
   if(modal.kind==='page'){await action({action:'page.save',...form});setToast('这一页已保存。');}
@@ -48,7 +63,7 @@ export default function EveningApp(){
  async function stop(){abortRef.current?.abort();setBusy(false);if(requestRef.current)await action({action:'run.cancel',requestId:requestRef.current}).catch(()=>{});setToast('已停止。未完成的回复不会保存。');await refresh();}
  async function send(prompt?:string){const content=(prompt||text).trim();if(busy||!content||!state.provider.configured||!auth)return;const rid=crypto.randomUUID();requestRef.current=rid;const ctrl=new AbortController();abortRef.current=ctrl;const userId=crypto.randomUUID(),assistantId=crypto.randomUUID();let finalUser=userId,finalAssistant=assistantId,posted=false;const old=messages;setText('');setError('');setBusy(true);setMessages([...old,{id:userId,role:'user',content},{id:assistantId,role:'assistant',content:'',partial:true}]);
  try{const r=await fetch('/api/m/wandeng-evening/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctrl.signal,body:JSON.stringify({requestId:rid,conversation,text:content,mode,mood:mood||null,temporary,history:temporary||!state.preferences.history?old.slice(-24).map(m=>({role:m.role,content:m.content})):[]})});
- if(!r.ok){const d:any=await r.json();throw new Error(d.error);}const reader=r.body!.getReader();const decoder=new TextDecoder();let buffer='',answer='',finished=false;
+ if(!r.ok){const d:any=await r.json();throw new Error(r.status===403?'CHAT_RESTRICTED':d.error);}const reader=r.body!.getReader();const decoder=new TextDecoder();let buffer='',answer='',finished=false;
  while(true){const{done,value}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});let split:number;
  while((split=buffer.indexOf('\n\n'))>=0){const block=buffer.slice(0,split);buffer=buffer.slice(split+2);for(const line of block.split('\n')){if(!line.startsWith('data: '))continue;const ev=JSON.parse(line.slice(6));if(ev.type==='meta'){posted=true;setConversation(ev.conversation);if(ev.conversation)window.history.replaceState(null,'','?view=chat&chat='+encodeURIComponent(ev.conversation));finalUser=ev.userMessage;finalAssistant=ev.assistantMessage;setMessages(ms=>ms.map(m=>m.id===userId?{...m,id:finalUser}:m.id===assistantId?{...m,id:finalAssistant}:m));}
  if(ev.type==='delta'){answer+=ev.delta;setMessages(ms=>ms.map(m=>m.id===finalAssistant?{...m,content:answer}:m));}
@@ -56,22 +71,26 @@ export default function EveningApp(){
  if(ev.type==='error')throw new Error(ev.code);
  }}}
  if(!finished)throw new Error('STREAM_INTERRUPTED');await refresh();
- }catch(e){if((e as Error).name!=='AbortError')setError(errors[(e as Error).message]||'回复没有完成，请稍后再试。');setMessages(ms=>ms.filter(m=>m.id!==finalAssistant&&(posted||m.id!==userId)));if(!posted)setText(content);await refresh();}finally{setBusy(false);abortRef.current=null;}}
+ }catch(e){setMessages(ms=>ms.filter(m=>m.id!==finalAssistant&&(posted||m.id!==userId)));if(!posted)setText(content);if(posted)await refresh();if((e as Error).name!=='AbortError')setError(errors[(e as Error).message]||'回复没有完成，请稍后再试。');}finally{setBusy(false);abortRef.current=null;}}
  function showSample(){setSample(true);setMessages([]);setConversation(null);navigate('chat');window.history.replaceState(null,'','?view=chat');}
  const sampleAnswers:Record<Mode,string>={listen:'认真准备的东西没有得到期待的回应，确实会有点失落。那份投入是真实的，你不用急着把这件事翻篇。',solve:'花了心思却没得到反馈，难免觉得使不上力。我们可以先把“需要改进的部分”和“对方还没表达清楚的期待”分开。你最想先弄清哪一件？',light:'今天的大脑大概开了太多窗口，连风扇都想下班了。要不要换个小话题：如果今晚的心情是一种天气，会是什么？'};
  const filteredMem=state.memories.filter((m:any)=>(m.content+m.topic+m.type).includes(search));
  const filteredPages=state.pages.filter((p:any)=>(p.content+p.title).includes(search));
  const canChat=auth&&state.provider.configured&&!!state.preferences.consent;
- return <div className={'app-shell '+(tab==='today'||tab==='chat'?'immersive-shell':'paper-shell')}>
+ return <div className={'app-shell '+(tab==='today'?'wd-native':tab==='chat'?'immersive-shell':'paper-shell')}>
  <header className="main-navigation">
   <button className="wordmark" onClick={()=>navigate('today')} aria-label="晚灯首页"><LampDesk size={22} strokeWidth={1.5}/><span>晚灯</span></button>
-  <nav aria-label="主要导航"><button aria-current={tab==='today'||tab==='chat'?'page':undefined} onClick={()=>navigate('today')}>相伴</button><button aria-current={tab==='journal'?'page':undefined} onClick={()=>navigate('journal')}>记忆手账</button><button aria-current={tab==='settings'?'page':undefined} onClick={()=>navigate('settings')}>设置</button></nav>
+  <nav aria-label="主要导航">
+   <button aria-current={tab==='today'?'page':undefined} onClick={()=>navigate('today')}>写一页</button>
+   <button aria-current={tab==='chat'?'page':undefined} onClick={()=>navigate('chat')}>相伴</button><button aria-current={tab==='journal'?'page':undefined} onClick={()=>navigate('journal')}>记忆手账</button><button aria-current={tab==='settings'?'page':undefined} onClick={()=>navigate('settings')}>设置</button></nav>
   <div className="nav-personal"><LockKeyhole size={13}/><span>{auth?'仅你可见':'私人空间'}</span><button className="privacy-trigger" aria-label="隐私说明" onClick={()=>openModal({kind:'privacy'})}><ShieldCheck size={18}/></button></div>
  </header>
- <main className={tab==='today'||tab==='chat'?'room-main':'paper-main'}>
-  <div className={tab==='today'||tab==='chat'?'room-content':'paper-content'}>
+ <main className={tab==='today'?'wd-main':tab==='chat'?'room-main':'paper-main'}>
+  <div className={tab==='today'?'wd-content':tab==='chat'?'room-content':'paper-content'}>
   {error&&!modal&&<div className="alert" role="alert"><CircleHelp size={17}/><span>{error}</span><button className="text-button" onClick={()=>refresh()}>重试</button><button className="icon-button" aria-label="关闭提示" onClick={()=>setError('')}><X size={16}/></button></div>}
-  {(tab==='today'||tab==='chat')&&<div className={'room-layout '+(quiet?'quiet-layout':'')}>
+  {tab==='today' && <Letter draft={letter} saving={saving || loading}
+    historyEnabled={!!state.preferences.history} onSave={auth ? saveLetter : undefined}/>}
+  {tab==='chat'&&<div className={'room-layout '+(quiet?'quiet-layout':'')}>
    <AvatarStage busy={busy} partial={!!lastAssistant?.partial&&!!lastAssistant.content} typing={!!text} mode={mode} reply={sample?sampleAnswers[mode]:lastAssistant?.content||''} quiet={quiet} onQuiet={()=>setQuiet(v=>!v)}/>
    <section className="conversation-panel" aria-label="与晚灯对话" hidden={quiet}>
     <div className="chat-heading"><div><h2>今晚感觉如何？</h2></div><button className="icon-button" aria-label="开始新对话" disabled={busy} onClick={()=>startChat()}><Plus size={20}/></button></div>

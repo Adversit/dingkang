@@ -20,8 +20,12 @@ import {
   detourKey,
   takeDetour,
 } from './world.mjs';
+import { createFair } from './fair/main.mjs';
 import { createScore } from '../game-score.mjs';
 const music = createScore('village');
+const road = document.querySelector('.xk-app');
+const town = document.querySelector('#hometown');
+let fair;
 
 const canvas = document.querySelector('#village-world'),
   mapCanvas = document.querySelector('#route-map');
@@ -94,7 +98,7 @@ function notify(message, duration = 4) {
 }
 
 function resumeMusic(event) {
-  if (!state?.sound || music.enabled || event.target.closest?.('[data-action="sound"]')) return;
+  if (road.hidden || !state?.sound || music.enabled || event.target.closest?.('[data-action="sound"]')) return;
   void music.setEnabled(true).catch(error => {
     state.sound = false;
     notify(error.message);
@@ -115,7 +119,10 @@ function syncSave() {
     error: '账号存档不可用',
     loading: '正在读取存档',
   };
-  setText('save', guest ? '访客试玩 · 本次有效' : labels[status] || '准备存档');
+  const text = guest ? '访客试玩 · 本次有效' : labels[status] || '准备存档';
+  setText('save', text);
+  fair?.status(status === 'conflict' ? '存档冲突 · 在更多里打开存档与同步' : text,
+    !guest && ['conflict', 'error', 'offline'].includes(status));
   findPanel('pause').querySelector('[data-action="retry"]').hidden = guest;
   for (const el of document.querySelectorAll('[data-action="keep-local"],[data-action="use-cloud"]'))
     el.hidden = status !== 'conflict' || guest;
@@ -134,6 +141,7 @@ function safeSave() {
   try {
     persist();
   } catch (error) {
+    if (!town.hidden) fair?.notice(`存档尚未保存。${error.message}`);
     notify(`存档尚未保存。${error.message}`, Infinity);
   }
 }
@@ -449,7 +457,7 @@ function renderHUD(force = false) {
 }
 const formatDistance = (m) => (m >= 1000 ? `${(m / 1000).toFixed(2)} 公里` : `${Math.round(m)} 米`);
 function draw() {
-  if (!state || !paint || document.hidden) return;
+  if (road.hidden || !state || !paint || document.hidden) return;
   let action = lastMove ? 'walk' : 'idle';
   if (actionEnd > t)
     action = marketAction
@@ -467,7 +475,7 @@ function draw() {
 }
 function tick(now) {
   frameId = 0;
-  if (document.hidden || !state) return;
+  if (road.hidden || document.hidden || !state) return;
   const dt = lastTime === null ? 0 : Math.min(0.055, (now - lastTime) / 1000);
   lastTime = now;
   t += dt;
@@ -517,14 +525,14 @@ function tick(now) {
   if (!opened || actionEnd > t || song?.playing) frameId = requestAnimationFrame(tick);
 }
 function wake() {
-  if (!frameId && state && !document.hidden) {
+  if (!road.hidden && !frameId && state && !document.hidden) {
     lastTime = null;
     frameId = requestAnimationFrame(tick);
   }
 }
 
 document.addEventListener('keydown', (e) => {
-  if (!state || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (road.hidden || !state || e.metaKey || e.ctrlKey || e.altKey) return;
   if (opened && e.code === 'Tab') {
     const focusable = [...findPanel(opened).querySelectorAll('button:not([disabled]),a[href]')].filter(
       (x) => !x.hidden && x.getClientRects().length,
@@ -606,7 +614,7 @@ document.addEventListener('visibilitychange', () => {
   } else wake();
 });
 window.addEventListener('resize', () => {
-  if (opened === 'map' && mapCanvas && world) pickMapNode = paintMap(mapCanvas, world, state);
+  if (!road.hidden && opened === 'map' && mapCanvas && world) pickMapNode = paintMap(mapCanvas, world, state);
   draw();
 });
 mapCanvas?.addEventListener('click', (e) => {
@@ -619,6 +627,37 @@ mapCanvas?.addEventListener('click', (e) => {
   }
 });
 canvas?.addEventListener('click', () => canvas.focus({ preventScroll: true }));
+
+function showTown() {
+  keys.clear();
+  touches.clear();
+  guide = [];
+  guideGoal = null;
+  lastMove = false;
+  cancelAnimationFrame(frameId);
+  frameId = 0;
+  safeSave();
+  road.hidden = true;
+  music.pause(true);
+  town.hidden = false;
+  fair ||= createFair(town, state, {
+    reduced,
+    save() {
+      dirty = true;
+      safeSave();
+    },
+    onRoad(pause) {
+      fair.hide();
+      road.hidden = false;
+      if (!state.sound && music.enabled) void music.setEnabled(false);
+      setPanel(pause ? 'pause' : null);
+      syncSave();
+      wake();
+    },
+  });
+  fair.show();
+  syncSave();
+}
 
 document.addEventListener('click', async (e) => {
   const el = e.target.closest?.('[data-action]');
@@ -646,10 +685,14 @@ document.addEventListener('click', async (e) => {
       guest = true;
       retryNeeded = false;
       setPanel(null);
-      syncSave();
-      notify('本次临时试玩，原存档已保留。');
+      showTown();
+      fair.notice('本次临时试玩，原存档已保留。');
+      return;
     } else if (unreadableSave) return;
-    else if (a === 'retry') {
+    else if (a === 'fair') {
+      showTown();
+      return;
+    } else if (a === 'retry') {
       persist();
       await bridge.flush();
       if (bridge.status.state === 'offline') location.reload();
@@ -760,7 +803,13 @@ async function boot() {
     (from.pathname === sceneUrl.pathname || from.pathname === sceneUrl.pathname + 'index.html');
   const visitor = !storage.ok && storage.error.name === 'SecurityError' && !bridge.userId;
   if (!storage.ok && !visitor) throw storage.error;
-  const returned = takeDetour(sessionStorage, bridge.userId, fromDiorama);
+  let returned;
+  try {
+    returned = takeDetour(sessionStorage, bridge.userId, fromDiorama);
+  } catch (error) {
+    if (!visitor || error.name !== 'SecurityError') throw error;
+    notify('浏览器限制了临时存储，途中离开会丢失本次进度。');
+  }
   if (storage.ok) {
     try {
       const raw = localStorage.getItem(SAVE_KEY),
@@ -781,6 +830,8 @@ async function boot() {
       setText('story-title', '暂时无法读取这份旅程');
       setText('story-text', `${error.message} 可以返回工作台导出存档，或开启本次临时试玩。`);
       field('choices').replaceChildren(button('临时试玩', 'guest'), button('重新读取', 'retry'));
+      road.hidden = false;
+      town.hidden = true;
       setPanel('story');
     }
   } else {
@@ -793,6 +844,12 @@ async function boot() {
       container.append(button('保留本机版本', 'keep-local'), button('读取云端版本', 'use-cloud'));
   }
   document.documentElement.dataset.gameReady = 'true';
+  if (!unreadableSave && !fromDiorama) {
+    showTown();
+    return;
+  }
+  road.hidden = false;
+  town.hidden = true;
   syncSave();
   renderHUD(true);
   draw();
@@ -811,6 +868,8 @@ document.addEventListener(
   true,
 );
 boot().catch((error) => {
+  town.hidden = true;
+  road.hidden = false;
   retryNeeded = true;
   document.documentElement.dataset.gameReady = 'error';
   notify(error.message);

@@ -15,6 +15,7 @@ export type HubStoragePanelProps = {
   iframeRef?: RefObject<HTMLIFrameElement | null>;
   mode?: HubStorageMode;
   className?: string;
+  signInLabel?: string;
 };
 
 const loading: HubStorageStatus = {state: 'loading', revision: 0, updatedAt: null};
@@ -25,7 +26,7 @@ const labels: Record<HubStorageStatus['state'], string> = {
 const errorText = storageErrorMessage;
 
 /** One toolbar for bridge-backed saves. Native business data stays in its own UI. */
-export default function HubStoragePanel({moduleId, iframeRef, mode, className = ''}: HubStoragePanelProps) {
+export default function HubStoragePanel({moduleId, iframeRef, mode, className = '', signInLabel='登录工作空间'}: HubStoragePanelProps) {
   // Evening stores conversations, memories and journal pages through its native
   // API. The state bridge covers only the avatar's interface preference.
   const preferencesOnly = moduleId === 'wandeng-evening';
@@ -181,7 +182,7 @@ export default function HubStoragePanel({moduleId, iframeRef, mode, className = 
 
   if (storageMode === 'native') return <aside className={`${styles.panel} ${className}`} aria-label="应用存档"><span className={styles.label}>{moduleId === 'novel-studio' ? '作品存档' : '存档与附件'}</span><span className={styles.description}>{moduleId === 'novel-studio' ? '在「作品」中导出与导入。' : '在应用内查看和管理。'}</span></aside>;
 
-  if (signedOut) return <aside className={`${styles.panel} ${className}`} aria-label="应用存档"><div className={styles.row}><strong className={styles.label}>登录后同步存档</strong><a className={styles.signIn} target="_top" href={moduleSignInPath(moduleId)}>登录工作空间</a></div></aside>;
+  if (signedOut) return <aside className={`${styles.panel} ${className}`} aria-label="应用存档"><div className={styles.row}><strong className={styles.label}>云端存档</strong><a className={styles.signIn} target="_top" href={moduleSignInPath(moduleId)}>{signInLabel}</a></div></aside>;
 
   const standaloneGame = !iframeRef && moduleId === 'yunque-sanguo';
   return <aside className={`${styles.panel} ${className}`} data-inline-feedback={standaloneGame || undefined} aria-label="应用存档">

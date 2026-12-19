@@ -111,6 +111,7 @@ test('the public workspace catalog preserves legacy deep links and does not vary
     {id:'lantern',name:'潮汐灯港',space:'play',path:'/?space=play&demo=lantern'},
     {id:'tide',name:'潮汐剧场',space:'play',path:'/?space=play&demo=tide'},
     {id:'bloom',name:'光蝶星云',space:'play',path:'/?space=play&demo=bloom'},
+    {id:'astra',name:'Astra 万花琴',space:'play',path:'/?space=play&demo=astra'},
   ]);
   assert.deepEqual(data.spaces, [
     {id: 'personal', name: '个人管理'},
@@ -121,7 +122,7 @@ test('the public workspace catalog preserves legacy deep links and does not vary
   assert.equal(new Set(data.modules.map(item => item.id)).size, modules.length);
   assert.deepEqual(data.modules.map(item => item.path), modules.map(item => item.path));
   assert.deepEqual(data.modules.filter(item => item.archived).map(item => item.id).sort(),
-    ['ai-dev-collaboration-workbench', 'aipm-studio-dk', 'roommate-housekeeper']);
+    ['ai-dev-collaboration-workbench', 'aipm-studio-dk', 'cloudrush-runner', 'moonlit-immortal-chronicle', 'roommate-housekeeper', 'yourwar-battle-forge', 'yunque-sanguo']);
   for (const item of data.modules) {
     assert.ok(Object.keys(item).every(key => publicFields.has(key)));
     assert.ok(data.spaces.some(space => space.id === item.space));
@@ -142,6 +143,8 @@ test('GET /api/games returns all registered games from catalog.ts', async () => 
   const data = await res.json();
   const { modules } = await import(catalogUrl);
   assert.equal(data.games.length, 9);
+  assert.deepEqual(data.games.filter(g=>!g.archived).map(g=>g.id).sort(),
+    ['jlu-campus','mistbound-letters','pocket-arcade-ten','starfall-creature-isles','xilizhuang-koutou']);
   assert.ok(data.games.every(game => game.space === 'play'));
   assert.deepEqual(data.games.map(game => game.id), modules.filter(item => item.category === 'games').map(item => item.id));
   const hometown = data.games.find(game => game.id === 'xilizhuang-koutou');

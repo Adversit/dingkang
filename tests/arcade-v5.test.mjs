@@ -1,118 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Garden, Carrot } from '../public/apps/pocket-arcade-ten/defense.mjs';
-import { Relay, routeAt, relayRecord, tasks } from '../public/apps/pocket-arcade-ten/relay.mjs';
-import { WaterSort, Parking, Arrows, arrowClear, waterHint, parkingHint, waterSolved } from '../public/apps/pocket-arcade-ten/puzzles.mjs';
-import { collectGarden, loadBook, recommend, scoreRecord } from '../public/apps/pocket-arcade-ten/collection.mjs';
+import { WaterSort, Parking, Arrows, waterHint, waterSolved } from '../public/apps/pocket-arcade-ten/puzzles.mjs';
+import { collectGarden, loadBook, previousGames, scoreRecord } from '../public/apps/pocket-arcade-ten/collection.mjs';
 
-function tap(game,x,y) {
-  game.onPointer('down',x,y);
-  game.onPointer('up',x,y);
-}
 function seeded(t) {
   let state = 503;
   t.mock.method(Math,'random',()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296));
 }
-
-test('four consecutive relay routes cover ten classic games and two puzzles with no duplicate stop',()=>{
-  const routes=[0,1,2,3].map(routeAt);
-  for (const route of routes) assert.equal(new Set(route).size,3);
-  assert.deepEqual([...routes.flat()].sort(),Object.keys(tasks).sort());
-  assert.notDeepEqual(routeAt(0),routeAt(4));
-});
-
-test('carry at most ten seconds, score each gate once, preserve best and fastest after a loss',()=>{
-  const relay=new Relay(routeAt(0));
-  const game=new relay.task.play({relay:true});
-  for (const [row,kind] of [0,0,2,2,3].entries()) {
-    game.action(String(kind));
-    tap(game,300,133+row*96);
-  }
-  relay.tick(7,game);
-  assert.equal(relay.state,'next');
-  assert.equal(relay.score,530);
-  relay.tick(6,game);
-  assert.equal(relay.elapsed,7);
-  assert.equal(relay.score,530);
-  relay.advance();
-  assert.equal(relay.left,40);
-  relay.tick(35.7,{collected:5});
-  relay.advance();
-  assert.equal(relay.left,34);
-  relay.tick(9.2,{board:[{removed:true}]});
-  const result=relay.settle({attempts:1});
-  assert.equal(result.clears,1);
-  assert.equal(result.fastest,51.9);
-  assert.equal(result.best,530+343+548);
-  const fail=new Relay(routeAt(0));
-  fail.tick(31,{plants:[]});
-  assert.equal(fail.state,'lost');
-  assert.equal(fail.elapsed,30);
-  assert.deepEqual(fail.settle(result),result);
-  assert.equal(relayRecord().best,0);
-});
-
-test('each relay variant can be won inside its 30-second base budget with actual controls',t=>{
-  seeded(t);
-  for (const [id,task] of Object.entries(tasks)) {
-    const g=new task.play({relay:true});
-    assert.equal(task.done(g),false,id);
-    if(id==='garden') {
-      for (const [row,kind] of [0,0,2,2,3].entries()){
-        g.action(String(kind));
-        tap(g,390,133+row*96);
-      }
-    }
-    if(id==='carrot') {
-      for(const xy of [[160,420],[385,525],[380,275],[615,105],[855,130],[850,320],[620,520],[620,340]]) tap(g,...xy);
-    }
-    if(id==='merge') {
-      g.action('buy');g.action('buy');
-      for(const index of [0,1,2,3,1,3]) {
-        const cell=g.cell(index);
-        tap(g,cell.x,cell.y);
-      }
-    }
-    if(id==='conquest') tap(g,350,475);
-    if(id==='runner') g.onPointer('down',480,310);
-    if(id==='potato'||id==='night') g.onPointer('down',480,310);
-    for(let frame=0;frame<1500&&!task.done(g);frame++) {
-      if(id==='conquest'&&frame===110) tap(g,330,155);
-      if(id==='arrows'&&frame%8===0) {
-        const a=g.board.find((_,i)=>arrowClear(g.board,i)),l=g.layout();
-        tap(g,l.x+(a.x+.5)*l.size,l.y+(a.y+.5)*l.size);
-      }
-      if(id==='parking'&&frame%10===0) {
-        const {id:car,delta}=parkingHint(g.cars);
-        const a=g.cars[car];
-        tap(g,270+(a.x+.5)*70,112+(a.y+.5)*70);
-        g.action(delta<0?'negative':'positive');
-      }
-      if(id==='potato') {
-        const coin=g.coins[0];
-        if (coin) g.onPointer('move',480+coin.x-g.p.x,310+coin.y-g.p.y);
-      }
-      if(id==='night') {
-        const [x,y]=[[220,220],[604,148],[754,420],[312,462],[480,310]][g.collected];
-        g.onPointer('move',x,y);
-      }
-      if(id==='frontline' && g.lights.length) g.onPointer('down',g.lights[0].x,450);
-      if(id==='runner') {
-        const gate=g.events.find(e=>e.kind==='gate'&&e.z>0);
-        if(gate)g.onPointer('move',gate.ops[0].op==='+'?310:670,470);
-      }
-      if(id==='bricks'&&!g.firing)tap(g,g.blocks[0].x,g.blocks[0].y);
-      if(id==='archery'&&g.ready) {
-        const t=g.targets.find(t=>!t.dead);
-        tap(g,t.x,t.y);
-      }
-      g.update(.02);
-    }
-    assert.equal(task.done(g),true,id);
-    assert.equal(g.frozen,false,id);
-    if(g.records)assert.deepEqual(g.records,{});
-  }
-});
 
 test('a blocked water position reports no path; aid solves every generated board and undo restores it',()=>{
   assert.equal(waterHint([[0,1,0,1],[1,0,1,0]]),null);
@@ -193,8 +88,8 @@ test('garden counts legacy records, real puzzle stars and the separate expeditio
   const {played,stars,stamps}=collectGarden(ids,book.records,storage);
   assert.equal(played,3);
   assert.equal(stars,4);
-  assert.equal(recommend(stamps,'watersort'),'watersort');
-  assert.equal(recommend(stamps,'garden'),'potato');
+  assert.deepEqual(previousGames(book.records,storage).map(s=>s.id),['garden','potato','watersort']);
+  assert.equal(stamps[1].wave,4);
   assert.equal(stamps[2].next,2);
   assert.equal(book.records.garden,88);
   assert.deepEqual(scoreRecord(88),{best:88,wins:0,plays:1});

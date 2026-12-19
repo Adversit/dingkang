@@ -77,6 +77,22 @@ export function findModuleStorage(root: Window | null, moduleId: string, origin:
   return null;
 }
 
+/** Cancel only a new same-origin iframe whose first body has not been rendered. */
+export function isEmptyModuleLaunch(root: Window | null, origin: string): boolean {
+  try {
+    if (!root || root.HubStorage || root.HubBeforeLeave || root.frames.length) return false;
+    const frame = root.frameElement as HTMLIFrameElement | null;
+    if (frame?.localName !== 'iframe' || frame.ownerDocument.location.origin !== origin ||
+        new URL(frame.src).origin !== origin) return false;
+    const doc = root.document;
+    if (doc.URL !== root.location.href || doc.body?.hasChildNodes()) return false;
+    return doc.URL === 'about:blank' ||
+      (root.location.origin === origin && doc.URL === frame.src && doc.readyState === 'loading');
+  } catch {
+    return false;
+  }
+}
+
 /** Await this before unmounting a bridge iframe; on rejection keep the module open. */
 export async function flushHubModule(root: Window | null, moduleId: string, origin: string, mode = hubStorageMode(moduleId, root)): Promise<void> {
   let document: Document | null = null, guard: Window['HubBeforeLeave'];
@@ -96,6 +112,7 @@ export async function flushHubModule(root: Window | null, moduleId: string, orig
   if (mode === 'native') return;
   const binding = findModuleStorage(root, moduleId, origin);
   if (!binding) {
+    if (isEmptyModuleLaunch(root, origin)) return;
     // The React gate renders no editing UI before its asynchronous script attaches.
     const gate = document?.querySelector?.<HTMLElement>('[data-hub-storage-gate]');
     if (gate?.dataset.hubStorageGate === moduleId && !root?.HubStorage) return;

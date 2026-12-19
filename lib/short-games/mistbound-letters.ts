@@ -18,7 +18,8 @@ function create(host: ShortHost): ShortRound {
   const reefs: Reef[] = [[180,70,30],[60,210,32],[180,210,40],[300,210,32],[180,350,30]]
     .map(([x,y,radius]) => ({x:x+host.random()*20-10, y:y+host.random()*20-10, radius}));
   let delivered = 0, hull = 3, ship = ports[0];
-  let wake = [ship], held = false, time = 0;
+  const crossings: Point[][] = [];
+  let wake = [ship], held = false, time = 0, heading = 2.1, splash = 0;
   let message = '从邮船起划';
   let struck: Reef | undefined;
 
@@ -28,6 +29,7 @@ function create(host: ShortHost): ShortRound {
     const distance = Math.hypot(x-ship.x,y-ship.y);
     if (!distance) return;
     const ux = (x-ship.x)/distance, uy = (y-ship.y)/distance;
+    heading = Math.atan2(ux, uy / Math.sin(.86));
     const target = ports[delivered+1];
     const arrival = contact(ship,ux,uy,target,32);
     let nearest = Infinity;
@@ -39,13 +41,17 @@ function create(host: ShortHost): ShortRound {
     if (obstacle && nearest <= distance && nearest <= arrival) {
       struck = obstacle;
       hull--;
-      message = '触礁，重新起航';
+      splash = .7;
+      message = '触礁，沿虚线重试';
       ship = ports[delivered];
       host.chime(55,50,43);
       if (!hull) round.result = {won:false,text:`邮船需要修理。已送达 ${delivered} 封，绕开红圈再试一次。`};
     } else if (arrival <= distance) {
       ship = target;
+      crossings.push([...wake,ship]);
       delivered++;
+      splash = .9;
+      heading = delivered === 1 ? -1.15 : 1.16;
       round.score += 100 + hull*10;
       if (delivered === 3) {
         message = '送信完成';
@@ -61,7 +67,7 @@ function create(host: ShortHost): ShortRound {
       const last = wake[wake.length-1];
       if (Math.hypot(last.x-x,last.y-y) >= 4) {
         wake.push(ship);
-        if (wake.length > 120) wake.shift();
+        if (wake.length > 140) wake=wake.filter((_,i)=>i%2===0);
       }
       return;
     }
@@ -71,6 +77,7 @@ function create(host: ShortHost): ShortRound {
 
   const round: ShortRound = {
     score: 0,
+    get progress() { return delivered / 3; },
     get status() {
       return `送信 ${delivered}/3 · 船体 ${hull}/3` + (message ? ' · '+message : '');
     },
@@ -81,7 +88,7 @@ function create(host: ShortHost): ShortRound {
         return;
       }
       if (type === 'down') {
-        held = Math.hypot(x-ship.x,y-ship.y) <= 32;
+        held = Math.hypot(x-ship.x,y-ship.y) <= (ship===ports[delivered]?43:32);
         if (held) {
           struck = undefined;
           message = '驶向亮灯处';
@@ -101,25 +108,80 @@ function create(host: ShortHost): ShortRound {
       sail(ship.x+step[0],ship.y+step[1]);
     },
     tick(dt) {
-      if (!round.result && !host.reducedMotion) time += dt;
+      if (!round.result && !host.reducedMotion) {
+        time += dt;
+        splash = Math.max(0, splash - dt);
+      }
     },
-    draw(c) {
+    draw(c,snapshot=false) {
       const t = host.reducedMotion ? 0 : time;
       c.save();
       c.lineCap = c.lineJoin = 'round';
       water(c,t);
+      const docked = ship === ports[delivered];
+      const modeled = host.drawHarbor?.({ ship, ports, reefs, delivered, heading, held, docked, time: t, reducedMotion: host.reducedMotion },snapshot);
+      if(round.result) {
+        for (const [i,route] of crossings.entries()) {
+          c.beginPath();
+          for(const p of route)c.lineTo(p.x,p.y);
+          stroke(c,'#0b46699e',6);
+          c.setLineDash([5,6]);stroke(c,['#fff197','#fae1b9','#fffad7'][i],3.3);c.setLineDash([]);
+        }
+      }
       ports.forEach((p,i) => {
-        if (ship !== p) island(c,p,i === delivered+1,t);
+        if (ship === p) return;
+        if (modeled) shore(c,p,i === delivered+1,t);
+        else island(c,p,i === delivered+1,t);
       });
-      for (const reef of reefs) rocks(c,reef,reef === struck);
+      for (const reef of reefs) {
+        if (!modeled) rocks(c,reef,reef === struck);
+        else {
+          oval(c,reef.x,reef.y,reef.radius,reef.radius,reef===struck?'#fd563bcb':'#042c4487');
+          stroke(c,'#80364d',3.4);
+          c.setLineDash([5,4]);
+          stroke(c,'#ffac80',2.6);
+          c.setLineDash([]);
+          oval(c,reef.x+4,reef.y+3,reef.radius*.78,reef.radius*.6,'#58dac68c');
+          stroke(c,'#d9fff1c4',1.5);
+        }
+      }
+      if (struck && docked && hull) {
+        const route = [
+          [[120,350],[120,130],[300,130]],
+          [[300,130],[60,130]],
+          [[120,70],[120,290],[300,290]],
+        ][delivered];
+        c.beginPath();c.moveTo(ship.x,ship.y);
+        for (const [x,y] of route) c.lineTo(x,y);
+        c.lineTo(ports[delivered+1].x,ports[delivered+1].y);
+        c.setLineDash([4,7]);stroke(c,'#fff4ae',3.2);c.setLineDash([]);
+      }
       c.beginPath();
       for (const p of wake) c.lineTo(p.x,p.y);
       c.lineTo(ship.x,ship.y);
-      stroke(c,'#09566788',6);
-      c.setLineDash([3,7]);
-      stroke(c,'#fff1b0',3);
+      stroke(c,'#0d516c8a',9);
+      stroke(c,'#86ffeaad',5);
+      c.setLineDash([3,6]);
+      stroke(c,'#fffedd',3);
       c.setLineDash([]);
-      boat(c,ship,held,ship !== ports[delivered],t);
+      if (!docked && !host.reducedMotion) foam(c,wake,t);
+      if (!modeled) boat(c,ship,held,!docked,t);
+      else {
+        const r = docked ? 39 : 23;
+        oval(c,ship.x+3,ship.y+1,r,r,held?'#fdeb8361':'#0639525c');
+        stroke(c,held?'#fff7a0':'#f9ffed',2.5);
+        oval(c,ship.x+4,ship.y+3,r*.85,r*.42,'#08344a8d');
+        if (!held && docked) {
+          oval(c,ship.x+3,ship.y+1,r+4+Math.sin(t*3)*2,r+4+Math.sin(t*3)*2,'transparent');
+          stroke(c,'#fffed5a6',1.8);
+        }
+      }
+      if (splash && !host.reducedMotion) {
+        const p = struck || ship;
+        c.globalAlpha = splash;
+        oval(c,p.x,p.y,39+(1-splash)*26,29+(1-splash)*20,'transparent');
+        stroke(c,struck?'#ff9479':'#fffbc8',4);
+      }
       c.restore();
     },
   };
@@ -195,6 +257,58 @@ function water(c: Paint,t: number) {
     shape(c,'#fff2bdba',0,-20,-4,0,0,0);
     shape(c,'#104f62ba',0,-20,4,0,0,0);
     c.rotate(Math.PI/2);
+  }
+  c.restore();
+}
+
+function foam(c: Paint,wake: Point[],t: number) {
+  c.save();
+  for(let i=wake.length-1;i>Math.max(0,wake.length-19);i--) {
+    const a=wake[i-1],b=wake[i];
+    const angle=Math.atan2(b.y-a.y,b.x-a.x);
+    const age=wake.length-i;
+    c.globalAlpha=.9*(1-age/19);
+    for (const side of [-1,1]) {
+      const drift=side*(6+age*.65+Math.sin(i+t*5)*2);
+      const x=b.x-Math.sin(angle)*drift, y=b.y+Math.cos(angle)*drift;
+      oval(c,x,y,1.8,1.6,'#e2fff5');
+    }
+  }
+  c.restore();
+}
+
+function shore(c: Paint,p: Point,lit: boolean,t: number) {
+  c.save();
+  c.translate(p.x,p.y);
+  oval(c,0,3,36,26,'#8af1d8a3');
+  stroke(c,'#e4ffebbc',2);
+  oval(c,5,6,29,21,'#0b6b789b');
+  if (lit) {
+    const glow = c.createRadialGradient(0,-20,4,0,-20,63);
+    glow.addColorStop(0,'#fff897ed');
+    glow.addColorStop(1,'#ffdd6100');
+    c.fillStyle=glow;
+    c.fillRect(-64,-84,128,128);
+    const radius=34+Math.sin(t*3)*2;
+    oval(c,0,0,radius,radius,'transparent');
+    stroke(c,'#fff4a5',3);
+    const sign = p.x>180 ? -1:1;
+    c.scale(sign,1);
+    c.save();
+    c.translate(0,-25);
+    c.rotate(.35*Math.sin(t*1.23));
+    const beam=c.createLinearGradient(0,0,116,0);
+    beam.addColorStop(0,'#fffd93db');
+    beam.addColorStop(1,'#ffffb800');
+    c.beginPath();c.moveTo(0,0);c.lineTo(116,-27);c.lineTo(116,27);c.closePath();
+    c.fillStyle=beam;c.fill();
+    c.restore();
+    c.translate(0,Math.sin(t*3)*2);
+    shape(c,'#fffefa',-15,-60,15,-60,15,-40,-15,-40);
+    stroke(c,'#933f36',2);
+    c.beginPath(); c.moveTo(-14,-59); c.lineTo(0,-48); c.lineTo(14,-59);
+    stroke(c,'#bd6842',2);
+    oval(c,0,-48,3,3,'#dc5040');
   }
   c.restore();
 }
@@ -290,8 +404,12 @@ function boat(c: Paint,p: Point,held: boolean,afloat: boolean,t: number) {
 
 export default {
   title:'灯塔邮航',
-  instruction:'拖船或按方向键，绕开红圈给亮灯的岛送信。',
+  instruction:'拖动邮船，绕过红圈，把信送到亮灯的岛。',
   accent:'#096274', background:'#e3f7f1', bpm:94,
-  melody:[69,73,76,0,78,76,71,68,66,69,73,78,76,71,69,0],
+  arrangement:'coast',
+  melody:[
+    69,73,76,0,78,76,71,68, 66,69,73,78,76,71,69,0,
+    74,78,81,80,78,76,74,0, 71,73,76,80,76,73,69,0,
+  ],
   create,
 } satisfies ShortDefinition;

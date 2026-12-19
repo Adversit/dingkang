@@ -1,0 +1,476 @@
+.gallery {
+  --accent: #374bcc;
+  --glow: #92aaff;
+  --ink: #111c43;
+  --muted: #425677;
+  --metal: conic-gradient(from -32deg, #bac5fe, #f9ffff 8%, #8f9ad8 15%, #c7ecff 20%, #eefaff 26%, #b4b8ff 29%, #616cab 34%, #d6caff 41%, #fff0eb 48%, #aebefc 55%, #fcffff 62%, #94a2e6 69%, #83ddd8 73%, #effcff 79%, #fff 85%, #858fe2 93%, #bac5fe);
+  isolation: isolate;
+  position: relative;
+  container-type: inline-size;
+  color: var(--ink);
+  font-size: 16px;
+}
+.gallery[data-orbit-work="hometown"] { --accent: #14589a; --glow: #86c6f3 }
+.gallery[data-orbit-work="research"] { --accent: #126961; --glow: #77dcce }
+.gallery[data-orbit-work="agent"] { --accent: #a54114; --glow: #ffb485 }
+.gallery :is(h1,h2,p) { margin: 0 }
+.gallery :is(.share,.satellite,.actions button):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+.head, .actions, .actions button, .gallery .share, .handle, .name {
+  display: flex;
+  align-items: center;
+}
+.head {
+  position: relative;
+  z-index: 2;
+  justify-content: space-between;
+  gap: 14px;
+  padding: clamp(8px, 1.4cqw, 24px) 1.4% 0;
+}
+.head h1 { font-size: clamp(24px, 2.45cqw, 34px); font-weight: 780; line-height: 1.25; letter-spacing: -.04em }
+.gallery .share, .actions button {
+  flex: none;
+  justify-content: center;
+  gap: 9px;
+  white-space: nowrap;
+  font-weight: 650;
+  min-height: 50px;
+  border: 1px solid #b5c1e7;
+  background: linear-gradient(135deg,#fff,#eef3ff91);
+  box-shadow: inset 0 2px 2px #fff, 0 3px 7px #727cb313;
+  border-radius: 999px;
+  color: #26386c;
+  padding: 10px clamp(17px, 1.65cqw, 28px);
+}
+.gallery .share { font-size: 15px; min-height: 44px; padding: 6px 18px }
+.stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 36fr) minmax(0, 64fr);
+  grid-template-rows: 1fr 1fr;
+  grid-template-areas: "caption wheel" "actions wheel";
+  align-items: center;
+  min-height: 0;
+}
+.caption { grid-area: caption; align-self: end; padding-left: 4% }
+.name {
+  gap: 11px;
+  color: var(--accent);
+  font-size: clamp(18px, 1.55cqw, 21px);
+  font-weight: 720;
+  letter-spacing: -.02em;
+}
+.name::before {
+  content: "";
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 33% 22%, #fff 2%, var(--glow) 26%, var(--accent) 69%, #182659);
+  box-shadow: 0 3px 6px #35479133;
+}
+.caption h2 {
+  font-size: clamp(42px, 4.95cqw, 71px);
+  line-height: 1.17;
+  letter-spacing: -.045em;
+  font-weight: 830;
+  text-wrap: balance;
+  word-break: auto-phrase;
+  margin: clamp(12px, 1.55cqw, 22px) 0;
+}
+.result { color: var(--muted); font-size: clamp(17px,1.55cqw,21px); line-height: 1.6; text-wrap: pretty }
+.actions {
+  grid-area: actions;
+  align-self: start;
+  padding-left: 4%;
+  margin-top: clamp(22px,2.35cqw,36px);
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.actions .primary {
+  color: white;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent), white 13%), var(--accent) 65%);
+  border-color: transparent;
+  box-shadow: inset 0 1px 1px #ffffff66, 0 11px 24px -11px var(--accent);
+}
+
+/* The instrument's polished rails and the large active surface share a center.
+   Only the rail responds to swipes. The preview receives its own pointer events. */
+.wheel {
+  grid-area: wheel;
+  width: 100%;
+  height: clamp(540px, min(58cqw, 100svh - 175px), 728px);
+  position: relative;
+  container-type: size;
+  isolation: isolate;
+}
+.wheel::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 2% -4%;
+  pointer-events: none;
+  background: radial-gradient(ellipse, var(--glow), transparent 69%);
+  opacity: .57;
+}
+.track {
+  --turn: 0rad;
+  --bank: 0deg;
+  --pull: 0px;
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.track[data-dragging], .track[data-dragging] .satellite { cursor: grabbing }
+.rings, .rings i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.rings {
+  inset: 10% 9%;
+  border: 1px solid #869adbba;
+  box-shadow: inset 0 2px 0 #fff, 0 1px 1px #fff, 0 20px 46px -40px #344bad80;
+}
+.rings::before, .rings::after {
+  content: "";
+  position: absolute;
+  inset: 7%;
+  border-radius: 50%;
+  border: 1px dashed #7895cc87;
+}
+.rings::after {
+  inset: -3%;
+  background: repeating-conic-gradient(from var(--turn), #475bab87 0 .12deg, transparent .12deg 3.75deg);
+  mask-image: radial-gradient(closest-side, transparent 93%, black 94% 95%, transparent 95.5%);
+  border: none;
+}
+.rings .metal {
+  inset: 9% -6%;
+  background:
+    radial-gradient(closest-side,transparent 82%,#657accbd 84%,#fff9 86%,#fff6 88%,#fff9 92%,transparent 96%,#32428680 99.6%,transparent 100%),
+    conic-gradient(from var(--turn),#d3ecff,#7d8dca 7%,#e0e9ff 14%,#fff9ef 16%,#999fe9 28%,#ffffff 32%,var(--glow) 40%,#a093df 52%,#e5e6ff 57%,#788ad7 62%,#ecf8ff 68%,#83a9d2 75%,#a7fff1 80%,#fff0e3 87%,#a5afe6 92%,#d3ecff);
+  mask-image: radial-gradient(closest-side,transparent 81.6%,black 82.4% 99.5%,transparent);
+  transform: rotate(-24deg) scaleY(.84);
+  rotate: var(--bank);
+}
+.rings .outer {
+  inset: -7% 18%;
+  transform: rotate(39deg);
+  border: 1.5px solid #647fd9aa;
+  box-shadow: inset 0 1px 1px white, 0 -1px 0 #fff;
+}
+.rings .inner {
+  inset: 21% -9%;
+  transform: rotate(19deg);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.rings .comet, .rings .spark {
+  inset: auto;
+  top: 0;
+  left: 0;
+  width: clamp(13px, 3cqw, 25px);
+  aspect-ratio: 1;
+  offset-path: ellipse(50% 50% at 50% 50%);
+  offset-distance: 87%;
+  offset-rotate: 0deg;
+  background: radial-gradient(circle at 34% 24%, #fff, #ffd5b3 10%, #ff996e 36%, #be431b 73%, #75312a);
+  box-shadow: 1px 6px 9px -2px #a65a5244, inset -1px -3px 3px #fff7;
+}
+.rings .spark {
+  width: clamp(10px, 2.2cqw, 19px);
+  offset-distance: 40%;
+  offset-path: ellipse(43% 43% at 50% 50%);
+  background: radial-gradient(circle at 34% 22%, white 2%, #72ffe9 25%, #06988d 67%, #2e537c);
+}
+.gallery .satellite {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%,-50%) translate3d(var(--x),var(--y),0) scale(var(--scale));
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 23px;
+  font-size: clamp(16px, 2.42cqw, 21px);
+  line-height: 1.28;
+  color: #2b3a66;
+  font-weight: 640;
+  white-space: nowrap;
+}
+.satellite[data-work="astra"] { --jewel: #5169da; --pearl: #cbd8ff }
+.satellite[data-work="hometown"] { --jewel: #2472b5; --pearl: #d9f2ff }
+.satellite[data-work="research"] { --jewel: #14736a; --pearl: #a7f3ee }
+.satellite[data-work="agent"] { --jewel: #bd541c; --pearl: #ffe7c9 }
+.satellite span {
+  background: #f3f6ffed;
+  padding: 3px 8px;
+  border-radius: 1em;
+  box-shadow: 0 2px 10px #95a1cf12;
+  pointer-events: none;
+}
+.jewel {
+  width: clamp(53px, min(10.8cqw, 12.7cqh), 85px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--metal);
+  position: relative;
+  color: var(--jewel);
+  display: grid;
+  place-items: center;
+  box-shadow:
+    0 18px 17px -8px #243c9663,
+    inset 0 1px 0 white, inset 0 -3px 1px #24326e6b,
+    0 1px 1px #1b264c99;
+  pointer-events: none;
+}
+.jewel::before {
+  content: "";
+  position: absolute;
+  inset: 6%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 15%, white 2%, #ffffff90 15%, transparent 55%),
+    linear-gradient(145deg, #f5faff 4%, var(--pearl) 62%, white 122%);
+  border: 1px solid #fff;
+  box-shadow: inset 0 1px 1px white, inset 0 -3px 5px #45548b45;
+}
+.jewel svg { position: relative; width: 42%; height: 42%; filter: drop-shadow(0 1px 0 white) }
+.satellite[aria-pressed="true"] { font-weight: 740; color: var(--accent) }
+.satellite[aria-pressed="true"] .jewel {
+  color: white;
+  box-shadow: 0 0 0 3px white, 0 0 0 5px var(--jewel), 0 12px 26px -4px var(--jewel);
+}
+.satellite[aria-pressed="true"] .jewel::before {
+  background: radial-gradient(circle at 40% 14%,#fffd,#fff4 14%,transparent 52%), linear-gradient(130deg,var(--jewel),var(--accent));
+  border-color: #38469145;
+  box-shadow: inset 0 1px 3px #fff9, inset 0 -4px 6px #17244d59;
+}
+.satellite[aria-pressed="true"] .jewel svg { filter: drop-shadow(0 1px 2px #1d245b77) }
+.handle {
+  position: absolute;
+  bottom: 3%;
+  left: 5%;
+  font-size: 14px;
+  color: #475b83;
+  gap: 7px;
+  pointer-events: none;
+}
+.screen {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%,-50%);
+  width: 59%;
+  height: 54%;
+  border-radius: clamp(26px,5cqw,47px);
+  padding: clamp(7px,1.22cqw,12px);
+  background: var(--metal);
+  box-shadow:
+    0 27px 35px -17px #202c7394,
+    0 9px 19px -12px var(--accent),
+    0 2px 0 #566399,
+    inset 0 2px 0 #fffc, inset 0 -3px 3px #40527553;
+}
+.glass {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  border-radius: calc(clamp(26px,5cqw,47px) - 8px);
+  outline: 1px solid #1e284d69;
+  background: #c8d3f7;
+}
+.gallery[data-orbit-work="astra"] .screen {
+  width: min(58cqw,57cqh);
+  min-width: 270px;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.gallery[data-orbit-work="astra"] .glass { border-radius: 50% }
+.screen:focus-within { outline: 3px solid var(--accent); outline-offset: 4px }
+.sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform: translateX(-105%);
+  background: linear-gradient(112deg, transparent 31%, #f9fcff38 42%, #fff6 46%, transparent 56%);
+}
+@keyframes focus { to { transform: translateX(105%) } }
+@keyframes fly { to { offset-distance: 187% } }
+@keyframes revolve { to { offset-distance: 140% } }
+@keyframes glint { from { transform: rotate(-24deg) scaleY(.84) } to { transform: rotate(-19deg) scaleY(.93) } }
+.gallery[data-moving="true"] .comet { animation: fly 17s linear infinite }
+.gallery[data-moving="true"] .spark { animation: revolve 22s linear infinite reverse }
+.gallery[data-moving="true"] .metal { animation: glint 7s ease-in-out infinite alternate }
+.gallery[data-moving="true"] .sheen { animation: focus .57s cubic-bezier(.24,.72,.36,1) }
+.gallery[data-moving="true"] :is(.jewel,.share,.actions button) { transition: transform .2s, box-shadow .25s }
+@media (hover: hover) {
+  .gallery .share:hover, .actions button:hover { box-shadow: 0 9px 23px -11px var(--accent); border-color: var(--accent) }
+  .gallery[data-moving="true"] :is(.actions button,.share):hover { transform: translateY(-2px) }
+  .gallery[data-moving="true"] .track:not([data-dragging]) .satellite:hover .jewel { transform: translateY(-5px) scale(1.05) }
+}
+@container (max-width: 1040px) {
+  .caption { padding-left: 2% }
+  .actions { gap: 8px; padding-left: 2% }
+  .actions button { padding-inline: 14px; gap: 6px }
+}
+@media (min-width: 911px) and (max-height: 691px) and (min-height: 600px) {
+  .head { padding-top: 0 }
+  .wheel { height: calc(100svh - 145px) }
+  .gallery .satellite { font-size: 16px }
+  .jewel { width: 10.8cqh }
+  .screen { height: 55%; padding: 7px }
+  .gallery[data-orbit-work="astra"] .screen { min-width: 278px }
+  .caption h2 { font-size: clamp(42px, 4.6cqw, 56px) }
+}
+@media (max-width: 910px), (max-height: 599px) {
+  .stage { grid-template-columns: 41fr 59fr; gap: 0 14px }
+  .wheel { display: contents }
+  .track {
+    position: relative;
+    grid-area: track;
+    height: 104px;
+    width: 100%;
+  }
+  .rings {
+    inset: 22% 0 0;
+    overflow: hidden;
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
+    mask-image: linear-gradient(90deg, transparent, black 12% 88%, transparent);
+  }
+  .rings::before {
+    inset: 12% -6% -64%;
+    border: 1px solid #91a3d6;
+    box-shadow: 0 -1px 1px #fff;
+  }
+  .rings::after, .rings .outer, .rings .inner, .rings .spark, .rings .comet { display: none }
+  .rings .metal {
+    inset: 20% -7% -66%;
+    transform: none;
+    rotate: none;
+    mask-image: radial-gradient(closest-side,transparent 81.6%,black 82.4% 99.5%,transparent);
+  }
+  .gallery .satellite {
+    left: calc((var(--slot) + .5) * 25%);
+    top: 38%;
+    width: 25%;
+    transform: translate(-50%,-50%) translateX(var(--pull));
+    gap: 4px;
+    font-size: 14px;
+  }
+  .satellite:nth-of-type(1), .satellite:nth-of-type(4) { top: 54% }
+  .jewel { width: clamp(42px, 15cqw, 58px) }
+  .satellite span { padding-inline: 3px }
+  .handle { display: none }
+  .gallery[data-moving="true"] .metal { animation: none }
+  .gallery .screen, .gallery[data-orbit-work="astra"] .screen {
+    grid-area: screen;
+    position: relative;
+    top: auto;
+    left: auto;
+    width: 100%;
+    height: clamp(246px, 38svh, 360px);
+    min-width: 0;
+    border-radius: 28px;
+    padding: 7px;
+    transform: none;
+    aspect-ratio: auto;
+  }
+  .gallery .screen .glass, .gallery[data-orbit-work="astra"] .screen .glass { border-radius: 22px }
+  .stage {
+    grid-template-areas: "caption screen" "track screen" "actions screen";
+    grid-template-rows: auto auto auto;
+    margin-top: 23px;
+  }
+  .caption { align-self: center; padding: 0 }
+  .caption h2 { font-size: clamp(26px,4.6cqw,38px); margin: 4px 0 9px }
+  .name { font-size: 16px; gap: 7px }
+  .name::before { width: 11px; height: 11px }
+  .result { font-size: 16px }
+  .actions { margin-top: 4px; padding: 0 }
+  .actions button { padding-inline: 12px; min-height: 46px }
+}
+@media (max-width: 740px) and (min-height: 561px), (max-width: 557px) {
+  .head { padding: 0 0 8px }
+  .head h1 { font-size: clamp(21px,6.2cqw,28px) }
+  .gallery .share { padding: 6px 12px; gap: 6px; font-size: 14px }
+  .stage {
+    max-width: 490px;
+    margin: 10px auto 0;
+    grid-template-areas: "caption" "track" "screen" "actions";
+    grid-template-columns: 1fr;
+  }
+  .caption { text-align: center }
+  .name { justify-content: center }
+  .caption h2 { font-size: clamp(24px,7.1cqw,34px); margin: 4px 0 12px }
+  .result { display: none }
+  .track { margin-bottom: 5px }
+  .gallery .screen, .gallery[data-orbit-work="astra"] .screen {
+    height: clamp(244px, 100svh - 442px, 365px);
+  }
+  .actions { margin-top: 22px; flex-wrap: nowrap; gap: 10px }
+  .actions .primary { flex: 1 }
+  .actions button { padding-inline: 14px }
+}
+@media (max-width: 400px) {
+  .stage { margin-top: 0 }
+  .actions { margin-top: 16px }
+  .actions button { padding-inline: 10px }
+  .gallery .share { padding-inline: 9px }
+}
+@media (max-height: 700px) and (max-width: 740px) {
+  .track { height: 88px; margin-bottom: 0 }
+  .jewel { width: 41px }
+  .actions { margin-top: 12px }
+  .caption h2 { margin-block: 2px 9px }
+  .gallery .screen, .gallery[data-orbit-work="astra"] .screen { height: 236px; padding: 6px }
+}
+@media (max-height: 560px) and (min-width: 558px) {
+  .head { padding: 0 }
+  .head h1 { font-size: 22px }
+  .stage { margin-top: 5px; gap: 0 16px }
+  .gallery .screen, .gallery[data-orbit-work="astra"] .screen { height: clamp(234px, 100svh - 158px, 340px) }
+  .result { display: none }
+  .caption h2 { margin-bottom: 5px; font-size: clamp(23px,3.3cqw,29px) }
+  .actions { flex-wrap: nowrap; margin-top: 0 }
+  .actions button { padding: 7px 9px; min-height: 44px; gap: 5px }
+  .track { height: 91px }
+  .jewel { width: 42px }
+}
+@media (max-height: 560px) and (min-width: 558px) and (max-width: 701px) {
+  .gallery {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(278px,52%);
+    grid-template-areas: "head screen" "caption screen" "track screen" "actions screen";
+    gap: 0 12px;
+    align-items: center;
+  }
+  .head { grid-area: head; gap: 3px }
+  .head h1 { font-size: 18px }
+  .gallery .share { padding-inline: 8px; font-size: 14px }
+  .gallery .share svg,.actions button svg { display: none }
+  .stage { display: contents }
+  .name { font-size: 14px }
+  .caption h2 { font-size: 19px }
+  .track { height: 80px }
+  .jewel { width: 37px }
+  .satellite span { letter-spacing: -.05em; padding-inline: 1px }
+  .actions { align-self: center; gap: 6px }
+  .actions button { padding-inline: 10px }
+  .gallery .screen, .gallery[data-orbit-work="astra"] .screen { height: clamp(234px, 100svh - 84px, 360px) }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gallery :is(.metal,.comet,.spark,.satellite,.jewel,.actions button,.share,.sheen) { animation: none; transition: none }
+}

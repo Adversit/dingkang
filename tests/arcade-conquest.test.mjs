@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {Conquest} from '../public/apps/pocket-arcade-ten/arcade.mjs';
-import {tasks} from '../public/apps/pocket-arcade-ten/relay.mjs';
+import {chartFor} from '../public/apps/pocket-arcade-ten/relay.mjs';
 
 function pick(game, count) {
   const n=game.nodes.find(n=>n.count===count);
@@ -56,13 +56,28 @@ test('three exact routes work with signed values and frozen stage transitions',(
   assert.equal(result.score,1500);
 });
 
-test('relay takes two small islands and leaves scoring to its parent',()=>{
-  const game=new Conquest({relay:true});
-  pick(game,7);
-  pick(game,3);
-  assert.equal(tasks.conquest.done(game),false);
-  pick(game,2);
-  assert.equal(tasks.conquest.done(game),true);
-  assert.equal(game.score,0);
-  assert.equal(game.frozen,false);
+test('a relay equation needs three islands, rejects duplicates and settles once',()=>{
+  const results=[];
+  const game=new Conquest({chart:chartFor(0),finish:r=>results.push(r)});
+  for (const n of [1,1,3]) pick(game,n);
+  assert.equal(game.total,4);
+  assert.equal(results.length,0);
+  pick(game,6);
+  pick(game,5);
+  assert.equal(results.length,1);
+  assert.equal(results[0].win,true);
+  assert.equal(game.score,500);
+  assert.equal(game.frozen,true);
+});
+
+test('region plates and island faces share a target, open water does not',()=>{
+  const game=new Conquest({chart:chartFor(0)});
+  const n=game.nodes[1];
+  game.onPointer('down',n.x+21,n.y+95);
+  game.onPointer('up',n.x-4,n.y+89);
+  assert.equal(game.total,n.count);
+  game.action('undo');
+  game.onPointer('down',n.x+140,n.y+95);
+  game.onPointer('up',n.x,n.y+95);
+  assert.equal(game.total,0);
 });

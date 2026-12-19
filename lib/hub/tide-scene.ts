@@ -11,7 +11,13 @@ const {sin,cos,PI}=Math;
 
 /** Every moving object is sampled from the same clock, including after scrubbing. */
 export function buildTideScene(mount:HTMLElement){
-  const renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power', preserveDrawingBuffer:true});
+  // Reuse the context we probe: unavailable WebGL can go straight to the
+  // standard film without asking Three.js to build an unusable renderer.
+  const canvas=mount.ownerDocument.createElement('canvas');
+  const settings={antialias:true,alpha:false,powerPreference:'low-power',preserveDrawingBuffer:true} as const;
+  const context=canvas.getContext('webgl2',settings) as WebGL2RenderingContext|null;
+  if(!context)throw Error('当前浏览器无法使用 WebGL 2');
+  const renderer=new T.WebGLRenderer({canvas,context,...settings});
   const pixelRatio=Math.min(devicePixelRatio,1.65);
   renderer.setPixelRatio(pixelRatio);
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(38,1,.1,170);
