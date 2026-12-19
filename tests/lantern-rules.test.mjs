@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  E, N, S, W, dailyLevel, hint, initialBoard, levels, rotate, stars, trace, validBoard,
+  E, N, S, W, beaconFor, beaconLevel, dailyLevel, hint, initialBoard, levels, recentDays, rotate, stars, trace, validBoard,
 } from '../lib/lantern/rules.ts';
 
 // Independent oracle: union adjacent pairs until no new tiles light up.
@@ -121,6 +121,7 @@ test('reciprocal water edges, the west inlet and east exit are required; loops a
   const flow = trace(level, loop);
   assert.deepEqual(flow, {
     lit: [true, true, true, true, true, false, false, false, false],
+    distance: [0, 1, 2, 1, 2, -1, -1, -1, -1],
     target: true, lamps: 1, total: 1, won: true,
   });
   const closedExit = loop.slice(); closedExit[2] = S | W;
@@ -128,8 +129,27 @@ test('reciprocal water edges, the west inlet and east exit are required; loops a
   assert.equal(trace(level, closedExit).target, false);
   const closedEntrance = loop.slice(); closedEntrance[0] = N | E;
   assert.ok(trace(level, closedEntrance).lit.every(value => !value));
+  assert.ok(trace(level, closedEntrance).distance.every(value => value === -1));
   const disconnected = [E | W, N | S, E | W, 0, 0, 0, 0, 0, 0];
   assert.equal(trace(level, disconnected).lit[1], false);
+});
+
+test('beacons identify the original 30 charts and any specific calendar day with no saved turns', () => {
+  for (const level of levels) {
+    assert.equal(beaconFor(level), 'c' + level.id);
+    assert.equal(beaconLevel(beaconFor(level)), level);
+  }
+  for (const day of ['2024-02-29', '2026-12-19', '2027-01-01']) {
+    const daily = dailyLevel(day);
+    assert.deepEqual(beaconLevel(beaconFor(daily)), daily);
+  }
+  assert.deepEqual(recentDays('2024-03-02'),
+    ['2024-03-01', '2024-02-29', '2024-02-28', '2024-02-27', '2024-02-26', '2024-02-25']);
+  assert.equal(recentDays('2027-01-01')[0], '2026-12-31');
+  for (const bad of [null, 1, {}, ['c01'], '', '01', 'c00', 'c1', 'c31', ' c02', 'c21#me', 'c02&moves=1',
+    'd2026121', 'd2026-12-01', 'd20260229', 'd20261312', 'd20260431', 'd20260822\n', 'x'.repeat(8192)]) {
+    assert.equal(beaconLevel(bad), null);
+  }
 });
 
 test('illegal taps do nothing, and saved boards must preserve every shape and shell phase', () => {

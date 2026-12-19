@@ -80,7 +80,7 @@ test('dual package preflight checks disk contents without creating or repairing 
 
 // Execute the actual distribution in a fresh game-like JS VM. No DOM or
 // network, simulated native canvas and controllable platform clock/events.
-function run(files, platform, { stored = '', quota = false, sidebar = false, ads = true } = {}) {
+function run(files, platform, { stored = '', quota = false, sidebar = false, ads = true, beacon, share, audioApi } = {}) {
   const labels = [], sounds = [], gradients = [], scales = [], callbacks = {};
   const frames = new Map(), close = new Set(), errors = new Set();
   const data = new Map([[saveKey, stored]]);
@@ -107,6 +107,8 @@ function run(files, platform, { stored = '', quota = false, sidebar = false, ads
   };
   let visits = 0;
   const sdk = {
+    getLaunchOptionsSync: () => ({ query: { beacon } }),
+    shareAppMessage: share,
     createCanvas: () => canvas,
     getSystemInfoSync: () => viewport,
     getMenuButtonBoundingClientRect: () => ({ bottom: 50 }),
@@ -133,6 +135,7 @@ function run(files, platform, { stored = '', quota = false, sidebar = false, ads
       options.success();
     },
   };
+  if (audioApi) Object.assign(sdk, audioApi);
   if (ads) sdk.createRewardedVideoAd = ({ adUnitId }) => { video.requests.push(adUnitId); return video; };
   runInNewContext(files.get('game.js'), {
     [sdkName[platform]]: sdk,
@@ -165,6 +168,55 @@ for (const platform of platforms) {
   const unit = 'fixture-' + platform;
   const normal = () => regular ??= buildLantern(platform);
   const withVideo = () => configured ??= buildLantern(platform, unit);
+
+  test(platform + ' shares a chart only on tap; both cold and warm launch keep the main save intact', async () => {
+    const requests=[];
+    const game=run(await normal(),platform,{share:opts=>requests.push(opts)});
+    game.tap(195,416);
+    game.tick(500);
+    assert.equal(requests.length,0);
+    game.tap(266,509);
+    assert.equal(requests.length,1);
+    assert.equal(requests[0].query,'beacon=c01');
+    requests[0].fail();
+    await setImmediate();
+    assert.ok(game.labels.some(label=>label.includes('分享不可用')));
+    game.tap(266,509);
+    assert.equal(requests.length,2);
+    requests[1].success();
+    await setImmediate();
+    assert.ok(game.labels.includes('已调用平台分享'));
+    const previous=game.data.get(saveKey);
+    const friend=run(await normal(),platform,{stored:previous,beacon:'c01'});
+    assert.ok(friend.labels.some(label=>label.includes('同题 · 01')));
+    friend.tap(195,416);
+    friend.tick(450);
+    assert.ok(friend.labels.includes('同题挑战成功'));
+    assert.ok(!friend.labels.includes('分享同题'),'device has no share API');
+    assert.equal(friend.data.get(saveKey),previous);
+    friend.callbacks.hide();
+    friend.callbacks.show({query:{beacon:'c01'}});
+    assert.ok(!friend.labels.includes('收到同题挑战'),'same launch event must not overwrite the completed challenge');
+    friend.callbacks.hide();
+    friend.callbacks.show({query:{beacon:'d20240229'}});
+    assert.ok(friend.labels.includes('收到同题挑战'));
+    friend.tap(195,363);
+    assert.ok(friend.labels.some(label=>label.includes('同题 · 2024-02-29')));
+    friend.tick(12000);
+    assert.equal(friend.data.get(saveKey),previous);
+    friend.tap(56,659);
+    assert.ok(friend.labels.includes('灯塔亮了'));
+  });
+
+  test(platform + ' unavailable audio is visible and cannot lock the puzzle', async () => {
+    const game=run(await normal(),platform,{audioApi:{createInnerAudioContext(){throw Error('No sound');}}});
+    game.tap(260,28);
+    assert.ok(game.labels.some(label=>label.includes('音频不可用')));
+    game.win();
+    assert.equal(game.saved().best['01'],3);
+    game.tap(195,384);
+    assert.equal(game.saved().active,'02');
+  });
 
   test(platform + ' touch preview starts the clock but persists only a confirmed move', async () => {
     const game = run(await normal(), platform);
@@ -201,6 +253,7 @@ for (const platform of platforms) {
     for (const [name, data] of files) assert.deepEqual(Buffer.from(archived[name]), Buffer.from(data));
     assert.equal(JSON.parse(files.get('game.json')).deviceOrientation, 'portrait');
     assert.doesNotMatch(files.get('game.js'), /createRewardedVideoAd|document\.|window\.|\/api\/hub|process\.env/);
+    assert.doesNotMatch(files.get('game.js'), /https?:\/\/|dingkang\.vercel|qrcodegen|drawShareQr|扫码挑战/);
     for (const name of names.filter(n => n.endsWith('.mp3'))) {
       assert.deepEqual(files.get(name), readFileSync(new URL('../public/assets/lantern/' + name.slice(6), import.meta.url)));
     }
@@ -355,6 +408,63 @@ for (const platform of platforms) {
     assert.deepEqual(game.sounds.at(-1), ['audio/harbor.mp3', true]);
   });
 }
+
+test('Douyin decodes only the bundled notes on opt-in, varies pitch and stops on hide', async () => {
+  const files=await buildLantern('douyin');
+  const reads=[],nodes=[];
+  const audioApi={
+    getFileSystemManager:()=>({readFileSync(path){reads.push(path);return files.get(path);}}),
+    getAudioContext:()=>({
+      destination:{},decodeAudioData:async data=>data,
+      createBufferSource(){
+        return {playbackRate:{value:1},connect:noop,start(){nodes.push(this);},
+          stop(){this.stopped=true;this.onended();},disconnect(){this.disconnected=true;}};
+      },
+    }),
+  };
+  const game=run(files,'douyin',{audioApi});
+  assert.equal(reads.length,0);
+  game.tap(260,28);
+  await setImmediate();
+  assert.deepEqual(reads,['audio/turn.mp3','audio/light.mp3']);
+  game.win();
+  game.tap(195,511);
+  game.tick(320);
+  assert.equal(nodes.length,2);
+  assert.equal(nodes[0].buffer,files.get('audio/turn.mp3'));
+  assert.equal(nodes[1].buffer,files.get('audio/light.mp3'));
+  assert.deepEqual(nodes.map(node=>node.playbackRate.value),[1,9/8]);
+  game.callbacks.hide();
+  game.tick(12000);
+  assert.ok(nodes.every(node=>node.stopped&&node.disconnected));
+  assert.equal(nodes.length,2);
+  game.callbacks.show({});
+  game.tap(299,416);
+  assert.equal(nodes.at(-1).playbackRate.value,5/4);
+  const denied=run(files,'douyin',{audioApi:{...audioApi,getFileSystemManager:()=>({readFileSync(){throw Error('Unavailable');}})}});
+  denied.tap(260,28);
+  denied.win();
+  denied.tap(195,511);
+  assert.ok(denied.labels.some(label=>label.includes('原速节拍')));
+  assert.deepEqual(denied.sounds.at(-1),['audio/turn.mp3',false]);
+});
+
+test('Kuaishou applies the note rate to its native inner tracks', async () => {
+  const tones=[];
+  const audioApi={
+    createInnerAudioContext:()=>({
+      playbackRate:1,pause:noop,stop:noop,destroy:noop,
+      play(){tones.push([this.src,this.playbackRate]);},
+    }),
+  };
+  const game=run(await buildLantern('kuaishou'),'kuaishou',{audioApi});
+  game.tap(260,28);
+  game.win();
+  game.tap(195,511);
+  game.tick(320);
+  game.tick(320);
+  assert.deepEqual(tones.slice(-3),[['audio/turn.mp3',1],['audio/light.mp3',9/8],['audio/turn.mp3',5/4]]);
+});
 
 test('Douyin checks sidebar support and handles a return through the latest launch event', async () => {
   const files = await buildLantern('douyin');

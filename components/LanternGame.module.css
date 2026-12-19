@@ -1,9 +1,62 @@
-.stage[open]{position:fixed;width:100vw;max-width:none;max-height:none;border:0;margin:0;padding:0;inset:0;z-index:90;height:100dvh;display:grid;place-items:center;background:linear-gradient(#0c263bc9,#061727f5),url('/assets/hub/tide.webp') center/cover;isolation:isolate}
-.frame{height:100%;max-height:1060px;width:min(100%,61dvh);display:flex;flex-direction:column;min-height:0;background:#102b46;color:#fff8ea;box-shadow:0 12px 70px #061222aa}
-.bar{flex:none;display:flex;justify-content:space-between;align-items:center;gap:5px;font-size:14px;padding:env(safe-area-inset-top,0) 8px 0}
-.bar button{display:flex;align-items:center;justify-content:center;gap:7px;font-size:15px;height:44px;padding:4px 10px;white-space:nowrap}
-.board{position:relative;min-height:0;flex:1;width:100%;margin-bottom:env(safe-area-inset-bottom,0)}
-.frame canvas{display:block;width:100%;height:100%;touch-action:none;outline:0;user-select:none}
+.stage[open]{
+  position:fixed;inset:0;z-index:90;isolation:isolate;display:grid;width:100%;height:100dvh;
+  max-width:none;max-height:none;overflow:hidden;margin:0;padding:0;border:0;
+  background:#102842;color:#fffae9;color-scheme:dark;
+  font-family:"PingFang SC","Microsoft YaHei",sans-serif;
+}
+.frame{
+  position:absolute;inset:0;display:flex;flex-direction:column;min-height:0;
+  padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);
+}
+.bar{
+  position:relative;display:grid;grid-template-columns:1fr auto 1fr;flex:none;align-items:center;
+  padding:0 clamp(9px,3vw,40px);gap:4px;background:linear-gradient(110deg,#12314b,#1c4361 55%,#113048);
+  border-bottom:1px solid #cce3ff27;color:#fff9e5;
+}
+.bar button{
+  display:flex;align-items:center;justify-content:center;gap:7px;width:max-content;height:44px;padding:0 9px;
+  border:0;background:none;color:inherit;font-size:16px;font-weight:550;white-space:nowrap;cursor:pointer;
+}
+.bar button:nth-child(2){color:#ffe1a4}
+.bar button:last-child{justify-self:end}
+.bar button:hover{background:#ffffff14}
+.bar button:focus-visible,.sheet button:focus-visible,.sheet input:focus-visible{outline:3px solid #ffdb86;outline-offset:-3px}
+.board{position:relative;min-height:0;flex:1;width:100%}
+.frame canvas{display:block;width:100%;height:100%;touch-action:none;outline:0;user-select:none;-webkit-user-select:none}
 .board .key{position:absolute;background:transparent;border:0;padding:0;pointer-events:none;border-radius:12px}
-.board .key:focus-visible{outline:3px solid #fff;outline-offset:1px;box-shadow:0 0 0 5px #103650}
-@media(orientation:portrait){.frame{width:min(100%,65dvh)}}
+.board .key:focus-visible{outline:3px solid #fff;outline-offset:1px;box-shadow:0 0 0 6px #103650}
+.audioError{
+  position:absolute;left:50%;bottom:calc(6px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  padding:4px 10px;border-radius:10px;background:#592f20;color:#fff4d5;font-size:14px;white-space:nowrap;pointer-events:none;
+}
+.live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.shade{
+  position:absolute;inset:0;display:flex;overflow:auto;padding:16px 14px;
+  background:rgba(4,19,35,.78);
+}
+.sheet{
+  box-sizing:border-box;width:min(100%,372px);margin:auto;padding:24px 20px;
+  border-radius:24px;border:1px solid #7f9bad;background:linear-gradient(#205671,#102c49);box-shadow:0 22px 45px #03152c66;
+}
+.sheet label{display:block;font-size:21px;text-align:center;font-weight:700}
+.sheet input{
+  box-sizing:border-box;display:block;width:100%;height:50px;border-radius:12px;padding:0 12px;
+  background:#0b2438;color:#fff;border:1px solid #89a4aa;margin:20px 0 10px;font-size:18px;
+}
+.sheet input::placeholder{color:#beced5}
+.sheet p{font-size:16px;color:#ddf1f3;margin:0 0 20px;line-height:1.55}
+.sheet p[role="alert"]{color:#ffda92}
+.sheet div{display:flex;gap:12px}
+.sheet button{
+  flex:1;border-radius:13px;height:47px;border:0;background:linear-gradient(#386983,#265172);
+  color:inherit;font-size:16px;font-weight:650;box-shadow:0 3px 0 #071b2b;cursor:pointer;
+}
+.sheet button[type="submit"]{background:linear-gradient(#fff0a6,#ffbe61);color:#13364b;box-shadow:0 3px 0 #aa6140}
+.sheet button[type="submit"]:focus-visible{outline-color:#0d3b56}
+@media(max-height:435px) and (orientation:landscape){
+  .bar button{height:38px}
+  .sheet{padding-block:15px}
+  .sheet input{margin-block:12px 6px}
+  .sheet p{margin-bottom:10px}
+}
+@media(max-width:360px){.bar button{font-size:15px;padding-inline:4px;gap:4px}}
