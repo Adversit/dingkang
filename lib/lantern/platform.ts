@@ -6,7 +6,7 @@ type Viewport = {
   pixelRatio: number;
   safeArea?: { top: number; bottom: number };
 };
-type Launch = { launch_from?: string; location?: string };
+type Launch = { launch_from?: string; location?: string; query?: {beacon?:unknown} };
 type Touch = { touches: { clientX: number; clientY: number }[] };
 type Close = { isEnded?: boolean; count?: number };
 type Video = {
@@ -19,16 +19,22 @@ type Video = {
 type Track = {
   src: string;
   loop: boolean;
+  playbackRate?: number;
+  onError?(listener: () => void): void;
+  onPlay?(listener: () => void): void;
   play(): void;
   pause(): void;
   stop(): void;
   destroy(): void;
 };
+type ToneContext = Pick<AudioContext, 'decodeAudioData' | 'createBufferSource' | 'destination'>;
 export type MiniApi = {
   createCanvas(): HTMLCanvasElement;
   getSystemInfoSync(): Viewport;
   getMenuButtonBoundingClientRect?(): { bottom: number };
   createInnerAudioContext(): Track;
+  getAudioContext?(): ToneContext;
+  getFileSystemManager?(): { readFileSync(path: string): ArrayBuffer };
   getStorageSync(key: string): unknown;
   setStorageSync(key: string, value: string): void;
   onTouchStart(fn: (event: Touch) => void): void;
@@ -39,6 +45,8 @@ export type MiniApi = {
   offHide(fn: () => void): void;
   onWindowResize?(fn: () => void): void;
   offWindowResize?(fn: () => void): void;
+  getLaunchOptionsSync?(): Launch;
+  shareAppMessage?(options: { query:string; success():void; fail():void }): void;
   createRewardedVideoAd?(options: { adUnitId: string }): Video;
 };
 
@@ -95,10 +103,57 @@ export function mountLantern(api: MiniApi, createGame: (host: LanternHost) => La
   const ctx = canvas.getContext('2d');
   if (!ctx) throw Error('设备无法创建游戏画布');
   const tracks = new Map<Sound, Track>();
+  const voices = new Map<Sound, AudioBufferSourceNode>();
+  let tones: {ctx: ToneContext; turn: AudioBuffer; light: AudioBuffer} | undefined;
+  let requestedTones = false;
   let top = 0, shown = true, disposed = false, watching = false, deferredShow = false;
 
+  // Douyin InnerAudioContext has no variable speed. Decode just the two bundled notes on opt-in.
+  async function prepareTones() {
+    if (!api.getAudioContext || !api.getFileSystemManager) return;
+    try {
+      const ctx = api.getAudioContext(), files = api.getFileSystemManager();
+      const [turn, light] = await Promise.all([
+        ctx.decodeAudioData(files.readFileSync('audio/turn.mp3')),
+        ctx.decodeAudioData(files.readFileSync('audio/light.mp3')),
+      ]);
+      if (!disposed) {
+        tones = {ctx, turn, light};
+        host.simpleNotes = false;
+      }
+    } catch {
+      if (!disposed) host.simpleNotes = true;
+    }
+  }
+  function playTone(name: 'turn' | 'light', pitch: number) {
+    if (!tones) return false;
+    try {
+      const voice = tones.ctx.createBufferSource();
+      if (!voice.playbackRate) {
+        tones = undefined;
+        host.simpleNotes = true;
+        return false;
+      }
+      voice.buffer = tones[name];
+      voice.playbackRate.value = pitch;
+      voice.connect(tones.ctx.destination);
+      voice.onended = () => {
+        if (voices.get(name) === voice) voices.delete(name);
+        voice.disconnect?.();
+      };
+      voices.get(name)?.stop();
+      voice.start();
+      voices.set(name, voice);
+      return true;
+    } catch {
+      tones = undefined;
+      host.simpleNotes = true;
+      return false;
+    }
+  }
   const host: LanternHost = {
     ctx, width: 0, height: 0,
+    beacon: api.getLaunchOptionsSync?.()?.query?.beacon,
     requestFrame: fn => requestAnimationFrame(fn),
     cancelFrame: id => cancelAnimationFrame(id),
     read() {
@@ -110,24 +165,44 @@ export function mountLantern(api: MiniApi, createGame: (host: LanternHost) => La
     write(value) {
       api.setStorageSync(LANTERN_SAVE_KEY, value);
     },
-    sound(name) {
+    sound(name, pitch = 1) {
       if (!shown || disposed || watching) return;
-      let track = tracks.get(name);
-      if (!track) {
-        track = api.createInnerAudioContext();
-        track.loop = name === 'harbor';
-        track.src = 'audio/' + name + '.mp3';
-        tracks.set(name, track);
-      } else if (!track.loop) track.stop();
-      track.play();
+      if (!requestedTones) { requestedTones = true; void prepareTones(); }
+      if ((name === 'turn' || name === 'light') && playTone(name, pitch)) return;
+      function unavailable() { if (!disposed) host.audioWarning = '音频不可用，仍可继续解谜'; }
+      try {
+        let track = tracks.get(name);
+        if (!track) {
+          track = api.createInnerAudioContext();
+          track.onError?.(unavailable);
+          track.onPlay?.(() => { if (!disposed) host.audioWarning = ''; });
+          track.loop = name === 'harbor';
+          track.src = 'audio/' + name + '.mp3';
+          tracks.set(name, track);
+        } else if (!track.loop) track.stop();
+        if (name === 'turn' || name === 'light') {
+          host.simpleNotes = !('playbackRate' in track);
+          if (!host.simpleNotes) track.playbackRate = pitch;
+        }
+        track.play();
+      } catch { unavailable(); }
     },
     silence() {
+      for (const voice of voices.values()) voice.stop();
+      voices.clear();
       for (const track of tracks.values()) {
         if (track.loop) track.pause();
         else track.stop();
       }
     },
   };
+  if (api.shareAppMessage) {
+    host.shareChallenge = code => new Promise(resolve => api.shareAppMessage!({
+      query: 'beacon=' + code,
+      success: () => resolve('已调用平台分享'),
+      fail: () => resolve('已取消或分享不可用，可以重试'),
+    }));
+  }
   const { video, drawIcon } = options;
   if (video) {
     if (drawIcon) host.drawAdIcon = (x, y, height) => drawIcon(ctx, x, y, height);
@@ -177,7 +252,10 @@ export function mountLantern(api: MiniApi, createGame: (host: LanternHost) => La
     shown = true;
     host.fromSidebar = info?.launch_from === 'homepage' && info.location === 'sidebar_card';
     if (watching) deferredShow = true;
-    else game.visible(true);
+    else {
+      game.visible(true);
+      if (info?.query?.beacon !== undefined) game.invite(info.query.beacon);
+    }
   }
 
   sizeCanvas();
@@ -196,6 +274,7 @@ export function mountLantern(api: MiniApi, createGame: (host: LanternHost) => La
     api.offWindowResize?.(resize);
     video?.cancel();
     game.dispose();
+    tones = undefined;
     for (const track of tracks.values()) track.destroy();
     tracks.clear();
   };
