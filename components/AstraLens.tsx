@@ -1,7 +1,7 @@
 import {useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject} from 'react';
-import {Maximize2, Minimize2, RefreshCw} from 'lucide-react';
+import {Maximize2, Minimize2, MonitorDown, RefreshCw} from 'lucide-react';
 import {films, type Action, type Instrument} from '@/lib/astra/instrument';
-import {illuminate, indigoTexture, paintLens, type FilmTexture} from '@/lib/astra/optics';
+import {animateLens, illuminate, indigoTexture, type FilmTexture} from '@/lib/astra/optics';
 import styles from './AstraStudio.module.css';
 
 type Props = {
@@ -14,6 +14,7 @@ type Props = {
   expanded: boolean;
   showing: boolean;
   onExpand(): void;
+  onKiosk(texture: FilmTexture): void;
   onAction(action: Action): void;
 };
 
@@ -21,8 +22,8 @@ const arrows: Record<string, [number, number]> = {
   ArrowLeft: [-14, 0], ArrowRight: [14, 0], ArrowUp: [0, -14], ArrowDown: [0, 14],
 };
 
-export default function AstraLens({canvas, state, photo, motion, hidden, recording, expanded, showing, onExpand, onAction}: Props) {
-  const {lens, run, strike, source, indigo} = state;
+export default function AstraLens({canvas, state, photo, motion, hidden, recording, expanded, showing, onExpand, onKiosk, onAction}: Props) {
+  const {lens, strike, source, indigo} = state;
   const [images, setImages] = useState<Record<number, FilmTexture | null>>({});
   const {film} = lens;
   const texture = source === 'photo' ? photo : source === 'indigo' ? images[3] : images[film];
@@ -65,32 +66,9 @@ export default function AstraLens({canvas, state, photo, motion, hidden, recordi
     if (!texture || hidden) return;
     const ctx = canvas.current!.getContext('2d')!;
     const opening = first.current && motion && !strike && !new URLSearchParams(location.search).has('lens');
-    const live = motion && strike && (run.kind === 'loop' || run.kind === 'arrange');
-    const orbit = live && strike.beat !== 7;
-    const x = orbit ? lens.x * .42 + strike.pitch / 7 * 58 : lens.x;
-    const y = orbit ? lens.y * .58 + strike.beat * 6 : lens.y;
-    const from = opening ? {x: 0, y: 97} : position.current;
-    const started = performance.now();
-    const duration = opening ? 1200 : live ? 60000 / lens.tempo - 35 : 0;
-    let frame = 0, lastPaint = -Infinity;
-    if (opening) ctx.canvas.dataset.opening = 'true';
-    function draw(now: number) {
-      const time = duration ? Math.max(0, 1 - Math.max(0, now - started) / duration) : 0;
-      if (time > 0) frame = requestAnimationFrame(draw);
-      if (time > 0 && now - lastPaint < 24) return;
-      first.current = false;
-      lastPaint = now;
-      const t = time * time * (3 - 2 * time);
-      position.current = {x: x + (from.x - x) * t, y: y + (from.y - y) * t};
-      paintLens(ctx, texture!, {...lens, ...position.current}, strike?.beat ?? -1);
-      if (!time) delete ctx.canvas.dataset.opening;
-    }
-    draw(started);
-    return () => {
-      cancelAnimationFrame(frame);
-      delete ctx.canvas.dataset.opening;
-    };
-  }, [canvas, lens, strike, run.kind, texture, hidden, motion]);
+    first.current = false;
+    return animateLens(ctx, texture, state, position, motion, opening);
+  }, [canvas, state, strike, texture, hidden, motion]);
 
   function point(event: PointerEvent<HTMLCanvasElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -139,6 +117,10 @@ export default function AstraLens({canvas, state, photo, motion, hidden, recordi
           }}><RefreshCw size={17}/>重新载入</button></> : '正在点亮镜面…'}
       </div>}
     </div>
+    {!expanded && <button type="button" className={styles.offline} disabled={!texture}
+      onClick={() => texture && onKiosk(texture)} title="把当前图案和旋律带到断网展台">
+      <MonitorDown size={18}/>离线展演
+    </button>}
     <button type="button" className={styles.enlarge} onClick={onExpand}
       aria-label={showing ? '结束展陈' : expanded ? '收起镜面' : '放大镜面'}
       title={showing ? '结束展陈' : expanded ? '收起镜面' : '放大镜面，开启循环展陈'}>

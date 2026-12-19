@@ -10,16 +10,18 @@ import {
   type Action, type Mode, type Target,
 } from '@/lib/astra/instrument';
 import {Chimes} from '@/lib/astra/music';
+import type {FilmTexture} from '@/lib/astra/optics';
 import {beginTake, supportedVideo, type Take} from '@/lib/astra/record';
 import AstraClip from './AstraClip';
 import AstraDialog from './AstraDialog';
 import AstraExhibit, {useExhibits} from './AstraExhibit';
+import AstraKiosk from './AstraKiosk';
 import AstraLens from './AstraLens';
 import AstraWorks, {type Exhibition} from './AstraWorks';
 import styles from './AstraStudio.module.css';
 
 type Props = {onClose(): void; motion?: boolean};
-type Panel = Exhibition | 'photo' | 'share';
+type Panel = Exhibition | 'photo' | 'share' | {texture: FilmTexture};
 const modes = [
   {id: 'play', label: '自由演奏', feature: ''},
   {id: 'persistent', label: '持续编排', feature: 'Persistent'},
@@ -343,7 +345,8 @@ export default function AstraStudio({onClose, motion = true}: Props) {
     </header>
     <div className={styles.stage}>
       <AstraLens canvas={canvas} state={state} photo={album.photo?.texture} motion={moving} hidden={hidden} recording={recording}
-        expanded={expanded} showing={showing} onExpand={onExpand} onAction={act}/>
+        expanded={expanded} showing={showing} onExpand={onExpand} onAction={act}
+        onKiosk={texture => exhibit({texture})}/>
       <div className={styles.desk}>
         <div className={styles.tabs} role="group" aria-label="操作方式" inert={recording}>
           {modes.map(({id, label, feature}) => <button key={id} type="button" aria-pressed={mode === id}
@@ -428,7 +431,8 @@ export default function AstraStudio({onClose, motion = true}: Props) {
       </div>
     </div>
     {take && <AstraClip take={take} onClose={() => setTake(null)}/>}
-    {catalog === 'photo' ? <AstraExhibit state={state} album={album} onClose={() => setCatalog(null)}
+    {catalog && typeof catalog === 'object' ? <AstraKiosk state={state} texture={catalog.texture}
+      onClose={() => setCatalog(null)}/> : catalog === 'photo' ? <AstraExhibit state={state} album={album} onClose={() => setCatalog(null)}
       onChange={(nextAlbum, nextSource, nextLens, feedback) => {
         setAlbum(nextAlbum);
         setCatalog(null);
@@ -436,7 +440,7 @@ export default function AstraStudio({onClose, motion = true}: Props) {
       }}/> : catalog === 'share' ?
       <AstraDialog title="仅分享旋律" closeLabel="取消分享" onClose={() => setCatalog(null)}>
         <div className={styles.importer}>
-          <p>本地图片不会随链接发送。对方将用{films[lens.film].name}镜片听到这八拍。要保留你的图案，请存图或录制短片。</p>
+          <p>本地图片不会随链接发送。对方将用{films[lens.film].name}镜片听到这八拍。存图、录短片或制作离线展品可以保留图案。</p>
           <div className={styles.controls}>
             <button type="button" className={styles.primary} onClick={share}><Share2 size={18}/>仅分享旋律</button>
           </div>

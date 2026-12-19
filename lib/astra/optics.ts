@@ -1,4 +1,4 @@
-import {indigoWhite, type Lens} from './instrument';
+import {indigoWhite, type Instrument, type Lens} from './instrument';
 
 type Surface = CanvasRenderingContext2D;
 const tau = Math.PI * 2;
@@ -130,6 +130,11 @@ function facets(c: Surface, count: number, turn: number) {
 
 export type FilmTexture = {image: HTMLCanvasElement; x: number; y: number; w: number; h: number; custom?: boolean};
 
+export function filmArea(film: number) {
+  const [x, y, w, h] = [[112, 348, 450, 478], [10, 258, 290, 390], [0, 15, 580, 840]][film];
+  return {x, y, w, h};
+}
+
 export function indigoTexture(mask: number): FilmTexture {
   const image = document.createElement('canvas');
   image.width = image.height = 1024;
@@ -166,7 +171,7 @@ export function indigoTexture(mask: number): FilmTexture {
 // Keep the usable region in memory so each reflection samples a small, already
 // illuminated source, rather than decoding the full resolution photo per blade.
 export function illuminate(art: HTMLImageElement, film: number): FilmTexture {
-  const [x, y, w, h] = [[112, 348, 450, 478], [10, 258, 290, 390], [0, 15, 580, 840]][film];
+  const {x, y, w, h} = filmArea(film);
   const ratio = art.naturalHeight / 900;
   const size = Math.min(ratio, 2.6);
   const image = document.createElement('canvas');
@@ -180,6 +185,36 @@ export function illuminate(art: HTMLImageElement, film: number): FilmTexture {
   ][film];
   c.drawImage(art, x * ratio, y * ratio, w * ratio, h * ratio, 0, 0, image.width, image.height);
   return {image, x, y, w, h};
+}
+
+// Both the editor and exported instrument stop at the current optical
+// position on interruption. Beat eight brings the mirror home.
+export function animateLens(c: Surface, art: FilmTexture, {lens, run, strike}: Instrument,
+  position: {current: {x: number; y: number}}, motion: boolean, opening = false) {
+  const live = motion && strike && (run.kind === 'loop' || run.kind === 'arrange');
+  const orbit = live && strike.beat !== 7;
+  const x = orbit ? lens.x * .42 + strike.pitch / 7 * 58 : lens.x;
+  const y = orbit ? lens.y * .58 + strike.beat * 6 : lens.y;
+  const from = opening ? {x: 0, y: 97} : position.current;
+  const started = performance.now();
+  const duration = opening ? 1200 : live ? 60000 / lens.tempo - 35 : 0;
+  let frame = 0, lastPaint = -Infinity;
+  if (opening) c.canvas.dataset.opening = 'true';
+  function draw(now: number) {
+    const time = duration ? Math.max(0, 1 - Math.max(0, now - started) / duration) : 0;
+    if (time > 0) frame = requestAnimationFrame(draw);
+    if (time > 0 && now - lastPaint < 24) return;
+    lastPaint = now;
+    const t = time * time * (3 - 2 * time);
+    position.current = {x: x + (from.x - x) * t, y: y + (from.y - y) * t};
+    paintLens(c, art, {...lens, ...position.current}, strike?.beat ?? -1);
+    if (!time) delete c.canvas.dataset.opening;
+  }
+  draw(started);
+  return () => {
+    cancelAnimationFrame(frame);
+    delete c.canvas.dataset.opening;
+  };
 }
 
 export function paintLens(c: Surface, art: FilmTexture, lens: Lens, beat: number) {

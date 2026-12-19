@@ -118,7 +118,7 @@ export default function AstraExhibit({state, album, onChange, onClose}: Props) {
       </button>
       {problem && <p role="alert">{problem}</p>}
       <p className={styles.limit}>静态 JPG、PNG 或 WebP，最大 12 MB 和 2000 万像素，宽高均为 128 至 8192 像素。</p>
-      <p>图片留在当前页面，不上传。退出展厅后清除。存图或录制短片可以保留作品，链接只能带走旋律。</p>
+      <p>图片留在当前页面，不上传。退出展厅后清除。链接只能带走旋律。你也可以存图、录短片，或授权把取景写入离线展品。</p>
       {photo && <div className={styles.controls}>
         {source !== 'photo' && <button type="button" className={styles.primary} disabled={loading}
           onClick={() => onChange(album, 'photo', {...lens, notes: photo.notes}, '已载入本地展品。')}>使用我的图片</button>}

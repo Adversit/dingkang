@@ -168,6 +168,30 @@
   color: var(--gold);
   box-shadow: 0 3px 10px #020a0b96;
 }
+.projection .offline {
+  position: absolute;
+  left: -2%;
+  bottom: 2%;
+  padding-inline: 16px;
+  border-radius: 24px;
+  border: 1px solid #dec18066;
+  background: #091b1cf2;
+  color: var(--gold);
+  box-shadow: 0 3px 10px #020a0b96;
+}
+@media (max-width: 960px), (max-height: 640px) {
+  .projection .offline {
+    font-size: 14px;
+    bottom: 0;
+    left: -5%;
+    padding-inline: 10px;
+  }
+  .projection .offline svg { display: none }
+}
+@media (max-width: 539px) {
+  .projection .offline { left: min(0px, calc(50% - 43vw)) }
+  .projection .enlarge { right: min(0px, calc(50% - 43vw)); bottom: 0 }
+}
 .wheel canvas:not([data-state="ready"]) { visibility: hidden }
 .load {
   display: grid;
@@ -438,6 +462,81 @@
 .importer .limit { font-size: 14px; color: var(--muted); margin: 9px 0 16px }
 .importer .controls { flex-wrap: wrap }
 .importer .controls button { flex: 1 }
+.catalog:has(.edition) { width: min(630px, 96vw); max-width: 96vw; max-height: 96dvh }
+.edition { padding-top: 14px }
+.editionSource { display: flex; align-items: center; gap: 18px; border-bottom: 1px solid #f1c17d40; padding-bottom: 20px }
+.editionSource canvas { width: min(28%, 110px); height: auto; border-radius: 50%; box-shadow: 0 3px 14px #061213aa }
+.editionSource strong { font: 600 21px/1.5 var(--song); color: var(--gold) }
+.editionSource p { margin-top: 4px; text-wrap: balance }
+.editionSource .rights, .porcelain span, .editionName > span { font-size: 14px; color: var(--muted) }
+.editionName { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 15px; margin-block: 20px }
+.editionName input {
+  min-width: 0;
+  font-size: 18px;
+  padding: 9px 12px;
+  background: #071a1b;
+  border-radius: 8px;
+  border: 1px solid #d3b4778c;
+  color: var(--cream);
+}
+.agreement { display: flex; gap: 12px; margin-block-start: 14px; color: var(--gold); cursor: pointer }
+.agreement input { appearance: auto; width: 22px; height: 22px; flex-shrink: 0; margin: 2px 0; accent-color: var(--gold); cursor: pointer }
+.edition .controls button { width: 100% }
+.edition .controls { margin-top: 18px }
+.edition .controls button:disabled, .handoff button:disabled { opacity: .5; cursor: not-allowed }
+.porcelain { display: flex; align-items: center; flex-wrap: wrap; gap: 0 18px; margin-top: 18px; border-top: 1px solid #f1c17d40; padding-top: 10px }
+.porcelain a { min-height: 44px; gap: 4px }
+.pages .editionError { margin-top: 8px; color: #ffad8d; font-size: 16px }
+.catalog:has(.kioskPreview) { width: min(1160px, 96vw); max-height: 96dvh }
+.kioskPreview iframe { width: 100%; height: clamp(320px, 96dvh - 188px, 78dvh); border-radius: 10px; border: 0; background: #041212; margin-block: 12px; display: block }
+.handoff { display: flex; gap: 20px; align-items: center; justify-content: space-between }
+.handoff p { max-width: 29em; color: var(--muted); text-wrap: balance }
+.handoff .controls { margin-top: 0 }
+.handoff .controls button { min-height: 46px }
+.handoff .controls span { font-size: 14px }
+@media (max-width: 770px) {
+  .catalog:has(.kioskPreview) { width: 98vw; max-width: 98vw; max-height: 98dvh }
+  .catalog:has(.kioskPreview) .pages { padding: 6px 10px 10px }
+  .catalog:has(.kioskPreview) h2 { font-size: 21px }
+  .kioskPreview iframe { margin-block: 4px 8px; height: max(320px, 98dvh - 180px) }
+  .handoff { flex-direction: column; gap: 8px }
+  .handoff p { max-width: none; font-size: 14px }
+  .handoff .controls { width: 100% }
+  .handoff .controls button { padding-inline: 10px; gap: 6px }
+  .handoff .controls button:first-child { width: auto }
+}
+@media (max-width: 390px) {
+  .editionSource { gap: 12px; padding-bottom: 12px }
+  .editionSource strong { font-size: 19px }
+  .editionName { gap: 8px; margin-block: 14px }
+  .editionName input { padding-inline: 9px; font-size: 16px }
+  .porcelain { margin-top: 12px; padding-top: 5px }
+  .handoff .controls { gap: 5px }
+  .handoff .controls button:first-child svg { display: none }
+}
+@media (max-width: 355px) {
+  .editionSource strong { font-size: 17px }
+  .editionSource p { font-size: 14px }
+}
+@media (orientation: landscape) and (max-height: 490px) {
+  .catalog:has(.edition) { width: min(850px, 96vw) }
+  .catalog:has(.edition) .pages { padding: 3px 15px 10px }
+  .edition { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 10px 18px; padding: 0 }
+  .editionSource { padding: 0; border: 0; gap: 10px }
+  .editionSource strong { font-size: 18px }
+  .editionSource p { font-size: 14px; margin: 0 }
+  .editionName { margin: 0; gap: 8px }
+  .edition > p, .agreement { grid-column: 1 / -1; margin: 0 }
+  .edition .controls { margin-top: 0; grid-column: 2; grid-row: 4 }
+  .porcelain { grid-column: 1; grid-row: 4; margin-top: 0; padding: 0; border-top: none }
+  .catalog:has(.kioskPreview) { width: 100vw; height: 100dvh; max-width: 100vw; max-height: 100dvh; border: 0; border-radius: 0 }
+  .catalog:has(.kioskPreview) .pages { padding: 0 }
+  .catalog:has(.kioskPreview) .pages > header { padding-inline: 12px }
+  .kioskPreview iframe { margin: 0; width: 100%; height: max(240px, 100dvh - 102px) }
+  .handoff { flex-direction: row; padding: 5px 12px }
+  .handoff .controls { width: auto; flex-shrink: 0 }
+  .handoff p { font-size: 14px }
+}
 @media (hover: hover) {
   .studio button:hover, .studio a:hover { color: #fff }
   .keyboard button:hover { border-color: #fff4b7 }
