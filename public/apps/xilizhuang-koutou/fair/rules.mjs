@@ -32,18 +32,19 @@ export const VERSES = [
 export const WIND = [{x:.27,y:.44},{x:.71,y:.32},{x:.54,y:.63}];
 
 export function newFair() {
-  return {place:'village', night:false, print:0, picked:0, verses:0, flight:0};
+  return {place:'village', night:false, print:0, picked:0, verses:0, flight:0, encounters:0};
 }
 const bounded = (value,max) => Number.isInteger(value) && value >= 0 && value <= max;
 export function readFair(value) {
   if (value === undefined) return newFair();
   if (!value || !Object.hasOwn(PLACES, value.place) || typeof value.place !== 'string' ||
     typeof value.night !== 'boolean' || !bounded(value.print,65534) || !bounded(value.picked,basketFull) ||
-    !bounded(value.verses,VERSES.length) || !bounded(value.flight,WIND.length)) {
+    !bounded(value.verses,VERSES.length) || !bounded(value.flight,WIND.length) ||
+    (value.encounters !== undefined && !bounded(value.encounters,15))) {
     throw Error('乡集手记损坏，已保留原存档。');
   }
-  const {place,night,print,picked,verses,flight} = value;
-  return {place,night,print,picked,verses,flight};
+  const {place,night,print,picked,verses,flight,encounters=0} = value;
+  return {place,night,print,picked,verses,flight,encounters};
 }
 
 export function hasSeal(fair, place) {

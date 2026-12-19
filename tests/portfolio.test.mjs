@@ -73,3 +73,37 @@ test('对外封面为 1200 × 630 的独立 PNG',()=>{
   assert.equal(bytes.subarray(1,4).toString(),'PNG');
   assert.deepEqual([bytes.readUInt32BE(16),bytes.readUInt32BE(20)],[1200,630]);
 });
+
+test('试听使用馆方同源轻量原件，四幅缩图合计小于 140 KiB',()=>{
+  const bytes=asset=>readFileSync(new URL('../public'+asset,import.meta.url));
+  let total=0;
+  for(const work of works){
+    const thumb=bytes(work.poster);
+    assert.equal(thumb.subarray(8,12).toString(),'WEBP');
+    total+=thumb.length;
+  }
+  assert.ok(total<140*1024,total);
+  const picture=bytes('/assets/astra/1969.285-web.jpg');
+  assert.ok(picture.length<140*1024);
+  assert.ok(picture.length*10<bytes('/assets/astra/1969.285.jpg').length);
+});
+
+test('纸面扫码仅接受内联 PNG，其余输入保留体验链接',()=>{
+  const url='https://dingkang.vercel.app'+portfolioPath('classic','agent');
+  const tag=data=>productSheet(workFor('agent'),'','<img src=x>',url,data);
+  assert.match(tag('data:image/png;base64,aGVsbG8='),/<img .*src="data:image\/png;base64,aGVsbG8="/);
+  for(const value of ['https://example.com','data:image/svg+xml,xxx','data:image/png;base64,z" onload="alert(1)']){
+    assert.doesNotMatch(tag(value),/<img/);
+    assert.match(tag(value),/href="https:\/\/dingkang\.vercel\.app/);
+  }
+});
+
+test('同题编号只留在灯港，转空间或回到首页时清除',()=>{
+  for(const code of ['c01','c30','d20261219']){
+    for(const section of ['lantern','all','astra','tide','bloom','show','play','portfolio','personal','data']){
+      const result=new URLSearchParams(sectionSearch(section,'style=cozy&demo=lantern&space=play&beacon='+code));
+      assert.equal(result.get('beacon'),section==='lantern'?code:null);
+      assert.equal(result.get('style'),'cozy');
+    }
+  }
+});

@@ -2,14 +2,16 @@ import * as T from 'three';
 import {surface,makeCloth} from './prints.mjs';
 import {actor,instancer} from './models.mjs';
 import {courtyard,paintedPlane} from './houses.mjs';
+import {lanes,arrivals} from './paths.mjs';
+import {keepsakes} from './keepsakes.mjs';
 import {air} from './air.mjs';
 import {FRUIT} from './rules.mjs';
 
 export const STOPS = {
-  village:{focus:[-.3,1.46,5.7], distance:11.4, angle:.27, pitch:.174, walk:[0,8.06,2.24,.91], pin:[-3.32,2.82,6.18]},
-  orchard:{focus:[-18.3,1.83,1.35], distance:11.65, angle:-.31, pitch:.184, walk:[-18.1,4.15,2.26,1.02], pin:[-18,4.47,1.6]},
-  market: {focus:[18.35,1.53,.55], distance:11.31, angle:.17, pitch:.191, walk:[18.42,3.68,2.16,1.08], pin:[18.2,3.97,-.12]},
-  lake:   {focus:[.23,1.34,-16.6], distance:8.81, angle:.08, pitch:.122, walk:[0,-14.78,2.3,.77], pin:[1.57,2.38,-19]},
+  village:{focus:[-.3,1.46,5.7], distance:11.4, angle:.27, pitch:.174, walk:[arrivals.village.x,arrivals.village.z,2.24,.91], pin:[-3.32,2.82,6.18]},
+  orchard:{focus:[-18.3,1.83,1.35], distance:11.65, angle:-.31, pitch:.184, walk:[arrivals.orchard.x,arrivals.orchard.z,2.26,1.02], pin:[-18,4.47,1.6]},
+  market: {focus:[18.35,1.53,.55], distance:11.31, angle:.17, pitch:.191, walk:[arrivals.market.x,arrivals.market.z,2.16,1.08], pin:[18.2,3.97,-.12]},
+  lake:   {focus:[.23,1.34,-16.6], distance:8.81, angle:.08, pitch:.122, walk:[arrivals.lake.x,arrivals.lake.z,2.3,.77], pin:[1.57,2.38,-19]},
 };
 
 function terrain(scene,random) {
@@ -30,9 +32,14 @@ function terrain(scene,random) {
       c.strokeStyle=color;c.lineWidth=width*w;c.stroke();
     }
   };
-  road(3.45,[2,23],[1,16],[0,6],[0,-10],[3,-13]);
-  road(4.15,[-30,1],[-18.3,4.5],[-9,8],[1,8],[10,6.3],[18.8,3.45],[28,4],[42,14]);
-  road(3.4,[-18.1,4.35],[-18,-6],[0,-10.5],[14,-8],[18,-3],[18.9,3.55],[19,20]);
+  const coords=({x,z})=>[x,z];
+  for(const [name,nodes] of Object.entries(lanes)){
+    road(name==='lake'?3.17:4.15,...nodes.map(coords));
+  }
+  road(3.35,[2,23],[1,16],coords(arrivals.village));
+  road(3.45,[-30,1],coords(arrivals.orchard));
+  road(3.65,coords(arrivals.market),[28,4],[42,14]);
+  road(3.4,coords(arrivals.market),[19,20]);
   road(2.4,[-18.4,4.6],[-27.4,16]);
   road(3.25,[-16,-14],[7,-13.4],[16,-13]);
   function terrace(x,z,w,d){
@@ -63,6 +70,7 @@ export function valley(scene,models,fair) {
   const p=instancer(scene,models),build=courtyard(scene,p,random);
   const {box,prop,post,beam,stone,blob,ground}=p;
   const timber='#865333',earth='#895132',cream='#ffde91';
+  const locals={};
   const tags=[],cloth=[],actors=[],banners=[],tails=[];
   const drawShadow=(x,z,r,w=r*.75)=>stone('#977942',x,.008,z,r,.023,w);
   function resident(id,x,z,h,angle) {
@@ -131,12 +139,40 @@ export function valley(scene,models,fair) {
   }
 
   // West courtyard and dye line.
-  build.gate(.1,4.14,'西李庄');
+  const entrance=new T.Group(),gateKit=instancer(entrance,models);
+  const porch=courtyard(entrance,gateKit,random);
+  porch.gate(.1,4.14,'西李庄');
+  build.lamps.push(...porch.lamps);
+  gateKit.finish();scene.add(entrance);
+  const screens=new Set(entrance.children.map(child=>child.material));
+  let faded=false;
   build.wall(-5.4,4.07,7.5);build.wall(5.55,4.07,7.45);
-  build.house(-.1,-2.05,7.5,4.68,3.04,true);
-  build.house(-6.86,.02,4.48,4.1,2.86,true);
-  build.house(7.52,.22,5.52,4.28,3.26,true);
-  house(6.36,-8.55);house(-5.24,-8.06);house(12.67,2.37,3.82);house(-31,-3.4,4.16);
+  build.house(-4.04,-2.33,4.4,4.4,3.06,true);
+  build.house(4.27,-2.9,4.78,4.34,3.13,true);
+  build.house(-8.65,.02,3.77,4.1,2.86,true);
+  build.house(8.93,.12,3.86,4.18,3.24,true);
+  house(6.36,-8.55);house(-5.24,-8.06);house(12.99,1.24,3.26);house(-31,-3.4,4.16);
+  for(const side of [-1,1]){
+    for(const z of [-5.26,-8.05,-11]){
+      const x=side*(z===-5.26?2.34:1.87);
+      post('#73472a',x,1.35,z,.072,2.7,.072);
+      box('#593425',x-side*.255,2.64,z,.71,.081,.077);
+      build.lantern(x-side*.47,2.23,z,.221);
+      prop('Flower_4',x+side*.31,.01,z-.12,.72,1.3);
+      prop('Bush_1',x+side*.51,.01,z+.42,.75,1.3);
+    }
+  }
+  function sign(x,z,words,angle){
+    post('#624427',x,.514,z,.073,1.02,.073);
+    const panel=build.board(words,x,1.23,z+.062,1.83,.52,'#245144','#fff5b2');
+    panel.rotation.y=angle;
+  }
+  sign(-9.01,6.29,'← 枣园',.08);sign(9.31,5.71,'口头集 →',-.11);
+  sign(1.88,1.93,'↑ 水库',-.43);
+  for(let i=0;i<30;i++){
+    const side=i%2?1:-1;
+    ground(i%3?'#caae84':'#d9c29c',side*.342,.017,2.86-Math.floor(i/2)*1.017,.58,.036,.71,0,.04*Math.cos(i));
+  }
   tree(2.83,3.15,5.67);tree(-4.07,2.39,5.74,'BirchTree_2');
   tree(7.35,5.21,4.78,'Willow_1');tree(-8.16,5.37,4.48);
   prop('Well',-6.88,0,5.94,2.26,-.45);
@@ -161,7 +197,7 @@ export function valley(scene,models,fair) {
   for(let i=0;i<4;i++)prop('Bush_1',3.56+random()*2.3,0,4.69+random()*.51,.67+random()*.44);
   wild(-5.93,9,3.1,2.55,35);wild(4.71,9.65,3.8,1.99,30);
   const dyer=resident('character-female-d',-2.18,6.89,1.41,.44);
-  tags.push({object:dyer.body,place:'village'});
+  locals.village=dyer;
 
   // Grove. All five harvestable clusters have stable world positions on the front boughs.
   for(let j=0;j<3;j++)for(let i=0;i<5;i++){
@@ -191,7 +227,7 @@ export function valley(scene,models,fair) {
   const donkey=resident('Donkey',-20.74,3.41,1.69,1.3);
   donkey.play('eating');
   const grower=resident('character-male-b',-15.43,3.43,1.49,-.66);
-  tags.push({object:grower.body,place:'orchard'});
+  locals.orchard=grower;
   fence(-15.37,2.9,7);fence(-27,3.13,5);
   wild(-20.2,2.1,2,1.55,32);wild(-14,2.1,2.51,1.45,30);
   for(let n=0;n<12;n++)prop('Corn_4',-13.5+random()*3.6,0,2.03-random()*2,1.5+random()*.5,random()*6);
@@ -202,8 +238,11 @@ export function valley(scene,models,fair) {
   for(const side of [-1,1]){
     const x=18.32+3.8*side;
     prop('MarketStand_2',x,0,.25,2.79,Math.PI/2-side*.28+Math.PI);
-    const stand=resident(side<0?'character-male-b':'character-female-d',x-1.51*side,1.06,1.42,-side*.74);
-    tags.push({object:stand.body,place:'market'});
+    const stand=resident(side<0?'character-male-f':'character-female-f',x-1.51*side,1.06,1.42,-side*.74);
+    if(side>0) {
+      stand.body.position.set(20.49,0,2.08);
+      locals.market=stand;
+    } else tags.push({object:stand.body,place:'market'});
     for(let i=0;i<2;i++) {
       const bx=x+side*(i-.5)*1.15;
       prop('Crate',bx,.01,1.78,.74,i*.044);
@@ -252,6 +291,7 @@ export function valley(scene,models,fair) {
   fence(-7,-16.07,14);
   build.board('口头水库',1.993,1.21,-15.86,1.61,.49,'#263936',cream);
   post(earth,1.993,.73,-15.94,.072,1.32,.07);
+  locals.lake=resident('character-female-e',-1.93,-15.3,1.43,.44);
   const kite=new T.Group(),wing=paintedPlane(makeCloth(fair.print),1.46,1.46);
   wing.rotation.z=Math.PI/4;kite.add(wing);
   for(let j=0;j<3;j++){
@@ -297,8 +337,11 @@ export function valley(scene,models,fair) {
   p.finish();
   const traveler=resident('character-female-b',0,8.3,1.29,.2);
   const pup=resident('ShibaInu',1,8.4,.78,-.31);
+  for(const [place,npc] of Object.entries(locals))tags.unshift({kind:'meet',object:npc.body,place});
+  const placeGifts=keepsakes(scene,locals,tags);
   let oldPrint=fair.print;
   function decorate(progress) {
+    placeGifts(progress.encounters);
     for(let i=0;i<clusters.length;i++)clusters[i].visible=!(progress.picked & 1<<i);
     for(let i=0;i<harvest.length;i++)harvest[i].visible=!!(progress.picked & 1<<i);
     if(oldPrint!==progress.print) {
@@ -310,13 +353,29 @@ export function valley(scene,models,fair) {
     }
   }
   const atmosphere=air(scene,actors,build.lamps);
-  function animate(time,dt,place,currentKite,dusk) {
+  function animate(time,dt,place,currentKite,dusk,mode) {
     for(const npc of actors) {
-      const visible=npc===traveler||npc===pup||npc.body.position.distanceToSquared(traveler.body.position)<128;
+      const visitor=npc===traveler||npc===pup;
+      const visible=visitor?mode!=='meet':npc.body.position.distanceToSquared(traveler.body.position)<128;
       npc.body.visible=visible;
       if(visible)npc.update(dt);
     }
-    atmosphere(time,dusk,STOPS[place].walk);
+    const {x,z}=traveler.body.position;
+    const strolling=mode==='walk';
+    if(strolling||faded){
+      const delta=strolling&&Math.abs(x)<1.9?Math.abs(z-2.46):10;
+      const opening=delta<3.4;
+      for(const surface of screens) {
+        if(faded!==opening) {
+          surface.transparent=opening;
+          surface.depthWrite=!opening;
+          surface.needsUpdate=true;
+        }
+        surface.opacity=opening?.075+.925*T.MathUtils.smoothstep(delta,2.14,3.4):1;
+      }
+      faded=opening;
+    }
+    atmosphere(time,dusk,strolling?[x,z]:STOPS[place].walk);
     for(const obj of cloth){
       const positions=obj.geometry.attributes.position;
       for(let i=0;i<positions.count;i++){
@@ -327,7 +386,8 @@ export function valley(scene,models,fair) {
     }
     for(const [i,b] of banners.entries())b.rotation.x=.23+Math.sin(time*3.13-i*.45)*.24;
     for(const [i,t] of tails.entries())t.rotation.z=.34*Math.sin(time*3.42+i*.64);
-    kite.visible=string.visible=place==='lake';
+    kite.visible=strolling?z<-11:place==='lake';
+    string.visible=kite.visible&&mode!=='meet';
     if(kite.visible){
       if(currentKite)kite.position.copy(currentKite);
       else kite.position.set(-2.15+.78*Math.sin(time*.64),4.23+.3*Math.cos(time*.8),-19);
@@ -339,5 +399,5 @@ export function valley(scene,models,fair) {
     }
   }
   decorate(fair);
-  return {traveler,pup,clusters,tags,animate,decorate,singer};
+  return {traveler,pup,clusters,tags,animate,decorate,singer,locals};
 }

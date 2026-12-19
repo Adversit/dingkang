@@ -1,5 +1,6 @@
 import {PLACES, hasSeal, stamps} from './rules.mjs';
 import {icon, stories, credits, tool} from './guide.mjs';
+import {encounters} from './encounters.mjs';
 import {postcard} from './prints.mjs';
 
 const stops=Object.keys(PLACES);
@@ -33,18 +34,25 @@ function story(fair,success) {
 }
 
 function album(fair) {
+  const done=stops.filter(id=>fair.encounters&encounters[id].bit).length;
   return [`乡集手记 · ${stamps(fair)} / ${stops.length}`,`
     <div class="fair-stops">${stops.map(id=>{
       const done=hasSeal(fair,id);
       return `<button data-place="${id}">${seal(id,done)}<span><b>${PLACES[id].title}</b>
         <small>${done?stories[id].achievement:PLACES[id].action}</small></span>${icon('arrow')}</button>`;
+    }).join('')}</div>
+    <h3>遇见的人 · ${done} / ${stops.length}</h3>
+    <div class="fair-stops fair-people">${stops.map(id=>{
+      const {name,bit,action,title}=encounters[id],met=fair.encounters&bit;
+      return `<button data-meet="${id}" data-done="${!!met}">${icon(met?'check':'talk')}
+        <span><b>${name} · ${met?title:action}</b><small>${PLACES[id].name} · ${met?'已完成，可再玩':'去打声招呼'}</small></span>${icon('arrow')}</button>`;
     }).join('')}</div>${listen(fair)}
     <button class="fair-primary" data-fair="photo">做张明信片 ${icon('camera')}</button>`];
 }
 
 function help(saveInfo,flat,loading) {
   return ['西李庄到口头集',`
-    <p>拖动画面转身，点地面走动。点花布、枣树和摊位，或按画面上的提示体验。底部能直接换景。</p>
+    <p>拖动画面转身，点地面走动。点花布、枣树和戏台集章，找村民做手艺。底部能直接换景。${flat?'打开三维村镇可以漫步。':'点「漫步」用摇杆走，或点地名自动寻路。'}</p>
     <p class="fair-aside">也可以按方向键走动，按空格体验，按 Esc 返回。接唱时用数字 1 到 4 接音。</p>
     <div class="fair-options">
       ${tool('road','沿路走','route')}${tool('album','乡集手记','diary')}

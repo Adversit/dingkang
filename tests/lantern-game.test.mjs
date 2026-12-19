@@ -143,6 +143,22 @@ test('first tap wins, menu taps are shielded, the next level can undo, restart a
   restored.game.dispose();
 });
 
+test('an accidental inlet or outlet turn teaches the actual next repair in the first puzzle', () => {
+  const p=openGame();
+  p.island(3);
+  assert.ok(p.find(/入口断开/));
+  assert.equal(p.islands.findIndex(tile=>tile.marked),3);
+  p.island(3);
+  p.island(5);
+  assert.equal(p.islands.findIndex(tile=>tile.marked),4);
+  p.island(4);
+  assert.ok(p.find(/右边的小岛/));
+  assert.equal(p.islands.findIndex(tile=>tile.marked),5);
+  p.island(5);
+  assert.ok(p.find('灯塔亮了'));
+  p.game.dispose();
+});
+
 test('all 30 levels clear through on-screen hints, including a paired turn and undo', () => {
   const p = openGame({reward: async () => true});
   for (const level of levels) {
@@ -437,4 +453,158 @@ test('keyboard activation of the result is immediate while touch replay is guard
   p.game.tap(x+w/2, y+h/2, 'keyboard');
   assert.equal(p.progress.active, '02');
   p.game.dispose();
+});
+
+test('a cold beacon opens a fresh guest puzzle, with no campaign, offer or sidebar writes', () => {
+  for (const code of ['c01','c02','d20240229','c30']) {
+    const saved = JSON.stringify({version:1, active:'01', music:false, best:{}, rounds:{}});
+    const p = openGame({saved,beacon:code,fromSidebar:true,reward:async()=>true});
+    const chart = rules.beaconLevel(code);
+    assert.ok(p.find(/同题/));
+    assert.deepEqual(p.islands.map(tile=>tile.mask),initialBoard(chart));
+    assert.equal(p.palette,code.startsWith('d')?2:Math.floor(levels.indexOf(chart)/10));
+    p.press('声音');
+    for (let i=0;i<chart.par;i++) {
+      const board = p.islands.map(tile=>tile.mask);
+      p.press('提示');
+      p.island(hint(chart,board));
+      p.tick(700);
+    }
+    assert.ok(p.find('同题挑战成功'));
+    assert.ok(!p.find(/广告/));
+    assert.ok(!p.find('下一关'));
+    assert.equal(p.raw,saved);
+    p.press('再玩一次');
+    assert.deepEqual(p.islands.map(tile=>tile.mask),initialBoard(chart));
+    p.tick(11500);
+    p.game.visible(false);
+    p.game.visible(true);
+    p.game.dispose();
+    assert.equal(p.raw,saved);
+    assert.equal(p.pending.size,0);
+  }
+});
+
+test('the archive and manual chart entry preserve the exact previous board, stopwatch and undo', () => {
+  let cleared=0;
+  const p=openGame({endChallenge:()=>cleared++});
+  p.island(4);
+  p.tick(500);
+  p.press('下一关');
+  p.useHint(levels[1]);
+  p.tick(1320);
+  p.press('选关');
+  p.press('往期潮汐');
+  p.press('12-11');
+  assert.ok(p.find(/同题 · 2026-12-11/));
+  const previous=p.raw;
+  assert.equal(p.round.ms,1320);
+  const special=dailyLevel('2026-12-11');
+  const at=hint(special,initialBoard(special));
+  p.island(at);
+  p.tick(13500);
+  assert.equal(p.raw,previous);
+  p.press('回原局');
+  assert.equal(cleared,1);
+  assert.deepEqual(p.islands.map(tile=>tile.mask),p.round.board);
+  assert.equal(p.round.ms,1320);
+  p.press('撤销');
+  assert.deepEqual(p.round.board,initialBoard(levels[1]));
+  assert.equal(p.round.moves,0);
+  assert.equal(p.game.playCode('d20260229'),false);
+  assert.equal(p.game.playCode('c21'),true);
+  assert.ok(p.find(/贝壳之约/));
+  p.press('暂停');
+  p.press('回到原局');
+  assert.equal(p.progress.active,'02');
+  assert.ok(p.find(/弯月/));
+  p.game.dispose();
+});
+
+test('an invalid beacon keeps the current board; accepting or dismissing a new invitation is explicit', () => {
+  const p=openGame({beacon:'x02'});
+  assert.ok(p.find(/题号无效/));
+  p.game.invite('c21');
+  assert.ok(p.find('收到同题挑战'));
+  p.press('继续本局');
+  assert.ok(p.find(/初潮/));
+  p.game.invite('d20240229');
+  p.press('开始挑战');
+  const chart=dailyLevel('2024-02-29');
+  p.island(hint(chart,initialBoard(chart)));
+  const played=p.islands.map(tile=>tile.mask);
+  p.game.visible(false);
+  p.game.visible(true);
+  p.game.invite('d20240229');
+  assert.ok(!p.find('收到同题挑战'));
+  assert.deepEqual(p.islands.map(tile=>tile.mask),played);
+  p.press('回原局');
+  assert.ok(p.find(/初潮/));
+  p.game.dispose();
+});
+
+test('sharing and downloading receive only the intended public result, and can be retried after errors', async () => {
+  const codes=[],receipts=[];
+  const p=openGame({
+    shareChallenge:async code=>{codes.push(code);return '已复制同题链接';},
+    saveResult:async result=>{receipts.push(result);if(receipts.length===1)throw Error('stopped');return '已请求下载';},
+  });
+  p.island(4);
+  p.tick(450);
+  const before=p.raw;
+  p.press('分享同题');
+  await setImmediate();
+  assert.deepEqual(codes,['c01']);
+  assert.ok(p.find('已复制同题链接'));
+  p.press('保存战绩');
+  await setImmediate();
+  assert.ok(p.find(/战绩图片未生成/));
+  p.press('保存战绩');
+  await setImmediate();
+  assert.ok(p.find('已请求下载'));
+  assert.equal(receipts.length,2);
+  assert.deepEqual({...receipts[1]},{
+    beacon:'c01',name:'初潮',chapter:0,stage:1,stars:3,moves:1,time:'00 : 00',lamps:1,
+  });
+  assert.equal(p.raw,before);
+  p.press('下一关');
+  assert.ok(p.find(/弯月/));
+  p.game.dispose();
+});
+
+test('the solved route can be played with a finger or replayed without changing time, turns or stars', () => {
+  for (const reducedMotion of [false,true]) {
+    const played=[];
+    const p=openGame({reducedMotion,sound:(name,pitch)=>played.push([name,pitch])});
+    p.press('声音');
+    p.tick(1230);
+    p.island(4);
+    p.tick(500);
+    const before=p.raw;
+    p.press('水路弹奏');
+    assert.deepEqual(played.at(-1),['turn',1]);
+    assert.equal(p.islands.filter(tile=>tile.lit).length,reducedMotion?3:1);
+    p.tick(320);
+    assert.deepEqual(played.at(-1),['light',9/8]);
+    p.tick(320);
+    assert.deepEqual(played.at(-1),['turn',5/4]);
+    assert.equal(p.islands.filter(tile=>tile.lit).length,3);
+    p.press('再播一次');
+    p.island(5);
+    assert.deepEqual(played.at(-1),['turn',5/4]);
+    const manualLength=played.length;
+    p.tick(620);
+    assert.equal(played.length,manualLength,'manual play interrupts the automatic melody');
+    p.island(4);
+    assert.deepEqual(played.at(-1),['light',9/8]);
+    p.game.visible(false);
+    p.tick(30000);
+    assert.equal(p.pending.size,0);
+    p.game.visible(true);
+    p.press('返回战绩');
+    assert.equal(p.raw,before);
+    assert.equal(p.round.ms,1230);
+    assert.equal(p.progress.best['01'],3);
+    p.game.dispose();
+  }
 });

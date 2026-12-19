@@ -66,9 +66,11 @@ export function trace(level: Level, board: readonly number[]) {
   const source = level.sourceRow * size;
   const destination = level.targetRow * size + size - 1;
   const lit = Array<boolean>(cells.length).fill(false);
+  const distance = Array<number>(cells.length).fill(-1);
   const queue: number[] = [];
   if (board[source] & W) {
     lit[source] = true;
+    distance[source] = 0;
     queue.push(source);
   }
   for (let cursor = 0; cursor < queue.length; cursor++) {
@@ -78,6 +80,7 @@ export function trace(level: Level, board: readonly number[]) {
       const next = adjacent(i, direction, size);
       if (next < 0 || lit[next] || !(board[next] & turn(direction, 2))) continue;
       lit[next] = true;
+      distance[next] = distance[i] + 1;
       queue.push(next);
     }
   }
@@ -88,7 +91,7 @@ export function trace(level: Level, board: readonly number[]) {
     if (lit[i]) lamps++;
   }
   const target = lit[destination] && Boolean(board[destination] & E);
-  return {lit, target, lamps, total, won: target && lamps === total};
+  return {lit, distance, target, lamps, total, won: target && lamps === total};
 }
 
 /**
@@ -279,4 +282,27 @@ export function dailyLevel(dateKey: string): Level {
   const day = time / 86400000;
   const index = 21 + ((day % 9) + 9) % 9;
   return build(charts[index], 'daily-' + dateKey, day);
+}
+
+/** Share the original chart, never the player's moves, score, profile or solved board. */
+export function beaconFor(level: Level) {
+  return level.id.startsWith('daily-') ? 'd' + level.id.slice(6).replace(/-/g, '') : 'c' + level.id;
+}
+
+export function beaconLevel(code: unknown): Level | null {
+  if (typeof code !== 'string') return null;
+  if (/^c\d{2}$/.test(code)) return levels.find(level => level.id === code.slice(1)) ?? null;
+  if (!/^d\d{8}$/.test(code)) return null;
+  try {
+    return dailyLevel(code.slice(1, 5) + '-' + code.slice(5, 7) + '-' + code.slice(7));
+  } catch (error) {
+    if (error instanceof RangeError) return null;
+    throw error;
+  }
+}
+
+export function recentDays(today: string) {
+  const midnight = Date.parse(today + 'T00:00:00Z');
+  return Array.from({length: 6}, (_, i) =>
+    new Date(midnight - (i + 1) * 86400000).toISOString().slice(0, 10));
 }

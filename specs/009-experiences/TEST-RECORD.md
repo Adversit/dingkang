@@ -136,3 +136,58 @@ Chrome 工作台 390×844 已完成四处互动和错误音符重试，到第四
 - Chrome 指向本机 Next 生产模式 3287。verify-portfolio-v7.py --check-card 48/48 上下文通过，复看 390 宽的经典、夜航、轨道、暖居。verify-theme-layouts.py 20/20 布局、8/8 取消。verify-tools-v7.py --role guest --width 390 六个模块完成访客制作、下载和返回。verify-daybook.py --area flow 完成批量、手动及修改。verify-access-v7.py --cases guest files 的合成身份测试 16/16。证据分别在 outputs/v7/{works,themes,tools,calendar,member}-next.log。
 - verify-hometown-v7.py --base http://127.0.0.1:3287 使用 touch、desktop、narrow、loader、storage、flat、wide 以及四个 tour 尺寸共 11 组，均通过。含原路、客态纪念册、实下明信片，四尺寸带纹样号 38604 去万花琴，八音、返回后进度 1/4。模型载入、渲染丢失、模拟账号冲突等见 home-next.log。
 - 本机 Next 纯 HTTP 对照 31/33。两个登录 URL 均由 app/auth/workspace/route.ts 返回预定的未配置界面 503，正文为“登录服务正在配置”。本地没有注入 Supabase 登录环境，未强行写入。线上仍要求 200，不降低要求。Chrome 8 次检查仅涵盖版式和路径没有验证凭据。见 next-http.log。
+
+### 22:43–22:50 · 第一轮正式发布
+
+1. GitHub main 由 70a01c2 非强制同步到 87a509c0ab8b70c80843aec11382aff0b7323f16。Vercel get_deployment 和 production 列表均报告 dpl_FzwJreV7vpHFQVgadczv9q5LoTKG 对应这一 SHA、production、READY，主域 dingkang.vercel.app。Supabase 原项目 dingkang-workspace 返回 ACTIVE_HEALTHY。管理网页由独立 Chrome 打开，分别跳转 Vercel /login、Supabase /dashboard/sign-in，状态由授权连接器取得。未更改项目、表、密钥或注册账号。
+2. 正式站首次 HTTP 33/34，潮汐剧场一次未取得回包，单独复查 200 后再跑 34/34。包括 3 空间、4 个体验、5 款公开游戏、4 关联历史游戏、访客权限和 13 件静态资源字节。两个登录入口 200；工作台显示站主登录，真实 ChatGPT 成员登录未开放。verify-access-v7.py --cases public 验证 8/8 版式与站主入口。
+3. verify-portfolio-v7.py --cases gallery launch --widths 390 1440 --check-card 验证分享 16/16。verify-hometown-v7.py --cases tour touch 的飞览、四章、明信片与跨作品演奏通过。verify-theme-layouts.py 在 night-harbor 375 第一次等琴面超过 5 秒，进入 T50 性能排查。首轮生产核对详见输出目录 RELEASE.md。
+
+## 2026-12-19 22:59 北京时间 · T50 本地开发验证
+
+- `node scripts/prepare-portfolio-thumbs.mjs` 四幅 320px WebP 分别为 10102、14238、7098、4758 B，共 36196 B，馆方试听原件 119317 B，与下载内容 SHA-256 一致。原始高清镜面与所有导出逻辑保留。
+- `node --experimental-strip-types --test tests/portfolio.test.mjs tests/hub-spaces-v5.test.mjs` 12/12，含作品/主题分享路径、切走清除 beacon、CSP 和危险文本。上述变更 lint 无错误，村镇原有两幅场景预览 img 有 Next 性能建议。
+- `scripts/verify-portfolio-v7.py --cases recovery` 开发服务 5173 下的 Chrome，四主题 × 320、390、812、1440 共 16/16。阻断首图后试音、重新载入、保留音符与焦点通过，入口未请求作品高清图。首轮独立下载扫码中，OpenCV 默认检测器漏检 classic 下 agent 一张有效码，保留原输出。改用同版本的 ArUco 检测器并增加隔离离线 jsQR 1.4.0 交叉读回。
+- `scripts/verify-portfolio-v7.py --cases gallery --widths 390 1440 --scan --qr-reader [jsQR]` 8/8 上下文，4×2×4 共 32 份独立方案，扫码两套解码值均与当时公开地址逐字相等。离线页无外部请求，模拟恶意标签保持为文字，背景无账号请求。人工核对截图、下载文件见 outputs/v7/portfolio-r2scan。印刷实物和物理扫码待核。
+
+## 23:01 · T51 旧版存档
+
+在 `tests/hometown-fair.test.mjs` 增加第一版无 encounters、无效位、16 种有效组合后，旧实现为 5/8。实现新档默认 0、旧档缺省和整数 0–15 校验后，与人物规则运行 `node --test tests/hometown-fair.test.mjs tests/hometown-encounters.test.mjs` 13/13。output 见 outputs/v7/hometown-fair-r2-{red,green}.tap。这里未覆盖浏览器中的真实写入，另行记录。
+
+### 23:06 · 近景回查
+
+- 第一轮接入后，`scripts/verify-hometown-v7.py --cases touch flat storage` 首次取 iframe 恰逢开发服务器替换文档，改为读取游戏操作栏真正就绪 aria-busy=false 后再取 frame。390 触控、375 轻量、模拟账号冲突与离开复测通过。输出见 outputs/v7/hometown-person 及 town-person2-touch.log。
+- 新 `scripts/verify-hometown-walk.py` 320×568、390×844、812×375、1440×900 近景及 320、812 轻量，6/6 完成四个人、手记 4/4 独立四印 0/4、退出、回访、旧路往返。截图见 outputs/v7/village-{people,small,paper}。人物与主活动按钮互不覆盖，但目视发现 320 竖屏对话标签会挡住人物，且小满、阿青和兰姨用了同一个模型。调整取景和角色后重跑。
+
+### 23:07 · 人物与存档复测
+
+`python scripts/prepare-hometown-models.py work/v7` 从已核对 Git 对象的固定版本取得 27 个 GLB，共 2,673,312 B。脚本仅裁掉未使用的动作。规则、素材校验及人物 Node 13/13。四尺寸 meet 重新来访均完成，三位角色外观已区分。模拟账号 storage 新增取消不写、首次保存、重玩不写、冲突取本地和重载后的位集校验，共 4 次写入，均在内存替身中。窄屏 320 × 640 原四章和下载通过。见 outputs/v7/villagers-r2、town-after-storage.log。320 × 568 竖屏镜位升高后留出面部，但枣园顺叔位于画面右边缘，继续调整。
+
+### 23:08 · 连续路线规则
+
+`node --test tests/hometown-walk.test.mjs` 16/16。三路共用同一中心。对 12 种不同起点、终点按每秒 60 次推进，每步不超过 0.1 游戏单位，经过路口、院门窄道及终点，改道、受限移动、减弱动画和不同帧率检查通过。此时尚未计入真实画面与按钮的验收。
+
+### 23:16 · W3、W4 第一轮集成走访
+
+`scripts/verify-hometown-walk.py --cases walk --widths 390 812 320 1440` 通过，点地面、四处地名、方向键 W、摇杆接管和抬手、切日夜、Esc、结束后直接换景。触摸为 Chrome 模拟，桌面为鼠标键盘。另在 390 与 1440 宽开启动画，`--cases travel` 通过，查看出发到穿过门楼的截图，行进途中停步、文档隐藏后不移动、恢复后改道、模拟丢失 WebGL 回到轻量模式仍可与顺叔对话。四尺寸 meet 与 eslint 通过。见 outputs/v7/walk-{now,live,travel}。检查发现路牌木柱挡到字、摇杆穿过门时小狗会贴近玩家，随后改动重新验证。
+
+### 23:17–23:22 · 第二轮合并前走访
+
+- 修正入口路牌横梁和柱位、跟随小狗的位置。Node 以 `--experimental-strip-types --test` 运行 hometown-fair、xilizhuang-koutou、games-v5、storage-panel、storage-bridge、games-api、hometown-encounters、hometown-walk 共 110/110。见 outputs/v7/hometown-all.tap。
+- `scripts/verify-hometown-walk.py` 320×568、390×844、812×375、1440×900 四种视口各完成 walk、meet、paper、travel，共 16/16。手动方向、摇杆、点选、连续行进停步改道及 WebGL 中途丢失可恢复，轻量模式可接着拜访。完成手记 4/4，四印独立为 0/4，重访和旧路可用。见 outputs/v7/walk-{all,motion}。触摸和显卡丢失为浏览器模拟。
+- `scripts/verify-hometown-v7.py` 11/11，游客及模拟账号保存、冲突、去重，见 outputs/v7/hometown-r2、hometown-final-touch.log。
+- 23:17 `pnpm typecheck` 通过。移除对旧文件的排除后 `node work/v7/lint-delta.mjs` 覆盖 178 个文件，相同检查中的错误由 47 降至 35，另有 31 条新增警告。下轮安排处理，未将其标为全站 lint 通过。
+
+### 23:25–23:27 · 第二轮构建与全量回归
+
+- `pnpm typecheck`、`pnpm build:vercel`、`pnpm build` 全部退出 0。Sites 的大分块与静态路由识别提示保留。使用 rg 核对两份客户端构建均保留二维码 MIT 署名。输出见 outputs/v7/{type-final-r2,build-next-r2,build-sites-r2}.log。
+- `node --experimental-strip-types --test --test-concurrency=3` 使用索引中 lib、modules、tests 的测试，共 140 个文件。Windows 1,050/1,052，asset-pack 里的 part file 创建符号链接 EPERM 连带父用例。WSL Ubuntu-22.04 相同清单 `bash work/v7/linux-verify.sh --run` 1,052/1,052，无跳过，未删减断言。见 outputs/v7/{node-files-r2.txt,node-windows-r2.tap,linux-r2.log}。
+- 23:27 两个浏览器套件首次在启动命令中取不到预览地址，知证的本地地址保护和灯港的 origin 校验阻止运行，改用显式 http://127.0.0.1:3287 重跑。
+
+### 23:27–23:29 · 第二轮 Next.js 浏览器验收
+
+Chrome 159 正式构建运行于 127.0.0.1:3287。四主题作品集 `scripts/verify-portfolio-v7.py` 48/48（含 --check-card --scan 和 jsQR），主题页 `scripts/verify-theme-layouts.py` 20 种视口组合加 8 个中途取消。`scripts/verify-hometown-walk.py` 手机和桌面三类 6/6。`scripts/verify-agent-traces.py` 1320、390、320，以及错误、保存及离线报告。`scripts/verify-lantern-product.py` 同题、音频、横竖屏、恢复和重试导出 1,080×1,440。输出在 outputs/v7/{portfolio-r2-preview,layout-next,walk-preview,agent-next,lantern-preview-r2}.log。
+
+知证异常用例的全页面 `role=alert` 同时找到 Next 路由播报器和文件错误。保留所有错误内容和关闭校验，限定到本机 PDF 文件选择器所在区域。
+
+23:30 `scripts/verify-evidence-product.py http://127.0.0.1:3287` 全套退出 0。6 个宽度，合成 PDF 阅读、交付、文件换序后重开、失败分支与中断、游客/成员/站主及空权限模拟。仅使用测试数据和接口替身。见 outputs/v7/evidence-preview-r2b.log。

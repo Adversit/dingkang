@@ -4,20 +4,31 @@ import {paperTown} from './postcard-view.mjs';
 import {fairMusic} from './ensemble.mjs';
 import {activities} from './activities.mjs';
 import {journal} from './journal.mjs';
+import {walking} from './walking.mjs';
+import {encounters} from './encounters.mjs';
+import {mountEncounter} from './encounter-ui.mjs';
 
 export function createFair(root,state,{reduced,save,onRoad}) {
   root.innerHTML=shell();
   const one=selector=>root.querySelector(selector);
   const fair=state.fair,sound=fairMusic();
   const placeButtons=[...root.querySelectorAll('.fair-dock [data-place]')];
+  const person=one('.fair-person'),meeting=one('.fair-encounter');
   const marker=one('.fair-action'),ding=one('.fair-notice'),wait=one('.fair-wait');
   const world=one('[data-three]'),flat=one('[data-flat]'),paper=paperTown(flat);
   const game=activities(root,fair,{sound,save,notice,complete,wake});
   const book=journal(root,fair,{pause,draw});
+  const roam=walking(root,{wake,quiet:reduced,reach(id){
+    if(fair.place===id)return;
+    fair.place=id;
+    root.dataset.scene=id;
+    sound.location(id,fair.night,false);sound.effect('change');
+    save();
+  }});
   let view=paper,valley,loading=false,active=false,info='',warning='';
-  let frame=0,last=0,drag,noticeTimer;
+  let frame=0,last=0,drag,noticeTimer,endMeeting;
   const atlas=one('.fair-atlas'), flyButtons=Array.from(atlas.querySelectorAll('[data-place]'));
-  const mode=()=>!atlas.hidden?'atlas':game.playing?'play':'look';
+  const mode=()=>roam.active?'walk':endMeeting?'meet':!atlas.hidden?'atlas':game.playing?'play':'look';
   const paused=()=>!active||book.visible||document.hidden;
   function notice(text) {
     clearTimeout(noticeTimer);
@@ -32,7 +43,7 @@ export function createFair(root,state,{reduced,save,onRoad}) {
   }
   function pause(){
     cancelAnimationFrame(frame);
-    frame=last=0;drag=undefined;
+    frame=last=0;drag=undefined;roam.release();
     void sound.pause(true).catch(soundError);
   }
   function resume(){
@@ -44,7 +55,8 @@ export function createFair(root,state,{reduced,save,onRoad}) {
     if(!frame&&!paused())frame=requestAnimationFrame(tick);
   }
   function draw(dt=0) {
-    const result=view.draw({dt,reduced:reduced(),progress:game.display,beat:game.beat,kite:game.kite});
+    if(roam.active)roam.update(dt);
+    const result=view.draw({dt,route:roam.route,reduced:reduced(),progress:game.display,beat:game.beat,kite:game.kite});
     if(result.step)sound.effect('step');
     game.locate(result);
     if(result.points){
@@ -55,8 +67,10 @@ export function createFair(root,state,{reduced,save,onRoad}) {
         button.style.visibility=result.ready?'visible':'hidden';
       }
     }
-    marker.style.visibility=result.ready?'visible':'hidden';
+    marker.style.visibility=person.style.visibility=result.ready?'visible':'hidden';
     if(mode()==='look'&&result.ready){
+      person.style.setProperty('--x',(result.friend.x*100).toFixed(2)+'%');
+      person.style.setProperty('--y',(result.friend.y*100).toFixed(2)+'%');
       marker.style.setProperty('--x',(result.pin.x*100).toFixed(2)+'%');
       marker.style.setProperty('--y',(result.pin.y*100).toFixed(2)+'%');
     }
@@ -71,7 +85,8 @@ export function createFair(root,state,{reduced,save,onRoad}) {
     last=now;
     game.update(dt,quiet);
     draw(dt);
-    if(!quiet||game.singing&&game.listening)wake();
+    if(!quiet||roam.busy||game.singing&&game.listening)wake();
+    else last=0;
   }
   function tools(){
     const soundButton=one('[data-fair="sound"]');
@@ -92,22 +107,29 @@ export function createFair(root,state,{reduced,save,onRoad}) {
     root.dataset.mode=mode();
     root.dataset.view=view===paper?'flat':'three';
     const near=mode()==='look';
+    one('.fair-header').hidden=mode()==='meet';
     one('.fair-name').hidden=!near;
     one('.fair-back').hidden=near;
-    one('.fair-locations').hidden=!near;
+    one('.fair-locations').hidden=!near&&!roam.active;
+    one('.fair-dock').setAttribute('aria-label',roam.active?'沿路漫步到':'自由换景');
+    one('.fair-walk').hidden=view===paper;
     one('.fair-overview').hidden=view===paper;
     one('.fair-name b').textContent=place.title;
     one('.fair-action span').textContent=place.action;
+    const friend=encounters[fair.place],done=Boolean(fair.encounters&friend.bit);
+    person.dataset.done=String(done);
+    person.innerHTML=icon(done?'check':'talk',18)+`<span>${friend.name} · ${friend.action}</span>`;
+    person.setAttribute('aria-label',`找${friend.name}${friend.action}${done?'，再玩一次':''}`);
     one('.fair-collection span').textContent='手记 '+stamps(fair)+'/4';
     for(const button of placeButtons) {
       const id=button.dataset.place;
-      button.setAttribute('aria-current',String(id===fair.place));
+      if(!roam.active)button.setAttribute('aria-current',String(id===fair.place));
       button.querySelector('i').hidden=!hasSeal(fair,id);
     }
     tools();wake();
   }
   function switchTo(next){
-    if(next===paper)atlas.hidden=true;
+    if(next===paper){atlas.hidden=true;roam.end();}
     view=next;
     flat.hidden=next!==paper;
     // Give the GPU canvas its real dimensions even while a model is loading.
@@ -140,9 +162,34 @@ export function createFair(root,state,{reduced,save,onRoad}) {
     fair.place=id;
     if(changed)save();
     view.move(id,'look',reduced());
-    marker.style.visibility='hidden';
+    marker.style.visibility=person.style.visibility='hidden';
     refresh();resume();
     sound.effect('change');
+  }
+  function meet(place=fair.place){
+    if(place!==fair.place)arrive(place);
+    else book.close();
+    const {bit}=encounters[place];
+    endMeeting=mountEncounter({
+      root:meeting,place,
+      sound:note=>sound.effect('reply',note),
+      onComplete(){
+        if(!(fair.encounters&bit)){
+          fair.encounters|=bit;
+          save();wake();
+        }
+      },
+      onClose(){
+        endMeeting();
+        endMeeting=undefined;
+        view.move(place,'look',reduced());
+        refresh();resume();
+        if(reduced())person.focus({preventScroll:true});
+        else one('.fair-name').focus({preventScroll:true});
+      },
+    });
+    view.move(place,'meet',reduced());
+    refresh();resume();
   }
   function play(){
     book.close();
@@ -150,6 +197,12 @@ export function createFair(root,state,{reduced,save,onRoad}) {
     game.start(fair.place);
     refresh();resume();
     if(fair.place!=='village')one('.fair-back').focus({preventScroll:true});
+  }
+  function wander(){
+    roam.start(fair.place);
+    view.move(fair.place,'walk',reduced());
+    refresh();wake();
+    world.focus({preventScroll:true});
   }
   function flyover(){
     atlas.hidden=false;
@@ -159,7 +212,7 @@ export function createFair(root,state,{reduced,save,onRoad}) {
     one('.fair-back').focus({preventScroll:true});
   }
   function leave(){
-    atlas.hidden=true;
+    roam.end();atlas.hidden=true;
     game.end();
     view.move(fair.place,'look',reduced());
     refresh();
@@ -186,17 +239,26 @@ export function createFair(root,state,{reduced,save,onRoad}) {
   root.addEventListener('pointerdown',gesture);
   root.addEventListener('click',e=>{
     const button=e.target.closest('button');
-    if(!button||button.disabled)return;
+    if(endMeeting||!button||button.disabled)return;
+    if(button.dataset.meet){meet(button.dataset.meet);return;}
     const {place,fair:action}=button.dataset;
-    if(place){arrive(place);return;}
+    if(place){
+      if(roam.active)roam.go(place);
+      else arrive(place);
+      return;
+    }
     switch(action) {
       case 'sound': void toggleSound();break;
       case 'time':
         fair.night=!fair.night;
         sound.effect('change');save();tools();wake();break;
       case 'atlas':flyover();break;
+      case 'walk':wander();break;
+      case 'visit':leave();break;
+      case 'stop':roam.stop();world.focus({preventScroll:true});break;
       case 'leave':leave();break;
       case 'activity':play();break;
+      case 'meet':meet();break;
       case 'story':book.story(false);break;
       case 'album':book.album();break;
       case 'photo':book.photo();break;
@@ -216,7 +278,10 @@ export function createFair(root,state,{reduced,save,onRoad}) {
   });
   one('dialog').addEventListener('close',resume);
   for(const canvas of [flat,world]){
-    function pixel(e){return {x:e.clientX/root.clientWidth,y:e.clientY/root.clientHeight};}
+    function pixel(e){
+      const bounds=canvas.getBoundingClientRect();
+      return {x:(e.clientX-bounds.left)/bounds.width,y:(e.clientY-bounds.top)/bounds.height};
+    }
     canvas.addEventListener('pointerdown',e=>{
       if(e.button!==0||!e.isPrimary||game.playing&&!game.flying)return;
       const p=pixel(e);
@@ -228,7 +293,10 @@ export function createFair(root,state,{reduced,save,onRoad}) {
       if(!drag||!canvas.hasPointerCapture(e.pointerId))return;
       const {x,y}=pixel(e);
       if(game.flying)game.steer(x,y);
-      else {
+      else if(roam.active){
+        const hit=view.pointer(x,y);
+        if(hit?.kind==='target')roam.aim(hit.point);
+      } else {
         const dx=x-drag.x,dy=y-drag.y;
         if(drag.walk && Math.hypot(dx,dy)<.009)return;
         view.turn(dx,dy);drag={x,y,walk:false};
@@ -237,9 +305,13 @@ export function createFair(root,state,{reduced,save,onRoad}) {
     });
     canvas.addEventListener('pointerup',e=>{
       if(!drag||!canvas.hasPointerCapture(e.pointerId))return;
-      if(drag.walk && mode()==='look') {
+      if(roam.active){
+        const {x,y}=pixel(e),hit=view.pointer(x,y);
+        if(hit?.kind==='target')roam.aim(hit.point);
+      } else if(drag.walk && mode()==='look') {
         const {x,y}=pixel(e),hit=view.pointer(x,y);
         if(hit?.kind==='activity')play();
+        if(hit?.kind==='meet')meet();
         if(hit?.kind==='greet'){sound.effect('greet');notice('点路面走一走，小狗会跟上你。');}
       }
       drag=undefined;wake();
@@ -253,9 +325,16 @@ export function createFair(root,state,{reduced,save,onRoad}) {
   document.addEventListener('keydown',e=>{
     if(paused()||e.metaKey||e.ctrlKey||e.altKey)return;
     gesture(e);
+    if(endMeeting)return;
     const x=Number(e.code==='ArrowRight'||e.code==='KeyD')-Number(e.code==='ArrowLeft'||e.code==='KeyA');
     const y=Number(e.code==='ArrowDown'||e.code==='KeyS')-Number(e.code==='ArrowUp'||e.code==='KeyW');
-    if(game.key(e,x,y))e.preventDefault();
+    if(roam.active&&roam.key(e))e.preventDefault();
+    else if(roam.active&&e.code==='Space'&&!e.target.closest?.('button')){
+      if(roam.route.moving)roam.stop();
+      else if(roam.route.near)leave();
+      e.preventDefault();
+    }
+    else if(game.key(e,x,y))e.preventDefault();
     else if(e.code==='Escape'&&mode()!=='look'){leave();e.preventDefault();}
     else if(mode()==='look' && (x||y)){view.step(x,y);e.preventDefault();wake();}
     else if(mode()==='look' && e.code==='Space' && !e.target.closest?.('button')){play();e.preventDefault();}
@@ -281,7 +360,12 @@ export function createFair(root,state,{reduced,save,onRoad}) {
       }
       resume();
     },
-    hide(){active=false;pause();root.hidden=true;},
+    hide(){
+      active=false;pause();
+      if(roam.active){roam.end();view.move(fair.place,'look',true);}
+      if(endMeeting){endMeeting();endMeeting=undefined;view.move(fair.place,'look',true);}
+      root.hidden=true;
+    },
     status(text,alert){
       info=text;
       book.syncStatus(text);

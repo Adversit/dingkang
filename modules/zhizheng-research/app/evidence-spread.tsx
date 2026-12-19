@@ -4,6 +4,8 @@ import type {Evidence, ResearchState, SourceFile} from '../lib/domain';
 import {citeEvidence, doiLinks, locationOf, originalNote, pastedSource, sourceLine} from '../lib/citation';
 import {renderReport} from '@/components/tool-report';
 import {useToolExport} from '@/components/tool-draft';
+import {LocalPicker, LocalReview} from './local-review';
+import type {Review} from '../lib/local-pairing';
 
 type SpreadProps = {
   state: ResearchState;
@@ -17,10 +19,12 @@ type SpreadProps = {
   onEditPaste: (value:SpreadProps['paste'])=>void;
   onPaste: ()=>Evidence | undefined;
   onStart: () => void;
+  review:Review|null;
+  onReview:(next:Review|null)=>void;
 };
 
 export function EvidenceSpread({state, files, demo, onRead, onAnnotate, onCopy,
-  onDelivered, paste, onPaste, onEditPaste, onStart}: SpreadProps) {
+  onDelivered, paste, onPaste, onEditPaste, onStart, review, onReview}: SpreadProps) {
   const {papers, evidence} = state;
   const [left, setLeft] = useState(evidence[0]?.id);
   const [right, setRight] = useState(evidence[1]?.id);
@@ -51,8 +55,11 @@ export function EvidenceSpread({state, files, demo, onRead, onAnnotate, onCopy,
     }));
   }
 
+  if (review) return <LocalReview review={review} onReview={onReview}/>;
+
   if (!a) return <section className="zz-empty-stage">
     <Quote size={34}/><h2>先摘录一段原文</h2>
+    <LocalPicker onReview={onReview}/>
     <button className="zz-btn is-primary" onClick={onStart}>{papers.length ? '打开精读' : '添加文献'}</button>
   </section>;
 
@@ -63,6 +70,7 @@ export function EvidenceSpread({state, files, demo, onRead, onAnnotate, onCopy,
       <button type="button" className="zz-btn" onClick={download} title="Markdown 格式"><Download size={17}/>下载摘录</button>
       <button type="button" className="zz-btn is-primary" onClick={compareReport} title="下载可打印的对照页"><FileText size={17}/>对照报告</button>
     </header>
+    <LocalPicker onReview={onReview}>
     {demo && <details className="zz-paste">
       <summary>粘贴自己的摘录</summary>
       <form onSubmit={event=>{
@@ -78,6 +86,7 @@ export function EvidenceSpread({state, files, demo, onRead, onAnnotate, onCopy,
         <button className="zz-btn is-primary" disabled={!paste.title.trim() || !paste.quote.trim()}>加入对照</button>
       </form>
     </details>}
+    </LocalPicker>
     <div className="zz-sheets">
       {pair.map((ev,i)=>{
         const paper = findPaper(ev);

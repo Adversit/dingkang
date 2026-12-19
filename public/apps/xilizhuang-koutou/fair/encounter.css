@@ -1,0 +1,223 @@
+/* Keep the nearby character in view, with the task at hand level. */
+.xk-meet {
+  --rim: #84562739;
+  --accent: #a63a22;
+  position: fixed;
+  inset: 0 max(24px, 4vw) 0 auto;
+  margin-block: auto;
+  width: min(432px, calc(100% - 30px));
+  max-width: none;
+  max-height: calc(100dvh - 40px);
+  overscroll-behavior: contain;
+  overflow: auto;
+  scrollbar-width: thin;
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.4;
+  padding: 12px 20px 16px;
+  border: 1px solid #fffbe7;
+  border-radius: 22px 22px 18px 18px;
+  background:
+    radial-gradient(ellipse at 0% 0%, #ffe2a14a, transparent 65%),
+    linear-gradient(#fff9e9, #fff4db);
+  box-shadow: 0 4px 0 #bea57b, 0 22px 58px #141c2666;
+}
+.xk-meet::backdrop {background: linear-gradient(100deg,#1426240d 34%,#05182055)}
+.xk-meet header {display:flex;gap:11px;align-items:center}
+.xk-meet header b {
+  display:grid;
+  place-items:center;
+  height:34px;
+  padding-inline:11px;
+  background:var(--accent);
+  border-radius:3px 9px 9px 3px;
+  font: bold 19px/1 var(--brush);
+  letter-spacing:1px;
+  color:#fff8de;
+  box-shadow:inset 0 0 0 3px var(--accent), inset 0 0 0 4px #fff1c395;
+}
+.xk-meet h2 {font: bold 27px/1.15 var(--brush)}
+.xk-meet .meet-close {
+  margin-left:auto;
+  display:grid;
+  place-items:center;
+  width:44px;
+  height:44px;
+  flex:none;
+  color:#574335;
+  background:#efe2c9;
+  border-radius:50%;
+}
+#hometown .xk-meet:focus-visible {outline:0}
+#hometown .xk-meet #meet-speech {font-weight:550;margin:8px 0 14px;line-height:1.56;text-wrap:pretty}
+.xk-meet .meet-work {position:relative}
+.xk-meet .meet-table {
+  position:relative;
+  border-radius:15px;
+  background:
+    repeating-linear-gradient(90deg,transparent 0 22px,#c6dcba06 23px 24px),
+    radial-gradient(ellipse at 50% 83%,#487568 0,#194c49 78%);
+  box-shadow:inset 0 0 0 1px #e2c78b33, inset 0 3px 10px #0a222b66;
+}
+.xk-meet .meet-table > svg {width:100%;height:auto;display:block}
+.xk-meet[data-place="orchard"] .meet-table {
+  background:
+    repeating-linear-gradient(42deg,transparent 0 18px,#e9d6ba0b 19px 21px),
+    repeating-linear-gradient(-42deg,transparent 0 18px,#e9d6ba0b 19px 21px),
+    radial-gradient(ellipse at 58% 0%,#456b8c 0,#19365a 89%);
+}
+.xk-meet[data-place="market"] .meet-table {
+  background:
+    repeating-linear-gradient(90deg,transparent 0 37px,#78352c88 38px 40px),
+    radial-gradient(ellipse at 50% 33%,#a84a32 0,#67242a 88%);
+}
+.xk-meet .meet-cups, .xk-meet .meet-pin {
+  position:absolute;
+  inset:49% 0 0;
+  display:flex;
+}
+.xk-meet .meet-cups button, .xk-meet .meet-pin button {
+  display:grid;
+  flex:1;
+  place-items:end center;
+  touch-action:none;
+  border-radius:12px;
+  min-height:44px;
+}
+#hometown .xk-meet :is(.meet-cups,.meet-pin,.meet-pages) button:focus-visible {
+  outline:3px solid #ffcf54;
+  outline-offset:-3px;
+  box-shadow:inset 0 0 0 5px #152b35;
+}
+.xk-meet .meet-flow > * {opacity:0}
+.xk-meet [data-pour="0"] .meet-flow path:first-child,
+.xk-meet [data-pour="1"] .meet-flow path:last-child {opacity:1}
+.xk-meet .meet-pot {transform-origin:170px 50px}
+.xk-meet [data-pour="0"] .meet-pot {transform:translateX(-8px) rotate(-18deg)}
+.xk-meet [data-pour="1"] .meet-pot {transform:scaleX(-1) translateX(-8px) rotate(-18deg)}
+.xk-meet .meet-work:not([data-pour]) .meet-pot {transition:transform .2s ease-out}
+.xk-meet .meet-pin {inset:15% 0 5%}
+.xk-meet .meet-pin button {cursor:ew-resize}
+.xk-meet .meet-pin button::after {
+  content:"";
+  width:12px;
+  height:12px;
+  border-radius:50%;
+  border:2px solid #ffedb0;
+}
+.xk-meet .meet-pin button[aria-pressed=true]::after {background:#ffda79}
+.xk-meet .meet-rough {transition:opacity .19s}
+.xk-meet .meet-rag {transition:transform .1s}
+.xk-meet[data-done] .meet-pin,.xk-meet[data-done] .meet-spuds {display:none}
+.xk-meet .meet-spuds {
+  display:flex;
+  justify-content:space-around;
+  gap:6px;
+  margin-top:8px;
+}
+.xk-meet .meet-spuds button {
+  flex:1;
+  min-width:0;
+  padding:3px 1px 6px;
+  border:1px solid #c5a773;
+  border-radius:12px;
+  color:#4f2d17;
+  background:#f5e6c8;
+}
+.xk-meet .meet-spuds svg {display:block;width:100%;height:36px}
+.xk-meet .meet-spuds button[aria-pressed=true] {background:var(--tea);border-color:#143f35;color:#fffdef}
+.xk-meet .meet-spuds button[aria-pressed=true] svg {opacity:.5}
+.xk-meet .meet-beam,.xk-meet .meet-pan {transition: transform .22s}
+.xk-meet .meet-pages {
+  display:flex;
+  gap:4px;
+  border-radius:12px;
+  overflow:hidden;
+  background:#5e361b;
+  box-shadow:0 2px 0 #5e361b66;
+}
+.xk-meet .meet-pages button {flex:1;min-width:0;overflow:hidden;position:relative}
+.xk-meet .meet-pages canvas {display:block;width:100%;transition:transform .25s ease}
+.xk-meet .meet-pages [data-flipped="true"] canvas {transform:rotate(180deg)}
+.xk-meet .meet-proof {background:#f9e8bd;box-shadow:0 1px 4px #57361855}
+@media(prefers-reduced-motion:no-preference) {
+  html:not([data-hub-motion=off]) .xk-meet .meet-proof {animation:meet-unfold .32s ease-out}
+  @keyframes meet-unfold {from {transform:scale(.93) rotate(-1.5deg);opacity:.66}}
+}
+.xk-meet .meet-proof :is(canvas,img) {width:100%;display:block;user-select:auto;-webkit-user-select:auto}
+.xk-meet .meet-proof + :is(button,a),.xk-meet .meet-go {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:44px;
+  padding:5px 14px;
+  border-radius:14px;
+  color:#fff9e6;
+  background:var(--tea);
+  text-decoration:none;
+  white-space:nowrap;
+}
+.xk-meet .meet-proof + :is(button,a) {width:100%;margin-top:10px;background:#9d3920}
+#hometown .xk-meet #meet-hint {text-align:center;color:#6a3922;margin:11px auto 0;font-weight:600}
+.xk-meet #meet-hint:empty {display:none}
+.xk-meet footer {
+  display:flex;
+  align-items:flex-start;
+  gap:8px;
+  margin-top:14px;
+  padding-top:11px;
+  border-top:1px solid var(--rim);
+}
+.xk-meet details {flex:1;font-size:14px}
+.xk-meet details[open] {flex-basis:100%}
+.xk-meet footer:has(details[open]) {flex-wrap:wrap}
+.xk-meet summary {cursor:pointer;min-height:44px;padding:12px 0;color:#14574f}
+.xk-meet details p {line-height:1.64;font-size:16px}
+.xk-meet details a {display:inline-flex;align-items:center;min-height:44px;margin-right:14px;color:#155b4e}
+.xk-meet .meet-go {margin-left:auto}
+@media(max-width:790px) and (orientation:portrait), (max-width:560px) {
+  .xk-meet {
+    inset:auto 0 max(12px, env(safe-area-inset-bottom));
+    margin:0 auto;
+    width:min(430px, calc(100% - 20px));
+    max-height:calc(100dvh - 60px);
+    padding:10px 14px 14px;
+    border-radius:19px;
+  }
+  .xk-meet::backdrop {background:linear-gradient(#09282208 22%,#1323234a)}
+  .xk-meet h2 {font-size:24px}
+  .xk-meet header {gap:9px}
+  #hometown .xk-meet #meet-speech {margin:5px 0 11px}
+}
+@media(max-width:360px) {
+  .xk-meet h2 {font-size:22px}
+  .xk-meet .meet-go {padding-inline:9px}
+  .xk-meet .meet-spuds {gap:4px}
+  .xk-meet .meet-spuds button {font-size:15px}
+}
+@media(max-height:530px) and (orientation:landscape) {
+  .xk-meet {
+    inset:0 12px 0 auto;
+    margin-block:auto;
+    width:min(464px, 72vw);
+    padding:5px 12px 8px;
+    max-height:calc(100dvh - 18px);
+    border-radius:16px;
+  }
+  .xk-meet h2 {font-size:22px}
+  #hometown .xk-meet #meet-speech {margin:0 0 6px;line-height:1.32}
+  #hometown .xk-meet #meet-hint {margin:5px auto 0}
+  .xk-meet .meet-table,.xk-meet .meet-pages {width:min(100%, 44vh + 106px);margin:auto}
+  .xk-meet .meet-proof {width:min(100%, 37vh + 65px);margin:auto}
+  .xk-meet:not([data-done])[data-place="market"] .meet-work {display:flex;gap:7px;align-items:center}
+  .xk-meet .meet-spuds {display:grid;grid-template-columns:repeat(2,1fr);gap:4px;margin-top:0}
+  .xk-meet .meet-spuds button {width:60px;font-size:14px;line-height:1.05;padding:0 0 2px}
+  .xk-meet .meet-spuds svg {height:27px}
+  .xk-meet footer {margin-top:6px;padding-top:5px}
+  .xk-meet[data-place="lake"][data-done] .meet-work {display:flex;gap:14px;align-items:center;justify-content:center}
+  .xk-meet .meet-proof + :is(button,a) {width:auto;margin:0}
+}
+@media(prefers-reduced-motion:reduce) {
+  #hometown .xk-meet * {transition:none !important}
+}
+html[data-hub-motion=off] #hometown .xk-meet * {transition:none !important}

@@ -19,7 +19,10 @@ test('old v1 and cross-map journeys retain geography, pages, sound and new indep
   assert.deepEqual(loaded.fair, newFair());
   assert.deepEqual(loaded.pages,journey.pages);
   assert.equal(loaded.sound,true);
-  loaded.fair = {place:'market',night:true,print:22914,picked:0b11001,verses:2,flight:1};
+  const beforeEncounters = {place:'market',night:true,print:22914,picked:0b11001,verses:2,flight:1};
+  const upgraded=restore(world,JSON.stringify({...old,fair:beforeEncounters})).state.fair;
+  assert.deepEqual(upgraded,{...beforeEncounters,encounters:0});
+  loaded.fair = {...upgraded,encounters:13};
   const updated = JSON.parse(serialize(world,loaded));
   assert.equal(updated.version,1);
   assert.deepEqual(restore(world,JSON.stringify(updated)).state.fair,loaded.fair);
@@ -36,11 +39,22 @@ test('malformed fair data is reported even if the legacy journey is otherwise us
   const old = JSON.parse(serialize(world,newJourney(world)));
   for(const fair of [null,[],42,'lake',{},...[
     {place:'elsewhere'},{print:65535},{print:65536},{print:-1},{picked:32},{picked:1.8},{verses:4},
+    {encounters:-1},{encounters:16},{encounters:2.5},{encounters:'1'},{encounters:null},
     {flight:-1},{flight:WIND.length+1},{night:1},{night:'false'},{verses:null},
   ].map(change=>({...valid,...change}))]) {
     assert.throws(()=>restore(world,JSON.stringify({...old,fair})),/乡集/);
   }
   assert.deepEqual(readFair({...valid,irrelevant:'unknown field'}),valid);
+});
+
+test('the 16 sets of encounters do not replace seals and round-trip independently',()=>{
+  const state = newJourney(world);
+  for(let mask=0;mask<=15;mask++) {
+    state.fair.encounters=mask;
+    const restored=restore(world,serialize(world,state)).state;
+    assert.equal(stamps(restored.fair),0);
+    assert.deepEqual(restored.fair,state.fair);
+  }
 });
 
 test('four-fold indigo stamping follows the pointer and preserves untouched cells and clear areas',()=>{
@@ -111,7 +125,7 @@ test('each shipped GLB has one source, a pinned revision, embedded data and its 
   assert.equal([...credits.matchAll(/github\.com\/[^\s]+\/tree\/[a-f0-9]{40}\//g)].length,2);
   const files=readdirSync(folder).filter(name=>name.endsWith('.glb')).sort();
   const listed=[...credits.matchAll(/\/([\w-]+\.glb)  SHA256 (\w{64})/g)];
-  assert.equal(files.length,24);
+  assert.equal(files.length,27);
   assert.deepEqual(listed.map(m=>m[1]).sort(),files);
   for(const [,name,sha] of listed) {
     const data=readFileSync(new URL(name,folder));

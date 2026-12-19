@@ -14,7 +14,7 @@ export default function ClassicPresentation({work,works,preview,shared,disabled,
       <div role="group" aria-label="选择作品" className={s.index}>
         {works.map(item=><button type="button" key={item.id} className={s.entry} disabled={disabled}
           data-work={item.id} aria-pressed={work===item} aria-label={item.name} onClick={()=>onSelect(item.id)}>
-          <img src={item.poster} alt=""/>
+          <span className={s.poster} aria-hidden="true" style={{backgroundImage:'url('+item.poster+')'}}/>
           <span className={s.name}>{item.short}</span>
           <span className={s.what}>{item.title}</span>
           {work===item&&<Check className={s.check} size={17}/>}
