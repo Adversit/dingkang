@@ -1,4 +1,5 @@
 import type {HubModule} from './catalog';
+import type {MapPlace} from './theme';
 import type {ShortDefinition} from '../short-games/types';
 
 type ShortGameIndex = Readonly<Record<string,Pick<ShortDefinition,'title'|'instruction'>>>;
@@ -6,16 +7,29 @@ type ShortGameIndex = Readonly<Record<string,Pick<ShortDefinition,'title'|'instr
 const purposes: Record<string, RegExp> = {
   'evopm-workbench': /产品经理|产品规划|做产品|写需求|用户反馈|架构图|需求文档|研发计划|prd/i,
   'novel-studio': /小说|故事大纲|续写|写.{0,2}故事|写作|人物设定/,
-  'zhiliu-radar': /情报|新闻|简报|资讯|新鲜事|行业动态/,
-  'zhizheng-research': /文献|论文|阅读研究|pdf/i,
+  'zhiliu-radar': /情报|新闻|简报|资讯|新鲜事|行业动态|选编|导入稿件|整理稿件|离线周报/,
+  'zhizheng-research': /文献|论文|阅读研究|摘录|批注|对读|回查原文|核对原文|pdf/i,
   'agent-architecture-journey': /智能体|学agent|agent架构|mcp/i,
-  'wandeng-evening': /聊聊|聊天|陪伴|心情|手账|日记|复盘/,
+  'wandeng-evening': /聊聊|聊天|陪伴|心情|手账|日记|复盘|信笺|插画信纸/,
   'pocket-arcade-ten': /小游戏|玩一会|打发时间|星海|风铃|口袋游乐场|接力|数字群岛/,
-  'xilizhuang-koutou': /家乡|赶集|老家|乡村|西[李里]?庄|行唐|口头镇|口头水库|葛头镇|枣园|印蓝布|印花布|摘红枣/,
+  'xilizhuang-koutou': /家乡|赶集|老家|乡村|西[李里]?庄|行唐|口头[镇真]|口头水库|葛头镇|枣园|印蓝布|印花布|摘红枣|配乐飞览|乡路|村镇地图|卫星图|村子.{0,2}布局|kml|googleearth/i,
   'jlu-campus': /吉大|校园|吉林大学/,
   'mistbound-letters': /送信|邮船|雾海来信|邮航/,
   'starfall-creature-isles': /救援|营救|星宇同行|星屿/,
 };
+export function requestedMapPlace(search:string):MapPlace {
+  const q=search.replace(/\s+/g,'').toLowerCase();
+  const village=/西[里李]?庄|村子|村里/.test(q);
+  const town=/口头[镇真]|镇上|镇子/.test(q);
+  if(village&&town&&/到|至|→/.test(q))return 'route';
+  if(!/布局|街巷|卫星图|实景|地图|路网|路线|飞览|航拍|地形|kml|googleearth/.test(q))return null;
+  if(village&&town)return 'route';
+  if(/水库/.test(q))return 'lake';
+  if(village)return 'village';
+  if(town)return 'town';
+  return 'route';
+}
+
 export function matchesAction(section:string, query:string) {
   if(section==='personal')return /日历|日程|待办|安排今天|今日计划|今天的计划|明天的计划|记个计划/.test(query);
   if(section==='porcelain')return /音乐瓷|瓷器|花瓶|陶艺|梅瓶|拉坯|打样|青花|三维模型|porcelain|glb|stl|demo/i.test(query);

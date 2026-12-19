@@ -131,7 +131,7 @@ class Desk:
                 if url.query:
                     route.fulfill(json=TOOLS['research_data']())
                 else:
-                    route.fulfill(json={'projects':[{'id':'topic','title':'阅读与记忆','revision':3}]})
+                    route.fulfill(json={'projects':[TOOLS['research_summary']()]})
             else:
                 route.fulfill(status=403 if self.role=='member' else 401,json={'error':'未授权'})
             return

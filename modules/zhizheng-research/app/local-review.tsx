@@ -5,17 +5,21 @@ import {downloadText} from '@/components/tool-draft';
 import {afterDelivery,limitsText,manualPair,pdfLimits,restoreReview,reviewDirty,validateFile,verdicts,
   type Pair,type Passage,type Review} from '../lib/local-pairing';
 import {quoteParts,reportHTML,reviewManifest} from '../lib/local-report';
-import {compareFiles} from './local-pdf';
+import {compareFiles, readExcerpts} from './local-pdf';
 import {MatchDialog,OriginalPage} from './local-reader';
 import styles from './local-review.module.css';
+import {ExcerptDesk} from './local-excerpts';
+import {textLimits, type Desk} from '../lib/local-excerpts';
 
-type Change = (review:Review|null)=>void;
+type Change = (review:Desk|null)=>void;
+export const deskDirty=(desk:Desk)=>'source' in desk ? desk.edited : reviewDirty(desk);
 
 /** Separate input from the library attachment picker. This path never opens a server project. */
-export function LocalPicker({onReview,current,onBusy,children}:{
-  onReview:Change;current?:Review;onBusy?:(status:boolean)=>void;children?:ReactNode;
+export function LocalPicker({onReview,current,onBusy,children,singleOnly=false}:{
+  onReview:Change;current?:Desk;onBusy?:(status:boolean)=>void;children?:ReactNode;singleOnly?:boolean;
 }) {
   const input=useRef<HTMLInputElement>(null);
+  const single=useRef<HTMLInputElement>(null);
   const job=useRef<AbortController|null>(null);
   const [first,setFirst]=useState<File|null>(null);
   const [error,setError]=useState('');
@@ -31,25 +35,29 @@ export function LocalPicker({onReview,current,onBusy,children}:{
     onBusy?.(false);
   }
 
-  async function choose(files:File[]) {
+  async function choose(files:File[],one=false) {
     if (!files.length||job.current) return;
     setError('');
-    if (first) files.unshift(first);
-    if (files.length>2) {setError('每次对读两份 PDF。请重新选择两份。');return;}
-    try {
-      for (const file of files) validateFile(file);
-    } catch(reason) {
-      setError((reason as Error).message);
-      return;
+    if (!one) {
+      if (first) files.unshift(first);
+      if (files.length>2) {setError('每次对读两份 PDF。请重新选择两份。');return;}
+      try {
+        for (const file of files) validateFile(file);
+      } catch(reason) {
+        setError((reason as Error).message);
+        return;
+      }
+      if (files.length===1) {setFirst(files[0]);return;}
     }
-    if (files.length===1) {setFirst(files[0]);return;}
-    if (current&&reviewDirty(current)&&!confirm('替换后会清空这次对读和未导出的批注。继续吗？')) return;
+    if (current&&deskDirty(current)&&!confirm('替换后会清空这次选择和未导出的批注。继续吗？')) return;
     setFirst(null);
     const controller=new AbortController();
     job.current=controller;
     onBusy?.(true);
     try {
-      const review=await compareFiles(files[0],files[1],setProgress,controller.signal);
+      const review=one
+        ?await readExcerpts(files[0],setProgress,controller.signal)
+        :await compareFiles(files[0],files[1],setProgress,controller.signal);
       if (!controller.signal.aborted) onReview(review);
     } catch(reason) {
       if(!controller.signal.aborted) setError((reason as Error).message||'暂时无法读取文件，请重选或粘贴原文。');
@@ -63,6 +71,18 @@ export function LocalPicker({onReview,current,onBusy,children}:{
   }
 
   return <div className={styles.filePicker} data-compact={!!current}>
+    {(!current||singleOnly)&&<>
+      <input ref={single} type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown" hidden
+        aria-label="本机摘录文件" data-local-single
+        onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file) void choose([file],true);}}/>
+      <button type="button" className={styles.pickFiles+' '+styles.single} title={limitsText+textLimits}
+        onClick={()=>{if(first) void choose([first],true);else single.current?.click();}}
+        disabled={!!progress} aria-label={current?'更换资料':first?'摘录这一份':'单份摘录'}>
+        <BookOpen size={20}/><span>{current?'更换资料':first?'摘录这一份':'单份摘录'}
+          {!current&&!first&&<small>PDF · TXT · MD</small>}</span>
+      </button>
+    </>}
+    {!singleOnly&&<>
     <input ref={input} type="file" multiple={!first} accept=".pdf,application/pdf" hidden
       aria-label="本机对读 PDF 文件" data-local-pdf
       onChange={e=>{const files=Array.from(e.target.files??[]);e.target.value='';void choose(files);}}/>
@@ -71,6 +91,7 @@ export function LocalPicker({onReview,current,onBusy,children}:{
       <Files size={20}/><span>{first?'选择第二份 PDF':current?'更换 PDF':'对读两份 PDF'}
         {!current&&<small>本机读取，不上传</small>}</span>
     </button>
+    </>}
     {children}
     {(progress||first||error)&&<div className={styles.load} role={error?'alert':'status'}>
       {progress&&<LoaderCircle className="zz-spin" size={17}/>}
@@ -118,7 +139,15 @@ function Contents({review,toggle,activate,open,selectAll}:{
   </aside>;
 }
 
-export function LocalReview({review,onReview}:{review:Review;onReview:Change}) {
+export function LocalReview({review,onReview}:{review:Desk;onReview:Change}) {
+  const [busy,setBusy]=useState(false);
+  if ('source' in review) return <ExcerptDesk key={review.source.hash} sheet={review} busy={busy} onChange={onReview}>
+    <LocalPicker current={review} onReview={onReview} onBusy={setBusy} singleOnly/>
+  </ExcerptDesk>;
+  return <PDFReview review={review} onReview={onReview}/>;
+}
+
+function PDFReview({review,onReview}:{review:Review;onReview:Change}) {
   const [modal,setModal]=useState<0|1|'match'|null>(null);
   const [busy,setBusy]=useState(false);
   const [restoring,setRestoring]=useState(false);

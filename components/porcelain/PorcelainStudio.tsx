@@ -5,13 +5,14 @@ import {
   ArrowLeft, ArrowUpRight, Check, Download, FileBox, ImageDown, Link2, LoaderCircle, Move3d,
   Music2, Pause, Play, RotateCcw, RotateCw, Shuffle, X, ZoomIn, ZoomOut,
 } from 'lucide-react';
+import {useHydrated} from '../use-hydrated';
 import {Chimes} from '@/lib/astra/music';
 import {glazeNames, glazes, nextTune, pitches, porcelainPath, readRecipe, shapeNames, shapes, tune,
   type Recipe} from '@/lib/porcelain/recipe';
 import {openStage, type Light, type Stage} from '@/lib/porcelain/stage';
 import styles from './Porcelain.module.css';
 
-type Props = {entrySearch:string; motion:boolean; onBack:()=>void; onEdit:(path:string)=>void};
+type Props = {entrySearch:string; motion:boolean; backLabel:string; onBack:()=>void; onEdit:(path:string)=>void};
 type Format = 'stl' | 'glb' | 'png';
 const filenames={glb:'数字模型',stl:'打样文件',png:'纪念卡'};
 const silhouettes={
@@ -45,7 +46,8 @@ function Halo({recipe,beat}:{recipe:Recipe;beat:number}) {
   </svg>;
 }
 
-export default function PorcelainStudio({entrySearch,motion,onBack,onEdit}:Props) {
+export default function PorcelainStudio({entrySearch,motion,backLabel,onBack,onEdit}:Props) {
+  const hydrated=useHydrated();
   const [initial]=useState(()=>readRecipe(new URLSearchParams(entrySearch)));
   const [recipe,setRecipe]=useState(initial.recipe);
   const [playing,setPlaying]=useState(false);
@@ -203,10 +205,10 @@ export default function PorcelainStudio({entrySearch,motion,onBack,onEdit}:Props
     {manual&&<input aria-label="音乐瓷分享链接" readOnly value={manual} onFocus={e=>e.target.select()}/>}
     {error&&<p role="alert">{error}</p>} </>;
 
-  return <section className={styles.room} aria-label="音乐瓷" data-glaze={glaze}
+  return <section className={styles.room} aria-label="音乐瓷" inert={!hydrated} data-glaze={glaze}
       data-motion={motion?'on':'off'} data-shape={shape} data-playing={playing}>
     <header className={styles.head}>
-      <button onClick={onBack} aria-label="返回游戏与 Demo"><ArrowLeft size={19}/><span>返回</span></button>
+      <button onClick={onBack} aria-label={backLabel}><ArrowLeft size={19}/><span>返回</span></button>
       <h1>音乐瓷</h1>
       <div>
         <button onClick={copy} aria-label="复制作品链接"><Link2 size={18}/><span>分享</span></button>

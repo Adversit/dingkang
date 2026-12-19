@@ -1,6 +1,7 @@
 import {extracts, layerText, limitsText, matchPassages, pdfLimits, validateFile,
   type LocalSource, type Review} from '../lib/local-pairing';
 import {getPDF} from './pdf-reader';
+import {excerptsFrom, fileKind, textSource} from '../lib/local-excerpts';
 
 type Progress = (text:string)=>void;
 const nextStep='请在本地进行 OCR 文字识别并导出可选文字的 PDF，或粘贴自己的摘录。';
@@ -13,16 +14,35 @@ function hasBody(text:string,index:number) {
   return !page || Number(page[1])!==index+1;
 }
 
+async function fingerprint(buffer:ArrayBuffer) {
+  if (!globalThis.crypto?.subtle) throw new InputError('此页面无法核验文件指纹。请使用 HTTPS 打开工作台。');
+  const digest=await crypto.subtle.digest('SHA-256',buffer);
+  return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+}
+
+export async function readExcerpts(file:File,progress:Progress,signal:AbortSignal) {
+  if (fileKind(file)==='text') {
+    progress('正在读取本机文字…');
+    const buffer=await file.arrayBuffer();
+    signal.throwIfAborted();
+    const hash=await fingerprint(buffer);
+    signal.throwIfAborted();
+    return excerptsFrom(textSource(file,buffer,hash));
+  }
+  validateFile(file);
+  const source=await readSource(file,'',progress,signal);
+  signal.throwIfAborted();
+  return excerptsFrom({...source,kind:'pdf'});
+}
+
 async function readSource(file:File,label:string,progress:Progress,signal:AbortSignal,otherHash?:string):Promise<LocalSource> {
   progress('正在读取文件 '+label+'…');
   const buffer=await file.arrayBuffer();
   signal.throwIfAborted();
   if (!new TextDecoder().decode(buffer.slice(0,1024)).includes('%PDF-'))
     throw new InputError('文件 '+label+' 缺少 PDF 文件头，请重新选择原件。');
-  if (!globalThis.crypto?.subtle) throw new InputError('此页面无法核验文件指纹。请使用 HTTPS 打开工作台。');
-  const [digest,pdf]=await Promise.all([crypto.subtle.digest('SHA-256',buffer),getPDF()]);
+  const [hash,pdf]=await Promise.all([fingerprint(buffer),getPDF()]);
   signal.throwIfAborted();
-  const hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
   if (hash===otherHash) throw new InputError('两份文件内容完全相同。请选取另一份报告或版本。');
   // The worker receives a buffer, never a URL supplied by the document or an upload endpoint.
   const task=pdf.getDocument({data:new Uint8Array(buffer),useWorkerFetch:false});
@@ -37,7 +57,7 @@ async function readSource(file:File,label:string,progress:Progress,signal:AbortS
     let length=0;
     for(let n=1;n<=doc.numPages;n++) {
       signal.throwIfAborted();
-      progress('正在读取 '+label+' · 第 '+n+' / '+doc.numPages+' 页');
+      progress('正在读取'+(label?' '+label+' ·':'')+' 第 '+n+' / '+doc.numPages+' 页');
       const page=await doc.getPage(n);
       const content=await page.getTextContent();
       const text=layerText(content.items);

@@ -12,7 +12,7 @@ type Props = {
   disabled: boolean;
   recentIds: readonly string[];
   onClose(): void;
-  onLaunch(module: HubModule): void;
+  onLaunch(module: HubModule,query?:string): void;
   onSection(section: string): void;
   currentTheme: HubThemeId;
   onTheme(theme: HubThemeId): void;
@@ -73,7 +73,7 @@ export default function HubCommandPalette({disabled, recentIds, currentTheme, on
 
   function item(module: HubModule) {
     return <Command.Item key={module.id} value={module.id} keywords={[module.name, module.subtitle, module.description, initials[module.id] || '']}
-      disabled={disabled} onSelect={() => choose(() => onLaunch(module))}>
+      disabled={disabled} onSelect={() => choose(() => onLaunch(module,query))}>
       <span>{module.name}</span><ArrowUpRight size={16} aria-hidden="true"/>
     </Command.Item>;
   }

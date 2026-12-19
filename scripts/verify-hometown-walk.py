@@ -11,6 +11,7 @@ parser.add_argument('--base',default='http://127.0.0.1:5173')
 parser.add_argument('--out',default='outputs/v7/walk')
 parser.add_argument('--cases',nargs='+',default=['meet','paper','walk','travel'])
 parser.add_argument('--widths',type=int,nargs='+',default=list(sizes),choices=sizes)
+parser.add_argument('--software',action='store_true',help='Run Chrome with ANGLE SwiftShader')
 args=parser.parse_args()
 out=Path(args.out)
 out.mkdir(parents=True,exist_ok=True)
@@ -236,7 +237,7 @@ def run(browser,case,width):
 
 if __name__=='__main__':
     with sync_playwright() as pw:
-        chrome=pw.chromium.launch(channel='chrome',args=['--no-proxy-server','--enable-unsafe-swiftshader'])
+        chrome=pw.chromium.launch(channel='chrome',args=['--no-proxy-server','--enable-unsafe-swiftshader']+(['--use-angle=swiftshader'] if args.software else []))
         for case in args.cases:
             for width in args.widths:run(chrome,case,width)
         chrome.close()

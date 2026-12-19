@@ -1,17 +1,21 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {BookOpen, Check, ChevronLeft, ChevronRight, Search, X} from 'lucide-react';
-import {searchPassages,type LocalSource,type Passage,type Quote,type Review} from '../lib/local-pairing';
+import {searchPassages,type LocalSource,type Passage,type Review} from '../lib/local-pairing';
 import PDFReader from './pdf-reader';
 import styles from './local-review.module.css';
 
 type Close = {onClose:()=>void};
 
-function Dialog({title,onClose,children}:Close & {title:string; children:ReactNode}) {
+export function Dialog({title,onClose,children}:Close & {title:string; children:ReactNode}) {
   const ref=useRef<HTMLDialogElement>(null);
   useEffect(()=>{
     const dialog=ref.current!;
+    const opener=dialog.ownerDocument.activeElement;
     dialog.showModal();
-    return ()=>dialog.close();
+    return ()=>{
+      dialog.close();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({preventScroll:true});
+    };
   },[]);
   return <dialog className={styles.dialog} ref={ref} aria-label={title} onCancel={onClose}
     onClick={e=>{if(e.target===e.currentTarget) onClose();}}>
@@ -27,7 +31,7 @@ function OriginalLayout({url,initialPage}:{url:string;initialPage:number}) {
   return <PDFReader url={url} page={page} onPage={setPage}/>;
 }
 
-export function OriginalPage({source,quote,onClose}:Close & {source:LocalSource;quote:Quote}) {
+export function OriginalPage({source,quote,onClose}:Close & {source:LocalSource;quote:Passage}) {
   const [layout,setLayout]=useState('');
   const selected=useRef<HTMLElement>(null);
   const page=source.pages[quote.page-1];

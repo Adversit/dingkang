@@ -20,6 +20,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--base', default='http://127.0.0.1:5173')
 parser.add_argument('--out', default='outputs/v7/hometown')
 parser.add_argument('--cases', nargs='+', default=['touch', 'desktop', 'narrow', 'loader', 'storage', 'flat', 'wide', 'tour', 'tour-narrow', 'tour-wide', 'tour-desk'])
+parser.add_argument('--software', action='store_true', help='Run Chrome with ANGLE SwiftShader')
 args = parser.parse_args()
 base = args.base.rstrip('/')
 out = Path(args.out)
@@ -462,7 +463,7 @@ def run(browser, case):
 
 if __name__=='__main__':
     with sync_playwright() as p:
-        browser=p.chromium.launch(channel='chrome',args=['--no-proxy-server','--enable-unsafe-swiftshader'])
+        browser=p.chromium.launch(channel='chrome',args=['--no-proxy-server','--enable-unsafe-swiftshader']+(['--use-angle=swiftshader'] if args.software else []))
         try:
             for case in args.cases:run(browser,case)
         finally:browser.close()

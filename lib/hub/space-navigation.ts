@@ -9,7 +9,15 @@ export function initialArtworkSearch(params: Record<string, string | string[] | 
       for (const part of Array.isArray(value) ? value : [value]) query.append(field, part);
     }
   }
+  if (params.demo === 'porcelain' && (params.via === 'show' || params.via === 'portfolio')) {
+    query.set('via', params.via);
+  }
   return query.toString();
+}
+
+export function porcelainReturn(search: string) {
+  const [via, extra] = new URLSearchParams(search).getAll('via');
+  return extra === undefined && (via === 'portfolio' || via === 'show') ? via : 'play';
 }
 
 export function isShowcase(section?: string | null) {
@@ -40,6 +48,7 @@ export function sectionSearch(section: string, search: string) {
   if (section !== 'astra' && section !== 'porcelain') params.delete('lens');
   if (section !== 'astra') params.delete('indigo');
   if (section !== 'porcelain') {
+    params.delete('via');
     params.delete('shape');
     params.delete('glaze');
   }

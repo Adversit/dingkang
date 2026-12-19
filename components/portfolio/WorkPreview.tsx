@@ -8,11 +8,19 @@ import {illuminate, paintLens} from '@/lib/astra/optics';
 import {getDayItems, upsertWorkPlan} from '@/lib/hub/workspace-calendar';
 import notes from '@/modules/zhizheng-research/lib/reading-notes.json';
 import type {Work} from '@/lib/hub/portfolio';
+import type {HubThemeId} from '@/lib/hub/theme';
 import styles from './WorkPreview.module.css';
 
-type SampleProps = {lens:Lens; motion:boolean; onTune:(lens:Lens)=>void};
+type Origin = {theme:HubThemeId; shared:boolean};
+type SampleProps = Origin & {lens:Lens; motion:boolean; onTune:(lens:Lens)=>void};
+type PadEvent = PointerEvent<HTMLButtonElement>;
+type Finger = {id:number; x:number; y:number; start:number; playing:boolean};
 
-function Instrument({lens,motion,onTune}:SampleProps) {
+const padHint = '轻点或横向拨动镜面试听';
+const tapSlop = 10; // CSS pixels
+const holdTime = 450; // milliseconds
+
+function Instrument({lens,motion,onTune,theme,shared}:SampleProps) {
   const canvas=useRef<HTMLCanvasElement>(null);
   const music=useRef<Chimes|null>(null);
   const [source,setSource]=useState<ReturnType<typeof illuminate>>();
@@ -20,6 +28,7 @@ function Instrument({lens,motion,onTune}:SampleProps) {
   const [attempt,setAttempt]=useState(0);
   const [quiet,setQuiet]=useState(false);
   const [pulse,setPulse]=useState(-1);
+  const finger=useRef<Finger|null>(null);
   const first=useRef(true);
   const previous=useRef({x:0,y:95});
 
@@ -36,13 +45,23 @@ function Instrument({lens,motion,onTune}:SampleProps) {
 
   useEffect(()=>{
     function silence(){
+      finger.current=null;
       const sound=music.current;
       music.current=null;
       if(sound)void sound.close();
     }
     function suspend(){if(document.hidden)silence();}
+    // A second finger may land outside the instrument when starting a pinch.
+    function interrupt(event:globalThis.PointerEvent){
+      if(event.pointerType==='touch' && !event.isPrimary)finger.current=null;
+    }
+    document.addEventListener('pointerdown',interrupt,true);
     document.addEventListener('visibilitychange',suspend);
-    return ()=>{document.removeEventListener('visibilitychange',suspend);silence();};
+    return ()=>{
+      document.removeEventListener('pointerdown',interrupt,true);
+      document.removeEventListener('visibilitychange',suspend);
+      silence();
+    };
   },[]);
 
   useEffect(()=>{
@@ -77,19 +96,57 @@ function Instrument({lens,motion,onTune}:SampleProps) {
       setQuiet(false);
     } catch {setQuiet(true);}
   }
-  function touch(event:PointerEvent<HTMLButtonElement>) {
+  function soundAt(event:PadEvent, moving=false) {
     const box=event.currentTarget.getBoundingClientRect();
     const axis=(n:number)=>Math.max(0,Math.min(100,Math.round(n*100)));
     const x=axis((event.clientX-box.left)/box.width),y=axis((event.clientY-box.top)/box.height);
-    if(event.type==='pointermove' && Math.abs(lens.x-x)+Math.abs(lens.y-y)<5)return;
+    if(moving && Math.abs(lens.x-x)+Math.abs(lens.y-y)<5)return;
     pick(x,y);
   }
+  function begin(event:PadEvent) {
+    if(!event.isPrimary || event.button!==0)return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    if(event.pointerType!=='touch') {
+      soundAt(event);
+      return;
+    }
+    // Keep pan-y available. Starting a scroll must not edit the eight-beat recipe.
+    finger.current={id:event.pointerId,x:event.clientX,y:event.clientY,start:event.timeStamp,playing:false};
+  }
+  function trace(event:PadEvent) {
+    if(event.pointerType!=='touch') {
+      if(event.isPrimary && event.currentTarget.hasPointerCapture(event.pointerId))soundAt(event,true);
+      return;
+    }
+    const f=finger.current;
+    if(!f || f.id!==event.pointerId)return;
+    if(f.playing) {
+      soundAt(event,true);
+      return;
+    }
+    const dx=Math.abs(event.clientX-f.x),dy=Math.abs(event.clientY-f.y);
+    if(Math.hypot(dx,dy)<tapSlop)return;
+    if(event.timeStamp-f.start>=holdTime || dx<1.3*dy) {
+      finger.current=null;
+      return;
+    }
+    f.playing=true;
+    soundAt(event);
+  }
+  function release(event:PadEvent) {
+    const f=finger.current;
+    if(!f || f.id!==event.pointerId)return;
+    finger.current=null;
+    if(!f.playing && event.timeStamp-f.start<holdTime &&
+        Math.hypot(event.clientX-f.x,event.clientY-f.y)<tapSlop)soundAt(event);
+  }
+  function cancel(event:PadEvent) {
+    if(finger.current?.id===event.pointerId)finger.current=null;
+  }
   return <div className={styles.lens} data-quiet={quiet||undefined}>
-    <button type="button" className={styles.glass} aria-label="拨动镜面试听，方向键换音"
-      onPointerDown={event=>{
-        if(event.isPrimary&&event.button===0){event.currentTarget.setPointerCapture(event.pointerId);touch(event);}
-      }}
-      onPointerMove={event=>{if(event.isPrimary&&event.currentTarget.hasPointerCapture(event.pointerId))touch(event);}}
+    <button type="button" className={styles.glass} aria-label={padHint+'，方向键换音'}
+      onPointerDown={begin} onPointerMove={trace} onPointerUp={release}
+      onPointerCancel={cancel} onLostPointerCapture={cancel} onContextMenu={()=>{finger.current=null;}}
       onClick={event=>{if(event.detail===0)pick((lens.x+26)%101,(lens.y+37)%101);}}
       onKeyDown={event=>{
         if(!event.key.startsWith('Arrow'))return;
@@ -100,10 +157,10 @@ function Instrument({lens,motion,onTune}:SampleProps) {
       }}>
       <canvas ref={canvas} width="720" height="720" aria-hidden="true" data-ready={Boolean(source)}/>
       <span className={styles.prompt}>{quiet?<VolumeX size={16}/>:<Music2 size={16}/>}
-        {offline?'镜面暂未载入，仍可试音':quiet?'声音不可用，轻触重试':pulse<0?'拨动镜面试听':`第 ${pulse+1} 拍 · ${['C','D','E','G','A','C⁺','D⁺','E⁺'][lens.notes[pulse]]}`}</span>
+        {offline?'镜面暂未载入，仍可试音':quiet?'声音不可用，轻触重试':pulse<0?padHint:`第 ${pulse+1} 拍 · ${['C','D','E','G','A','C⁺','D⁺','E⁺'][lens.notes[pulse]]}`}</span>
     </button>
     {!offline&&<a className={styles.openWork} target="_blank" rel="noopener noreferrer"
-      href={'/?space=play&demo=porcelain&lens='+encodeLens(lens)} aria-label="用这段旋律做音乐瓷，在新窗口打开">
+      href={'/?'+new URLSearchParams({space:'play',demo:'porcelain',lens:encodeLens(lens),style:theme,via:shared?'show':'portfolio'})} aria-label="用这段旋律做音乐瓷，在新窗口打开">
       做音乐瓷<ArrowUpRight size={17}/>
     </a>}
     {offline&&<button className={styles.retry} type="button" onClick={()=>{
@@ -114,7 +171,7 @@ function Instrument({lens,motion,onTune}:SampleProps) {
   </div>;
 }
 
-function Village(){
+function Village({theme,shared}:Origin){
   const [night,setNight]=useState(false);
   return <>
     <button className={styles.village} onClick={()=>setNight(!night)} type="button" aria-label="村庄夜景" aria-pressed={night}>
@@ -123,7 +180,7 @@ function Village(){
       <span className={styles.prompt}>{night?<Sun size={17}/>:<Moon size={17}/>}{night?'回到白天':'点亮村里的灯'}</span>
     </button>
     <a className={styles.openWork} target="_blank" rel="noopener noreferrer"
-      href="/?app=xilizhuang-koutou&map=route" aria-label="飞览西李庄村到口头镇，在新窗口打开">
+      href={'/?'+new URLSearchParams({app:'xilizhuang-koutou',map:'route',space:'portfolio',work:'hometown',style:theme,...(shared?{view:'show'}:{})})} aria-label="飞览西李庄村到口头镇，在新窗口打开">
       飞览 5.32 公里<ArrowUpRight size={17}/>
     </a>
   </>;
@@ -168,6 +225,6 @@ function Trace(){
 
 export default function WorkPreview({work,...instrument}:SampleProps&{work:Work}) {
   return <div className={styles.preview} data-work-preview={work.id}>
-    {work.id==='astra'?<Instrument {...instrument}/>:work.id==='hometown'?<Village/>:work.id==='research'?<Evidence/>:<Trace/>}
+    {work.id==='astra'?<Instrument {...instrument}/>:work.id==='hometown'?<Village theme={instrument.theme} shared={instrument.shared}/>:work.id==='research'?<Evidence/>:<Trace/>}
   </div>;
 }

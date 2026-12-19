@@ -4,6 +4,7 @@ import {valley,STOPS} from './valley.mjs';
 import {footsteps} from './footsteps.mjs';
 import {roadPosition} from './paths.mjs';
 import {horizon} from './horizon.mjs';
+import {samplePace,sceneRatio} from './scene-quality.mjs';
 
 const clamp=T.MathUtils.clamp, ease=t=>t*t*(3-2*t);
 const up=new T.Vector3(0,1,0);
@@ -11,13 +12,40 @@ const ground=new T.Plane(up,0);
 const direction=new T.Vector3();
 const ndc=(x,y)=>new T.Vector2(2*x-1,1-2*y);
 
+// The original context has multisampling. Composite one single-sample texture
+// on slower displays, keeping the same canvas for input and postcards.
+function singleSample() {
+  const buffer=new T.WebGLRenderTarget(1,1);
+  buffer.texture.colorSpace=T.SRGBColorSpace;
+  const quad=new T.Mesh(new T.PlaneGeometry(2,2),new T.MeshBasicMaterial({map:buffer.texture}));
+  const camera=new T.OrthographicCamera(-1,1,1,-1,0,2);
+  camera.position.z=1;
+  const panel=new T.Scene();
+  panel.add(quad);
+  return {
+    draw(renderer,scene,view){
+      buffer.setSize(renderer.domElement.width,renderer.domElement.height);
+      renderer.setRenderTarget(buffer);
+      renderer.render(scene,view);
+      renderer.setRenderTarget(null);
+      renderer.render(panel,camera);
+    },
+    dispose(){
+      buffer.dispose();
+      quad.geometry.dispose();
+      quad.material.dispose();
+    },
+  };
+}
+
 export async function openValley(canvas,fair) {
   const small=canvas.clientWidth<700;
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'low-power'});
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFShadowMap;
   renderer.shadowMap.autoUpdate=false;
-  let town;
+  const slow=samplePace();
+  let town,compact;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.08,180);
   const climate=horizon(scene,small);
   try{
@@ -33,14 +61,14 @@ export async function openValley(canvas,fair) {
   const target=new T.Vector3(),oldTarget=new T.Vector3(),nextTarget=new T.Vector3();
   const destination=new T.Vector3(),companion=new T.Vector3();
   let place,mode='look',origin,angle=0,rotation=0,viewSize=1,viewTilt=0;
-  let width=0,height=0,quality=1,dusk=Number(fair.night),transition=1,flightHeight=0;
-  let time=0,still=0,lastFootfall=0,greet=0,needsShadows=true,cost=0,samples=0;
+  let width=0,height=0,dusk=Number(fair.night),transition=1,flightHeight=0;
+  let time=0,still=0,lastFootfall=0,greet=0,needsShadows=true;
   const focusPoints = {
     village:[-3.23,1.69,6.1], orchard:[-18.04,2.77,2.92], market:[18.29,1.94,.32], lake:[0,2.8,-20],
   };
   function size() {
     width=Math.max(canvas.clientWidth,1);height=Math.max(canvas.clientHeight,1);
-    const dpr=Math.min(devicePixelRatio,small?1.65:1.48,Math.sqrt(2160000/(width*height)))*quality;
+    const dpr=sceneRatio(width,height,devicePixelRatio,!!compact);
     renderer.setPixelRatio(dpr);
     renderer.setSize(width,height,false);
     camera.aspect=width/height;
@@ -204,7 +232,11 @@ export async function openValley(canvas,fair) {
     return {moving,running};
   }
   function draw({progress,dt,reduced,kite,beat,route}) {
-    if(width!==canvas.clientWidth || height!==canvas.clientHeight)size();
+    if(!compact&&!reduced&&slow(dt)){
+      compact=singleSample();
+      renderer.shadowMap.enabled=false;
+      size();
+    } else if(width!==canvas.clientWidth || height!==canvas.clientHeight)size();
     if(!reduced)time+=dt;
     const oldDusk=dusk;
     const amount=Number(progress.night)-dusk;
@@ -230,12 +262,13 @@ export async function openValley(canvas,fair) {
     const paper=kite ? unproject(kite.x,kite.y,-20)
       : place==='lake' && mode==='look' ? unproject(.31+.07*Math.sin(time*.71),.296+.032*Math.cos(time*.8),-20) : null;
     town.animate(time,reduced?0:dt,place,paper,dusk,mode,angle);
-    climate(camera,target,time,dusk);
+    climate(camera,target,time,dusk,!compact);
     if(transition<1 || walking || running || oldDusk!==dusk)still=0;
     else still+=dt;
     renderer.shadowMap.needsUpdate=needsShadows||still<.11;
     needsShadows=false;
-    renderer.render(scene,camera);
+    if(compact)compact.draw(renderer,scene,camera);
+    else renderer.render(scene,camera);
     const result={moving:transition<1||walking||running||oldDusk!==dusk,
       pin:projected(new T.Vector3(...STOPS[place].pin)),ready:transition>.88};
     if(mode==='look'){
@@ -246,11 +279,6 @@ export async function openValley(canvas,fair) {
       [id,projected(new T.Vector3(...stop.focus))]));
     if(place==='orchard'&&mode==='play')result.fruits=town.clusters.map(f=>projected(f.position));
     if(walking&&time-lastFootfall>.28){result.step=true;lastFootfall=time;}
-    if(!reduced && transition===1 && dt>0 && samples<25) {
-      if(samples>=4)cost+=dt;
-      samples++;
-      if(samples===25 && cost/21>.058){quality=.76;size();}
-    }
     return result;
   }
   function dispose(){
@@ -264,6 +292,7 @@ export async function openValley(canvas,fair) {
       if(node.shadow)node.shadow.dispose();
     });
     for(const resource of [...maps,...materials,...geometries])resource.dispose();
+    compact?.dispose();
     renderer.dispose();
   }
   size();

@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import sys
 import traceback
+from xml.etree import ElementTree
 from urllib.parse import parse_qsl, urlsplit
 
 from PIL import Image, ImageStat
@@ -359,6 +360,23 @@ def info(v):
     expect(dialog.locator('a[href$="/roads.json"][download]')).to_have_count(1)
     assert dialog.evaluate('d=>d.scrollWidth<=d.clientWidth+1')
     v.shot('sources')
+    earth = dialog.get_by_role('link', name='下载路线 KML')
+    expect(earth).to_have_attribute('href', './data/route.kml')
+    with v.page.expect_download(timeout=30000) as ticket:
+        earth.tap() if v.mobile else earth.click()
+    file = ticket.value
+    assert file.suggested_filename == '西李庄村到口头镇-行唐-20261201.kml'
+    saved = v.out / (v.case + '-route.kml')
+    file.save_as(saved)
+    body = saved.read_bytes()
+    assert body == (DATA / 'route.kml').read_bytes()
+    root = ElementTree.fromstring(body)
+    ns = {'k': 'http://www.opengis.net/kml/2.2'}
+    line, = root.findall('.//k:Placemark[@id="route"]//k:LineString/k:coordinates', ns)
+    assert len(line.text.split()) == 127
+    v.result['earthBytes'] = len(body)
+    expect(dialog).to_be_visible()
+    v.shot('earth')
     v.page.keyboard.press('Escape')
     expect(dialog).to_be_hidden()
     expect(v.geo).to_be_visible()

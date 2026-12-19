@@ -5,7 +5,7 @@ import {citeEvidence, doiLinks, locationOf, originalNote, pastedSource, sourceLi
 import {renderReport} from '@/components/tool-report';
 import {useToolExport} from '@/components/tool-draft';
 import {LocalPicker, LocalReview} from './local-review';
-import type {Review} from '../lib/local-pairing';
+import type {Desk} from '../lib/local-excerpts';
 
 type SpreadProps = {
   state: ResearchState;
@@ -19,8 +19,8 @@ type SpreadProps = {
   onEditPaste: (value:SpreadProps['paste'])=>void;
   onPaste: ()=>Evidence | undefined;
   onStart: () => void;
-  review:Review|null;
-  onReview:(next:Review|null)=>void;
+  review:Desk|null;
+  onReview:(next:Desk|null)=>void;
 };
 
 export function EvidenceSpread({state, files, demo, onRead, onAnnotate, onCopy,

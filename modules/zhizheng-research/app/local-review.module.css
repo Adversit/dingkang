@@ -241,3 +241,93 @@
   .sheet {padding-bottom:12px}
   .sheet blockquote {font-size:16px;line-height:1.65}
 }
+
+/* Single-source desk. Separate the running text from the clipped, annotated slips. */
+.filePicker .pickFiles.single {background:#174e45;color:#fffdf3;border-color:#174e45}
+.filePicker .single small {color:#e3f1df}
+.filePicker .single:hover {background:#28665c}
+.filePicker[data-compact=true] .pickFiles.single {background:none;color:#1f5348;border:0}
+.excerpts .heading input::placeholder {color:#2a4e40;opacity:1}
+.fileInfo,.searchLine,.searchLine label,.browse,.clippings header,.clippings li>div {
+  display:flex;align-items:center;gap:10px
+}
+.fileInfo {margin:13px 0 18px;font-size:14px;color:#395847}
+.fileInfo strong {font-size:16px;min-width:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.fileInfo span {flex:none}
+.fileInfo span::before {content:'/';margin-right:10px;color:#79958b}
+.binder {
+  display:grid;grid-template-columns:minmax(0,1.38fr) minmax(0,1fr);align-items:start;gap:clamp(16px,2vw,34px)
+}
+.material,.clippings {min-width:0}
+.material {
+  background:#fffefa;padding:clamp(14px,1.8vw,28px);border:1px solid #c4d2c7;border-radius:5px;
+  box-shadow:0 4px 18px #23382308
+}
+.searchLine label {flex:1;min-width:0;position:relative}
+.searchLine label svg {position:absolute;left:13px;color:#32584b;pointer-events:none}
+.searchLine input {padding-left:40px;border-color:#b9c8be;background:#fff}
+.searchLine button {padding:7px 13px;border-radius:6px;border:1px solid #abc0ad;min-width:76px}
+.searchLine button[aria-pressed=true] {background:#e4f0df;border-color:#256756}
+.browse {min-height:47px;color:#455949;font-size:14px}
+.browse span {margin-right:auto}
+.browse button {min-width:40px}
+.passages {list-style:none}
+.passages li {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:6px;
+  border-top:1px solid #dbe0d5;padding:10px 0;position:relative}
+.passages li[data-picked=true] {background:#eef5e9}
+.passages li[data-picked=true]::before {content:'';position:absolute;inset:0 auto 0 -3px;width:3px;background:#2a735f}
+.passages li button {display:flex;gap:6px;min-width:95px;justify-content:start;padding-inline:8px}
+.passages label {display:flex;align-items:start;gap:14px;padding:5px 10px 5px 0;cursor:pointer;min-height:40px}
+.passages label span {order:-1;flex:1;min-width:0}
+.passages label span,.clippings blockquote {
+  font:18px/1.75 Georgia,"Songti SC","STSong","SimSun",serif;white-space:pre-wrap;color:#193129
+}
+.passages label input[type=checkbox] {margin-top:6px}
+.passages mark {background:#f3df9c;color:inherit}
+.clippings {background:#f5f0e1;border:1px solid #cec7af;border-top:4px solid #a25c31;border-radius:4px;
+  padding:0 clamp(14px,1.5vw,22px) 20px;box-shadow:0 3px #ece4cb,0 4px #ccc3af}
+.clippings header {padding:14px 0;color:#70401c}
+.clippings h3 {font-size:18px}
+.clippings header span {margin-left:auto;font-size:14px}
+.clippings ol {list-style:none;display:grid;gap:12px}
+.clippings li {background:#fffefa;border:1px solid #ded8c5;padding:6px 16px 14px;min-width:0;box-shadow:0 2px 5px #5634100b}
+.clippings li>div b {font:italic 24px/1.4 Georgia,serif;color:#8d5129}
+.clippings li>div button:last-child {margin-left:auto;min-width:40px}
+.clippings blockquote {padding:4px 0 14px;max-height:35dvh;overflow:auto}
+.clippings textarea {border-color:#d7cebb;background:#fcfaf3;padding:8px 11px;display:block}
+.clippings .hint {display:grid;justify-items:center;gap:5px;text-align:center;padding:35px 12px 54px;
+  border:1px dashed #c6bfa1;color:#463722}
+.hint svg {margin-bottom:10px}
+.hint p {font-size:18px;font-weight:600}
+.hint small {color:#60533f}
+.sheetTabs,.clippings .returnToText {display:none}
+@media(min-width:801px) {
+  .clippings {position:sticky;top:18px;max-height:calc(100dvh - 48px);overflow:auto}
+}
+@media(max-width:800px) {
+  .binder {grid-template-columns:minmax(0,1fr)}
+  .binder[data-selected=true] .material,.binder[data-selected=false] .clippings {display:none}
+  .sheetTabs {display:flex;position:sticky;z-index:2;top:4px;gap:4px;margin:10px 0;
+    background:#d4e2d6;border-radius:7px;padding:3px;box-shadow:0 1px 6px #16433312}
+  .sheetTabs button {flex:1;border-radius:5px}
+  .desk .sheetTabs button[aria-pressed=true] {box-shadow:0 2px 3px #1b4a3617,inset 0 -2px #37715d;background:white}
+  .binder :is(button,input,textarea) {scroll-margin-top:60px}
+  .clippings .returnToText {display:inline-flex;text-decoration:underline}
+  .fileInfo {margin:9px 0;gap:6px}
+  .fileInfo strong {font-size:14px}
+  .fileInfo span::before {margin-right:6px}
+}
+@media(max-width:650px) {
+  .filePicker:not([data-compact=true]) .pickFiles.single {flex:1;white-space:nowrap}
+  .filePicker:not([data-compact=true]) .pickFiles {min-width:calc(50% - 4px)}
+  .filePicker:not([data-compact=true]) :global(.zz-paste) {flex-basis:100%;min-height:42px;padding:5px 12px}
+  .filePicker:not([data-compact=true]) :global(.zz-paste summary) {width:100%;text-align:center}
+  .passages li {grid-template-columns:minmax(0,1fr);gap:0;padding:3px 0 8px}
+  .passages li button {width:max-content;padding-inline:6px}
+  .passages label {padding:0 6px 4px;gap:10px}
+  .passages label span,.clippings blockquote {font-size:17px}
+  .searchLine {gap:7px}
+  .searchLine button {min-width:65px;padding:6px 8px}
+  .binder .material {padding:12px}
+  .browse {min-height:41px}
+}

@@ -100,7 +100,11 @@ def try_preview(page, work):
         expect(night).to_contain_text('回到白天')
         terrain = surface.get_by_role('link',name='飞览西李庄村到口头镇，在新窗口打开')
         expect(terrain).to_be_visible()
-        expect(terrain).to_have_attribute('href', '/?app=xilizhuang-koutou&map=route')
+        link = urlsplit(terrain.get_attribute('href'))
+        assert not link.netloc and link.path=='/' and not link.fragment
+        assert len(parse_qsl(link.query))==6
+        assert dict(parse_qsl(link.query)) == dict(work_keys(query(page.url)['style'], 'hometown'),
+                                                   app='xilizhuang-koutou', map='route')
     if work == 'research':
         text = surface.locator('mark').inner_text()
         surface.get_by_text('换一段').click()

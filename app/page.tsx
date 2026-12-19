@@ -2,7 +2,8 @@
 
 import {use,useEffect,useEffectEvent,useRef,useState,type ChangeEvent,type CSSProperties,type RefObject} from 'react';
 import {ArrowUpRight,ChevronLeft,CloudCheck,CloudOff,LoaderCircle,RefreshCw,Upload,Download,ShieldCheck,X,Sparkles,Pause,ExternalLink,Check,AlertCircle,FolderOpen,SlidersHorizontal,Maximize2,Minimize2,LogOut,Menu,Search,Share2} from 'lucide-react';
-import {initialArtworkSearch, isShowcase, routeSection, sectionSearch, spaceFor} from '@/lib/hub/space-navigation';
+import {initialArtworkSearch, isShowcase, porcelainReturn, routeSection, sectionSearch, spaceFor} from '@/lib/hub/space-navigation';
+import {requestedMapPlace} from '@/lib/hub/launchpad';
 import {portfolioPath,workFor,type WorkId} from '@/lib/hub/portfolio';
 import {hubSpaces,moduleById,type HubModule,type ModuleCategory} from '@/lib/hub/catalog';
 import {hubThemes,defaultAppearance,parseAppearance,themeById,themeVariables,parseThemeId,appearanceForRoute,buildHubUrl,hometownId,hometownPlace,parseMapPlace,type MapPlace,type HubThemeId,type HubAppearance} from '@/lib/hub/theme';
@@ -45,6 +46,22 @@ async function result<T=Stored>(response:Response):Promise<T>{
 }
 type RouteParams=Record<string,string|string[]|undefined>;
 const firstRouteValue=(value:RouteParams[string])=>Array.isArray(value)?value[0]:value;
+
+const mapWelcome={route:'村镇全程',village:'西李庄村',town:'口头镇',lake:'口头水库'};
+
+function FrameLoading({module,place}:{module:HubModule;place:MapPlace}){
+  const hometown=module.id===hometownId;
+  const title=hometown?(place?mapWelcome[place]:'西李庄乡集'):module.name;
+  return <div className="hub-frame-loading" role="status">
+    {hometown&&<figure className="hub-route-print">
+      <img src="/assets/portfolio/hometown-route.svg" alt="西李庄村至口头镇的公开路网推算路线" width={348} height={194} fetchPriority="low"
+        ref={img=>{if(img?.complete&&!img.naturalWidth)img.hidden=true;}}
+        onError={event=>{event.currentTarget.hidden=true;}}/>
+      <figcaption><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors · ODbL 1.0</a></figcaption>
+    </figure>}
+    <p>{!hometown&&<LoaderCircle size={22} className="hub-spin" aria-hidden/>}正在打开{title}…</p>
+  </div>;
+}
 
 function ModuleFrame({module,place,frameRef,onLoad}:{
   module:HubModule;place:MapPlace;frameRef:RefObject<HTMLIFrameElement|null>;onLoad:()=>void;
@@ -176,7 +193,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
         query.set('work',selected);
       }
       if(previous?.id!==target?.id){
-        if(mode==='push')query.delete('map');
+        if(mode==='push'&&target?.id!==hometownId)query.delete('map');
         if(previous?.id===hometownId)setToast(current=>current?.sharedPlace===undefined?current:null);
         setMapPlace(hometownPlace(target?.id,query));
       }
@@ -224,7 +241,11 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     if((explicitTheme.current||appearanceRef.current.theme)==='cozy')setCozyDirectoryOpen(true);
     catalogFocusRequested.current=true;setCatalogRequest(current=>current+1);
   }
-  function launch(module:HubModule){void navigateTo(module);}
+  function launch(module:HubModule,request=''){
+    const place=module.id===hometownId?requestedMapPlace(request):null;
+    if(place)void navigateTo(module,undefined,'push',appearance.theme,'map='+place);
+    else void navigateTo(module);
+  }
   function selectSection(next:string){
     if(next==='all')setCozyDirectoryOpen(false);
     if(next==='astra')astraReturn.current='play';
@@ -242,7 +263,10 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   }
   function keepPorcelain(path:string){
     if(navigationLock.current||section!=='porcelain')return;
-    const url=moduleUrl(null,appearance.theme,new URL(path,location.origin).search);
+    const query=new URL(path,location.origin).searchParams;
+    const via=porcelainReturn(routeSearch.current);
+    if(via!=='play')query.set('via',via);
+    const url=moduleUrl(null,appearance.theme,query.toString());
     history.replaceState({...history.state,hubSection:section},'',url);
     acceptedUrl.current=url;
     routeSearch.current=new URL(url,location.origin).search;
@@ -517,7 +541,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
         <HubThemeSwitcher theme={theme} disabled={controlsDisabled||readingBackup} onSelect={item=>changeTheme(item.id)}/>
         <button type="button" className="hub-motion-trigger" title="动效开关" aria-label="场景动效开关" aria-pressed={appearance.motion&&!reducedMotion}
           disabled={controlsDisabled||reducedMotion} onClick={toggleMotion}>{moving?<Pause size={16}/>:<Sparkles size={16}/>}</button>
-        <button type="button" className="hub-account-trigger" aria-label={'外观与账号，'+status} title={status+' · 外观与账号'} onClick={()=>settingsRef.current?.showModal()}>
+        <button type="button" className="hub-account-trigger" disabled={!ready} aria-label={'外观与账号，'+status} title={status+' · 外观与账号'} onClick={()=>settingsRef.current?.showModal()}>
           <span className="hub-health-dot" data-state={hasIssue?'unavailable':saving?'checking':health} role="status" aria-label={status}/>
           <span className="hub-account-label">{session?.displayName||'账号'}</span><SlidersHorizontal size={17}/>
         </button>
@@ -528,7 +552,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
         {[{id:'all',name:'工作台'},{id:'favorites',name:'我的收藏'},{id:'data',name:'数据中心'}].map(item=>
           <button type="button" key={item.id} popoverTarget="hub-mobile-nav" popoverTargetAction="hide" onClick={()=>selectSection(item.id)}>{item.name}</button>)}
         <button type="button" popoverTarget="hub-mobile-nav" popoverTargetAction="hide" onClick={()=>void shareCollection()}>分享作品集</button>
-        <button type="button" popoverTarget="hub-mobile-nav" popoverTargetAction="hide" onClick={()=>settingsRef.current?.showModal()}>外观与账号</button>
+        <button type="button" popoverTarget="hub-mobile-nav" popoverTargetAction="hide" disabled={!ready} onClick={()=>settingsRef.current?.showModal()}>外观与账号</button>
         <FeedbackTrigger/>
       </nav>
     </header>}
@@ -569,7 +593,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
               setFrameLoading(true);
               setClassicGame(true);
             }}/>:
-          <>{frameLoading&&<div className="hub-frame-loading" role="status"><LoaderCircle size={28} className="hub-spin"/><p>正在打开{open.name}…</p></div>}<ModuleFrame key={open.id} module={open} place={mapPlace} frameRef={frameRef} onLoad={frameLoaded}/></>}
+          <>{frameLoading&&<FrameLoading module={open} place={mapPlace}/>}<ModuleFrame key={open.id} module={open} place={mapPlace} frameRef={frameRef} onLoad={frameLoaded}/></>}
         </div>
       </div>:<>
         {cozyHome&&<div className="hub-cozy-space"><CozyBaseScene {...sceneProps} initialRoom={cozyRoom.current} onRoomChange={rememberCozyRoom} onQuickLaunch={()=>setCommandsOpen(true)} onOpenCalendar={()=>selectSection('personal')} onOpenGameHall={()=>selectSection('games')}/></div>}
@@ -603,7 +627,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
 
     <dialog ref={settingsRef} className="hub-dialog hub-settings" aria-labelledby="appearance-title">
       <div className="hub-dialog-heading"><h2 id="appearance-title">外观与账号</h2><button className="hub-icon-button" onClick={()=>settingsRef.current?.close()} aria-label="关闭外观设置"><X size={22}/></button></div>
-      <div className="hub-theme-options" role="group" aria-label="工作空间外观">{hubThemes.map(item=><div className="hub-theme-option" key={item.id}><button className={appearance.theme===item.id?'selected':''} aria-pressed={appearance.theme===item.id} disabled={!ready||importing||readingBackup||navigating} onClick={()=>changeTheme(item.id)}><span className={'hub-theme-preview preview-'+item.id}>{item.scene.src&&<img src={item.scene.src} alt=""/>}<span/><span/></span><strong>{item.name}{appearance.theme===item.id&&<Check size={18}/>}</strong></button><a className="hub-style-link" href={buildHubUrl(null,item.id,routeSearch.current)} target="_blank" rel="noopener noreferrer">独立打开<ArrowUpRight size={15}/></a></div>)}</div>
+      <div className="hub-theme-options" role="group" aria-label="工作空间外观">{hubThemes.map(item=><div className="hub-theme-option" key={item.id}><button className={appearance.theme===item.id?'selected':''} aria-pressed={appearance.theme===item.id} disabled={!ready||importing||readingBackup||navigating} onClick={()=>changeTheme(item.id)}><span className={'hub-theme-preview preview-'+item.id}>{item.scene.src&&<img src={item.scene.src} alt="" loading="lazy"/>}<span/><span/></span><strong>{item.name}{appearance.theme===item.id&&<Check size={18}/>}</strong></button><a className="hub-style-link" href={buildHubUrl(null,item.id,routeSearch.current)} target="_blank" rel="noopener noreferrer">独立打开<ArrowUpRight size={15}/></a></div>)}</div>
       <div className="hub-motion-control"><div><h3>场景动效</h3>{reducedMotion&&<p>已遵循系统的减少动效设置。</p>}</div><button className="hub-switch" role="switch" aria-checked={appearance.motion&&!reducedMotion&&theme.motion.supported} aria-label="场景动效" disabled={!ready||reducedMotion||!theme.motion.supported||importing||navigating} onClick={()=>persist({appearance:{...appearanceRef.current,motion:!appearanceRef.current.motion}})}><span/></button></div>
       <div className="hub-settings-account"><div><ShieldCheck size={21}/><span><strong>{session?.displayName||(ownerOnly?'访客体验':'工作空间')}</strong><small>{session?.authenticated?'外观随账号保存':ownerOnly?'外观和收藏在本次浏览中有效':'登录后保存外观与应用偏好'}</small></span></div><button className="hub-button" disabled={navigating} onClick={()=>{settingsRef.current?.close();void leaveFor(accountPath(!!session?.authenticated));}}>{session?.authenticated?<LogOut size={18}/>:<ArrowUpRight size={18}/>} {session?.authenticated?'退出':signInLabel}</button></div>
     </dialog>

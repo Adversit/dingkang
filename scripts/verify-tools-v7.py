@@ -106,7 +106,7 @@ def change_appearance(page, frame, i, field):
         page.locator('#hub-module-tools .hub-module-tools-heading button').click()
 
 
-def guest(browser, i, width):
+def guest(browser, i, width, *, synthetic_research=False):
     ctx, p, errors = new_page(browser, width)
     writes, dialogs = [], []
     accept = False
@@ -117,6 +117,16 @@ def guest(browser, i, width):
         if req.method not in ['GET', 'HEAD'] or '/models' in path or path.endswith('/ai'):
             writes.append([req.method, path])
             route.abort()
+        elif synthetic_research and i == 3:
+            if path == '/api/m/zhizheng-research/workspace':
+                route.fulfill(status=401,json={'error':'未授权'})
+            elif path in ('/api/hub/session','/api/hub/feedback/session'):
+                route.fulfill(json={'authenticated':False})
+            elif path in ('/api/hub/feedback','/api/hub/health','/api/hub/recommend'):
+                route.fulfill(json={'enabled':False})
+            else:
+                writes.append([req.method,path])
+                route.abort()
         else:
             route.continue_()
 
@@ -344,19 +354,28 @@ def feed_data():
     return dict(events=events,digests=[digest],sources=[],today='2026-12-19')
 
 
+def research_summary():
+    return dict(id='3236b674-ad28-4b9f-a5ad-2c27b0940707', title='阅读与记忆', revision=3,
+                updated_at='2026-12-19T00:12:00.000Z')
+
+
 def research_data():
+    row = research_summary()
     state = {k:[] for k in ['questions','protocols','runs','claims','readingCards','syntheses',
                              'replications','relations','directions']}
-    state.update(title='阅读与记忆',topic='读者如何定位引用？',researchType='文献研究',papers=[],evidence=[])
+    state.update(title=row['title'],topic='读者如何定位引用？',researchType='文献研究',papers=[],evidence=[],
+                 scope='', materials='', unresolved='', school='', degree='', schoolRules='', isDemo=False, chapter='')
     for i in range(1,4):
         paper=dict(id='paper'+str(i),title=['阅读笔记的检索','文献中的证据定位','读者批注的回溯'][i-1],
             authors='测试作者',year='2026',abstract='访谈结果只来自小样本，应保留调查条件和范围。',
-            readStatus='abstract',fileId='',doi='',verified=False)
+            readStatus='abstract',fileId='',doi='',verified=False,source='合成验证',updatedAt=row['updated_at'])
         state['papers'].append(paper)
         state['evidence'].append(dict(id='e'+str(i),paperId=paper['id'],fileId='',fileHash='',
             page=1,quote=paper['abstract'],note='批注'+str(i),section='摘要',selector='小样本',
-            kind='fact',dimension='limitation',version=1))
-    return dict(project=dict(id='topic',revision=3,state=state),files=[],versions=[])
+            kind='fact',dimension='limitation',version=1,updatedAt=row['updated_at'],printedPage='',publishedAt='',
+            cutoff='',period='',currency='',unit=''))
+    project=dict(id=row['id'],revision=row['revision'],state=state,updatedAt=row['updated_at'])
+    return dict(project=project,files=[],versions=[])
 
 
 class Fixture:
@@ -430,7 +449,7 @@ class Fixture:
         if path.endswith('/zhizheng-research/workspace'):
             if url.query:
                 return route.fulfill(json=research_data())
-            projects=[{'id':'topic','title':'阅读与记忆','revision':3}]
+            projects=[research_summary()]
             return route.fulfill(json={'projects':[] if self.role=='empty' else projects})
         if path.endswith('/zhizheng-research/ai'):
             return route.fulfill(json={'configured':False})

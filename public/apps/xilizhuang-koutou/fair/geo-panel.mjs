@@ -2,6 +2,7 @@ import {icon} from './guide.mjs';
 import {stopNames} from './geo-camera.mjs';
 
 const images={
+  film:'M3 5h12a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm13 5 6-4v12l-6-4Z',
   download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
   plus:'M12 4v16M4 12h16',
   minus:'M4 12h16',
@@ -42,7 +43,7 @@ export function mapPanel(){
         ${button('mode','route','切到平面','平面')}
         ${button('clean','eye','隐藏路线标记')}
         ${button('music','muted','打开飞行配乐')}
-        ${button('photo','camera','制作乡土明信片')}
+        ${button('photo','camera','制作乡土明信片和家乡短片')}
         ${button('copy','link','复制此处的地图链接')}
         ${button('info','info','地图来源与说明')}
       </div>
@@ -83,14 +84,18 @@ export function mapPanel(){
       <div class="geo-content">
         <p>河北省石家庄市行唐县。橘线连接村、镇附近的两个路网节点。点地名放大街区。点橘线或拖动进度条，可以从任意一段开始「沿路飞」。</p>
         <p>拖动画面平移，双指或滚轮缩放。三维画面可以双指旋转，或按住右键拖动调整角度。按方向键移动，Q 和 E 转动，空格播放。点眼睛隐藏路线，方便看街巷。</p>
-        <p>《风过枣林》为这条路而作。飞过六处信物时，配乐会响起对应的铃声。点相机能把眼前的村镇做成明信片，二维码指向选中的公开地点。</p>
+        <p>《风过枣林》为这条路而作。飞过六处信物时，配乐会响起对应的铃声。点相机能把眼前的村镇做成明信片，或录一段有配乐的家乡短片。明信片扫码回到选中的地点，短片扫码打开全程。</p>
         <section class="geo-handoff"><h3>去故事里</h3>
           <button data-geo="village">${badge('village')}回村印花</button>
           <button data-geo="market">${badge('market')}镇上赶集</button>
           <button data-geo="lake">${badge('lake')}水边放风筝</button>
         </section>
-        <h3>在高德地图查地名</h3>
-        <nav class="geo-links">${search('西李庄村')}${search('口头镇')}${search('口头水库')}</nav>
+        <h3>对照卫星图看村镇</h3>
+        <p>把路线文件导入 Google Earth 等支持 KML 的地图，照着橘线找村口、街巷和水库。也可以在高德地图查地名。</p>
+        <nav class="geo-links" aria-label="地图与路线">
+          <a href="./data/route.kml" download="西李庄村到口头镇-行唐-20261201.kml">${badge('download')}下载路线 KML</a>
+          ${search('西李庄村')}${search('口头镇')}${search('口头水库')}
+        </nav>
         <h3>资料与取舍</h3>
         <p data-geo-summary></p>
         <p>村镇地名点和橘线端点相隔约 30 米和 59 米。街巷、道路通行条件及当前岸线有待当地核对。此图用于游戏导览。</p>
@@ -112,7 +117,8 @@ export function mapPanel(){
         <img alt="西李庄到口头镇乡土明信片" hidden>
       </div>
       <footer>
-        <span>也可长按保存</span>
+        <span>长按存图 · 配乐短片约 19 秒</span>
+        ${button('film','film','录制约 19 秒的家乡配乐短片','录制短片')}
         ${button('download','download','保存明信片','保存图片')}
       </footer>
     </dialog>
