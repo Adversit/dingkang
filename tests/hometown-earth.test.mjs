@@ -4,11 +4,12 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import test from 'node:test';
 import {XMLParser, XMLValidator} from 'fast-xml-parser';
+import {mapPanel} from '../public/apps/xilizhuang-koutou/fair/geo-panel.mjs';
 import {buildEarth} from '../scripts/build-hometown-earth.mjs';
 
 const root = new URL('../public/apps/xilizhuang-koutou/data/', import.meta.url);
 const input = JSON.parse(readFileSync(new URL('roads.json', root), 'utf8'));
-const xml = readFileSync(new URL('route.kml', root), 'utf8').replace(/\r\n/g,'\n');
+const xml = readFileSync(new URL('route.kml', root), 'utf8');
 const tree = new XMLParser({ignoreAttributes:false, parseTagValue:false}).parse(xml).kml;
 const folder = tree.Document.Folder;
 const features = folder.flatMap(group => group.Placemark);
@@ -135,4 +136,16 @@ test('reject mismatched snapshots, altered place names, missing edges and broken
   fail(d=>d.reservoir.rings[0][1][0]=Infinity,/坐标/);
   fail(d=>d.reservoir.rings[0].at(-1)[1]=2,/闭合/);
   fail(d=>d.reservoir.osmRelation='unexpected',/水库/);
+});
+
+test('production preserves the KML download name shown in the atlas', () => {
+  const vercel = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  const kml = '/apps/xilizhuang-koutou/data/route.kml';
+  const rules = vercel.headers?.filter(rule => rule.source === kml) ?? [];
+  assert.equal(rules.length, 1, 'The static host defaults to route.kml without a response header');
+  const header = rules[0].headers.find(item => item.key.toLowerCase() === 'content-disposition');
+  const [,fallback,encoded] = /^attachment; filename="([\w.-]+\.kml)"; filename\*=UTF-8''([^; ]+)$/.exec(header.value);
+  const [,download] = /href="\.\/data\/route\.kml" download="([^"]+)"/.exec(mapPanel());
+  assert.equal(decodeURIComponent(encoded), download);
+  assert.equal(fallback, 'xilizhuang-koutou-' + download.slice(-12));
 });

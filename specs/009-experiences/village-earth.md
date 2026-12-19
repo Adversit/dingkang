@@ -25,3 +25,13 @@
 ### 02:13 来源核对后的细节
 
 本机 Geofabrik 12 月 18 日快照的 OSM 关系 3009608 含 1 个外环和 3 个内环，既有 roads.json 只发布 1 个外环。因此保留原有 1,351 点闭合顺序，采用独立 LineString“口头水库 · 外岸线”，避免地图软件用填色覆盖岛屿。主地标 id 为 route，两个地名和两个路网点分别为 village、town、start、end，岸线为 lake。地图坐标一律经度、纬度两字段，7 位小数。路网端点名称留在地图软件图层树和说明中，缩小点图标并关闭端点文字，避免与地名堆叠。
+
+## T75 · 线上保存文件时显示村镇名和资料日期
+
+2026-12-20 02:41（北京）。审阅地图资料弹窗、同源锚点、生成器、源文件、自动检查、Next 与 Vercel 的静态文件配置及实际 HTTP 头。生产版本 93cc29e 的 390 与桌面自动检查均在文件名处失败，见 outputs/v7/atlas-live-r4.log。Vercel 返回的文件名优先于 [HTML 下载属性](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Disposition)。查验后保持原有地址、内容、文件扩展名与存档。
+
+- 文件名以 geo-panel.mjs 的下载声明为准。发布配置 vercel.json 按[精确路径](https://vercel.com/docs/project-configuration/vercel-json#headers)返回 UTF-8 中文文件名，并附同一地名和日期的 ASCII 名供旧阅读器使用。只覆盖 route.kml 的默认 inline 头，不在浏览器加拦截器，不触碰其他地图数据、页面或账户。
+- 对应 tests/hometown-earth.test.mjs 从配置解析头并与地图下载项比对。回归 scripts/verify-hometown-atlas.py 原断言保持。失败时保留旧 KML 与网页链接，拒绝把错误文件名判为通过。保留身份和离线路径。
+- K4 在本地跑新增检查、相关地图测试、TypeScript。主分支非强制更新后检查生产构建、正确响应头、手机和桌面浏览器实际建议文件名、57,410 字节、127 个坐标和弹窗关闭后继续浏览。同一域名的其他资源照常返回。
+
+- K5 独立打包同时发现 Windows 检出后换行变为 CRLF，本地 58,984 字节，git cat-file 与公网都是 57,410 字节。为保留完整逐字节断言，在 .gitattributes 为这一个文本文件固定 LF，执行原脚本重新写出并复核 Git 对象不变。移除 scripts/build-hometown-earth.mjs 和 tests/hometown-earth.test.mjs 中对 CRLF 的归一化，以跨系统原始字节为准。

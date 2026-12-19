@@ -134,7 +134,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const text = buildEarth(JSON.parse(readFileSync(source, 'utf8')));
   if (process.argv.length === 2) writeFileSync(target, text, 'utf8');
   else if (process.argv.length === 3 && process.argv[2] === '--check') {
-    requireMap(readFileSync(target, 'utf8').replace(/\r\n/g,'\n') === text,
+    requireMap(readFileSync(target, 'utf8') === text,
       'route.kml 与 roads.json 不一致，请运行 node scripts/build-hometown-earth.mjs。');
   } else throw new Error('Usage: node scripts/build-hometown-earth.mjs [--check]');
   console.log('route.kml · '+Buffer.byteLength(text)+' UTF-8 bytes');

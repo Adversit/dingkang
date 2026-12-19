@@ -1,2 +1,5 @@
 # Prompt snapshots and their licenses are distributed with pinned byte digests.
 public/apps/novel-studio/prompt-sources/*.txt -text
+
+# Keep the downloadable map identical in Windows checkouts and production.
+public/apps/xilizhuang-koutou/data/route.kml text eol=lf
