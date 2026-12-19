@@ -51,12 +51,12 @@ const endings = {caught:'撞到甲虫了', tired:'脚力用尽', win:'星薯全�
 
 export function mountPatrol(root) {
   root.innerHTML = `<main class="patrol">
-    <header><a href="../">‹ 大厅</a><h1>星薯巡山</h1><button id="mute"></button><button id="pause">暂停</button></header>
+    <header><a href="../index.html">‹ 大厅</a><h1>星薯巡山</h1><button id="mute"></button><button id="pause">暂停</button></header>
     <section><div id="trail-status" aria-live="polite"></div><div id="trail-board"></div>
     <p id="trail-hint">点相邻格，收齐 3 颗星薯回到旗帜。红格是甲虫下一步的落点。</p>
-    <div class="trail-actions"><button id="retry">重走本关</button><a href="./">远征营地</a></div></section>
+    <div class="trail-actions"><button id="retry">重走本关</button><a href="./index.html">远征营地</a></div></section>
     <dialog aria-labelledby="trail-end"><h2 id="trail-end"></h2><p></p><button class="primary" id="again"></button>
-    <button id="repeat">重走本关</button><a href="../">返回大厅</a></dialog></main>`;
+    <button id="repeat">重走本关</button><a href="../index.html">返回大厅</a></dialog></main>`;
   const $ = selector => root.querySelector(selector);
   const board = $('#trail-board'), dialog = $('dialog'), mute = $('#mute');
   let saved;

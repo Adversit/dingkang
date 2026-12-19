@@ -68,7 +68,7 @@ function showHistory() {
         button.disabled=true;
         try {
           await storage.flush();
-          location.assign(new URL('./rogue/?play=1',document.baseURI));
+          location.assign(new URL('./rogue/index.html?play=1',document.baseURI));
         } catch {
           button.disabled=false;
           archive.close();

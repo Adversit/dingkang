@@ -449,6 +449,11 @@ def archive(browser):
     a.locator('#history-open').tap()
     a.locator('#expedition').tap()
     expect(a.locator('#wave-value')).to_contain_text('4/12')
+    a.locator('[data-action="exit"]').tap()
+    a.locator('[data-action="save-exit"]').tap()
+    a.locator('a.wordmark').tap()
+    a.locator('#history-open').tap()
+    expect(a.locator('#expedition')).to_contain_text('第 4 波')
     finish(page)
     print('guest fixture: old stars, legacy best score and active expedition OK',flush=True)
 

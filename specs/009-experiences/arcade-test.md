@@ -64,3 +64,13 @@
 | 代码检查 | 项目默认 Git 换行配置下，专项 `git diff --check` 通过，Git 输出 Windows LF/CRLF 工作副本提示。对 39 个文本文件严格 UTF-8 复读，5 个 Python 脚本通过 AST 解析。船模和纹理 SHA-256 与 LICENSE.md 的对应记录一致。 |
 
 本次 P1 在本地开发站点用隔离的访客上下文运行。真实手机、扬声器试听、登录用户云端、真实联机房间、用户审阅、生产部署及平台审核另行验收。全站类型、构建与完整非游戏检查由主控集成时复核。
+
+## T77 · 旧远征离场与归来
+
+2026-12-20 北京时间 03:13–03:19。Chrome 159，390 × 844 触控模拟。R6 正式站以临时访客会话复现，旧档显示第 4 波，点击后跳转到无末尾斜线的目录地址，patrol.css 和 data.mjs 在父目录请求并返回 404。原 5 秒断言失败，另做 30 秒网络跟踪复现。新增 Node 回归用例先出现 style.css 所在目录不符。Next 本地还对该旧目录直接返回 404。
+
+- 使用明确页面路径与旧地址重写，主场保存检查点后再离场。数据库、账号与存档格式均无变更。
+- node --test tests/arcade-trilogy.test.mjs 11/11。首次联合测试缺少 TypeScript 加载参数，legacy-game-import 无法加载。Node 22.14 加 --experimental-strip-types --test tests/arcade-*.test.mjs tests/legacy-game-import.test.mjs tests/backup-preview.test.mjs，96/96 通过。
+- pnpm build:vercel 通过。WORKSPACE_TARGET=vercel 下 next start，python -X utf8 tests/arcade-browser.py http://127.0.0.1:49178 history 通过老分数、老星级、第 4 波保存往返、损坏数据隔离与重试。另用 Chrome 从 rogue/?play=patrol 与 rogue/index.html?play=1 在空档进入巡山，点营地与大厅，均回到星海三章，无 HTTP 错误。正式站复验另记发布记录。
+
+03:19 pnpm typecheck 通过，构建后的实际页面以 5 秒原断言完成验证。

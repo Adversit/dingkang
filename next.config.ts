@@ -16,6 +16,7 @@ const nextConfig: NextConfig = vercel ? {
   },
   async rewrites() {
     return [
+      { source: '/apps/pocket-arcade-ten/rogue', destination: '/apps/pocket-arcade-ten/rogue/index.html' },
       { source: '/signin-with-chatgpt', destination: '/auth/workspace?action=signin' },
       { source: '/signout-with-chatgpt', destination: '/auth/workspace?action=signout' },
     ];

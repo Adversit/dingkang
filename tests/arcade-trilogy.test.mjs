@@ -254,3 +254,24 @@ test('the twelve notes export as a compact single-track score matching the playb
     assert.throws(()=>bellScore(invalid),/十二个/);
   }
 });
+
+test('expedition bookmarks and exits resolve even when the host strips a trailing slash', () => {
+  const load = name => readFileSync(new URL('../public/apps/pocket-arcade-ten/' + name, import.meta.url), 'utf8');
+  const lobby = 'https://example.org/apps/pocket-arcade-ten/index.html';
+  const camp = new URL('rogue/index.html', lobby);
+  const page = load('rogue/index.html');
+  for (const suffix of ['rogue', 'rogue/', 'rogue/index.html']) {
+    const address = new URL(suffix + '?play=1', lobby);
+    const base = new URL(page.match(/<base href="([^"]+)"/)?.[1] ?? address.href, address);
+    for (const asset of ['style.css','patrol.css','data.mjs','patrol.mjs','app.mjs']) {
+      assert.equal(new URL(asset, base).href, new URL(asset, camp).href);
+    }
+    for (const source of [page, load('rogue/app.mjs'), load('rogue/patrol.mjs')]) {
+      const exits = [...source.matchAll(/<a [^>]*href="(\.\.\/[^"]*)"/g)];
+      assert.ok(exits.length);
+      for (const [,path] of exits) assert.equal(new URL(path, base).href, lobby);
+    }
+  }
+  const entry = load('app.mjs').match(/new URL\('([^']+\?play=1)'/)[1];
+  assert.equal(new URL(entry,lobby).href, camp.href + '?play=1');
+});
