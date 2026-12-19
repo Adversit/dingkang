@@ -1,19 +1,19 @@
 :root {
-  --zz-bg: #f6f8f5;
+  --zz-bg: #e9efe9;
   --zz-surface: #ffffff;
   --zz-surface-soft: #f0f4ee;
   --zz-ink: #18261f;
   --zz-muted: #55665c;
   --zz-line: #dce4da;
-  --zz-primary: #1f513f;
+  --zz-primary: #154f49;
   --zz-primary-hover: #296650;
   --zz-primary-soft: #e6f0eb;
   --zz-blue-soft: #e8f0f8;
   --zz-blue-ink: #1e4d7b;
   --zz-danger: #a83830;
-  --zz-radius: 16px;
-  --zz-radius-sm: 10px;
-  --zz-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --zz-radius: 10px;
+  --zz-radius-sm: 7px;
+  --zz-font: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
 }
 
 * {
@@ -57,7 +57,7 @@ select {
   border: 1px solid var(--zz-line);
   border-radius: var(--zz-radius-sm);
   padding: 10px 14px;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--zz-ink);
   outline: none;
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
@@ -261,12 +261,6 @@ textarea {
 .zz-tab.is-active {
   background: var(--zz-primary);
   color: #ffffff;
-}
-
-.zz-step-num {
-  font-size: 14px;
-  font-weight: 700;
-  opacity: 0.75;
 }
 
 .zz-count {
@@ -1216,3 +1210,147 @@ textarea {
 .zz-chip-field button{border-radius:999px;background:var(--zz-primary-soft);color:var(--zz-primary);padding:2px 10px;font-size:14px}
 .zz-chip-field input{flex:1 1 120px;width:0;min-width:100px;border:none;font-size:16px;background:transparent}
 @media(max-width:900px){.zz-reading-split,.zz-bento-two{grid-template-columns:minmax(0,1fr)}.zz-reading-split>*{min-width:0}}
+
+
+.zz-shell {padding:0 clamp(16px,4.5vw,68px) 60px}
+.zz-header,.zz-nav-bar {background:none;border:none;box-shadow:none;border-radius:0;padding:0;gap:12px}
+.zz-header {min-height:82px;margin-bottom:0}
+.zz-brand-icon {height:40px;width:40px;border-radius:6px 6px 18px}
+.zz-brand {gap:10px}
+.zz-brand-title h1 {font-size:26px;letter-spacing:.05em}
+.zz-nav-bar {padding:8px 0 16px;border-bottom:1px solid #a5b8ac;margin:0}
+.zz-tabs {gap:4px}
+.zz-tab {border-radius:6px;padding:10px 14px}
+.zz-count {font-size:14px;font-weight:500}
+.zz-btn,.zz-tab {min-height:42px}
+.zz-status-pill {background:none}
+.zz-alert.is-demo {display:flex;gap:8px;padding:10px 0;background:none;color:#3c5850;margin:0;border:0;flex-wrap:wrap}
+.zz-alert.is-demo span {font-size:14px}
+.zz-alert.is-demo .zz-btn {min-height:36px;border:none;border-bottom:1px solid currentColor;
+  border-radius:0;padding:3px 0;background:none;color:#244c45;font-size:14px;margin-left:auto}
+.zz-spread {margin-top:12px}
+.zz-spread>header {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 24px}
+.zz-spread>header h2 {font:700 clamp(25px,3vw,38px)/1.3 "STSong","SimSun",serif;margin-right:auto}
+.zz-spread>header span {font-size:14px;color:#344d47}
+.zz-spread>header span:empty {display:none}
+.zz-sheets {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:24px}
+.zz-sheets>article {
+  --stamp:#895417;--highlight:#fae6ab;--paper:#faf4e2;
+  min-width:0;display:flex;flex-direction:column;gap:18px;background:#fffef9;
+  padding:clamp(22px,2.5vw,38px);border:1px solid #d2dbd0;border-radius:5px;
+  box-shadow:0 5px 0 -2px #fdfbf2,0 6px 0 -2px #c8d1c6,0 16px 28px -19px #30534942;
+  position:relative;overflow-wrap:anywhere;
+}
+.zz-sheets>article+article {--stamp:#246153;--highlight:#c6e5d9;--paper:#ecf5ef}
+.zz-sheets>article:before {
+  content:"";position:absolute;top:-1px;right:30px;width:24px;height:45px;
+  background:var(--stamp);clip-path:polygon(0 0,100% 0,100% 100%,50% 77%,0 100%);
+}
+.zz-reference {display:flex;gap:12px;align-items:center;color:var(--stamp);padding-right:40px}
+.zz-reference select {min-width:0}
+.zz-reference>svg {flex:none}
+.zz-sheets blockquote {
+  font:500 clamp(19px,1.6vw,24px)/1.75 Georgia,"STSong","SimSun",serif;
+  margin:0;flex:auto;white-space:pre-wrap;text-wrap:pretty;
+}
+.zz-sheets mark {color:inherit;background:linear-gradient(transparent 42%,var(--highlight) 42% 94%,transparent 94%)}
+.zz-location {font-size:14px;line-height:1.6;padding-top:12px;margin:0;color:#50645b;border-top:1px solid #ccd4cc}
+.zz-margin {background:var(--paper);padding:14px 16px;border-left:3px solid var(--stamp);display:flex;flex-direction:column;gap:6px}
+.zz-margin label,.zz-margin h3 {color:var(--stamp);font-size:14px;font-weight:650}
+.zz-margin textarea,.zz-margin p {font:400 16px/1.6 var(--zz-font);color:#253d34;margin-top:6px}
+.zz-margin textarea {display:block;background:none;border:none;border-radius:0;padding:0;resize:vertical}
+.zz-margin textarea:focus {outline:2px solid var(--stamp);outline-offset:4px;box-shadow:none}
+.zz-margin button {align-self:flex-start}
+.zz-sheets footer {display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.zz-sheets footer .zz-btn {font-size:15px}
+.zz-sheets footer .zz-btn:last-child {background:#e4ece6;border-color:#e4ece6;color:#12463e}
+.zz-sheets footer .zz-btn:hover {border-color:#4a7a6b}
+.zz-topic-strip {margin-top:16px;border-left:4px solid var(--zz-primary)}
+.zz-card-header,.zz-reading-toolbar,.zz-btn-row,.zz-topic-metrics {flex-wrap:wrap}
+.zz-header-controls,.zz-project-switcher,.zz-bento-two>*,.zz-card,.zz-paper-select-wrap,.zz-reading-toolbar>*,.zz-topic-info{
+  min-width:0;max-width:100%;overflow-wrap:anywhere
+}
+.zz-project-switcher select,.zz-paper-select-wrap select {min-width:0;width:auto;max-width:100%}
+@media(max-width:760px) {
+  .zz-shell {padding:0 12px 48px}
+  .zz-header {min-height:66px;padding-block:12px}
+  .zz-header-controls {gap:8px}
+  .zz-header .zz-btn {padding:7px 10px}
+  .zz-nav-bar {padding-block:6px 10px;gap:8px}
+  .zz-tabs {flex-wrap:nowrap;gap:3px;width:100%;justify-content:space-between}
+  .zz-tab {padding:6px 8px;font-size:15px;min-width:0;white-space:nowrap}
+  .zz-tab>svg,.zz-count,.zz-alert.is-demo>svg,.zz-alert.is-demo a svg {display:none}
+  .zz-alert.is-demo .zz-btn {min-height:36px;margin-left:0}
+  .zz-spread {margin-top:4px}
+  .zz-spread>header {margin-bottom:16px;gap:8px}
+  .zz-spread>header .zz-btn {padding:8px 11px}
+  .zz-sheets>article {gap:14px;padding:18px 16px}
+  .zz-sheets>article:before {right:22px;width:19px;height:38px}
+  .zz-sheets footer {gap:6px}
+  .zz-sheets footer .zz-btn {padding:7px 9px}
+  .zz-margin {padding:10px 12px}
+  .zz-margin textarea {min-height:70px}
+  .zz-reading-toolbar,.zz-paper-select-wrap {flex-wrap:wrap}
+  .zz-paper-select-wrap select,.zz-project-switcher select {max-width:calc(100% - 28px)}
+}
+
+.zz-paste {margin:0 0 18px;padding:10px 15px;color:#21483c;border:1px solid #b9ccbe;border-radius:8px;background:#f5f9f2}
+.zz-paste summary {padding:4px 0;cursor:pointer;font-weight:650}
+.zz-paste form {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin:10px 0}
+.zz-paste label {display:grid;width:100%;gap:6px}
+.zz-paste input,.zz-paste textarea {width:100%;min-width:0;background:white;border:1px solid #b9ccbe;font-size:16px;line-height:1.65;
+  padding:10px;border-radius:5px;color:#132820}
+.zz-paste p {font-size:14px}
+.zz-reference select {min-width:0;max-width:100%;text-overflow:ellipsis}
+
+/* A shelf for the current project. Editing stays in the active reading pane. */
+.zz-topic-strip {
+  background:linear-gradient(100deg,#123f38,#265947);padding:22px 26px;gap:22px;
+  border:0;color:#fffef2;isolation:isolate;position:relative;overflow:hidden;
+}
+.zz-topic-strip .zz-books {width:76px;flex:none;color:#eddcae}
+.zz-topic-strip .zz-topic-info {flex:1 1 250px;gap:9px}
+.zz-topic-strip .zz-topic-info h2 {font:700 clamp(23px,2.1vw,31px)/1.35 "Songti SC","STSong","SimSun",serif;color:white}
+.zz-topic-strip .zz-topic-info p {width:100%;color:#d7ece2;font-size:16px}
+.zz-topic-strip .zz-topic-tag,.zz-topic-strip .zz-metric-chip {background:none;color:#e6d2a0;padding:0}
+.zz-topic-strip .zz-topic-metrics {gap:16px}
+.zz-topic-strip .zz-metric-chip span {color:#d9eee7}
+.zz-topic-strip .zz-metric-chip strong {color:white;font:italic 24px/1 Georgia,serif}
+.zz-topic-strip .zz-btn {border:1px solid #caffeb66;background:#f8fff413;color:white}
+.zz-topic-strip .zz-btn:hover {background:#f8fff427}
+.zz-project-options {position:relative}
+.zz-project-options summary {cursor:pointer;padding:9px 5px;font-size:15px;color:#204a3e}
+.zz-project-options div {
+  position:absolute;right:0;top:100%;z-index:8;min-width:170px;display:grid;gap:6px;
+  padding:8px;border-radius:8px;border:1px solid #c3d5c7;background:#fff;box-shadow:0 12px 20px #12332216;
+}
+.zz-paper-grid {gap:0}
+.zz-paper-grid .zz-paper-card {
+  border-radius:0;padding:18px 16px;border:0;border-bottom:1px solid var(--zz-line);border-left:3px solid transparent;
+  background:#fffdfa;box-shadow:none;
+}
+.zz-paper-grid .zz-paper-card h4 {font:700 21px/1.55 "Songti SC","STSong","SimSun",serif}
+.zz-paper-grid .zz-paper-card.is-selected {background:#fbf4df;border-color:#d6c599;border-left-color:#936028}
+.zz-paper-grid .zz-paper-card .zz-paper-abstract {font-size:16px;line-height:1.7}
+.zz-reading-toolbar .zz-paper-select-wrap select{min-width:0;flex:1;max-width:calc(100% - 56px);font-size:16px;text-overflow:ellipsis}
+@media(max-width:760px) {
+  .zz-shell .zz-header {gap:8px;padding-block:9px}
+  .zz-header-controls:has(.zz-project-options) {display:grid;grid-template-columns:minmax(0,1fr) auto auto;width:100%;gap:4px}
+  .zz-header .zz-project-switcher {width:100%;padding-inline:8px;min-height:42px}
+  .zz-project-switcher select {text-overflow:ellipsis}
+  .zz-header .zz-btn {padding:6px 9px}
+  .zz-project-options summary {font-size:14px}
+  .zz-header-controls:has(.zz-project-options)>.zz-btn svg{display:none}
+  .zz-topic-strip {padding:16px;gap:11px}
+  .zz-topic-strip .zz-books {width:45px}
+  .zz-topic-strip .zz-topic-info {gap:5px;flex:1 1 160px}
+  .zz-topic-strip .zz-topic-metrics {gap:9px}
+  .zz-topic-strip .zz-topic-metrics .zz-btn {padding:6px 8px;min-height:38px}
+  .zz-topic-strip .zz-metric-chip strong {font-size:19px}
+  .zz-reading-toolbar .zz-paper-select-wrap {flex:1 1 100%;flex-wrap:nowrap}
+  .zz-spread>header h2 {width:100%}
+  .zz-spread>header span {order:3;width:100%}
+  .zz-spread>header .zz-btn {justify-content:center;flex:1}
+  .zz-paper-grid .zz-paper-card {padding:14px 10px}
+  .zz-paper-grid .zz-paper-card h4 {font-size:19px}
+}

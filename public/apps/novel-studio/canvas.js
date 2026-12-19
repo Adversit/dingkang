@@ -17,7 +17,7 @@
     unknown: '待归类',
   };
 
-  let account = '', signedOut = false;
+  let account = '', localMode = '';
   let archive = null;
   let version = 0;
   let projectId = '';
@@ -97,6 +97,8 @@
   }
 
   function syncDraftFromScene() {
+    reading = false;
+    proofing = false;
     const p = getProject();
     if (p && p.id !== projectId) projectId = p.id;
     const s = getScene();
@@ -134,6 +136,12 @@
       headers: { 'X-Hub-User-Id': account },
     });
     const data = await res.json().catch(() => null);
+    if (!archive && (res.status === 401 || res.status === 403)) {
+      localMode = res.status === 403 ? 'member' : 'guest';
+      account = projectId = sceneId = '';
+      pending = null;
+      return;
+    }
     if (!res.ok || !data?.state || !Array.isArray(data.state.projects)) {
       throw new Error(data?.error || '无法读取小说档案');
     }
@@ -392,7 +400,7 @@
 
   function chapterStatus() {
     const state = busy ? '正在同步…' : pending ? '保存待确认' : conflict ? '云端版本待核对' : dirty ? '有未保存修改' : '已同步';
-    return `${state} · 本章 ${Array.from(draftBody).length.toLocaleString('zh-CN')} 字`;
+    return `${state} · 本章 ${countCharacters(draftBody).toLocaleString('zh-CN')} 字`;
   }
 
   function candidateCurrent() {
@@ -431,22 +439,136 @@
       : `<main>${content}</main>`;
   }
 
+  const openings = [
+    '末班渡船靠岸时，码头上站着十年前的我。',
+    '搬进老屋的第三天，墙上的地图多了一条河。',
+    '外婆把一封信埋进花盆，第二年春天，信开了花。',
+    '城里第一次下雪那天，所有的钟都慢了七分钟。',
+  ];
+  let opening = 0;
+  let reading = false;
+  let proofing = false;
+  let writingCursor = 0;
+  let exportedDraft = '';
+
+  function countCharacters(text) {
+    return Array.from(text.replace(/\s/g, '')).length;
+  }
+
+  function manuscriptStats() {
+    const characters = countCharacters(draftBody);
+    const paragraphs = draftBody.split(/\n/).filter(row => row.trim()).length;
+    return characters + ' 字 · ' + paragraphs + ' 段';
+  }
+
+  function proofread() {
+    const seen = new Map();
+    const issues = [];
+    let number = 0;
+    const paired = {'“':'”','「':'」','《':'》','（':'）'};
+    const open = [];
+    for (const row of draftBody.matchAll(/[^\r\n]+/g)) {
+      const text = row[0].trim();
+      if (!text) continue;
+      number++;
+      if (seen.has(text)) issues.push({start:row.index,end:row.index+row[0].length,
+        message:'第 '+number+' 段和第 '+seen.get(text)+' 段相同'});
+      else seen.set(text,number);
+      for (const mark of row[0].matchAll(/【待补.*?】|\[待补.*?\]|\bTODO\b|[“”「」《》（）]/giu)) {
+        const symbol = mark[0];
+        const start = row.index + mark.index;
+        const target = {start,end:start+symbol.length,number};
+        if (paired[symbol]) open.push({...target,symbol});
+        else if (symbol.length>1) issues.push({...target,message:'第 '+number+' 段有待补标记'});
+        else if (open.length && paired[open.at(-1).symbol]===symbol) open.pop();
+        else issues.push({...target,message:'第 '+number+' 段的 '+symbol+' 缺少左侧符号'});
+      }
+    }
+    for (const mark of open) issues.push({...mark,message:'第 '+mark.number+' 段的 '+mark.symbol+' 尚未闭合'});
+    const list = issues.slice(0,12).map(item=>'<button type="button" data-nv-act="locate" data-begin="'+item.start+
+      '" data-end="'+item.end+'">'+item.message+'</button>').join('');
+    const extra = issues.length>12 ? '<span>先列出 12 处，修改后可再检查。</span>' : '';
+    return '<section class="nv-proof" aria-label="本地校对">'+
+      (list || '<p>未发现整段重复、待补标记或未成对的中文符号。</p>') +extra+'</section>';
+  }
+
+  function readingPage() {
+    return '<div class="nv-read" tabindex="0"><h2>'+(E(draftTitle)||'未命名章节')+
+      '</h2><p>'+(E(draftBody)||'回到写作，写下第一句。')+'</p></div>';
+  }
+
+  function exportButtons() {
+    const disabled = !draftTitle.trim() && !draftBody.trim() ? 'disabled' : '';
+    return `${proofing ? proofread() : ''}<div class="nv-downloads">
+      <span class="nv-count">${manuscriptStats()}</span>
+      ${!localMode ? '<button type="button" data-nv-act="read-chapter" aria-pressed="'+reading+'">'+(reading?'继续写作':'阅读预览')+'</button>' : ''}
+      <button type="button" data-nv-act="proofread" aria-pressed="${proofing}" ${draftBody.trim()?'':'disabled'}>${proofing?'收起校对':'本地校对'}</button>
+      <button type="button" data-nv-act="download-md" ${disabled}>下载 MD</button>
+      <button type="button" data-nv-act="download-txt" title="Ctrl / ⌘ + S" ${disabled}>下载 TXT</button>
+    </div>`;
+  }
+
+  function downloadChapter(markdown) {
+    if (!draftTitle.trim() && !draftBody.trim()) return;
+    const content = (draftTitle ? (markdown ? '# ' : '') + draftTitle + '\n\n' : '') + draftBody;
+    const url = URL.createObjectURL(new Blob([content], {
+      type: (markdown ? 'text/markdown' : 'text/plain') + ';charset=utf-8',
+    }));
+    const link = document.createElement('a');
+    link.download = (draftTitle.trim() || '未命名章节').replace(/[\\/:*?"<>|]/g, '-') + (markdown ? '.md' : '.txt');
+    link.href = url;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (localMode) {
+      exportedDraft = JSON.stringify([draftTitle, draftBody]);
+      dirty = false;
+    }
+    showToast('已请求下载当前章节');
+  }
+
+  function localEditor() {
+    return `<main class="nv-folio">
+      <header>
+        <div class="nv-local-heading"><a href="/" target="_top" data-studio-hub aria-label="工作空间" title="工作空间">
+          <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </a><h1>小说工坊</h1></div>
+        ${localMode === 'member' ? '<span>云端作品仅对站主开放</span>' :
+          '<a href="/signin-with-chatgpt?return_to=%2F%3Fapp%3Dnovel-studio" target="_top">登录工作空间</a>'}
+      </header>
+      <article class="nv-book">
+        <aside class="nv-cover" aria-label="开篇灵感">
+          <div class="nv-opening">
+            <div><h2>开篇灵感</h2><button type="button" data-nv-act="next-opening">换一句</button></div>
+            <p id="nv-opening-text" aria-live="polite">${openings[opening]}</p>
+            <button type="button" data-nv-act="use-opening">插入正文</button>
+          </div>
+        </aside>
+        <section class="nv-paper" aria-label="章节写作">
+          <div class="nv-paper-toolbar">
+            <span>草稿只留在此页，离开前请下载。</span>
+            <button type="button" data-nv-act="read-chapter" aria-pressed="${reading}">
+              ${reading ? '继续写作' : '阅读预览'}
+            </button>
+          </div>
+          ${reading ? readingPage() : `<input id="nv-draft-title" maxlength="100" autocomplete="off" aria-label="章节标题"
+            placeholder="章节标题" value="${E(draftTitle)}">
+          <textarea id="nv-draft-body" aria-label="章节正文" autocomplete="off" spellcheck="false"
+            placeholder="写下第一句…">\n${E(draftBody)}</textarea>`}
+          ${exportButtons()}
+        </section>
+      </article>
+    </main>`;
+  }
+
   function renderView() {
+    if (localMode) return localEditor();
     if (!account || !archive) {
       return studioShell(`
         <div class="nv-onboarding">
           <div class="nv-onboarding-card">
-            <h2>${signedOut ? '登录以开启 AI 小说工坊' : '暂时无法读取小说档案'}</h2>
-            <p>${
-              signedOut
-                ? '在统一的三栏沉浸式写作台里管理小说章节、人物世界观设定与 AI 续写审阅。'
-                : E(loadError || '请检查网络连接后重试。')
-            }</p>
-            ${
-              signedOut
-                ? '<a class="nv-btn is-primary" href="/signin-with-chatgpt?return_to=%2F%3Fapp%3Dnovel-studio" target="_top">登录工作空间</a>'
-                : '<button class="nv-btn is-primary" data-nv-act="reload">重新加载</button>'
-            }
+            <h2>暂时无法读取小说档案</h2>
+            <p>${E(loadError || '请检查网络连接后重试。')}</p>
+            <button class="nv-btn is-primary" data-nv-act="reload">重新加载</button>
           </div>
         </div>
       `);
@@ -465,6 +587,7 @@
       <div data-view="${centerMode}" class="nv-workbench${focusWriting ? ' is-focused' : ''}">
         <!-- Column 1: Works & Chapters Directory -->
         <aside class="nv-col-left" aria-label="作品与章节目录">
+          <div class="nv-jacket" aria-hidden="true"></div>
           <div class="nv-panel-block">
             <div class="nv-block-head">
               <strong>当前作品</strong>
@@ -512,7 +635,7 @@
                     ${scenes
                       .map((item, idx) => {
                         const active = item.id === s?.id;
-                        const chars = Array.from(item.draft || item.revisions?.at(-1)?.body || '').length;
+                        const chars = countCharacters(item.draft || item.revisions?.at(-1)?.body || '');
                         return `
                           <button type="button" class="nv-chapter-item ${active ? 'is-active' : ''}" data-nv-act="select-scene" data-scene-id="${E(item.id)}">
                             <div class="nv-chapter-item-top">
@@ -534,8 +657,7 @@
           ${
             !p || !s
               ? `<div class="nv-empty-editor">
-                  <h2>开始你的小说创作</h2>
-                  <p>在左侧新建一部小说作品或章节，即可在此开启沉浸式正文写作与 AI 协同续写。</p>
+                  <h2>${p ? '写下第一章' : '新建作品'}</h2>
                   <button class="nv-btn is-primary" type="button" data-nv-act="open-modal" data-modal="${
                     p ? 'new-scene' : 'new-project'
                   }">
@@ -545,7 +667,7 @@
               : `
                 <div class="nv-editor-header">
                   <input
-                    id="nv-draft-title"
+                    id="nv-draft-title" aria-label="章节标题"
                     class="nv-title-input"
                     value="${E(draftTitle)}"
                     placeholder="输入章节标题，如：第一章 雨夜来信"
@@ -596,11 +718,12 @@
                   centerMode === 'canvas'
                     ? renderExecutionCanvas(p, s, facts, isRevisionSynced)
                     : `
-                      <textarea
-                        id="nv-draft-body"
+                      ${reading ? readingPage() : `<textarea
+                        id="nv-draft-body" aria-label="章节正文"
                         class="nv-body-textarea"
-                        placeholder="在这里直接撰写或修改小说正文…（右侧可随时唤起 AI 续写段落或检查设定冲突，或切换到上方「执行流程画布」查看 6 节点创作流水线）"
-                      >${E(draftBody)}</textarea>
+                        placeholder="写下第一句…"
+                      >\n${E(draftBody)}</textarea>`}
+                      ${exportButtons()}
                     `
                 }
               `
@@ -818,8 +941,8 @@
         state: aiStage === 'draft' ? 'running' : hasDraft ? 'complete' : 'idle',
         stateText: aiStage === 'draft' ? '生成中' : aiCandidate ? '候选待采用' : hasDraft ? '已有正文' : '待起草',
         detail: aiCandidate
-          ? `最新候选 (${Array.from(aiCandidate).length} 字)`
-          : `当前正文 (${Array.from(draftBody || '').length} 字)`,
+          ? `最新候选 (${countCharacters(aiCandidate)} 字)`
+          : `当前正文 (${countCharacters(draftBody || '')} 字)`,
         x: 508,
         y: 34,
       },
@@ -1094,6 +1217,25 @@
       aiModel = t.value.trim();
     }
     if (t.id === 'nv-draft-title' || t.id === 'nv-draft-body') {
+      approvedLeave = false;
+      const count = root.querySelector?.('.nv-count');
+      if (count) count.textContent = manuscriptStats();
+      const empty = !draftTitle.trim() && !draftBody.trim();
+      for (const button of root.querySelectorAll?.('.nv-downloads button') || []) {
+        if (button.dataset.nvAct==='proofread') {
+          button.disabled=!draftBody.trim();
+          if (proofing) {
+            proofing=false;
+            root.querySelector('.nv-proof')?.remove();
+            button.setAttribute('aria-pressed','false');
+            button.textContent='本地校对';
+          }
+        } else if (button.dataset.nvAct!=='read-chapter') button.disabled = empty;
+      }
+      if (localMode) {
+        dirty = !empty && exportedDraft !== JSON.stringify([draftTitle, draftBody]);
+        return;
+      }
       rememberEditor();
       const status = root.querySelector?.('.nv-top-status');
       if (status) status.textContent = chapterStatus();
@@ -1129,6 +1271,48 @@
     if (!btn) return;
     const act = btn.dataset.nvAct;
 
+    if (act === 'download-md' || act === 'download-txt') {
+      downloadChapter(act === 'download-md');
+      return;
+    }
+    if (act==='read-chapter') {
+      if (!reading) writingCursor=root.querySelector('#nv-draft-body')?.selectionEnd || 0;
+      reading=!reading;
+      proofing=false;
+      render();
+      const field=root.querySelector(reading ? '.nv-read' : '#nv-draft-body');
+      field.focus();
+      if (!reading) field.setSelectionRange(writingCursor,writingCursor);
+      return;
+    }
+    if (act==='proofread') {
+      proofing=!proofing;
+      render();
+      root.querySelector(proofing?'.nv-proof':'[data-nv-act="proofread"]')?.scrollIntoView({block:'nearest'});
+      return;
+    }
+    if (act==='locate') {
+      if (reading) { reading=false;render(); }
+      const field=root.querySelector('#nv-draft-body');
+      field.focus();
+      field.setSelectionRange(Number(btn.dataset.begin),Number(btn.dataset.end));
+      return;
+    }
+    if (localMode) {
+      if (act === 'next-opening') {
+        opening = (opening + 1) % openings.length;
+        root.querySelector('#nv-opening-text').textContent = openings[opening];
+      } else if (act === 'use-opening') {
+        const wasReading=reading;
+        if (reading) { reading = false; render(); }
+        const field = root.querySelector('#nv-draft-body');
+        field.focus();
+        const cursor = wasReading ? writingCursor : field.selectionEnd;
+        field.setRangeText(openings[opening], cursor, cursor, 'end');
+        field.dispatchEvent(new Event('input', {bubbles:true}));
+      }
+      return;
+    }
     if (act === 'refresh-models') { await loadModels(); return; }
     if (act === 'retry-command') {
       const command = pending?.command;
@@ -1360,6 +1544,12 @@
     }
   });
 
+  root.addEventListener('keydown', event => {
+    if (!localMode || event.isComposing || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;
+    event.preventDefault();
+    downloadChapter(false);
+  });
+
   // Hub Leave Guards
   let approvedLeave = false;
   function hasUnsavedResults() {
@@ -1371,7 +1561,7 @@
       !confirm(
         busy
           ? '正在与服务器同步小说内容，确定离开吗？'
-          : '当前章节或 AI 续写候选尚未保存，确定离开吗？'
+          : localMode ? '当前章节只保留在此页，确定放弃并离开吗？' : '当前章节或 AI 续写候选尚未保存，确定离开吗？'
       )
     ) {
       return false;
@@ -1394,8 +1584,8 @@
     try {
       const r = await fetch('/api/hub/session', { cache: 'no-store' });
       const id = await r.json().catch(() => ({}));
-      signedOut = r.ok && id.authenticated === false && id.userId === null;
-      if (signedOut) {
+      if (r.status === 401 || (r.ok && id.authenticated === false && id.userId === null)) {
+        localMode = 'guest';
         render();
         return;
       }
@@ -1407,7 +1597,7 @@
       sceneId = context?.sceneId || '';
       await loadCanon();
       render();
-      void loadModels();
+      if (!localMode) void loadModels();
     } catch (err) {
       loadError = account ? err.message : '暂时无法核实账号，请重新连接。';
       render();

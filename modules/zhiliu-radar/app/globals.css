@@ -1,14 +1,14 @@
 @import "tailwindcss";
 
 :root {
-  --zl-bg: #f4f7fb;
-  --zl-surface: #ffffff;
-  --zl-raised: #eef2f8;
-  --zl-text: #0f172a;
-  --zl-muted: #64748b;
-  --zl-line: #dbe3ef;
-  --zl-accent: #2563eb;
-  --zl-accent-hover: #1d4ed8;
+  --zl-bg: #f6f3eb;
+  --zl-surface: #fffefa;
+  --zl-raised: #ebe9df;
+  --zl-text: #192523;
+  --zl-muted: #5f6661;
+  --zl-line: #d5d3c9;
+  --zl-accent: #243e39;
+  --zl-accent-hover: #102522;
 }
 
 * {
@@ -18,12 +18,8 @@
 body {
   margin: 0;
   background-color: var(--zl-bg);
-  background-image:
-    radial-gradient(circle at 50% 0%, #ffffff 0%, transparent 65%),
-    radial-gradient(#cbd5e1 1px, transparent 1px);
-  background-size: 100% 100%, 28px 28px;
   color: var(--zl-text);
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
   font-size: 16px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
@@ -778,3 +774,156 @@ h1, h2, h3, h4, p {
 .zl-skeleton{width:min(100%,460px);min-height:54px;border-radius:8px;background:repeating-linear-gradient(to bottom,#e2e8f0 0 10px,transparent 10px 18px)}
 @media(prefers-reduced-motion:no-preference){.zl-skeleton{animation:zl-pulse 1.2s ease alternate infinite}@keyframes zl-pulse{to{opacity:.45}}}
 @media(max-width:680px){.zl-main,.zl-header{min-width:0}.zl-tabs,.zl-category-pills,.zl-actions,.zl-source-top-grid{flex-wrap:wrap}.zl-search,.zl-filter-row{min-width:0}.zl-tabs{gap:1px}.zl-tabs button{padding-inline:8px}}
+
+
+/* The source feed and the hand-edited edition use the same newspaper grid. */
+.zl-press {max-width:1310px;margin:auto;padding:0 clamp(18px,5vw,74px) 48px}
+.zl-press>header,.zl-frontpage,.zl-feed-clips,.zl-proof-title,.zl-press-actions {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+}
+.zl-press>header {min-height:90px;border-bottom:5px double var(--zl-text);font-size:14px}
+.zl-press h1,.zl-frontpage h2,.zl-proof-title input,.zl-brand-group h1 {font-family:"STSong","SimSun",serif;font-weight:900}
+.zl-press h1 {font-size:34px;letter-spacing:.1em;gap:10px}
+.zl-press h1 svg {color:#b73718;width:30px;height:30px}
+.zl-press header a {border-bottom:1px solid;padding:4px}
+.zl-columns {display:grid;grid-template-columns:minmax(0,35fr) minmax(0,65fr);gap:clamp(32px,4.2vw,72px);
+  margin-top:clamp(20px,3.5vw,52px);padding-bottom:32px;border-bottom:1px solid}
+.zl-copydesk {display:flex;flex-direction:column}
+.zl-press-mark {background:#dfdfce;margin-bottom:24px;overflow:hidden}
+.zl-press-mark svg {width:100%;display:block}
+.zl-copydesk label {font-size:23px;font-weight:760}
+.zl-copydesk p {margin:6px 0 16px;font-size:16px;line-height:1.65}
+.zl-copydesk textarea {
+  width:100%;min-height:156px;padding:16px;resize:vertical;color:inherit;
+  font-size:16px;line-height:1.8;background:#fffefa;border:1px solid #a5a89c;border-radius:4px;
+}
+.zl-copydesk textarea::placeholder,.zl-proof input::placeholder {color:#72766d;opacity:1}
+.zl-copydesk .zl-private {margin:12px 0 0;font-size:14px;color:#575f56}
+.zl-proof {display:flex;flex-direction:column;min-width:0}
+.zl-proof-title {padding-bottom:14px;border-bottom:2px solid}
+.zl-proof-title input {
+  width:100%;min-width:0;font-size:clamp(30px,3.6vw,56px);background:none;color:inherit;
+  letter-spacing:.05em;line-height:1.45;
+}
+.zl-proof-title input::placeholder {color:#1f2722}
+.zl-proof-title span {
+  flex:none;border:1px solid #b7391c;color:#a63114;border-radius:3px;padding:4px 8px;font-weight:640;font-size:14px;
+}
+.zl-proof ol {list-style:none;margin:0 0 24px;padding:0;max-height:60dvh;overflow:auto;flex:auto}
+.zl-proof li {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;
+  padding:clamp(12px,1.6vw,28px) 0;border-bottom:1px solid #c7c8bc;
+}
+.zl-proof label {display:flex;align-items:center;gap:12px;cursor:pointer}
+.zl-proof label input {width:19px;height:19px;accent-color:#244339;flex:none;cursor:pointer}
+.zl-proof b {font:italic 24px/1 Georgia,serif;color:#bd3b1e}
+.zl-proof label span {overflow-wrap:anywhere;line-height:1.45;font-size:clamp(18px,1.65vw,24px);font-weight:700}
+.zl-proof .is-omitted label span {text-decoration:line-through;color:#666759}
+.zl-sort {display:flex;align-items:center}
+.zl-sort button {width:38px;height:40px;display:grid;place-items:center}
+.zl-sort button:disabled {opacity:.3}
+.zl-sort button:not(:disabled):hover,.zl-press-actions button:first-of-type:not(:disabled):hover {background:#e4e4d8}
+.zl-sources {display:flex;gap:12px;flex-wrap:wrap;padding-left:67px;align-items:center;font-size:14px;color:#5e6159}
+.zl-sources a {overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:3px}
+.zl-sources svg {display:inline-block;vertical-align:middle}
+.zl-press-actions {flex-wrap:wrap;justify-content:flex-end;gap:10px}
+.zl-press-actions span {margin-right:auto;font-size:14px}
+.zl-press-actions button {
+  display:flex;align-items:center;gap:8px;min-height:44px;padding:9px 15px;
+  color:#1f2f28;border:1px solid #a8ada0;border-radius:5px;font-weight:650;
+}
+.zl-press-actions button:last-child {border-color:#202e25;background:#202e25;color:white}
+.zl-press-actions button:last-child:not(:disabled):hover {background:#365245}
+.zl-header {border-bottom:4px double var(--zl-text);background:#f6f3ebef}
+.zl-brand-icon {background:#af3319;border-radius:4px}
+.zl-feed-clips {margin-bottom:18px;border:1px solid #b5c8bd;background:#edf3ed;padding:12px 16px;border-radius:6px;flex-wrap:wrap}
+.zl-feed-clips .zl-press-actions {flex:auto}
+.zl-edition summary {cursor:pointer;font-weight:650;color:#244438;padding-block:9px}
+.zl-edition[open] {width:100%}
+.zl-edition section {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;margin-top:14px}
+.zl-edition strong {overflow-wrap:anywhere}
+.zl-edition textarea,.zl-edition input {grid-column:1/-1;width:100%;padding:10px;border:1px solid #afbcb2;border-radius:4px;background:#fffdf8;font-size:16px;line-height:1.7}
+.zl-edition p {color:#42614d;font-size:14px;margin:8px 0 12px}
+.zl-frontpage {margin:0 0 20px}
+.zl-frontpage h2 {font-size:clamp(28px,3vw,42px)}
+.zl-frontpage time {font:italic 18px Georgia,serif}
+.zl-card-head,.zl-card-btns,.zl-digest-actions {flex-wrap:wrap}
+.zl-card-btns button {min-height:38px}
+.zl-cards-grid {gap:24px}
+.zl-event-card,.zl-toolbar-card,.zl-empty-card {box-shadow:none;border-radius:4px}
+.zl-event-card {border:0;border-top:2px solid var(--zl-text);padding:18px 0;background:none}
+.zl-event-card .zl-card-title {font-size:21px;line-height:1.4;font-weight:750}
+.zl-event-card .zl-card-summary {font-size:16px;line-height:1.8;color:#353d38}
+.zl-card-foot {margin-top:auto}
+.zl-card-btns button.active {color:#913218;background:#f4e6d4}
+.zl-card-title,.zl-card-summary,.zl-source-card,.zl-digest-preview {overflow-wrap:anywhere}
+.zl-feed-container,.zl-digest-workspace>*,.zl-card-head,.zl-event-card {min-width:0}
+@media(max-width:810px) {
+  .zl-header {position:static}
+  .zl-columns {grid-template-columns:minmax(0,1fr);gap:16px;margin-top:15px}
+  .zl-press>header {min-height:68px}
+  .zl-press h1 {font-size:26px}
+  .zl-press h1 svg {display:none}
+  .zl-copydesk {display:grid;grid-template-columns:minmax(0,1fr) 23%;gap:4px 8px}
+  .zl-copydesk label {font-size:20px}
+  .zl-press-mark {grid-area:1/2/3/3;align-self:center;margin:0}
+  .zl-copydesk p {margin:0 0 6px}
+  .zl-copydesk textarea,.zl-copydesk .zl-private {grid-column:1/-1}
+  .zl-copydesk textarea {min-height:88px;resize:vertical;padding:10px}
+  .zl-copydesk .zl-private {margin-top:3px}
+  .zl-proof-title {padding-bottom:8px}
+  .zl-proof ol {max-height:none;flex:0 1 auto;margin-bottom:12px}
+  .zl-proof li {padding:12px 0;gap:1px 4px}
+  .zl-sort button {width:34px}
+  .zl-proof label {gap:8px}
+  .zl-proof b {font-size:18px}
+  .zl-sources {padding-left:52px}
+  .zl-press-actions {gap:7px}
+  .zl-press-actions button {padding:8px 12px}
+  .zl-press .zl-press-actions {position:sticky;bottom:0;padding-block:10px;background:#f6f3ebf7}
+}
+@media(max-width:480px) {
+  .zl-press {padding-inline:14px}
+  .zl-proof label span {font-size:16px}
+  .zl-press-actions button {padding:8px;font-size:15px;gap:5px}
+  .zl-press-actions button svg {display:none}
+  .zl-press>header>span {max-width:130px;text-align:right}
+  .zl-feed-clips {padding:8px}
+  .zl-header .zl-tabs {padding:3px;gap:3px}
+  .zl-header .zl-tabs button {padding-inline:6px;font-size:14px}
+  .zl-card-title {max-width:100%}
+}
+
+.zl-date {display:flex;align-items:center;gap:18px}
+.zl-date .zl-press-mark {width:clamp(120px,15vw,190px);margin:0}
+.zl-clip-summary {grid-column:1/-1;padding-left:67px;line-height:1.7;color:#39433c;overflow-wrap:anywhere}
+.zl-actions {display:flex;flex-wrap:wrap;gap:8px}
+.zl-actions button[aria-pressed=true] {color:white;background:#183830}
+.zl-toolbar-card {padding:14px 18px}
+.zl-toolbar-card summary {cursor:pointer}
+.zl-digest-create-box,.zl-digest-main,.zl-digest-item {border-radius:6px;box-shadow:none}
+.zl-digest-item.active {background:#ebe8dc;border-left:4px solid #af391f}
+.zl-digest-head h2 {font:700 24px/1.4 "Songti SC","STSong","SimSun",serif}
+.zl-digest-actions button {min-height:42px}
+@media(max-width:810px) {
+  .zl-header {display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 8px;padding-block:10px}
+  .zl-header .zl-tabs {grid-column:1/-1;grid-row:2;width:100%;justify-content:space-between}
+  .zl-brand-icon {width:34px;height:34px;box-shadow:none}
+  .zl-header .zl-actions {justify-content:flex-end;gap:5px}
+  .zl-actions .zl-btn {font-size:14px;padding:8px 12px;min-height:42px;min-width:0;white-space:normal}
+  .zl-clip-summary {padding-left:52px}
+  .zl-date .zl-press-mark {width:80px}
+  .zl-date {gap:8px}
+  .zl-frontpage {margin-bottom:9px}
+  .zl-digest-sidebar .zl-digest-create-box {display:flex;flex-wrap:wrap;padding:12px;align-items:center;gap:6px}
+  .zl-digest-sidebar .zl-digest-create-box p {order:3;margin:0;width:100%;font-size:14px}
+  .zl-digest-create-box .zl-btn {width:auto;margin-left:auto}
+  .zl-digest-item {text-align:left}
+  .zl-digest-item strong {overflow-wrap:anywhere}
+}
+@media(max-width:470px) {
+  .zl-header .zl-actions svg,.zl-header .zl-brand-icon,.zl-date .zl-press-mark {display:none}
+  .zl-header .zl-actions .zl-btn {padding:7px 9px}
+  .zl-digest-sidebar .zl-digest-create-box h3 {font-size:17px}
+  .zl-digest-sidebar .zl-digest-create-box .zl-btn {padding-inline:10px;font-size:14px}
+}

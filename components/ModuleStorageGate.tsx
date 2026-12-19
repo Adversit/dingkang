@@ -64,10 +64,13 @@ type GateResult = {moduleId: string} & (
 export function ModuleStorageGate({
   moduleId,
   allowGuest = false,
+  signedOut,
   children,
 }: {
   moduleId: string;
   allowGuest?: boolean;
+  /** In-memory UI only, shown after a verified signed-out initialization. */
+  signedOut?: ReactNode;
   children: ReactNode;
 }) {
   const [result, setResult] = useState<GateResult | null>(null);
@@ -93,16 +96,17 @@ export function ModuleStorageGate({
 
   if (current?.stage === 'ready') {
     const panel = current.standalone && <HubStoragePanel moduleId={moduleId}/>;
-    return allowGuest ? <>{children}{panel}</> : <>{panel}{children}</>;
+    return allowGuest || signedOut ? <>{children}{panel}</> : <>{panel}{children}</>;
   }
+  if (current?.stage === 'signin' && signedOut) return <>{signedOut}</>;
   const error = current?.stage === 'error' && current.message;
   return (
     <div data-hub-storage-gate={moduleId} style={{ minHeight: "100dvh", display: "grid", placeItems: "center", padding: 24, background: "#faf9f6", color: "#242424", fontFamily: "system-ui, sans-serif" }}>
       {current?.stage === 'signin' ? (
         <section style={{ maxWidth: 380 }}>
-          <h1 style={{ fontSize: 26, fontWeight: 600 }}>{moduleId === 'wandeng-evening' ? '打开晚灯' : '打开应用'}</h1>
+          <h1 style={{ fontSize: 26, fontWeight: 600 }}>打开应用</h1>
           <p style={{ fontSize: 16, lineHeight: 1.7, margin: '12px 0 24px' }}>
-            {moduleId === 'wandeng-evening' ? '登录后，继续写手账、查看对话。' : '登录后会自动回到此应用，继续使用你的存档。'}
+            登录后会自动回到此应用，继续使用你的存档。
           </p>
           <a target="_top" href={moduleSignInPath(moduleId)} style={{ display: 'inline-block', background: '#254c43', color: '#fff', padding: '12px 22px', borderRadius: 12, textDecoration: 'none', fontSize: 16, fontWeight: 600 }}>登录工作空间</a>
         </section>
