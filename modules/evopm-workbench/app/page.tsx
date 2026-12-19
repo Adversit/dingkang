@@ -2,17 +2,16 @@
 import {renderReport} from '@/components/tool-report';
 import {currentApproval} from '../lib/domain';
 import {planTasks, requirementDraft} from '../lib/brief';
+import {projectSeed} from '../lib/meeting';
 import {downloadText as downloadFile, useDraftGuard} from '@/components/tool-draft';
 import BriefBoard, {Blueprint} from './brief-board';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowRight,
   BarChart3,
   BookOpen,
   Check,
-  CheckCheck,
   CheckCircle2,
   ClipboardCopy,
   Download,
@@ -29,7 +28,6 @@ import {
   Rocket,
   Save,
   Search,
-  Settings2,
   Sparkles,
   Upload,
   Workflow,
@@ -256,6 +254,7 @@ export default function SpecKitWorkbench() {
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
   const [modal, showModal] = useState('');
   const [draftChanged, setDraftChanged] = useState(false);
+  const [localBrief,setLocalBrief]=useState<ReturnType<typeof projectSeed>|null>(null);
   useDraftGuard(draftChanged);
   function setModal(value:string) {
     showModal(value);
@@ -315,33 +314,38 @@ export default function SpecKitWorkbench() {
     setActiveStage('signals');
   }
 
-  async function refresh() {
+  const [reload,setReload]=useState(0);
+  function refresh() {
     setLoading(true);
     setLoadError('');
-    try {
-      const res = await fetch('/api/m/evopm-workbench/workbench', { cache: 'no-store' });
-      const data = (await res.json()) as ApiResponse;
-      if (!res.ok) {
-        setSnapshot(null);
-        if (res.status === 401 || res.status === 403) {
-          setAccess(res.status === 403 ? 'restricted' : 'guest');
-          return;
-        }
-        throw new Error(data.error || (res.status === 401 ? '请先登录工作空间。' : '读取工作区失败'));
-      }
-      setAccess(null);
-      setSnapshot(data);
-      revisionRef.current = data.revision;
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : '无法连接服务');
-    } finally {
-      setLoading(false);
-    }
+    setReload(n=>n+1);
   }
 
   useEffect(() => {
-    void refresh();
-  }, []);
+    const controller=new AbortController();
+    const {signal}=controller;
+    fetch('/api/m/evopm-workbench/workbench',{cache:'no-store',signal})
+      .then(async res=>{
+        if (signal.aborted) return;
+        if (res.status===401||res.status===403) {
+          setSnapshot(null);
+          setAccess(res.status===403?'restricted':'guest');
+          return;
+        }
+        const data=await res.json() as ApiResponse;
+        if (signal.aborted) return;
+        if (!res.ok) {
+          setSnapshot(null);
+          throw new Error(data.error||'读取工作区失败');
+        }
+        setAccess(null);
+        setSnapshot(data);
+        revisionRef.current=data.revision;
+      })
+      .catch(err=>{if(!signal.aborted)setLoadError(err instanceof Error?err.message:'无法连接服务');})
+      .finally(()=>{if(!signal.aborted)setLoading(false);});
+    return ()=>controller.abort();
+  },[reload]);
 
   useEffect(() => {
     if (!toast) return;
@@ -598,6 +602,13 @@ export default function SpecKitWorkbench() {
   );
 
   if (access) return <BriefBoard restricted={access === 'restricted'}/>;
+  if (localBrief) return <BriefBoard seed={localBrief} onBack={()=>setLocalBrief(null)} restricted={false}/>;
+
+  const briefEntry=<button type="button" className="sk-btn is-small" disabled={writeDisabled}
+    title="本机整理，仅带入当前标题和勾选的反馈正文"
+    onClick={()=>setLocalBrief(projectSeed(product,signals,selectedSignals))}>
+    <FileCode2 size={16}/>本机工程包{selectedSignals.length?' · '+selectedSignals.length+' 条':''}
+  </button>;
 
   const draft = product && selectedCluster ? requirementDraft(product,selectedCluster,signals) : null;
   const chosenFeedback = signals.filter(signal=>selectedSignals.includes(signal.id));
@@ -723,6 +734,7 @@ export default function SpecKitWorkbench() {
           <div className="sk-btn-row">
             <button className="sk-btn is-primary" disabled={writeDisabled} onClick={() => void mutate({ type: 'sample.load' })}><BookOpen size={16}/>打开示例项目</button>
             <button className="sk-btn" disabled={writeDisabled} onClick={() => setModal('product')}><Plus size={16}/>新建项目</button>
+            {briefEntry}
           </div>
         </div>
       ) : (
@@ -738,6 +750,7 @@ export default function SpecKitWorkbench() {
             </div>
             <div className="sk-product-stats">
               <span>已同步 v{snapshot?.revision ?? 0} · 报告附 {chosenFeedback.length} 条勾选反馈</span>
+              {briefEntry}
               <button className="sk-btn is-small" onClick={() => setActiveStage('delivery')}>
                 <FileCode2 size={16}/>文档预览
               </button>
