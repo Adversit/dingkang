@@ -1,3 +1,4 @@
+import { mountTraceReview } from './trace-review.js';
 import {renderHandout} from './handout.js';
 import {MODULES} from './lessons.js';
 import {cases, traceSteps, exportTrace} from './trace-model.js';
@@ -322,3 +323,4 @@ async function restore() {
   }
 }
 void restore();
+mountTraceReview(stop);

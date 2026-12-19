@@ -66,7 +66,7 @@
   mask-image:radial-gradient(closest-side,#000 0 80%,transparent 99%);
 }
 .glass canvas[data-ready="false"] {
-  background:url('/assets/astra/cover.webp') center / cover no-repeat;
+  background:url('/assets/portfolio/astra-thumb.webp') center / cover no-repeat;
 }
 .preview .prompt {
   display:inline-flex;align-items:center;gap:7px;
@@ -81,6 +81,12 @@
   padding:8px 14px;
   white-space:nowrap;
   pointer-events:none;
+}
+.preview .retry {
+  display:flex;align-items:center;gap:6px;padding:0 14px;
+  position:absolute;top:10px;right:10px;z-index:2;
+  min-height:44px;font-size:15px;font-weight:650;
+  border-radius:30px;color:#133934;background:#fffde6;
 }
 .preview .village {padding:0}
 .village img {

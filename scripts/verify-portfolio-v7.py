@@ -1,6 +1,8 @@
 """Exercise public works from a fresh guest profile. Writes screenshots and summaries only."""
 from argparse import ArgumentParser
 from pathlib import Path
+from hashlib import sha256
+import base64
 import json
 import re
 from urllib.parse import urlsplit, parse_qsl
@@ -16,9 +18,16 @@ parser.add_argument('--base', default='http://127.0.0.1:5173')
 parser.add_argument('--out', default='outputs/v7/portfolio')
 parser.add_argument('--themes', nargs='+', choices=themes, default=themes)
 parser.add_argument('--widths', nargs='+', type=int, choices=sizes, default=list(sizes))
-parser.add_argument('--cases', nargs='+', choices=['gallery','launch','workbench'], default=['gallery','launch','workbench'])
+parser.add_argument('--cases', nargs='+', choices=['gallery','launch','workbench','recovery'], default=['gallery','launch','workbench'])
 parser.add_argument('--check-card', action='store_true')
+parser.add_argument('--scan', action='store_true', help='Decode the downloaded invitation with OpenCV')
+parser.add_argument('--qr-reader', type=Path, help='Optional local jsQR 1.4.0 bundle for a second offline scan')
 args = parser.parse_args()
+if args.qr_reader:
+    assert sha256(args.qr_reader.read_bytes()).hexdigest() == 'bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859'
+if args.scan:
+    import cv2
+    import numpy as np
 base = args.base.rstrip('/')
 out = Path(args.out)
 out.mkdir(parents=True, exist_ok=True)
@@ -117,12 +126,39 @@ def brief(page, theme, work, prefix):
     event.value.save_as(file)
     assert chosen in event.value.suggested_filename
     doc = page.context.new_page()
+    external = []
+    doc.on('request',lambda r: external.append(r.url) if r.url.startswith(('http://','https://')) else None)
     doc.goto(file.absolute().as_uri())
     expect(doc.locator('main')).to_contain_text(note)
     expect(doc.locator('header')).to_contain_text(chosen)
     assert not doc.locator('script').count()
     assert doc.locator('a').get_attribute('href') == public(theme,work)
+    if urlsplit(base).hostname in ['127.0.0.1','localhost','dingkang.vercel.app','::1']:
+        qr = doc.locator('footer img')
+        expect(qr).to_be_visible()
+        assert qr.evaluate('image=>image.naturalWidth') == 360
+        if args.scan:
+            data = qr.get_attribute('src')
+            assert data.startswith('data:image/png;base64,')
+            image = cv2.imdecode(np.frombuffer(base64.b64decode(data.split(',')[1]),dtype=np.uint8),cv2.IMREAD_GRAYSCALE)
+            decoded = cv2.QRCodeDetectorAruco().detectAndDecode(image)[0]
+            assert decoded == public(theme,work), (decoded, public(theme,work))
+        if args.qr_reader:
+            second = reader.evaluate("""async value=>{
+              const image=new Image();
+              image.src=value;
+              await image.decode();
+              const frame = document.createElement('canvas');
+              frame.width=frame.height=360;
+              const ctx=frame.getContext('2d');
+              ctx.drawImage(image,0,0);
+              return jsQR(ctx.getImageData(0,0,360,360).data,360,360)?.data;
+            }""", qr.get_attribute('src'))
+            assert second == public(theme,work), second
+    assert not external, external
     assert doc.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    if theme == 'night-harbor' and work == 'agent':
+        doc.screenshot(path=out/(prefix+'-sheet.png'),full_page=True,caret='initial')
     doc.close()
     page.keyboard.press('Escape')
     expect(panel).not_to_be_visible()
@@ -145,6 +181,8 @@ def gallery(page, theme, prefix, requests):
     brief(page, theme,'agent',prefix)
     for work in actions:
         pick(page,work)
+        if args.scan and work != 'agent':
+            brief(page,theme,work,prefix)
         if work == 'astra':
             gallery.locator('canvas[data-ready=true]').wait_for()
             page.evaluate('document.fonts.ready')
@@ -223,6 +261,30 @@ def workbench(page, theme):
     expect(panel.locator('.hub-archive-item').first).to_be_visible()
 
 
+def recovery(page,theme):
+    art = '**/assets/astra/1969.285-web.jpg'
+    images = []
+    page.route(art,lambda r:r.abort())
+    page.on('request',lambda r: images.append(urlsplit(r.url).path) if r.resource_type=='image' else None)
+    page.goto(public(theme,'astra'),wait_until='domcontentloaded')
+    preview = page.locator('[data-work-preview=astra]')
+    retry = preview.get_by_role('button',name='重新载入镜面')
+    expect(retry).to_be_visible()
+    control = preview.get_by_role('button',name=re.compile('拨动镜面'))
+    control.press('ArrowUp')
+    expect(preview).to_contain_text('仍可试音')
+    page.unroute(art)
+    retry.click()
+    expect(control).to_be_focused()
+    expect(preview.locator('canvas[data-ready=true]')).to_be_visible(timeout=5000)
+    expect(preview).to_contain_text('拍')
+    expect(retry).to_have_count(0)
+    assert images.count('/assets/astra/1969.285-web.jpg')>=2
+    assert not set(images).intersection(['/assets/astra/cover.webp','/assets/astra/1969.285.jpg',
+        '/assets/portfolio/hometown-day.webp','/assets/portfolio/research.png','/assets/portfolio/agent.png']), images
+    check_layout(page)
+
+
 def run(browser,case,theme,width):
     prefix=f'{case}-{theme}-{width}'
     context=browser.new_context(viewport={'width':width,'height':sizes[width]},
@@ -239,6 +301,8 @@ def run(browser,case,theme,width):
     try:
         if case=='gallery':
             gallery(page,theme,prefix,requests)
+        elif case=='recovery':
+            recovery(page,theme)
         elif case=='launch':
             launch(page,theme,prefix)
         else:
@@ -258,6 +322,9 @@ def run(browser,case,theme,width):
 if __name__=='__main__':
     with sync_playwright() as p:
         chrome=p.chromium.launch(channel='chrome',args=['--no-proxy-server','--enable-unsafe-swiftshader'])
+        if args.qr_reader:
+            reader = chrome.new_context(offline=True).new_page()
+            reader.add_script_tag(path=args.qr_reader)
         for case in args.cases:
             for name in args.themes:
                 for w in args.widths:

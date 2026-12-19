@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useRef, useState, type PointerEvent} from 'react';
-import {ArrowRight, ArrowUpRight, Check, CircleAlert, Moon, Music2, Repeat2, Sun, VolumeX} from 'lucide-react';
+import {ArrowRight, ArrowUpRight, Check, CircleAlert, Moon, Music2, RefreshCw, Repeat2, Sun, VolumeX} from 'lucide-react';
 import {films, type Lens} from '@/lib/astra/instrument';
 import {Chimes} from '@/lib/astra/music';
 import {illuminate, paintLens} from '@/lib/astra/optics';
@@ -17,6 +17,7 @@ function Instrument({lens,motion,onTune}:SampleProps) {
   const music=useRef<Chimes|null>(null);
   const [source,setSource]=useState<ReturnType<typeof illuminate>>();
   const [offline,setOffline]=useState(false);
+  const [attempt,setAttempt]=useState(0);
   const [quiet,setQuiet]=useState(false);
   const [pulse,setPulse]=useState(-1);
   const first=useRef(true);
@@ -25,10 +26,15 @@ function Instrument({lens,motion,onTune}:SampleProps) {
   useEffect(()=>{
     const picture=new Image();
     let active=true;
-    picture.src='/assets/astra/'+films[lens.film].image;
+    picture.fetchPriority='high';
+    picture.src='/assets/astra/'+(lens.film===0?'1969.285-web.jpg':films[lens.film].image);
     void picture.decode().then(()=>{
       if(active)setSource(illuminate(picture,lens.film));
     }).catch(()=>{if(active)setOffline(true);});
+    return ()=>{active=false;};
+  },[lens.film,attempt]);
+
+  useEffect(()=>{
     function silence(){
       const sound=music.current;
       music.current=null;
@@ -36,8 +42,8 @@ function Instrument({lens,motion,onTune}:SampleProps) {
     }
     function suspend(){if(document.hidden)silence();}
     document.addEventListener('visibilitychange',suspend);
-    return ()=>{active=false;document.removeEventListener('visibilitychange',suspend);silence();};
-  },[lens.film]);
+    return ()=>{document.removeEventListener('visibilitychange',suspend);silence();};
+  },[]);
 
   useEffect(()=>{
     if(!source||!canvas.current)return;
@@ -96,6 +102,11 @@ function Instrument({lens,motion,onTune}:SampleProps) {
       <span className={styles.prompt}>{quiet?<VolumeX size={16}/>:<Music2 size={16}/>}
         {offline?'镜面暂未载入，仍可试音':quiet?'声音不可用，轻触重试':pulse<0?'拨动镜面试听':`第 ${pulse+1} 拍 · ${['C','D','E','G','A','C⁺','D⁺','E⁺'][lens.notes[pulse]]}`}</span>
     </button>
+    {offline&&<button className={styles.retry} type="button" onClick={()=>{
+      setOffline(false);
+      setAttempt(n=>n+1);
+      canvas.current?.parentElement?.focus();
+    }}><RefreshCw size={16}/>重新载入镜面</button>}
   </div>;
 }
 

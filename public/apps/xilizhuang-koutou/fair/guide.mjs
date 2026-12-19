@@ -14,6 +14,8 @@ const shapes={
   overview:'M2 8l10-5 10 5-10 5L2 8Zm0 4 10 5 10-5M2 16l10 5 10-5',
   route:'m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3Zm7-3v17m6 3V5',
   diary:'M4 4a2 2 0 0 1 2-2h14v20H6a2 2 0 0 1-2-2V4Zm4-2v20m3-14h6m-6 4h4',
+  talk:'M20 17a4 4 0 0 0 2-3.5v-7A3.5 3.5 0 0 0 18.5 3h-13A3.5 3.5 0 0 0 2 6.5v7A3.5 3.5 0 0 0 5.5 17H7v4l6-4h7ZM7 9.5h.02M12 9.5h.02M17 9.5h.02',
+  walk:'M16.5 4a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM4 13l2-4 5-1 4 5 4 1M11 8l-1 6 5 3 1 5M10 14l-2 5-5 2',
   arrow:'M5 12h14m-6-6 6 6-6 6',
   close:'M6 6l12 12m0-12L6 18',
   back:'M20 12H4m7-7-7 7 7 7',
@@ -79,7 +81,9 @@ export function shell() {
     </header>
     <div class="fair-locations">
       <button data-fair="activity" class="fair-action"><span></span>${icon('arrow',20)}</button>
+      <button data-fair="meet" class="fair-person"></button>
       <button data-fair="atlas" class="fair-overview">${icon('overview',19)}飞览全景</button>
+      <button data-fair="walk" class="fair-walk" hidden>${icon('walk',19)}漫步</button>
       <button data-fair="album" class="fair-collection">${icon('diary',19)}<span></span></button>
       <nav class="fair-dock" aria-label="自由换景">
         ${Object.entries(PLACES).map(([id,{name}])=>`<button data-place="${id}">${icon(id,22)}<span>${name}</span><i hidden>${icon('check',13)}</i></button>`).join('')}
@@ -90,6 +94,8 @@ export function shell() {
       ${Object.entries(PLACES).map(([id,place])=>`<button data-place="${id}">${icon(id,18)}${place.name}</button>`).join('')}
       <span>点地名飞过去 · 游戏场景</span>
     </nav>
+    <div class="fair-stroll" hidden></div>
+    <div class="fair-encounter"></div>
     <div class="fair-work" hidden>
       <section class="indigo" hidden>
         <div class="fair-help"><h2>印一方蓝布</h2><p>点格子留白，花纹会四面对称。</p></div>

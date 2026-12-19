@@ -434,7 +434,7 @@ def errors(browser):
         ]
         for label,files,message in cases:
             s.upload(files)
-            alert=s.f.get_by_role('alert')
+            alert=s.f.locator('[data-local-pdf] ~ [role=alert]')
             expect(alert).to_contain_text(message,timeout=15000)
             expect(s.region).to_have_count(0)
             expect(button(s.f,'对照报告')).to_be_enabled()
@@ -447,7 +447,7 @@ def errors(browser):
             with huge.open('wb') as file:
                 file.truncate(20*1024*1024+1)
             s.upload(str(huge.resolve()))
-            alert=s.f.get_by_role('alert')
+            alert=s.f.locator('[data-local-pdf] ~ [role=alert]')
             expect(alert).to_contain_text('20 MiB、120 页、30 万字符')
             button(alert,'关闭').click()
         buf=BytesIO()
@@ -459,7 +459,7 @@ def errors(browser):
             dense.showPage()
         dense.save()
         s.upload([dict(name='高密度.pdf',mimeType='application/pdf',buffer=buf.getvalue()),b])
-        alert=s.f.get_by_role('alert')
+        alert=s.f.locator('[data-local-pdf] ~ [role=alert]')
         expect(alert).to_contain_text('文字太多',timeout=20000)
         button(alert,'关闭').click()
         print('PASS bytes and text limits',flush=True)
@@ -558,9 +558,9 @@ def interruption(browser):
         expect(note).to_have_value(PRIVATE)
         s.page.once('dialog',lambda d:d.accept())
         s.upload([a,a])
-        expect(s.f.get_by_role('alert')).to_contain_text('完全相同')
+        expect(s.f.locator('[data-local-pdf] ~ [role=alert]')).to_contain_text('完全相同')
         expect(note).to_have_value(PRIVATE)
-        button(s.f.get_by_role('alert'),'关闭').click()
+        button(s.f.locator('[data-local-pdf] ~ [role=alert]'),'关闭').click()
         s.page.once('dialog',lambda d:d.accept())
         s.upload([b,a])
         expect(s.region.locator('blockquote').first).to_have_text(NEW)

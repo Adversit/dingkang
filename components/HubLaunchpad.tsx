@@ -26,8 +26,8 @@ const projects: Record<string, {action:string; steps:string[]; method:string}> =
   'evopm-workbench': {action:'规划一次研发', steps:['整理反馈','起草规范','制定计划','绘制架构','核验交付'],method:'把用户反馈与需求、计划和交付记录连在一起。在架构画布点选节点，可以回看每次决策所依据的证据。'},
   'novel-studio': {action:'开始写小说', steps:['建立世界观','编排大纲','写作与续写','审校定稿'],method:'章节和角色设定分开维护。生成草稿时按章节选取上下文，校对人物和前文，确认后再写入作品。'},
   'zhiliu-radar': {action:'追踪 AI 资讯', steps:['采集信源','聚合事件','筛选报道','生成简报'],method:'按事件归集不同来源的报道，再挑出想跟进的内容。个人收藏和阅读反馈保存在自己的账号下。'},
-  'zhizheng-research': {action:'查找与精读论文', steps:['检索论文','阅读 PDF','标记证据','整理综述'],method:'围绕课题查询 Crossref，把精读笔记和论文原文关联起来，写综述时可以回到证据所在的位置。'},
-  'agent-architecture-journey': {action:'推演智能体', steps:['拆解目标','规划任务','调用工具','复盘轨迹'],method:'用示例运行轨迹观察智能体如何使用记忆、计划和 MCP 工具。对照代码和节点，查看每一步的输入与输出。'},
+  'zhizheng-research': {action:'查找与精读论文', steps:['对读 PDF','核验原文','标记证据','交接复核'],method:'在本机逐页对照两份 PDF，回到原文检查引用。复核人可用原件和清单重新打开批注。'},
+  'agent-architecture-journey': {action:'推演智能体', steps:['复现问题','核对调用','比较耗时','下载复盘'],method:'推演智能体如何使用工具，再导入 OpenTelemetry 轨迹核对耗时、调用关系和错误。可下载脱敏报告。'},
 };
 
 type Props = {

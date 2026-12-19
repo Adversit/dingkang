@@ -16,7 +16,8 @@ SOURCES = {
 }
 PACKS = {
     "Kenney": {
-        "mini-characters": ["character-female-b", "character-female-c", "character-female-d", "character-male-b"],
+        "mini-characters": ["character-female-b", "character-female-c", "character-female-d",
+                            "character-female-e", "character-female-f", "character-male-b", "character-male-f"],
         "food-kit": ["cabbage", "pumpkin", "corn", "pear", "steamer"],
     },
     "Quaternius": {

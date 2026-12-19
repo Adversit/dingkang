@@ -67,6 +67,7 @@ def open_game(page, direct=False, mode='three'):
     page.goto(base+(DIRECT if direct else HUB), wait_until='domcontentloaded', timeout=45000)
     if not direct:
         host = page.locator('iframe[src*="xilizhuang-koutou"]')
+        expect(page.locator('.hub-game-bar')).to_have_attribute('aria-busy','false',timeout=30000)
         host.wait_for(timeout=30000)
         app = host.element_handle().content_frame()
     else:
@@ -364,10 +365,26 @@ def storage(page):
     app.locator('[data-motif="2"]').click()
     target(app,'dye').click()
     target(app,'close').click()
+    target(app,'meet').click()
+    app.locator('.meet-close').click()
+    assert saved()['fair']['encounters']==0
+    target(app,'meet').click()
+    for i in [0,0,1,1]:
+        app.locator('.meet-cups button').nth(i).press('Enter')
+    expect(app.locator('.meet-go')).to_be_visible()
+    assert saved()['fair']['encounters']==1
+    app.locator('.meet-go').click()
+    count=len(puts)
+    target(app,'meet').click()
+    for i in [0,0,1,1]:
+        app.locator('.meet-cups button').nth(i).press('Enter')
+    app.locator('.meet-go').click()
+    assert saved()['fair']['encounters']==1 and len(puts)==count
     start(app,'orchard')
     target(app,'activity').click()
     app.locator('[data-fruit="4"]').click()
     stored=saved()
+    assert stored['fair']['encounters']==1
     assert stored['fair']['picked']==16 and stored['fair']['print']==0x96cc
     page.reload(wait_until='domcontentloaded')
     expect(app.locator('#hometown')).to_have_attribute('data-scene','orchard')
@@ -386,6 +403,7 @@ def storage(page):
     app.locator('[data-action=keep-local]').click()
     app.wait_for_function("HubStorage.status.state==='saved'")
     assert saved()['fair']['night'] is True
+    assert saved()['fair']['encounters']==1
     page.keyboard.press('Escape')
     app.locator('[data-action=fair]').click()
     expect(app.locator('#hometown')).to_have_attribute('data-night','true')

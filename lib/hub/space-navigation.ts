@@ -24,6 +24,7 @@ export function sectionSearch(section: string, search: string) {
   if (section === 'show') params.set('view', 'show');
   if (section !== 'show' && section !== 'portfolio') params.delete('work');
   if (section === 'data' || section === 'favorites') params.set('view', section);
+  if (section !== 'lantern') params.delete('beacon');
   if (section !== 'astra') {
     params.delete('lens');
     params.delete('indigo');
