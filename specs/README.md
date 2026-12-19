@@ -10,12 +10,13 @@
 | 006 | 西李庄全村、进镇道路与口头镇漫游游戏 | [规格](006-xilizhuang-koutou/spec.md) · [方案](006-xilizhuang-koutou/plan.md) · [任务](006-xilizhuang-koutou/tasks.md) · [地方资料](006-xilizhuang-koutou/research.md) · [工具调研](006-xilizhuang-koutou/research-toolchain.md) · [通关与性能](006-xilizhuang-koutou/TEST-RECORD.md) · [立体手记](006-xilizhuang-koutou/space-time.md) |
 | 007 | V5 三空间、登录、游戏、轻量手游与代码动画 | [规格](007-three-spaces/spec.md) · [方案](007-three-spaces/plan.md) · [十项任务](007-three-spaces/tasks.md) · [接入条件](007-three-spaces/platform.md) · [验收记录](007-three-spaces/TEST-RECORD.md) |
 | 008 | V6 四套界面、独立小游戏、多用户身份和十项重构 | [需求](008-rebuild/spec.md) · [接口](008-rebuild/plan.md) · [任务](008-rebuild/tasks.md) · [验收](008-rebuild/TEST-RECORD.md) |
+| 009 | V7 子界面、精选游戏、西李庄与口头镇、Astra 动态展厅 | [规格](009-experiences/spec.md) · [方案](009-experiences/plan.md) · [进度](009-experiences/tasks.md) · [验收](009-experiences/TEST-RECORD.md) |
 
 001 和 002 保存各次改造形成的版本材料。003 按已入库源码重建横跨各版本的产品基线。004–006 的实施状态以各自任务表为准。新增功能从[项目宪章](../.specify/memory/constitution.md)和[仓库工作流](../.specify/workflows/speckit/workflow.yml)开始。
 
 
 
-## 当前工作树验证
+## 001–006 历史验证
 
 | 范围 | 结果 |
 | --- | --- |

@@ -2,6 +2,8 @@
 
 基线 422b2dc。每项任务独立领取，勾选只代表所述阶段。V5 的上线记录见 [007](../007-three-spaces/TEST-RECORD.md)，当前复核见 [008 验收](TEST-RECORD.md)。
 
+后续工作见 [009 最新任务](../009-experiences/tasks.md)。V6 于 2026-12-12 发布 [70a01c2](https://github.com/Adversit/dingkang/commit/70a01c294b379f83b2be2080c5892ff55533060e)，[Vercel 部署](https://vercel.com/dingzikangs-projects/dingkang/64Hd83i8Z5ZLC72UbviR6X7KKjby) 报告 READY，Supabase 当次为 ACTIVE_HEALTHY。
+
 ## 交付跟踪
 
 勾选表示该项实现已经合入集成分支并有本地验证。外部配置、上线、人工和实机检查独立列出。
@@ -61,6 +63,6 @@
 
 - [ ] T401 逐款桌面、触摸、音频、失败、再试，区分模拟和实机。用户提出的“颗粒度对齐”尚未明确具体游戏，不合并到其他验收
 - [ ] T402 站主、普通 A 与 B、匿名交叉矩阵和线上真实授权
-- [ ] T403 主题与三空间截图对照、类型与自动化、构建、GitHub 与托管服务回执
+- [x] T403 主题与三空间截图对照、类型与自动化、构建、GitHub 与托管服务回执
 - [ ] T404 用户实际签收。不得由自动化或模型代签
 - [ ] T405 抖音及快手官方工具、真机、真实广告与平台提审。广告开关保持关闭
