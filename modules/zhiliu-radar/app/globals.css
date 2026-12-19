@@ -787,8 +787,48 @@ h1, h2, h3, h4, p {
 .zl-press h1 svg {color:#b73718;width:30px;height:30px}
 .zl-press header a {border-bottom:1px solid;padding:4px}
 .zl-columns {display:grid;grid-template-columns:minmax(0,35fr) minmax(0,65fr);gap:clamp(32px,4.2vw,72px);
-  margin-top:clamp(20px,3.5vw,52px);padding-bottom:32px;border-bottom:1px solid}
-.zl-copydesk {display:flex;flex-direction:column}
+  margin-top:clamp(20px,3vw,42px);padding-bottom:32px;border-bottom:1px solid;align-items:start}
+.zl-desk {min-width:0}
+.zl-copydesk {display:flex;flex-direction:column;min-width:0}
+.zl-input-head,.zl-site-chart header,.zl-find {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.zl-input-head {margin-bottom:12px}
+.zl-input-head button,.zl-find button {
+  display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid #95a095;
+  background:#fffef8;color:#254337;font-size:15px;font-weight:650;border-radius:5px;min-height:42px;padding:6px 12px
+}
+.zl-input-head button:hover,.zl-find button:hover,.zl-sort [aria-pressed=true] {background:#dee5d8}
+.zl-copydesk .zl-press-error {font-size:15px;color:#a33218;margin:8px 0 0}
+.zl-formats {font-size:14px;color:#445447;margin-top:5px}
+.zl-formats summary,.zl-local-upload summary {cursor:pointer}
+.zl-formats summary {padding:5px 0}
+.zl-site-chart {margin-top:18px;border-top:1px solid #9a9f8c;padding-top:12px}
+.zl-site-chart header {flex-wrap:wrap;margin-bottom:8px}
+.zl-site-chart header span {font-size:14px;color:#505e56}
+.zl-site-chart>div {max-height:210px;overflow:auto}
+.zl-site-chart button {
+  width:100%;display:grid;grid-template-columns:minmax(0,1fr) 27% 3.4em;align-items:center;gap:12px;
+  min-height:40px;text-align:right;font-variant-numeric:tabular-nums;font-size:14px
+}
+.zl-site-chart button:hover,.zl-site-chart button[aria-pressed=true] {background:#e7e8dc}
+.zl-site-chart button[aria-pressed=true] {color:#9c3217;font-weight:bold}
+.zl-site-chart button span {text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.zl-site-chart i,.zl-site-chart b {display:block;background:#dedccf;height:5px}
+.zl-site-chart b {background:#b53f21}
+.zl-find {padding-block:9px;border-bottom:1px solid var(--zl-line)}
+.zl-find input {width:100%;min-width:0;font-size:16px;padding-block:6px;background:none}
+.zl-find button {flex:none}
+.zl-filter-note {font-size:14px;margin:8px 0 2px;color:#5a6058}
+.zl-revise {grid-column:1/-1;display:grid;gap:6px;margin:6px 0}
+.zl-revise :is(input,textarea) {
+  min-width:0;resize:vertical;padding:10px;
+  background:#fffefa;border:1px solid #a5a89c;border-radius:4px;font-size:16px
+}
+.zl-local-upload {margin-bottom:14px;padding:10px 16px;background:#fffefa;border:1px solid var(--zl-line);border-radius:4px}
+.zl-local-upload>summary {font-weight:650;color:#254337;padding:2px 0}
+.zl-local-upload[open]>summary {margin-bottom:12px}
+.zl-local-upload .zl-copydesk textarea {min-height:110px}
+.zl-local-upload .zl-copydesk label {font-size:18px}
+.zl-edition small {grid-column:1/-1;overflow-wrap:anywhere;font-size:14px;color:#42614d}
 .zl-press-mark {background:#dfdfce;margin-bottom:24px;overflow:hidden}
 .zl-press-mark svg {width:100%;display:block}
 .zl-copydesk label {font-size:23px;font-weight:760}
@@ -799,6 +839,7 @@ h1, h2, h3, h4, p {
 }
 .zl-copydesk textarea::placeholder,.zl-proof input::placeholder {color:#72766d;opacity:1}
 .zl-copydesk .zl-private {margin:12px 0 0;font-size:14px;color:#575f56}
+.zl-copydesk .zl-formats p {margin:4px 0 8px;font-size:14px}
 .zl-proof {display:flex;flex-direction:column;min-width:0}
 .zl-proof-title {padding-bottom:14px;border-bottom:2px solid}
 .zl-proof-title input {
@@ -809,22 +850,26 @@ h1, h2, h3, h4, p {
 .zl-proof-title span {
   flex:none;border:1px solid #b7391c;color:#a63114;border-radius:3px;padding:4px 8px;font-weight:640;font-size:14px;
 }
-.zl-proof ol {list-style:none;margin:0 0 24px;padding:0;max-height:60dvh;overflow:auto;flex:auto}
+.zl-proof ol {list-style:none;margin:0 0 18px;padding:0;max-height:max(220px,100dvh - 400px);overflow:auto}
+.zl-proof:not(:has(.zl-find)) ol {max-height:max(220px,100dvh - 340px)}
+.zl-proof:has(.zl-filter-note) ol {max-height:max(220px,100dvh - 440px)}
 .zl-proof li {
   display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;
   padding:clamp(12px,1.6vw,28px) 0;border-bottom:1px solid #c7c8bc;
 }
-.zl-proof label {display:flex;align-items:center;gap:12px;cursor:pointer}
-.zl-proof label input {width:19px;height:19px;accent-color:#244339;flex:none;cursor:pointer}
+.zl-proof li label {display:flex;align-items:center;gap:12px;cursor:pointer}
+.zl-proof li label input {width:19px;height:19px;accent-color:#244339;flex:none;cursor:pointer}
 .zl-proof b {font:italic 24px/1 Georgia,serif;color:#bd3b1e}
-.zl-proof label span {overflow-wrap:anywhere;line-height:1.45;font-size:clamp(18px,1.65vw,24px);font-weight:700}
+.zl-proof li label span {overflow-wrap:anywhere;line-height:1.45;font-size:clamp(18px,1.65vw,24px);font-weight:700}
 .zl-proof .is-omitted label span {text-decoration:line-through;color:#666759}
 .zl-sort {display:flex;align-items:center}
 .zl-sort button {width:38px;height:40px;display:grid;place-items:center}
 .zl-sort button:disabled {opacity:.3}
 .zl-sort button:not(:disabled):hover,.zl-press-actions button:first-of-type:not(:disabled):hover {background:#e4e4d8}
-.zl-sources {display:flex;gap:12px;flex-wrap:wrap;padding-left:67px;align-items:center;font-size:14px;color:#5e6159}
-.zl-sources a {overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:3px}
+.zl-sources {grid-column:1/-1;display:flex;gap:4px 12px;flex-wrap:wrap;padding-left:67px;align-items:center;font-size:14px;color:#5e6159}
+.zl-sources button,.zl-sources summary {cursor:pointer;padding-block:6px;color:#85412e}
+.zl-sources details button {display:block}
+.zl-sources a {padding-block:6px;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:3px}
 .zl-sources svg {display:inline-block;vertical-align:middle}
 .zl-press-actions {flex-wrap:wrap;justify-content:flex-end;gap:10px}
 .zl-press-actions span {margin-right:auto;font-size:14px}
@@ -864,27 +909,51 @@ h1, h2, h3, h4, p {
   .zl-press>header {min-height:68px}
   .zl-press h1 {font-size:26px}
   .zl-press h1 svg {display:none}
-  .zl-copydesk {display:grid;grid-template-columns:minmax(0,1fr) 23%;gap:4px 8px}
+  .zl-desk {display:grid;grid-template-columns:minmax(0,1fr) 78px;gap:6px 14px}
+  .zl-desk .zl-copydesk {display:contents}
+  .zl-input-head {margin-bottom:0;gap:4px}
+  .zl-input-head button {padding-inline:8px;font-size:14px}
+  .zl-site-chart,.zl-formats,.zl-desk .zl-press-error {grid-column:1/-1;margin-top:0}
+  .zl-site-chart {padding-top:6px}
+  .zl-site-chart>div {display:flex;gap:10px;padding-block:3px 6px;overflow:auto}
+  .zl-site-chart header {margin-bottom:3px}
+  .zl-site-chart button {
+    flex:none;width:auto;max-width:84%;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;
+    background:#fffef8;padding:6px 9px;border:1px solid #ced1c6;border-radius:4px;min-height:45px
+  }
+  .zl-site-chart i {grid-row:2;grid-column:1/-1}
+  .zl-proof-title input {font-size:clamp(26px,6vw,36px)}
+  .zl-proof .zl-sort button {width:36px;min-height:42px}
   .zl-copydesk label {font-size:20px}
-  .zl-press-mark {grid-area:1/2/3/3;align-self:center;margin:0}
+  .zl-press-mark {grid-area:1/2/2/3;align-self:center;margin:0}
   .zl-copydesk p {margin:0 0 6px}
   .zl-copydesk textarea,.zl-copydesk .zl-private {grid-column:1/-1}
-  .zl-copydesk textarea {min-height:88px;resize:vertical;padding:10px}
+  .zl-copydesk textarea {min-height:108px;height:108px;line-height:1.65;resize:vertical;padding:10px}
   .zl-copydesk .zl-private {margin-top:3px}
   .zl-proof-title {padding-bottom:8px}
-  .zl-proof ol {max-height:none;flex:0 1 auto;margin-bottom:12px}
+  .zl-press .zl-proof ol,.zl-press .zl-proof:has(.zl-filter-note) ol,
+  .zl-press .zl-proof:not(:has(.zl-find)) ol {max-height:none;flex:0 1 auto;margin-bottom:12px}
   .zl-proof li {padding:12px 0;gap:1px 4px}
   .zl-sort button {width:34px}
-  .zl-proof label {gap:8px}
+  .zl-proof li label {gap:8px}
   .zl-proof b {font-size:18px}
   .zl-sources {padding-left:52px}
   .zl-press-actions {gap:7px}
   .zl-press-actions button {padding:8px 12px}
-  .zl-press .zl-press-actions {position:sticky;bottom:0;padding-block:10px;background:#f6f3ebf7}
+  .zl-press .zl-press-actions {position:sticky;bottom:0;padding-block:8px calc(9px + env(safe-area-inset-bottom));background:#f6f3ebfa;border-top:1px solid #c8cbbd}
 }
 @media(max-width:480px) {
-  .zl-press {padding-inline:14px}
-  .zl-proof label span {font-size:16px}
+  .zl-press {padding-inline:14px;padding-bottom:16px}
+  .zl-proof li label span {font-size:17px}
+  .zl-proof li {align-items:start;grid-template-columns:minmax(0,1fr) auto}
+  .zl-proof li label {grid-column:1/-1}
+  .zl-proof .zl-sort {grid-column:2;grid-row:3;align-self:center}
+  .zl-proof .zl-clip-summary,.zl-proof .zl-revise {grid-column:1/-1;grid-row:2}
+  .zl-proof .zl-sources {grid-column:1;grid-row:3;padding-left:0}
+  .zl-proof .zl-clip-summary {padding:4px 0 0 46px}
+  .zl-proof .zl-sort button {width:40px}
+  .zl-press-actions span {flex:1 1 100%}
+  .zl-press-actions button {flex:auto;justify-content:center}
   .zl-press-actions button {padding:8px;font-size:15px;gap:5px}
   .zl-press-actions button svg {display:none}
   .zl-press>header>span {max-width:130px;text-align:right}
@@ -896,7 +965,7 @@ h1, h2, h3, h4, p {
 
 .zl-date {display:flex;align-items:center;gap:18px}
 .zl-date .zl-press-mark {width:clamp(120px,15vw,190px);margin:0}
-.zl-clip-summary {grid-column:1/-1;padding-left:67px;line-height:1.7;color:#39433c;overflow-wrap:anywhere}
+.zl-clip-summary {white-space:pre-wrap;grid-column:1/-1;padding-left:67px;line-height:1.7;color:#39433c;overflow-wrap:anywhere}
 .zl-actions {display:flex;flex-wrap:wrap;gap:8px}
 .zl-actions button[aria-pressed=true] {color:white;background:#183830}
 .zl-toolbar-card {padding:14px 18px}
@@ -927,3 +996,5 @@ h1, h2, h3, h4, p {
   .zl-digest-sidebar .zl-digest-create-box h3 {font-size:17px}
   .zl-digest-sidebar .zl-digest-create-box .zl-btn {padding-inline:10px;font-size:14px}
 }
+
+@media(max-width:360px){.zl-desk {display:block}.zl-desk .zl-press-mark {display:none}.zl-input-head {margin-bottom:6px}}

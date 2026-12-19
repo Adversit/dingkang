@@ -1,7 +1,7 @@
 'use client';
 import { moduleSignInPath } from '@/lib/hub/auth-path';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowUpRight,
@@ -29,10 +29,43 @@ import {
 } from '@/modules/zhiliu-radar/lib/domain';
 
 import {downloadText, useDraftGuard} from '@/components/tool-draft';
-import {Press, PressActions, PressMark} from './press';
+import {Press, PressActions, PressInput, PressMark, usePressDesk} from './press';
 import {clipEvent, digestInfo, pressMarkdown, type DigestRow} from '../lib/press';
 
 type View = 'feed' | 'digests' | 'sources';
+type Access = 'guest' | 'restricted';
+type Snapshot = {
+  events:Event[]; sources:Source[]; digests:DigestRow[];
+  today?:string; model?:{connected:boolean};
+};
+type SourceInput = Pick<Source,'name'|'url'|'kind'|'category'|'quality'> & {official:boolean};
+type Actions = {
+  'model-summary':{itemId:string};
+  'digest-create':{date:string;count:number};
+  'digest-save':{id:string;content:string};
+  'source-import-aihot':Record<string,never>;
+  'source-add':{source:SourceInput};
+  'source-test':{source:SourceInput};
+  'source-toggle':{id:string;enabled:boolean};
+  feedback:{id:string;kind:'saved'|'read'|'useful';active:boolean};
+};
+type ActionResult = {message?:string;error?:string;count?:number};
+type Collection = ActionResult & (
+  {busy:true} | {busy?:false;inserted:number;completedSources:number;totalSources:number;hasMore:boolean;cycleId?:string}
+);
+
+const radarPath = '/api/m/zhiliu-radar/radar';
+async function readSnapshot(signal?:AbortSignal):Promise<Snapshot | Access> {
+  const response = await fetch(radarPath,{cache:'no-store',signal});
+  if (response.status===401) return 'guest';
+  if (response.status===403) return 'restricted';
+  const json:Snapshot & {error?:string} = await response.json();
+  if (!response.ok || !Array.isArray(json.events) || !Array.isArray(json.sources) || !Array.isArray(json.digests)) {
+    throw new Error(json.error || '暂时无法读取知流数据，请稍后重试。');
+  }
+  return json;
+}
+
 const NO_EVENTS:Event[]=[];
 const NO_DIGESTS:DigestRow[]=[];
 
@@ -68,13 +101,11 @@ function formatPubDate(iso: string | null | undefined, today: string): string {
 }
 
 export default function Home() {
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<Snapshot | null>(null);
   const [view, setView] = useState<View>('feed');
   const [loading, setLoading] = useState(true);
-  const [access, setAccess] = useState<'guest' | 'restricted' | null>(null);
+  const [access, setAccess] = useState<Access | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
-  const [edition, setEdition] = useState('');
-  const [summaries, setSummaries] = useState<Record<string,string>>({});
   const [delivered, setDelivered] = useState('');
   const [busy, setBusy] = useState('');
   const [collectProgress, setCollectProgress] = useState('');
@@ -98,29 +129,34 @@ export default function Home() {
   const [sourceUrl, setSourceUrl] = useState('');
   const [sourceCategory, setSourceCategory] = useState<string>(CATEGORIES[0]);
 
-  function restrict(status: number) {
-    setAccess(status === 403 ? 'restricted' : 'guest');
-    setData(null);
-  }
+  const applySnapshot = useCallback((value:Snapshot | Access, initialize:boolean) => {
+    if (typeof value === 'string') {
+      setAccess(value);
+      setData(null);
+      return;
+    }
+    setData(value);
+    if (initialize && value.digests.length) {
+      setSelectedDigestId(value.digests[0].id);
+      setDigestDraft(value.digests[0].content);
+    }
+    return value;
+  },[]);
 
   async function load() {
-    const res = await fetch('/api/m/zhiliu-radar/radar', { cache: 'no-store' });
-    if (res.status === 401 || res.status === 403) return restrict(res.status);
-    const json: any = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(json.error || '暂时无法读取知流数据，请稍后重试。');
-    setData(json);
-    if (json.digests?.length && !selectedDigestId) {
-      setSelectedDigestId(json.digests[0].id);
-      setDigestDraft(json.digests[0].content || '');
-    }
-    return json;
+    return applySnapshot(await readSnapshot(), !selectedDigestId);
   }
 
   useEffect(() => {
-    load()
-      .catch(e => setError(e instanceof Error ? e.message : '加载失败'))
-      .finally(() => setLoading(false));
-  }, []);
+    const request = new AbortController();
+    readSnapshot(request.signal)
+      .then(value => { if (!request.signal.aborted) applySnapshot(value,true); })
+      .catch(error => {
+        if (!request.signal.aborted) setError(error instanceof Error ? error.message : '加载失败');
+      })
+      .finally(() => { if (!request.signal.aborted) setLoading(false); });
+    return ()=>request.abort();
+  }, [applySnapshot]);
 
   useEffect(() => {
     if (!toast) return;
@@ -128,14 +164,14 @@ export default function Home() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  async function act(action: string, payload: Record<string, unknown> = {}, notice = '操作已完成') {
+  async function act<A extends keyof Actions>(action:A, payload:Actions[A], notice:string) {
     if (busy) return null;
     if (action==='model-summary' && !window.confirm('向已连接的模型提交这条内容并生成摘要？可能产生模型费用。')) return null;
     setBusy(action);
-    if (action === 'model-summary') setSummaryItemId(String(payload.itemId));
+    if ('itemId' in payload) setSummaryItemId(payload.itemId);
     setError('');
     try {
-      const res = await fetch('/api/m/zhiliu-radar/radar', {
+      const res = await fetch(radarPath, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, requestId: makeReqId(), ...payload }),
@@ -144,10 +180,11 @@ export default function Home() {
         setError(res.status === 401 ? '登录已失效，请复制未保存的编辑后重新登录。' : '当前账号无权执行此操作。');
         return null;
       }
-      const result: any = await res.json().catch(() => ({}));
+      const result:ActionResult = await res.json();
       if (!res.ok) throw new Error(result.error || '请求未完成');
       const fresh = await load();
-      if (notice) setToast(result.message || notice);
+      setToast(action==='source-test' && typeof result.count==='number' ?
+        notice+' · 识别 '+result.count+' 条' : result.message || notice);
       return { result, fresh };
     } catch (e) {
       setError(e instanceof Error ? e.message : '操作失败');
@@ -167,7 +204,7 @@ export default function Home() {
     let inserted = 0;
     try {
       for (let batch = 0; batch < 80; batch++) {
-        const res = await fetch('/api/m/zhiliu-radar/radar', {
+        const res = await fetch(radarPath, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -176,8 +213,8 @@ export default function Home() {
             cycleId,
           }),
         });
-        if (res.status === 401 || res.status === 403) return restrict(res.status);
-        const r: any = await res.json().catch(() => ({}));
+        if (res.status === 401 || res.status === 403) return applySnapshot(res.status===403?'restricted':'guest',false);
+        const r:Collection = await res.json();
         if (!res.ok) throw new Error(r.error || '采集失败');
         if (r.busy) {
           setToast(r.message || '后台正在采集');
@@ -203,28 +240,24 @@ export default function Home() {
 
   const events: Event[] = data?.events || NO_EVENTS;
   const sources: Source[] = data?.sources || [];
-  const digests = useMemo(()=>(data?.digests as DigestRow[] || NO_DIGESTS).map(digestInfo),[data]);
+  const digests = useMemo(()=>(data?.digests || NO_DIGESTS).map(digestInfo),[data]);
   const today: string = data?.today || shanghaiDate();
 
-  const selectedArticles = picked.flatMap(id => {
-    const event = events.find(item => item.id === id);
-    return event ? [{...clipEvent(event), summary:summaries[id] ?? event.summary}] : [];
-  });
-  const headline = edition.trim() || '知流选读 · '+today;
-  const undelivered = !!selectedArticles.length && pressMarkdown(headline,selectedArticles)!==delivered;
+  const native = useMemo(()=>picked.flatMap(id => {
+    const event = events.find(item=>item.id===id);
+    return event ? [clipEvent(event)] : [];
+  }),[events,picked]);
+  const desk = usePressDesk(native);
+  const selectedArticles = desk.selected;
+  const headline = desk.title.trim() || '知流选读 · '+today;
+  const undelivered = !!desk.error || (!!selectedArticles.length &&
+    pressMarkdown(headline,selectedArticles,desk.sample)!==delivered);
 
-  function changePosition(position:number, offset:number) {
-    const keys = selectedArticles.map(article=>article.key);
-    const other = position+offset;
-    [keys[other],keys[position]]=[keys[position],keys[other]];
-    setPicked(keys);
-  }
   function clearSelection() {
-    if (undelivered && (edition || Object.keys(summaries).length) &&
+    if (undelivered && (desk.modified || desk.material) &&
         !window.confirm('这份选编还有未导出的修改，确定清空吗？')) return;
     setPicked([]);
-    setSummaries({});
-    setEdition('');
+    desk.clear();
     setDelivered('');
   }
 
@@ -361,28 +394,37 @@ export default function Home() {
               <h2>{filterMode === 'saved' ? '收藏夹' : filterMode === 'unread' ? '未读' : filterMode === 'today' ? '今日精选' : '全部情报'}</h2>
               <div className="zl-date"><PressMark/><time dateTime={today}>{today}</time></div>
             </div>
+            <details className="zl-local-upload">
+              <summary>加入本地稿件{desk.material && ' · '+(desk.error?'检查格式':desk.format)}</summary>
+              <PressInput desk={desk}/>
+              {!!desk.omit.length && <button className="zl-btn" type="button" onClick={desk.restore}>恢复移除的本地稿件</button>}
+            </details>
             {selectedArticles.length>0 && <section className="zl-feed-clips" aria-label="选编简报">
               <details className="zl-edition">
                 <summary>调整顺序与摘要</summary>
-                <label>简报标题<input value={edition} placeholder={headline} maxLength={80}
-                  onChange={e=>setEdition(e.target.value)}/></label>
+                <label>简报标题<input value={desk.title} placeholder={headline} maxLength={80}
+                  onChange={e=>desk.setTitle(e.target.value)}/></label>
                 {selectedArticles.map((item,i)=><section key={item.key}>
                   <strong>{i+1}. {item.title}</strong>
                   <div className="zl-sort">
-                    <button type="button" disabled={i===0} onClick={()=>changePosition(i,-1)}
+                    <button type="button" disabled={i===0} onClick={()=>desk.move(i,i-1)}
                       aria-label={'上移第'+(i+1)+'条'}><ArrowUp size={18}/></button>
-                    <button type="button" disabled={i===selectedArticles.length-1} onClick={()=>changePosition(i,1)}
+                    <button type="button" disabled={i===selectedArticles.length-1} onClick={()=>desk.move(i,i+1)}
                       aria-label={'下移第'+(i+1)+'条'}><ArrowDown size={18}/></button>
                     <button type="button" aria-label={'移除第'+(i+1)+'条'}
-                      onClick={()=>setPicked(picked.filter(id=>id!==item.key))}><X size={18}/></button>
+                      onClick={()=>{
+                        if (item.lines?.length) desk.removeLocal(item);
+                        setPicked(picked.filter(id=>id!==item.key));
+                      }}><X size={18}/></button>
                   </div>
                   <textarea aria-label={'第'+(i+1)+'条摘要'} rows={2} value={item.summary}
-                    onChange={e=>setSummaries({...summaries,[item.key]:e.target.value})}/>
+                    onChange={e=>desk.edit(item.key,e.target.value)}/>
+                  <small>{item.sources.map(url=>new URL(url).hostname).join(' · ') || '未附链接'}</small>
                 </section>)}
                 <p>调整仅用于本次导出，保留原始情报。</p>
                 <button type="button" className="zl-btn" onClick={clearSelection}>清空选择</button>
               </details>
-              <PressActions title={headline} selected={selectedArticles} onDelivered={setDelivered}/>
+              <PressActions title={headline} selected={desk.error?[]:selectedArticles} sample={desk.sample} onDelivered={setDelivered}/>
             </section>}
             <details className="zl-toolbar-card"><summary>搜索与筛选</summary>
               <div className="zl-category-pills" role="tablist" aria-label="情报分类">
@@ -654,7 +696,7 @@ export default function Home() {
                 onSubmit={async e => {
                   e.preventDefault();
                   if (!sourceName.trim() || !sourceUrl.trim()) return;
-                  await act(
+                  const added = await act(
                     'source-add',
                     {
                       source: {
@@ -662,15 +704,16 @@ export default function Home() {
                         url: sourceUrl.trim(),
                         category: sourceCategory,
                         kind: 'rss',
-                        region: 'global',
-                        weight: 3,
+                        quality: 20,
                         official: false,
                       },
                     },
                     '新信源已添加',
                   );
-                  setSourceName('');
-                  setSourceUrl('');
+                  if (added) {
+                    setSourceName('');
+                    setSourceUrl('');
+                  }
                 }}
               >
                 <h3>添加自定义 RSS / Atom 信源</h3>
@@ -763,7 +806,10 @@ export default function Home() {
                       type="button"
                       disabled={!!busy}
                       onClick={() =>
-                        void act('source-test', { sourceId: src.id }, '测试连接完成')
+                        void act('source-test', {source:{
+                          name:src.name,url:src.url,kind:src.kind,category:src.category,
+                          quality:src.quality,official:!!src.official,
+                        }}, '测试连接完成')
                       }
                     >
                       测试连通
