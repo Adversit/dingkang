@@ -5,6 +5,8 @@ import test from 'node:test';
 import {runInNewContext} from 'node:vm';
 import ts from 'typescript';
 import {build} from 'vite';
+import * as instrument from '../lib/astra/instrument.ts';
+import * as theme from '../lib/hub/theme.ts';
 
 function compile(path) {
   const code=readFileSync(new URL(path,import.meta.url),'utf8');
@@ -14,6 +16,11 @@ function compile(path) {
 }
 
 const upstream=compile('../lib/hub/vendor/qrcodegen.ts');
+const recipe={};
+runInNewContext(compile('../lib/porcelain/recipe.ts'),{exports:recipe,URLSearchParams,require:key=>{
+  assert.equal(key,'../astra/instrument');
+  return instrument;
+}});
 const share=compile('../lib/hub/share-qr.ts');
 const production='https://dingkang.vercel.app';
 const base='/?space=play&demo=lantern&beacon=c01';
@@ -38,6 +45,8 @@ function painter(origin=production) {
   const encode=vendor.QrCode.encodeText.bind(vendor.QrCode);
   vendor.QrCode.encodeText=(target,ecc)=>{links.push(target);return encode(target,ecc);};
   runInNewContext(share,{exports:adapter,URL,location:new URL(origin),require:key=>{
+    if(key==='../porcelain/recipe')return recipe;
+    if(key==='./theme')return theme;
     assert.equal(key,'./vendor/qrcodegen');
     return vendor;
   }});
@@ -54,7 +63,10 @@ test('QR works only for specific public product URLs and a finite set of fields'
   const {draw,links}=painter();
   for(const route of [
     '/?app=xilizhuang-koutou','/?space=play&app=xilizhuang-koutou&style=cozy',
+    ...['route','village','town','lake'].map(place=>'/?app=xilizhuang-koutou&map='+place),
+    '/?space=play&style=night-harbor&app=xilizhuang-koutou&map=lake',
     '/?space=play&demo=astra&indigo=1','/?space=play&demo=astra&indigo=65534',
+    '/?space=play&demo=porcelain&lens=1.0.57.43.92.02354213&shape=pear&glaze=snow',
     base,base+'&style=night-harbor','/?space=play&demo=lantern&beacon=c30',
     '/?space=play&demo=lantern&beacon=d20240229',
     ...['lantern','tide','bloom','astra'].map(x=>'/?space=play&demo='+x),
@@ -80,8 +92,15 @@ test('QR rejects private data, unsupported sites, fake lookalikes, repetitions a
     '/private'+base, base+'#hidden', base+'&email=value',base+'&beacon=c01',base+'&style=night',
     base+'&style=cozy&style=classic',base+'&user=visitor',base+'&%75ser=visitor',base+'&indigo=9',
     '/?app=xilizhuang-koutou&demo=astra','/?space=personal','/?space=portfolio&work=agent',
+    ...['','village&map=town','town&lat=38.6','Lake','%2Fpath','town%20','constructor','__proto__']
+      .map(map=>'/?app=xilizhuang-koutou&map='+map),
+    '/?space=play&demo=astra&map=town','/?space=portfolio&view=show&work=hometown&map=lake',
     '/?space=portfolio&view=show&work=demo','/?space=portfolio&view=show&work=research&name=guest',
     '/?space=play&demo=tide&beacon=c01','/?space=play&demo=astra&lens=not-allowed',
+    ...['lens=1.1.100.10.138.66666668','lens=1.0.57.43.92.02354213&glaze=private','shape=pear&title=sample',
+      'lens=1.0.57.43.92.02354213&shape=pear&glaze=snow&style=classic','shape=pear&glaze=snow&beacon=c01',
+      'lens=1.0.57.43.92.02354213&shape=pear&glaze=snow&indigo=12','glaze=snow&shape=pear',
+      'shape=pear&shape=bowl','shape=pear&lens=1.0.57.43.92.02354213&glaze=snow&draft=d'].map(v=>'/?space=play&demo=porcelain&'+v),
     ...['0','65535','0001','-3','1.25','a'].map(value=>'/?space=play&demo=astra&indigo='+value),
     ...['','c31','c00','d20260229','d20241131','d2024063'].map(value=>'/?space=play&demo=lantern&beacon='+value),
   ])assert.equal(draw(route),false,route);
@@ -111,4 +130,37 @@ test('scaled export aligns dark modules to whole pixels and reserves all four qu
   }
   ctx.getTransform=()=>({a:1,b:1,c:0,d:1,e:0,f:0});
   assert.equal(draw(base),false);
+});
+
+test('Porcelain shares only the public eight-note recipe for all glazes and shapes',()=>{
+  const {draw,links}=painter();
+  const initial=instrument.presets[0];
+  for(const shape of recipe.shapes)for(const glaze of recipe.glazes)for(const lens of instrument.presets){
+    const item=recipe.tune({shape,glaze,lens},2,7);
+    const path=recipe.porcelainPath({...item,visitor:'not-shared',photo:'private.png'});
+    assert.equal(path,'/?space=play&demo=porcelain&lens='+instrument.encodeLens(item.lens)+'&shape='+shape+'&glaze='+glaze);
+    const {recipe:read,issue}=recipe.readRecipe(new URL(path,production).searchParams);
+    assert.equal(issue,false);
+    assert.equal(recipe.porcelainPath(read),path);
+    assert.equal(draw(path),true);
+    assert.equal(links.at(-1),production+path);
+    assert.equal(read.lens.notes[2],7);
+    assert.equal(recipe.tune(item,2,7),item);
+    assert.equal(recipe.nextTune({shape,glaze,lens}).lens,instrument.presets[(instrument.presets.indexOf(lens)+1)%3]);
+  }
+  assert.equal(instrument.encodeLens(initial),'1.0.57.43.92.02354213');
+});
+
+test('Porcelain malformed or duplicated fields yield the announced default and never a QR',()=>{
+  const {draw,links}=painter();
+  for(const query of ['shape=pear&shape=pear','glaze=jade&glaze=snow','shape=__proto__','glaze=blue',
+      'lens=1.2.0.0.145.12233445','lens=1.3.22.32.69.81345678','lens=&lens=','lens=1.0.98.57.93.1357']){
+    const {recipe:restored,issue}=recipe.readRecipe(new URLSearchParams(query));
+    assert.equal(issue,true,query);
+    assert.equal(restored.lens,instrument.presets[0]);
+    assert.equal(restored.shape,'plum');
+    assert.equal(restored.glaze,'midnight');
+    assert.equal(draw('/?space=play&demo=porcelain&'+query),false);
+  }
+  assert.equal(links.length,0);
 });

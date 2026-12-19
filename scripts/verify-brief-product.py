@@ -70,7 +70,7 @@ class Desk:
         if role=='empty':
             expect(self.f.locator('.sk-empty-hero')).to_contain_text('开启第一个研发项目',timeout=22000)
         if role=='retry':
-            expect(self.f.get_by_role('alert')).to_contain_text('模拟读取失败')
+            expect(self.f.locator('.sk-banner[role=alert]')).to_contain_text('模拟读取失败')
         self.initial_stores=self.stores()
         self.local=role!='retry'
 
@@ -467,7 +467,7 @@ def errors(browser):
             ('错误清单.json','{bad','review.json'),('假批准.json','{"approved":true}','review.json'),
         ]:
             s.file(name,body)
-            expect(s.f.get_by_role('alert')).to_contain_text(expected)
+            expect(s.f.locator('main.sk-desk').get_by_role('alert')).to_contain_text(expected)
             expect(s.field).to_have_value('先写下的客户原稿')
             expect(s.panel).to_have_count(0)
         s.file('只有目标.md','目标：记录灵感')
@@ -504,7 +504,7 @@ def errors(browser):
             if field=='path':
                 data['files']='C:/outside.txt'
             s.file('bad.json',json.dumps(data,ensure_ascii=False))
-            expect(s.f.get_by_role('alert')).to_contain_text('review.json')
+            expect(s.f.locator('main.sk-desk').get_by_role('alert')).to_contain_text('review.json')
             expect(s.panel).to_have_count(0)
         s.file('合法清单.json',files['review.json'])
         expect(s.panel.get_by_label('工程包标题')).to_have_value('<svg onload=alert(1)>')

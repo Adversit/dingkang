@@ -4,11 +4,11 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import {sectionSearch} from '../lib/hub/space-navigation.ts';
-import {hubThemes,parseThemeId,parseAppearance,appearanceForRoute,buildHubUrl} from '../lib/hub/theme.ts';
+import {hubThemes,parseThemeId,parseAppearance,appearanceForRoute,buildHubUrl,hometownId,hometownPlace,parseMapPlace} from '../lib/hub/theme.ts';
 
 const source=ts.createSourceFile('page.tsx',fs.readFileSync(new URL('../app/page.tsx',import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 const hub=source.statements.find(node=>ts.isFunctionDeclaration(node)&&node.name?.text==='Hub');
-const names=['navigateTo','changeTheme','persist','loadPreferences','rememberCozyRoom','exploreCatalog','toggleModuleTools','closeModuleTools'];
+const names=['navigateTo','changeTheme','persist','loadPreferences','rememberCozyRoom','exploreCatalog','toggleModuleTools','closeModuleTools','acceptMapMessage','share'];
 for(const name of names)assert.ok(hub.body.statements.some(node=>ts.isFunctionDeclaration(node)&&node.name?.text===name), name+' must retain its behavioral test entry');
 const functions=hub.body.statements.filter(node=>ts.isFunctionDeclaration(node)&&names.includes(node.name?.text)).map(node=>node.getText(source)).join('\n');
 const script=ts.transpileModule(functions,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
@@ -16,7 +16,9 @@ function harness(){
   const state={theme:null,opened:null,openedCalls:0,error:'',saved:[],fetches:[],directoryOpen:false,catalogRequest:0,moduleToolsOpen:false,moduleToolsFocusCalls:0};
   const context={
     URL,URLSearchParams,appearanceForRoute,parseAppearance,parseList:raw=>JSON.parse(raw||'[]'),
-    sectionSearch,inExhibition:false,
+    sectionSearch,inExhibition:false,hometownId,hometownPlace,parseMapPlace,
+    appearance:{theme:'cozy'},mapPlace:null,setMapPlace:place=>{context.mapPlace=place;},
+    navigator:{clipboard:{writeText:async href=>{state.share=href;}}},
     moduleUrl:(module,theme,search)=>buildHubUrl(module?.id||null,theme,search),
     readyRef:{current:true},navigationLock:{current:false},importLock:{current:false},
     explicitTheme:{current:'cozy'},routeSearch:{current:'?style=cozy&from=bookmark&app=game-a'},
@@ -36,7 +38,9 @@ function harness(){
     window:{location:{origin:'https://hub.test'},scrollY:0,scrollTo({top}){this.scrollY=top;}},
     location:{origin:'https://hub.test',pathname:'/',search:'?style=cozy&from=bookmark&app=game-a'},
     history:{state:{}},flushHubModule:async()=>{},cancelHubModuleLeave:()=>{},
-    assertOwner:owner=>assert.equal(owner,'owner'),notify(){},friendly:error=>error.message,
+    assertOwner:owner=>assert.equal(owner,'owner'),
+    notify:(message,sharedPlace)=>{state.toast={message,sharedPlace};},
+    setToast:update=>{state.toast=update(state.toast);},friendly:error=>error.message,
     setNavigating(){},setFrameLoading(){},setSearch(){},setSection(){},setSaving(){},setFavorites(){},setRecents(){},
     setOpen:value=>{state.opened=value;state.openedCalls++;},setAppearance:value=>{state.theme=value;},setError:value=>{state.error=value;},
     result:async response=>response,
@@ -231,4 +235,116 @@ test('a shared presentation changes style while disconnected and never saves per
   assert.equal(state.fetches.length,0);
   assert.equal(state.openedCalls,0);
   assert.deepEqual(Object.fromEntries(new URLSearchParams(c.location.search)),{space:'portfolio',view:'show',work:'agent',style:'kinetic'});
+});
+
+test('home map parameters are valid only as a single public destination of the hometown game', () => {
+  const id='xilizhuang-koutou';
+  for(const {id:style} of hubThemes)for(const place of ['route','village','town','lake']){
+    const search='?from=bookmark&app='+id+'&map='+place;
+    const url=new URL(buildHubUrl(id,style,search),'https://hub.test');
+    assert.deepEqual(Object.fromEntries(url.searchParams),{from:'bookmark',style,app:id,map:place});
+    for(const next of [null,'jlu-campus']){
+      const out=new URL(buildHubUrl(next,style,url.search),'https://hub.test');
+      assert.equal(out.searchParams.has('map'),false);
+      assert.equal(out.searchParams.get('from'),'bookmark');
+    }
+  }
+  for(const map of ['','Town','%20village','lake&map=lake','route&map=town','constructor','route#fake']){
+    assert.equal(new URL(buildHubUrl(id,null,'map='+map),'https://hub.test').searchParams.has('map'),false);
+  }
+});
+
+const homeGame={id:hometownId,space:'play',path:'/apps/xilizhuang-koutou/index.html'};
+
+function atVillage(){
+  const fixture=harness(), c=fixture.context;
+  c.openRef.current=homeGame;
+  c.frameRef.current.dataset={module:hometownId};
+  c.location.search=c.routeSearch.current='?app='+hometownId+'&style=cozy&map=village&from=bookmark';
+  c.acceptedUrl.current='/'+c.routeSearch.current;
+  c.history.state={hubSection:'play',position:7};
+  c.mapPlace='village';
+  c.history.pushState=()=>assert.fail('map messages must not push history');
+  const message=map=>({origin:c.location.origin,source:c.frameRef.current.contentWindow,data:{type:'hub:hometown-map',map}});
+  return {...fixture,message};
+}
+
+test('the current game may replace only the map location, share it, restyle and return to the story',async()=>{
+  const {context:c,state,message}=atVillage();
+  const before=c.frameRef.current;
+  for(const place of ['lake','town','route','village',null]){
+    c.acceptMapMessage(message(place));
+    assert.equal(c.mapPlace,place);
+    assert.equal(state.toast?.sharedPlace,undefined,'changing destinations clears old copy confirmation');
+    assert.equal(c.history.state.position,7);
+    assert.equal(c.history.state.hubSection,'play');
+    assert.equal(c.acceptedUrl.current,'/'+c.location.search);
+    assert.equal(c.routeSearch.current,c.location.search);
+    const query=new URLSearchParams(c.location.search);
+    assert.equal(query.get('from'),'bookmark');
+    assert.equal(query.get('map'),place);
+    assert.equal(query.get('app'),hometownId);
+    assert.equal(query.get('style'),'cozy');
+    assert.equal(await c.share(homeGame),true);
+    assert.equal(state.toast.sharedPlace,place);
+    const shared=new URL(state.share);
+    assert.equal(shared.origin,c.location.origin);
+    assert.deepEqual(Object.fromEntries(shared.searchParams),{space:'play',app:hometownId,style:'cozy',...(place?{map:place}:{})});
+  }
+  assert.equal(state.fetches.length,0);
+  c.acceptMapMessage(message('town'));
+  c.changeTheme('kinetic');
+  await c.queue.current;
+  assert.equal(new URLSearchParams(c.routeSearch.current).get('map'),'town');
+  assert.equal(new URLSearchParams(c.routeSearch.current).get('style'),'kinetic');
+  assert.equal(c.mapPlace,'town');
+  assert.equal(c.frameRef.current,before);
+  assert.equal(state.openedCalls,0);
+  assert.equal(state.saved.length,1);
+  assert.ok(!JSON.stringify(state.saved).includes('town'));
+});
+
+test('unknown map values, wrong windows, unrelated apps and duplicate messages have no navigation effects',()=>{
+  const {context:c,state,message}=atVillage();
+  const current=c.location.search;
+  const valid=message('town');
+  c.history.replaceState=()=>assert.fail('ignored message changed history');
+  for(const event of [
+    message('village'),message(''),message('Town'),message('route&token=a'),message('__proto__'),
+    message(undefined),message(false),message(['town']),message({place:'town'}),
+    {...valid,data:['town']},{...valid,data:null},{...valid,data:{type:'hub:open-menu',map:'town'}},
+    {...valid,origin:'https://hub.test.host.invalid'}, {...valid,source:null}, {...valid,source:{}},
+  ])c.acceptMapMessage(event);
+  c.navigationLock.current=true;c.acceptMapMessage(valid);c.navigationLock.current=false;
+  c.openRef.current={id:'jlu-campus'};c.acceptMapMessage(valid);
+  c.openRef.current=homeGame;c.frameRef.current.dataset.module='jlu-campus';c.acceptMapMessage(valid);
+  c.frameRef.current=null;c.acceptMapMessage({...valid,source:null});
+  assert.equal(c.location.search,current);assert.equal(c.mapPlace,'village');
+  assert.equal(state.openedCalls,0);assert.equal(state.fetches.length,0);
+});
+
+test('failed departure restores the latest destination; successful back and forward restore or strip its map',async()=>{
+  const {context:c,message,state}=atVillage();
+  c.acceptMapMessage(message('lake'));
+  const accepted=c.acceptedUrl.current;
+  c.flushHubModule=async()=>{throw Error('unsaved game');};
+  c.location.search='?space=play&style=classic';
+  assert.equal(await c.navigateTo(null,'play','pop','classic',c.location.search),false);
+  assert.equal('/'+c.location.search,accepted);
+  assert.equal(c.mapPlace,'lake');
+  c.flushHubModule=async()=>{};
+  c.history.pushState=c.history.replaceState;
+  assert.equal(await c.navigateTo(null,'play'),true);
+  assert.equal(new URLSearchParams(c.routeSearch.current).has('map'),false);
+  assert.equal(c.mapPlace,null);assert.equal(c.openRef.current,null);
+  assert.equal(await c.share(homeGame),true);
+  assert.equal(new URL(state.share).searchParams.has('map'),false);
+  assert.equal(state.toast.sharedPlace,undefined,'game hall uses its usual global confirmation');
+  assert.equal(await c.navigateTo(homeGame,'play','pop','cozy',new URL(accepted,c.location.origin).search),true);
+  assert.equal(c.mapPlace,'lake');
+  assert.equal(await c.navigateTo({id:'jlu-campus'},'play','pop','classic','?app=jlu-campus&map=village&from=book'),true);
+  assert.equal(c.mapPlace,null);
+  const out=new URLSearchParams(c.routeSearch.current);
+  assert.equal(out.has('map'),false);assert.equal(out.get('from'),'book');
+  await c.queue.current;
 });

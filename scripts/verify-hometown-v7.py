@@ -229,6 +229,7 @@ def gallery(page, width, height, case):
 def tour(page, width, height, case):
     app=open_game(page)
     act=lambda what:target(app,what).click()
+    act('more')
     act('atlas')
     sites=app.locator('.fair-atlas button')
     expect(sites.first).to_be_visible(timeout=22000)
@@ -247,11 +248,13 @@ def tour(page, width, height, case):
     app.locator('.fair-atlas [data-place="market"]').click()
     expect(app.locator('#hometown')).to_have_attribute('data-scene','market')
     expect(target(app,'activity')).to_be_visible()
+    act('more')
     act('atlas')
     expect(sites.first).to_be_visible()
     page.keyboard.press('Escape')
     expect(app.locator('#hometown')).to_have_attribute('data-scene','market')
     expect(app.locator('#hometown')).to_have_attribute('data-mode','look')
+    act('more')
     act('atlas')
     app.locator('.fair-atlas [data-place="village"]').click()
     act('activity')
@@ -260,8 +263,9 @@ def tour(page, width, height, case):
     with page.context.expect_page(timeout=20000) as launched:
         app.locator('dialog .fair-song').click()
     studio=launched.value
-    stage=studio.locator('[data-source="indigo"]')
+    stage=studio.get_by_role('region',name='Astra 万花琴',exact=True)
     expect(stage).to_be_visible(timeout=30000)
+    expect(stage).to_have_attribute('data-source','indigo')
     expect(stage.locator('canvas[data-state=ready]').first).to_be_visible(timeout=30000)
     assert parse_qs(urlsplit(studio.url).query)=={'space':['play'],'demo':['astra'],'indigo':[str(0x96cc)]}
     notes=stage.get_by_role('group',name='八拍旋律').locator('button')

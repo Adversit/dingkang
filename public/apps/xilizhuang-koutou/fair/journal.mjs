@@ -55,15 +55,16 @@ function help(saveInfo,flat,loading) {
     <p>拖动画面转身，点地面走动。点花布、枣树和戏台集章，找村民做手艺。底部能直接换景。${flat?'打开三维村镇可以漫步。':'点「漫步」用摇杆走，或点地名自动寻路。'}</p>
     <p class="fair-aside">也可以按方向键走动，按空格体验，按 Esc 返回。接唱时用数字 1 到 4 接音。</p>
     <div class="fair-options">
+      ${tool('geo','真实路线','route')}${flat?'':tool('atlas','故事全景','overview')}
       ${tool('road','沿路走','route')}${tool('album','乡集手记','diary')}
       <button data-fair="switch" ${loading?'disabled':''}>${icon('repeat')}${loading?'正在载入三维':flat?'打开三维村镇':'切到轻量画面'}</button>
       ${tool('sync','存档与同步','save')}
     </div>
     <p class="fair-aside fair-save">${saveInfo}</p>
     <details><summary>本土资料与素材</summary>
-      <p>故事取材于河北省行唐县。村镇、枣园与水库为游戏场景，沿路走提供带有来源的候选地图。</p>
+      <p>故事取材于河北省行唐县。在「真实路线」可对照村巷、口头镇和水库。「沿路走」沿公开道路探索，摊位、人物与活动地点是故事创作。</p>
       ${stops.map(id=>`<b>${PLACES[id].title}</b>${credits(stories[id])}`).join('')}
-      <p>角色与场景部分模型来自 Kenney、Quaternius。声音由浏览器实时演奏。</p>
+      <p>像素人物为原创。动物、植物和道具选自 Kenney、Quaternius，音乐由浏览器实时演奏。</p>
       <a target="_blank" rel="noreferrer" href="./fair/models/SOURCES.txt">查看模型来源与授权 ↗</a>
     </details>`];
 }

@@ -1,7 +1,19 @@
 import type {HubSpaceId} from './catalog';
 
+// Seed the streamed HTML and the browser with the same public recipe, including invalid duplicates.
+export function initialArtworkSearch(params: Record<string, string | string[] | undefined>) {
+  const query = new URLSearchParams();
+  for (const field of ['lens', 'indigo', 'shape', 'glaze']) {
+    const value = params[field];
+    if (value !== undefined) {
+      for (const part of Array.isArray(value) ? value : [value]) query.append(field, part);
+    }
+  }
+  return query.toString();
+}
+
 export function isShowcase(section?: string | null) {
-  return section === 'tide' || section === 'lantern' || section === 'bloom' || section === 'astra';
+  return section === 'tide' || section === 'lantern' || section === 'bloom' || section === 'astra' || section === 'porcelain';
 }
 
 export function routeSection(space?: string | null, demo?: string | null, view?: string | null) {
@@ -25,9 +37,11 @@ export function sectionSearch(section: string, search: string) {
   if (section !== 'show' && section !== 'portfolio') params.delete('work');
   if (section === 'data' || section === 'favorites') params.set('view', section);
   if (section !== 'lantern') params.delete('beacon');
-  if (section !== 'astra') {
-    params.delete('lens');
-    params.delete('indigo');
+  if (section !== 'astra' && section !== 'porcelain') params.delete('lens');
+  if (section !== 'astra') params.delete('indigo');
+  if (section !== 'porcelain') {
+    params.delete('shape');
+    params.delete('glaze');
   }
   if (isShowcase(section)) params.set('demo', section);
   return params.toString();

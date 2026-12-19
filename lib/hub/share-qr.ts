@@ -1,4 +1,6 @@
+import {porcelainPath, readRecipe} from '../porcelain/recipe';
 import {Ecc, QrCode} from './vendor/qrcodegen';
+import {hometownId,parseMapPlace} from './theme';
 
 const styles = new Set(['classic', 'kinetic', 'cozy', 'night-harbor']);
 const works = new Set(['astra', 'hometown', 'research', 'agent']);
@@ -28,12 +30,18 @@ function shareTarget(href: string | URL) {
   const only = (...names: string[]) => keys.every(key => key === 'style' || names.includes(key));
   if (query.has('style') && !styles.has(query.get('style')!)) return null;
   const space = query.get('space');
-  if (query.get('app') === 'xilizhuang-koutou') {
-    if ((space !== null && space !== 'play') || !only('app', 'space')) return null;
+  if (query.get('app') === hometownId) {
+    if ((space !== null && space !== 'play') || !only('app', 'space', 'map')) return null;
+    if (query.has('map') && !parseMapPlace(query.get('map'))) return null;
   } else if (space === 'portfolio') {
     if (query.get('view') !== 'show' || !works.has(query.get('work')!) || !only('space', 'view', 'work')) return null;
   } else if (space === 'play') {
     const demo = query.get('demo');
+    if (demo === 'porcelain') {
+      const {recipe, issue} = readRecipe(query);
+      const path = porcelainPath(recipe);
+      return !issue && path === target.pathname + target.search ? location.origin + path : null;
+    }
     if (!demo || !demos.has(demo) || !only('space', 'demo', 'beacon', 'indigo')) return null;
     if (query.has('beacon') && (demo !== 'lantern' || !isBeacon(query.get('beacon')!))) return null;
     if (query.has('indigo')) {
@@ -57,7 +65,7 @@ export function drawShareQr(ctx: CanvasRenderingContext2D, href: string | URL, x
   const left = Math.round(x * transform.a + transform.e);
   const top = Math.round(y * transform.d + transform.f);
   if (left < 0 || top < 0 || left + side > ctx.canvas.width || top + side > ctx.canvas.height) return false;
-  const qr = QrCode.encodeText(link, Ecc.MEDIUM);
+  const qr = QrCode.encodeText(link, new URL(link).searchParams.get('demo') === 'porcelain' ? Ecc.QUARTILE : Ecc.MEDIUM);
   const step = Math.floor(side / (qr.size + 8));
   if (step < 2) return false;
   const margin = Math.floor((side - step * qr.size) / 2);

@@ -20,7 +20,7 @@ import AstraLens from './AstraLens';
 import AstraWorks, {type Exhibition} from './AstraWorks';
 import styles from './AstraStudio.module.css';
 
-type Props = {onClose(): void; motion?: boolean};
+type Props = {entrySearch: string; onClose(): void; motion?: boolean};
 type Panel = Exhibition | 'photo' | 'share' | {texture: FilmTexture};
 const modes = [
   {id: 'play', label: '自由演奏', feature: ''},
@@ -45,15 +45,15 @@ function Guide({mode, open}: {mode: Mode; open(view: Exhibition): void}) {
   return <p>拖动镜面，左右换拍，上下变调。<span>点琴键逐拍换音。</span></p>;
 }
 
-export default function AstraStudio({onClose, motion = true}: Props) {
+export default function AstraStudio({entrySearch, onClose, motion = true}: Props) {
   const root = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const music = useRef<Chimes | null>(null);
   const capture = useRef<ReturnType<typeof beginTake> | null>(null);
   const [recording, setRecording] = useState(false);
   const [take, setTake] = useState<Take | null>(null);
-  const [state, dispatch] = useReducer(perform, null, () => {
-    const params = new URLSearchParams(typeof window === 'undefined' ? '' : location.search);
+  const [state, dispatch] = useReducer(perform, entrySearch, search => {
+    const params = new URLSearchParams(search);
     return initialInstrument(params.get('lens'), params.get('indigo'));
   });
   const {album, setAlbum} = useExhibits();

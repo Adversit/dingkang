@@ -1,0 +1,20 @@
+西李庄村至口头镇 · 地表高程
+
+produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+依法或经委托负责哥白尼计划的组织对 Copernicus WorldDEM-30 的任何使用均不承担责任。
+
+本作采用 Copernicus DEM GLO-30 公开的全球地表高程数据。高程以米表示，垂直基准为 EGM2008（EPSG:3855）。原始经纬度采用 WGS 84（EPSG:4326）。观测结果包含植被、建筑和人工调整的部分水面。格点记录已经过插值，分米是记录单位。场景用于观察地貌，无法提供逐栋建筑高度、实时岸线、精确测绘或导航依据。
+
+产品说明　https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM
+数据引用　https://doi.org/10.5270/ESA-c5d3d65
+WorldDEM-30 使用许可　https://dataspace.copernicus.eu/sites/default/files/media/files/2025-06/copernicus_contributing_mission_data_access_v2_cop_dem_licenses.pdf#page=23
+公开下载目录　https://registry.opendata.aws/copernicus-dem/　访问于 2026-12-20（北京时间）
+COG 格网说明　https://copernicus-dem-30m.s3.amazonaws.com/readme.html
+原始文件　https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N38_00_E114_00_DEM/Copernicus_DSM_COG_10_N38_00_E114_00_DEM.tif
+
+本作裁剪 N38 E114 图块。公开 COG 的首点为东经 114°、北纬 39°，经纬间距 1 角秒。在 roads.json 指定的局部原点（114.3404406° E，38.5955602° N）上重投影，按 30 米间距对原始地表高程双线性采样，取整到分米。东西、南北各 12 公里。路网与地名来源另见 SOURCES.txt。
+
+数据文件 terrain.bin 的 24 字节小端头部按 <4shhHHHHII 排列，依次为 XKT1、起点 x、起点 z、列数、行数、米间距、每米计数、原点经度与纬度（各乘 10⁷）。
+正文共 401 × 401 个 uint16 小端值，北至南逐行、西至东逐列。第 c 列、第 r 行坐标为 x = −3900 + 30c、z = −8400 + 30r 米，索引从 0 开始。读取值除以 10 得米数。
+生成工具　scripts/build-xilizhuang-terrain.py
+文件 SHA-256　b48195d39d247784bee658dd49e8bd0290e289db3031bb1845ae46e9cc4b39ad

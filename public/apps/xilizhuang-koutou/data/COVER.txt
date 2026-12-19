@@ -1,0 +1,21 @@
+西李庄村至口头镇 · 土地覆盖
+
+© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium
+Zanaga, D., Van De Kerchove, R., Daems, D., et al. (2022). ESA WorldCover 10 m 2021 v200.
+https://doi.org/10.5281/zenodo.7254221
+
+数据与本作裁剪版采用 Creative Commons Attribution 4.0 International (CC BY 4.0)。
+https://creativecommons.org/licenses/by/4.0/
+数据与署名要求　https://esa-worldcover.org/en/data-access
+分类图例　https://developers.google.com/earth-engine/datasets/catalog/ESA_WorldCover_v200
+原始 Map 图块　https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N36E114_Map.tif
+
+本作将 2021 年原始分类层裁剪为 12 × 12 公里，重投影到本作道路使用的局部坐标系，以 10 米网格的每个像元中心选取最近的原始分类，转存为 1200 × 1200、8 位灰阶无损 PNG。发布版保留类别编号，去除原图调色板。源影像的经纬网格间隔为 1/12000 度。局部原点取自 roads.json，东经 114.3404406°、北纬 38.5955602°。地名与路网来源见同目录 SOURCES.txt。
+
+灰度值代表土地覆盖类别。10 为林木，30 为草地，40 为农田，50 为建成区，60 为裸地或稀疏植被，80 为常年水体。本窗口未出现其他类别。
+分类反映 2021 年卫星观测结果。边缘像元可能混合多种地表，河岸与耕地会随季节和年份变化。建成区包含人工地表，具体房屋轮廓另见 FOOTPRINTS.txt。地表颜色、植物种类和材质由游戏设计。此图用于场景展示，无法确定通行路线或地块权属。
+
+像素从左上向右、向下排列。列 c 和行 r 从 0 开始。中心 x = −3895 + 10c 米，z = −8395 + 10r 米。x 向东，z 向南。
+生成工具　scripts/build-xilizhuang-cover.py
+原始文件标识 ETag　1546d9c35f1d47f5b37552d004affaec-13
+行序类别值 SHA-256　38326c4da0b12227cacdd723b220d7032ff267d78e931a1e0145dbea039341f1

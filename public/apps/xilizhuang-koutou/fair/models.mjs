@@ -3,8 +3,6 @@ import {GLTFLoader} from '../../yourwar-battle-forge/assets/vendor/GLTFLoader.js
 import {clone} from '../../yourwar-battle-forge/assets/vendor/utils/SkeletonUtils.js';
 
 export const MODELS = [
-  'character-female-c','character-female-d','character-female-b','character-male-b',
-  'character-female-e','character-female-f','character-male-f',
   'ShibaInu','Donkey','CommonTree_3','BirchTree_2','PineTree_3','Willow_1','Bush_1',
   'cabbage','pumpkin','corn','pear','steamer','Flower_4','Wheat_4','Corn_4',
   'Cart','Crate','MarketStand_2','Bag_Open','Well',

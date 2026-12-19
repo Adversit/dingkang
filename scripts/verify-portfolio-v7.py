@@ -98,6 +98,9 @@ def try_preview(page, work):
         night.click()
         expect(night).to_have_attribute('aria-pressed','true')
         expect(night).to_contain_text('回到白天')
+        terrain = surface.get_by_role('link',name='飞览西李庄村到口头镇，在新窗口打开')
+        expect(terrain).to_be_visible()
+        expect(terrain).to_have_attribute('href', '/?app=xilizhuang-koutou&map=route')
     if work == 'research':
         text = surface.locator('mark').inner_text()
         surface.get_by_text('换一段').click()

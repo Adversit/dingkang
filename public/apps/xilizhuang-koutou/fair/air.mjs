@@ -66,10 +66,10 @@ export function air(scene,actors,lamps) {
   const shadow=glowMap([[0,1],[.18,.95],[.57,.53],[1,0]]);
   const ground=new T.MeshBasicMaterial({map:shadow,color:0x361c0d,transparent:true,opacity:.51,depthWrite:false});
   const quad=new T.PlaneGeometry();
-  const feet=actors.map(({body},i)=>{
+  const feet=actors.map(({body,role},i)=>{
     const base=new T.Mesh(quad,ground);
     base.rotation.x=-Math.PI/2;
-    base.scale.set(i===actors.length-1?.87:1.31,.81,1);
+    base.scale.set(role?.83:i===actors.length-1?.87:1.31,role?.45:.81,1);
     scene.add(base);
     return {body,base};
   });

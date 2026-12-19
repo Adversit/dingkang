@@ -1,9 +1,11 @@
+import {frameCanvas,SETTLED,W,H} from './people-art.mjs';
 import {makeCloth} from './prints.mjs';
 import {FRUIT} from './rules.mjs';
 
 // A live paper theatre when WebGL is unavailable. All actions use the same saved fair.
 export function paperTown(canvas) {
   const c=canvas.getContext('2d');
+  const portraits=new Map();
   let print,cloth,place,meeting=false,detail=false,u=.5,v=.76,shift=0,clock=0;
   const clamp=(n,lo,hi)=>Math.max(lo,Math.min(n,hi));
   function move(id,activity) {place=id;detail=activity==='play';meeting=activity==='meet';shift=0;u=.5;v=.76;}
@@ -92,28 +94,27 @@ export function paperTown(canvas) {
       }
       c.restore();
     }
-    const x=u*w,y=v*h;
-    oval('#39271038',x,y,31,6);rect('#234a57',x-13,y-39,26,38);
-    oval('#efb17d',x,y-51,20);oval('#462924',x,y-64,22,13);
-    for(const k of [-1,1]){oval('#462924',x+k*16,y-73,8);oval('#4d2921',x+k*7,y-50,2.2);}
-    if(!detail){
-      const dx=w*.25,dy=h*.635;
-      c.save();c.translate(dx,dy);
-      if(meeting)c.translate(0,-.16*h);
-      const coat={village:'#8a3841',orchard:'#294c36',market:'#b45a22',lake:'#396484'};
-      oval('#39271038',0,0,29,6);
-      rect(coat[place],-14,-46,28,45);
-      oval('#f5b47e',0,-57,21);oval('#492521',-1,-71,22,10);
-      for(const b of [-7,7])oval('#482222',b,-56,2.2);
-      stroke('#a95428',2,[-3,-48],[1,-47],[4,-49]);
+    function person(id,x,y,size) {
+      const gesture=meeting&&!reduced?Math.round(1.5+Math.sin(clock*3.53)*1.49):0;
+      const key=id+gesture;
+      if(!portraits.has(key))portraits.set(key,frameCanvas(id,{gesture}));
+      oval('#39271038',x,y,size*.28,size*.051);
+      c.save();
+      c.imageSmoothingEnabled=false;
+      c.drawImage(portraits.get(key),Math.round(x-size*W/H/2),Math.round(y-size*.96),size*W/H,size);
       c.restore();
     }
+    if(!detail) {
+      if(meeting)person(SETTLED[place],w*(w<=790?.5:.29),h*(w<=790?.46:.68),Math.min(h*.33,w*.58,280));
+      else person(SETTLED[place],w*.25,h*.635,Math.min(h*.168,w*.257,156));
+    }
+    if(!meeting)person('guest',u*w,v*h,Math.min(h*.167,w*.263,139));
     return {pin:{x:.51,y:.345},friend:{x:.25,y:.635},ready:true};
   }
   return {
     canvas,draw,move,dispose(){},
     pointer(x,y){
-      if(Math.abs(x-.25)*canvas.clientWidth<26 && y<=.65 && (.635-y)*canvas.clientHeight<83)return {kind:'meet'};
+      if(Math.abs(x-.25)*canvas.clientWidth<Math.max(26,Math.min(canvas.clientWidth*.078,45)) && y<=.65 && (.635-y)*canvas.clientHeight<Math.min(canvas.clientHeight*.168,canvas.clientWidth*.257,156))return {kind:'meet'};
       if(y<.65)return {kind:'activity'};
       u=clamp(x,.13,.87);v=clamp(y,.7,.815);return {kind:'walk'};
     },

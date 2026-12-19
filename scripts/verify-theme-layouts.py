@@ -74,7 +74,9 @@ def check(browser, theme, width, height):
             expect(quick).to_be_visible()
         else:
             expect(page.locator('.lantern-cover')).to_be_visible()
-            expect(page.locator('nav[aria-label="创作与解谜"] button')).to_have_count(4)
+            studios=page.locator('nav[aria-label="创作与解谜"] button')
+            expect(studios).to_have_count(5)
+            expect(studios.filter(has_text='音乐瓷')).to_be_visible()
             village = page.locator('article[data-game=xilizhuang-koutou]')
             expect(village).to_be_visible()
             bounds=village.bounding_box()

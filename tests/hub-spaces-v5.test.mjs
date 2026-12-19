@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {modules,hubSpaces,lanternGame,tideDemo,bloomDemo,astraDemo} from '../lib/hub/catalog.ts';
+import {modules,hubSpaces,lanternGame,tideDemo,bloomDemo,astraDemo,porcelainDemo} from '../lib/hub/catalog.ts';
 import {launchpadEntries, matchesAction} from '../lib/hub/launchpad.ts';
-import {routeSection,sectionSearch,spaceFor} from '../lib/hub/space-navigation.ts';
+import {routeSection,sectionSearch,spaceFor,initialArtworkSearch} from '../lib/hub/space-navigation.ts';
 import {moduleNavigationAction} from '../lib/hub/module-navigation.ts';
 import {recommend} from '../lib/hub/recommend.ts';
 import {buildHubUrl} from '../lib/hub/theme.ts';
@@ -18,14 +18,14 @@ test('each active app occurs once across spaces while historical aliases stay re
   assert.equal(modules.filter(m=>m.archived).length,7);
 });
 test('module, space, demo, theme and secondary views keep their own URL state',()=>{
-  for(const section of ['personal','portfolio','play','lantern','tide','bloom','astra','data','favorites','all']){
+  for(const section of ['personal','portfolio','play','lantern','tide','bloom','astra','porcelain','data','favorites','all']){
     const url=new URL(buildHubUrl(null,'classic',sectionSearch(section,'?foo=ok&demo=old&view=data&app=old&style=gone')), 'https://site.test');
     const q=url.searchParams;
     assert.equal(routeSection(q.get('space'),q.get('demo'),q.get('view')),section);
     assert.equal(q.has('app'),false);assert.equal(q.get('style'),'classic');assert.equal(q.get('foo'),'ok');
     if(section!=='all')assert.equal(q.get('space'),spaceFor(section));
   }
-  for(const demo of [tideDemo,lanternGame,bloomDemo,astraDemo])assert.equal('/?'+sectionSearch(demo.id,''),demo.path);
+  for(const demo of [tideDemo,lanternGame,bloomDemo,astraDemo,porcelainDemo])assert.equal('/?'+sectionSearch(demo.id,''),demo.path);
   assert.equal(new URLSearchParams(sectionSearch('astra','?lens=2.a.7')).get('lens'),'2.a.7');
   const cloth='?demo=astra&lens=2.a.7&indigo=20347';
   assert.equal(new URLSearchParams(sectionSearch('astra',cloth)).get('indigo'),'20347');
@@ -34,6 +34,15 @@ test('module, space, demo, theme and secondary views keep their own URL state',(
     assert.equal(next.has('lens'),false);
     assert.equal(next.has('indigo'),false);
   }
+  const clay=sectionSearch('porcelain',cloth+'&shape=pear&glaze=snow&beacon=c01');
+  for(const [k,value] of [['shape','pear'],['glaze','snow'],['lens','2.a.7'],['beacon',null],['indigo',null]]){
+    assert.equal(new URLSearchParams(clay).get(k),value);
+  }
+  for(const dest of ['play','all','lantern','tide','bloom','astra','show','personal']){
+    const next=new URLSearchParams(sectionSearch(dest,clay));
+    assert.equal(next.has('shape')||next.has('glaze'),false);
+    assert.equal(next.has('lens'),dest==='astra');
+  }
   assert.equal(routeSection('other','tide','data'),'all');
   assert.equal(routeSection('play','other','data'),'play');
 });
@@ -41,7 +50,7 @@ test('tasks work with natural phrasing without a configured model',()=>{
   for (const [query,id] of [['查找文献','zhizheng-research'],['我想查论文','zhizheng-research'],['写个故事','novel-studio'],['记日记','wandeng-evening'],['我想去赶集','xilizhuang-koutou'],['想玩雾海来信','mistbound-letters'],['口袋游乐场','pocket-arcade-ten'],['我想学 Agent 架构','agent-architecture-journey']]){
     assert.deepEqual(launchpadEntries(modules,'all',query,[]).entries.map(m=>m.id),[id]);
   }
-  for(const [action,q] of [['astra','万花琴'],['astra','Persistent'],['astra','Skydive'],['astra','GPT-6.3 Astra'],['tide','我想看动画'],['bloom','我想看光蝶'],['lantern','灯港'],['personal','今天的计划']])assert.ok(matchesAction(action,q));
+  for(const [action,q] of [['porcelain','我想做音乐瓷'],['porcelain','三维模型'],['astra','万花琴'],['astra','Persistent'],['astra','Skydive'],['astra','GPT-6.3 Astra'],['tide','我想看动画'],['bloom','我想看光蝶'],['lantern','灯港'],['personal','今天的计划']])assert.ok(matchesAction(action,q));
   for(const removed of ['我想玩跑酷','云阙三国','逐风奇旅','修仙','月下问仙录','YourWar','飞越云环']){
     assert.deepEqual(launchpadEntries(modules,'all',removed,[]).entries,[]);
   }
@@ -68,4 +77,16 @@ test('optional model sees only the entered task and public directory and can onl
   for(const answer of ['roommate-housekeeper','yunque-sanguo',null,'https://example.com/','hub:return'])assert.equal((await run(answer)).status,422);
   assert.equal((await recommend('查询',modules,{})).status,503);
   assert.equal((await recommend('查询',modules,{...config,OPENAI_BASE_URL:'http://example.test'})).status,503);
+});
+
+test('the initial artwork query keeps duplicate and empty fields for recipe validation',()=>{
+  const q=new URLSearchParams(initialArtworkSearch({
+    demo:'porcelain',shape:['pear','plum'],glaze:'',lens:'a&b',indigo:'18911',private:'unrelated',
+  }));
+  assert.deepEqual([...q.keys()].sort(),['glaze','indigo','lens','shape','shape']);
+  assert.deepEqual(q.getAll('shape'),['pear','plum']);
+  assert.equal(q.get('glaze'),'');
+  assert.equal(q.get('lens'),'a&b');
+  assert.equal(q.get('indigo'),'18911');
+  assert.equal(initialArtworkSearch({app:'xilizhuang-koutou',map:'town'}),'');
 });

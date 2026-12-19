@@ -229,7 +229,7 @@ export async function openValley(canvas,fair) {
     town.decorate(progress);
     const paper=kite ? unproject(kite.x,kite.y,-20)
       : place==='lake' && mode==='look' ? unproject(.31+.07*Math.sin(time*.71),.296+.032*Math.cos(time*.8),-20) : null;
-    town.animate(time,reduced?0:dt,place,paper,dusk,mode);
+    town.animate(time,reduced?0:dt,place,paper,dusk,mode,angle);
     climate(camera,target,time,dusk);
     if(transition<1 || walking || running || oldDusk!==dusk)still=0;
     else still+=dt;

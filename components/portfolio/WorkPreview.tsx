@@ -2,7 +2,7 @@
 
 import {useEffect, useRef, useState, type PointerEvent} from 'react';
 import {ArrowRight, ArrowUpRight, Check, CircleAlert, Moon, Music2, RefreshCw, Repeat2, Sun, VolumeX} from 'lucide-react';
-import {films, type Lens} from '@/lib/astra/instrument';
+import {encodeLens, films, type Lens} from '@/lib/astra/instrument';
 import {Chimes} from '@/lib/astra/music';
 import {illuminate, paintLens} from '@/lib/astra/optics';
 import {getDayItems, upsertWorkPlan} from '@/lib/hub/workspace-calendar';
@@ -102,6 +102,10 @@ function Instrument({lens,motion,onTune}:SampleProps) {
       <span className={styles.prompt}>{quiet?<VolumeX size={16}/>:<Music2 size={16}/>}
         {offline?'镜面暂未载入，仍可试音':quiet?'声音不可用，轻触重试':pulse<0?'拨动镜面试听':`第 ${pulse+1} 拍 · ${['C','D','E','G','A','C⁺','D⁺','E⁺'][lens.notes[pulse]]}`}</span>
     </button>
+    {!offline&&<a className={styles.openWork} target="_blank" rel="noopener noreferrer"
+      href={'/?space=play&demo=porcelain&lens='+encodeLens(lens)} aria-label="用这段旋律做音乐瓷，在新窗口打开">
+      做音乐瓷<ArrowUpRight size={17}/>
+    </a>}
     {offline&&<button className={styles.retry} type="button" onClick={()=>{
       setOffline(false);
       setAttempt(n=>n+1);
@@ -112,11 +116,17 @@ function Instrument({lens,motion,onTune}:SampleProps) {
 
 function Village(){
   const [night,setNight]=useState(false);
-  return <button className={styles.village} onClick={()=>setNight(!night)} type="button" aria-label="村庄夜景" aria-pressed={night}>
-    <img src="/assets/portfolio/hometown-day.webp" alt="蓝印花作坊前的西李庄村门楼"/>
-    <img src="/assets/portfolio/hometown-night.webp" alt="" aria-hidden="true" style={{opacity:night?1:0}}/>
-    <span className={styles.prompt}>{night?<Sun size={17}/>:<Moon size={17}/>}{night?'回到白天':'点亮村里的灯'}</span>
-  </button>;
+  return <>
+    <button className={styles.village} onClick={()=>setNight(!night)} type="button" aria-label="村庄夜景" aria-pressed={night}>
+      <img src="/assets/portfolio/hometown-day.webp" alt="蓝印花作坊前的西李庄村门楼"/>
+      <img src="/assets/portfolio/hometown-night.webp" alt="" aria-hidden="true" style={{opacity:night?1:0}}/>
+      <span className={styles.prompt}>{night?<Sun size={17}/>:<Moon size={17}/>}{night?'回到白天':'点亮村里的灯'}</span>
+    </button>
+    <a className={styles.openWork} target="_blank" rel="noopener noreferrer"
+      href="/?app=xilizhuang-koutou&map=route" aria-label="飞览西李庄村到口头镇，在新窗口打开">
+      飞览 5.32 公里<ArrowUpRight size={17}/>
+    </a>
+  </>;
 }
 
 function Evidence(){

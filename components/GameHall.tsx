@@ -2,7 +2,7 @@
 
 import {useState} from 'react';
 import {BookOpen, Clock3, MapPin, Play, Share2, Star, Users} from 'lucide-react';
-import {astraDemo,bloomDemo,lanternGame,tideDemo,type HubModule} from '@/lib/hub/catalog';
+import {astraDemo,bloomDemo,lanternGame,porcelainDemo,tideDemo,type HubModule} from '@/lib/hub/catalog';
 import type {HubThemeId} from '@/lib/hub/theme';
 import {featuredGames, type GameCatalogEntry} from '@/lib/hub/game-catalog';
 import styles from './GameHall.module.css';
@@ -22,11 +22,12 @@ const guides: Record<string,string> = {
   'mistbound-letters':'拖船绕开礁石，送三封信',
   'starfall-creature-isles':'9 步内连线救出 40 只伙伴',
   'pocket-arcade-ten':'选航线、拾星光、敲风铃',
-  'xilizhuang-koutou':'河北行唐 · 印蓝布、摘红枣、赶大集',
+  'xilizhuang-koutou':'在河北行唐，沿 5.32 公里乡路去口头镇赶集',
   'jlu-campus':'和朋友一起逛前卫校园',
 };
 
 const experiences=[
+  {app:porcelainDemo,image:'/assets/porcelain/cover.svg',action:'八拍做一件瓷器'},
   {app:astraDemo,image:'/assets/astra/cover.webp',action:'用照片演奏'},
   {app:bloomDemo,image:'/assets/hub/bloom.webp',action:'画光轨做请柬'},
   {app:tideDemo,image:'/assets/hub/tide.webp',action:'制作开场片头'},
