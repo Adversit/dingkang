@@ -1,19 +1,21 @@
 'use client';
 
 import {useEffect,useRef,useState,type CSSProperties} from 'react';
-import {ArrowUpRight,Pause,Play,RotateCcw,Volume2,VolumeX} from 'lucide-react';
+import {ArrowUpRight,Download,Pause,Play,RotateCcw,Volume2,VolumeX} from 'lucide-react';
 import {shortGames} from '@/lib/short-games/registry';
+import {downloadCard,resultCard} from '@/lib/short-games/card';
 import {soundtrack} from '@/lib/short-games/audio';
-import type {ShortRound} from '@/lib/short-games/types';
+import type {ShortRound, VoyageView} from '@/lib/short-games/types';
 import s from './ShortGame.module.css';
 
 type Props={moduleId:string;onClassic:()=>void;paused:boolean;reducedMotion:boolean};
-type Display=Pick<ShortRound,'score'|'status'|'result'>;
+type Display=Pick<ShortRound,'score'|'status'|'result'|'progress'>;
 
 export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Props) {
   const game=shortGames[moduleId];
   const canvas=useRef<HTMLCanvasElement>(null);
-  const control=useRef<{pause:(value:boolean)=>void;restart:()=>void;sound:(value:boolean)=>void}|null>(null);
+  const harborCanvas=useRef<HTMLCanvasElement>(null);
+  const control=useRef<{pause:(value:boolean)=>void;restart:()=>void;saveCard:()=>void;sound:(value:boolean)=>void}|null>(null);
   const reduced=useRef(reducedMotion);
   const [hud,setHud]=useState<Display>({score:0,status:''});
   const [frozen,setFrozen]=useState(false),[muted,setMuted]=useState(false);
@@ -24,9 +26,22 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
     const node=canvas.current;
     if(!node)return;
     const ctx=node.getContext('2d');
-    if(!ctx){setMessage('无法打开画布，请试试原版。');return;}
+    if(!ctx){setMessage('无法打开画布，可进入原作与存档。');return;}
     const music=soundtrack(game,()=>{setMuted(true);setMessage('声音暂不可用，可静音游玩。');});
-    const host={random:Math.random,chime:music.chime,get reducedMotion(){return reduced.current;}};
+    const layer=harborCanvas.current;
+    const load=new AbortController();
+    let harbor: Awaited<ReturnType<typeof import('@/lib/short-games/harbor').createHarbor>>;
+    const host={
+      random:Math.random,
+      chime:music.chime,
+      get reducedMotion(){return reduced.current;},
+      drawHarbor(view:VoyageView,snapshot=false) {
+        if (!layer || !harbor) return false;
+        const ready=harbor.draw(view,snapshot);
+        if (layer.dataset.modelReady!==String(ready)) layer.dataset.modelReady=String(ready);
+        return ready;
+      }
+    };
     let round=game.create(host), started=false, stopped=false, last=0, frame=0;
     let active:number|null=null, prior:Display|undefined;
     function draw() {
@@ -36,15 +51,19 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
       round.draw(ctx);
       ctx.restore();
       if(!prior||prior.score!==round.score||prior.status!==round.status||prior.result!==round.result) {
-        prior={score:round.score,status:round.status,result:round.result};
+        prior={score:round.score,status:round.status,result:round.result,progress:round.progress};
         setHud(prior);
       }
     }
     function render(now:number) {
       if(stopped || document.hidden)return;
-      if(started&&!round.result) {
+      if (last && now-last < (host.reducedMotion?80:started?15:46)) {
+        frame=requestAnimationFrame(render);
+        return;
+      }
+      if((started||!host.reducedMotion)&&!round.result) {
         round.tick(last?Math.min(.05,(now-last)/1000):0);
-        if(!round.result)music.tick();
+        if(started&&!round.result)music.tick(round.score);
       }
       last=now;
       draw();
@@ -54,6 +73,27 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
       cancelAnimationFrame(frame);
       last=0;
       frame=requestAnimationFrame(render);
+    }
+    function noModel() {
+      if (layer) layer.dataset.modelReady='false';
+      harbor?.dispose();
+      harbor=undefined;
+      draw();
+    }
+    if (layer) {
+      layer.addEventListener('webglcontextlost',noModel);
+      void import('@/lib/short-games/harbor').then(({createHarbor})=>createHarbor(layer,load.signal))
+        .then(result=>{
+          if(load.signal.aborted) { result?.dispose(); return; }
+          if(!result){ noModel(); return; }
+          harbor=result;
+          draw();
+        })
+        .catch(error=>{
+          if(load.signal.aborted)return;
+          console.warn('帆船模型暂时不可用，继续使用平面海图',error);
+          noModel();
+        });
     }
     function resize(){
       if(!node || !ctx)return;
@@ -81,6 +121,7 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
     function blur(){
       if(started&&!round.result)setFrozen(true);
       if(started || round.result)pause(true);
+      else music.pause();
     }
     function visibility(){
       if(document.hidden)blur();
@@ -128,7 +169,16 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
     observer.observe(node);
     resize();
     wake();
-    control.current={pause,restart(){
+    control.current={pause,async saveCard(){
+      if(!round.result)return;
+      setMessage('');
+      try {
+        const card=resultCard(game,round,layer);
+        await downloadCard(card,game.title+'-'+round.score+'分.png',load.signal);
+      } catch {
+        setMessage('无法生成纪念卡，请重试。');
+      }
+    },restart(){
       cancel();
       round=game.create(host);
       started=false;
@@ -146,6 +196,9 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
     }};
     return ()=>{
       control.current=null;
+      load.abort();
+      layer?.removeEventListener('webglcontextlost',noModel);
+      harbor?.dispose();
       cancelAnimationFrame(frame);
       observer.disconnect();
       for(const name of events)node.removeEventListener(name,pointer);
@@ -163,15 +216,18 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
       <header className={s.summary}>
         <div className={s.row}>
           <h1>{game.title}</h1>
+          <b className={s.score}>{hud.score} 分</b>
           <button type="button" disabled={!hud.status} aria-label={muted?'开启声音':'静音'} title={muted?'开启声音':'静音'} onClick={()=>{setMessage('');setMuted(!muted);control.current?.sound(muted);}}>{muted?<VolumeX/>:<Volume2/>}</button>
           <button type="button" aria-label={frozen?'继续游戏':'暂停游戏'} title={frozen?'继续游戏':'暂停游戏'} disabled={!hud.status||!!hud.result} onClick={()=>setFrozen(!frozen)}>{frozen?<Play/>:<Pause/>}</button>
         </div>
         <p>{game.instruction}</p>
-        <div className={s.stats}><strong>{hud.status}</strong><b>{hud.score} 分</b></div>
+        <div className={s.stats} role="status"><strong>{hud.status}</strong></div>
+        {moduleId==='mistbound-letters'&&<div className={s.meter} aria-hidden="true"><i style={{width:(hud.progress??0)*100+'%'}}/></div>}
         {message&&<p role="status">{message}</p>}
       </header>
       <div className={s.board}>
         <canvas ref={canvas} width={360} height={420} tabIndex={0} aria-label={game.title+'，'+game.instruction}/>
+        {moduleId==='mistbound-letters'&&<canvas ref={harborCanvas} className={s.harbor} aria-hidden="true"/>}
         {(hud.result||frozen)&&<div className={s.shade}>
           <div role="status">
             <h2>{hud.result?(hud.result.won?'挑战成功':'本局结束'):'已暂停'}</h2>
@@ -179,10 +235,15 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
             <button type="button" onClick={()=>{if(hud.result)control.current?.restart();setFrozen(false);}}>
               {hud.result?<><RotateCcw/>再玩一次</>:<><Play/>继续游戏</>}
             </button>
+            {hud.result&&<button type="button" className={s.reset} onClick={()=>control.current?.saveCard()}><Download/>保存纪念卡</button>}
+            {frozen&&!hud.result&&<button type="button" className={s.reset} onClick={()=>{control.current?.restart();setFrozen(false);}}><RotateCcw/>重新开始</button>}
           </div>
         </div>}
       </div>
-      <button type="button" className={s.classic} disabled={!hud.status&&!message} onClick={onClassic}>进入原版<ArrowUpRight/></button>
+      <footer className={s.footer}>
+        <span className={s.keyboard}>{moduleId==='mistbound-letters'?'方向键也能驾驶邮船':'方向键选伙伴，回车营救'}</span>
+        <button type="button" className={s.classic} disabled={!hud.status&&!message} onClick={onClassic}>原作与存档<ArrowUpRight/></button>
+      </footer>
     </div>
   </section>;
 }

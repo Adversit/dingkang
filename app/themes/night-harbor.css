@@ -137,15 +137,6 @@
 .theme-night-harbor .project-actions {color: #c3d9dd}
 .theme-night-harbor .hub-launch-action:is(:hover,:focus-visible) span,
 .theme-night-harbor .project-actions details[open] summary {color: var(--hub-accent)}
-.theme-night-harbor .featured-play .studio-cover strong {
-  font-family: "STSong","Songti SC","SimSun",serif;
-  letter-spacing: .04em;
-  color: #fffaef;
-  text-shadow: 0 2px 12px #021013;
-}
-.theme-night-harbor .featured-play .studio-cover:is(:hover,:focus-visible) b {background: #fcf5ce}
-.theme-night-harbor .featured-play .studio-cover,
-.theme-night-harbor .personal-actions button {border-radius: 9px}
 @media(min-width:1021px) {
   .theme-night-harbor .hub-launch-grid {grid-template-columns: repeat(5, minmax(0, 1fr))}
   .theme-night-harbor .hub-launch-grid .hub-launch-card:nth-child(n) {grid-column: span 1}

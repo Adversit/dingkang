@@ -107,13 +107,13 @@ export function themeVariables(theme:HubTheme):Record<string,string> {
 }
 export type HubArtwork={src:string;position?:string;label:string};
 export const moduleArtwork:Record<string,HubArtwork> = {
-  'xilizhuang-koutou':{src:'/assets/xilizhuang-koutou/village.webp',position:'50% 55%',label:'西李庄到口头集水彩场景插画'},
+  'xilizhuang-koutou':{src:'/assets/portfolio/hometown-day.webp',position:'50% 55%',label:'西李庄村门楼和蓝印花布'},
   'jlu-campus':{src:'/apps/jlu-campus/data/overview.svg',position:'50% 50%',label:'吉林大学前卫南区真实 OSM 几何地图'},
   'yourwar-battle-forge':{src:'/assets/hub/yourwar.webp',position:'50% 52%',label:'YourWar 战术沙盘场景'},
-  'pocket-arcade-ten':{src:'/assets/hub/pocket-arcade.webp',position:'50% 48%',label:'游乐场中的游戏场景'},
+  'pocket-arcade-ten':{src:'/apps/pocket-arcade-ten/assets/star-sea.svg',position:'65% 50%',label:'星海三章月夜航船'},
   'wandeng-evening':{src:'/assets/wandeng-evening/scenes/evening-room.webp',position:'50% 54%',label:'晚灯中的陪伴场景'},
-  'starfall-creature-isles':{src:'/apps/starfall-creature-isles/assets/world-map.webp',position:'50% 45%',label:'星屿同行群岛地图'},
-  'mistbound-letters':{src:'/apps/mistbound-letters/assets/harbor.webp',position:'50% 48%',label:'雾海来信港口场景'},
+  'starfall-creature-isles':{src:'/apps/starfall-creature-isles/assets/world-map.webp',position:'50% 45%',label:'星屿大营救群岛地图'},
+  'mistbound-letters':{src:'/apps/mistbound-letters/assets/harbor.webp',position:'50% 48%',label:'灯塔邮航港口场景'},
   'moonlit-immortal-chronicle':{src:'/assets/moonlit-immortal-chronicle/moonlit-mountains.webp',position:'50% 47%',label:'月下问仙录山水场景'},
   'yunque-sanguo':{src:'/assets/yunque-sanguo/art/optimized/citadel.webp',position:'50% 42%',label:'云阙三国城池场景'},
   'cloudrush-runner':{src:'/apps/cloudrush-runner/assets/v2/world-night.webp',position:'50% 50%',label:'逐风奇旅夜间世界'},

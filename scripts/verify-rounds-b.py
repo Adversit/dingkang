@@ -1,4 +1,4 @@
-"""Play four short rounds with touch or --desktop mouse input and check Web Audio."""
+"""Play two curated short rounds with touch or --desktop mouse input and check Web Audio."""
 import argparse
 import re
 
@@ -8,7 +8,12 @@ from playwright.sync_api import expect, sync_playwright
 # Observe the normal audio graph. The analyser is a second output from each game
 # gain and is never routed to speakers. No browser audio permissions are needed.
 AUDIO = """
-window.sound = {contexts: [], accents: 0, backing: 0};
+window.sound = {contexts: [], accents: 0, backing: 0, bass: 0};
+const start = OscillatorNode.prototype.start;
+OscillatorNode.prototype.start = function (...args) {
+  start.apply(this,args);
+  if (this.type === 'triangle' && this.frequency.value < 240) sound.bass++;
+};
 const connect = AudioNode.prototype.connect;
 AudioNode.prototype.connect = function (target, ...args) {
   const result = connect.call(this, target, ...args);
@@ -34,7 +39,7 @@ window.inspectAudio = () => {
   const buffer = new Float32Array(analyser.fftSize);
   analyser.getFloatTimeDomainData(buffer);
   const peak = Math.max(...buffer.map(Math.abs));
-  return peak > .0001 && {peak, chime: sound.accents, music: sound.backing};
+  return peak > .0001 && {peak, chime: sound.accents, music: sound.backing, bass:sound.bass};
 };
 """
 
@@ -44,7 +49,7 @@ class Screen:
         self.page = page
         self.cdp = None if desktop else page.context.new_cdp_session(page)
         self.game = page.locator(f'[data-short-game="{module}"]')
-        self.canvas = self.game.locator('canvas')
+        self.canvas = self.game.locator('canvas[tabindex]')
         self.status = self.game.locator('header strong')
         self.score = self.game.locator('header b')
         self.retry = self.game.get_by_role('button', name='再玩一次')
@@ -124,7 +129,18 @@ def starfall(s, retry):
             groups.append(group)
         best = max(groups, key=len)
         assert len(best) >= 3, board
-        s.gesture((45 + 54 * (best[0] % 6), 108 + 54 * (best[0] // 6)))
+        # Prefer a visible loop if it rescues more than the largest single tap.
+        path = [best[0]]
+        saved = len(best)
+        for start in range(29):
+            if start % 6 == 5:
+                continue
+            loop = [start,start+1,start+7,start+6,start]
+            kind = board[start]
+            if all(board[cell] == kind for cell in loop) and board.count(kind)>saved:
+                path = loop
+                saved = board.count(kind)
+        s.gesture(*[(45+54*(i%6),108+54*(i//6)) for i in path])
     expect(s.status).to_have_text(re.compile(r'营救 (?:[4-9]\d|\d{3})/40'))
 
 
@@ -144,67 +160,13 @@ def letters(s, retry):
     expect(s.score).to_have_text('390 分')
 
 
-def furnace(s, retry):
-    s.pointer('down', (180, 370))
-    if retry:
-        expect(s.status).to_contain_text('剩 14 秒')
-        s.pointer('up')
-        return
-    # Observe the white needle, aiming inside the intersection of the gold bands.
-    # Use real time so rendering, audio scheduling and the input clock stay aligned.
-    for step in range(16):
-        rising = step % 2 == 0
-        s.page.wait_for_function("""rising => {
-          const canvas = document.querySelector('[data-short-game] canvas');
-          if (canvas.closest('section').querySelector('h2')) return true;
-          const y = Math.floor(298*canvas.height/420);
-          const row = canvas.getContext('2d').getImageData(0,y,canvas.width,1).data;
-          for (let i=0; i<row.length; i+=4) {
-            if (row[i]===255 && row[i+1]===251 && row[i+2]===220) {
-              const x = 360*(i/4)/canvas.width;
-              return rising ? x >= 213 : x <= 186;
-            }
-          }
-          return false;
-        }""", arg=rising, timeout=6000)
-        if s.retry.is_visible():
-            if rising:
-                s.pointer('up')
-            break
-        if rising:
-            s.pointer('up')
-        else:
-            s.pointer('down', (180, 370))
-    expect(s.score).to_have_text('60 分')
-
-
-def drums(s, retry):
-    centers = {'风': (180, 130), '林': (77, 231), '火': (283, 231), '山': (180, 332)}
-    s.gesture((180, 230))
-    if retry:
-        expect(s.status).to_contain_text('第 1/4 令')
-        return
-    for count in range(2, 6):
-        sequence = []
-        for i in range(1, count + 1):
-            cue = re.compile(fr'看灯 · ([风林火山]) . {i}/{count}')
-            expect(s.status).to_have_text(cue)
-            sequence.append(cue.search(s.status.inner_text())[1])
-        expect(s.status).to_contain_text('轮到你击鼓')
-        for name in sequence:
-            s.gesture(centers[name])
-    expect(s.score).to_have_text('140 分')
-
-
 GAMES = {
     'starfall-creature-isles': (starfall, '营救 0/40 · 剩 9 步'),
     'mistbound-letters': (letters, '送信 0/3 · 船体 3/3 · 从邮船起划'),
-    'moonlit-immortal-chronicle': (furnace, '凝丹 0.0/6 秒 · 剩 15 秒'),
-    'yunque-sanguo': (drums, '共 4 令 · 可错 1 次'),
 }
 
 
-def verify(page, module, desktop):
+def verify(page, base, module, desktop):
     errors, saves = [], []
     page.on('console', lambda msg: print('HMR', module, msg.text, flush=True)
             if msg.text.startswith(('[vite] hot updated', '[vite] page reload')) else None)
@@ -213,18 +175,25 @@ def verify(page, module, desktop):
             if f'/state/{module}' in r.url or f'/games/{module}/state' in r.url else None)
     page.add_init_script(AUDIO)
     play, initial = GAMES[module]
-    page.goto('http://127.0.0.1:5173/?space=play&app=' + module, wait_until='domcontentloaded')
+    page.goto(base+'/?space=play&app=' + module, wait_until='domcontentloaded')
     s = Screen(page, module, desktop)
     expect(s.canvas).to_be_visible(timeout=20000)
     expect(page.locator('.hub-game-back')).to_be_enabled(timeout=20000)
     expect(s.status).to_have_text(initial)
     expect(s.score).to_have_text('0 分')
     assert page.evaluate('sound.contexts.length') == 0
+    box=s.canvas.bounding_box()
+    size=page.viewport_size
+    assert box and min(box['x'],box['y'])>=0 and box['x']+box['width']<=size['width']+1 and box['y']+box['height']<=size['height']+1, box
     s.game.evaluate("""section => {
       window.replays = 0;
       window.pointerTypes = new Set();
+      window.playPointers = 0;
       section.addEventListener('pointerdown', event => {
-        if (event.isTrusted) window.pointerTypes.add(event.pointerType);
+        if (event.isTrusted && event.target.matches('canvas[tabindex]')) {
+          window.pointerTypes.add(event.pointerType);
+          window.playPointers++;
+        }
       }, true);
       section.addEventListener('click', event => {
         if (event.target.closest('[role=status] button')) window.replays++;
@@ -233,7 +202,7 @@ def verify(page, module, desktop):
     play(s, False)
     expect(s.game.locator('h2')).to_have_text('挑战成功')
     assert not errors and not saves, (errors, saves)
-    output = page.wait_for_function('inspectAudio', timeout=3000).json_value()
+    output = page.wait_for_function('() => sound.bass && sound.backing && inspectAudio()', timeout=3000).json_value()
     assert output['chime'] and output['music'], output
     print(module, s.status.inner_text(), s.score.inner_text(), output, flush=True)
     expect(s.game.locator('[role=status] p')).not_to_be_empty()
@@ -246,7 +215,8 @@ def verify(page, module, desktop):
     play(s, True)
     again = page.wait_for_function('n => sound.backing > n && inspectAudio()',
                                    arg=output['music'], timeout=3000).json_value()
-    assert again['chime'] > output['chime'], again
+    assert again['chime'] > output['chime'] and again['bass'] > output['bass'], again
+    assert page.evaluate('window.playPointers') >= 2
     assert page.evaluate('[...window.pointerTypes]') == ['mouse' if desktop else 'touch']
     assert page.evaluate("sound.contexts.length===2 && sound.contexts[0].context.state==='closed'")
     assert not errors and not saves, (errors, saves)
@@ -256,15 +226,18 @@ def verify(page, module, desktop):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--desktop', action='store_true')
-    parser.add_argument('games', nargs='*', help='Module IDs, defaults to all four')
+    parser.add_argument('--base', default='http://127.0.0.1:5173')
+    parser.add_argument('games', nargs='*', help='IDs, defaults to both short games')
     args = parser.parse_args()
+    if not set(args.games).issubset(GAMES):
+        parser.error('Use verify-rounds-a.py for direct or archived routes.')
     viewport = {'width': 1440, 'height': 960} if args.desktop else {'width': 390, 'height': 844}
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel='chrome')
+        browser = pw.chromium.launch(channel='chrome',args=['--enable-unsafe-swiftshader'])
         print('Chrome', browser.version, viewport)
         for name in args.games or GAMES:
             tab = browser.new_page(viewport=viewport, has_touch=not args.desktop,
                                    is_mobile=not args.desktop, reduced_motion='reduce')
-            verify(tab, name, args.desktop)
+            verify(tab, args.base.rstrip('/'), name, args.desktop)
             tab.close()
         browser.close()

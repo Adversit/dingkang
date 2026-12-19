@@ -1,0 +1,165 @@
+.preview {
+  position:relative;
+  isolation:isolate;
+  width:100%;
+  height:100%;
+  min-width:0;
+  overflow:hidden;
+  container:sample / size;
+  color:white;
+  font:16px/1.5 "Manrope","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  text-align:left;
+}
+.preview button,.preview a {
+  cursor:pointer;
+  font:inherit;
+  border:0;
+  color:inherit;
+  text-decoration:none;
+  touch-action:manipulation;
+}
+.preview :is(button,a):focus-visible {outline:3px solid #ffb83a;outline-offset:-4px}
+.lens,.village,.evidence,.trace {
+  width:100%;
+  height:100%;
+  position:relative;
+  display:grid;
+  place-items:center;
+  overflow:hidden;
+}
+.lens {
+  background:radial-gradient(ellipse 70% 95% at 51% 45%,#145456 0%,#092d33 58%,#071a20 92%,#021015 100%);
+}
+.lens::before,.lens::after {
+  content:"";pointer-events:none;
+  position:absolute;
+  aspect-ratio:1;
+  width:142cqmax;
+  border-radius:50%;
+  transform:translateY(-2cqh);
+  background:repeating-conic-gradient(from -5deg,#56c7bd08 0deg, #163f4202 1deg 9deg,#9dfaf410 12deg);
+  mask-image:radial-gradient(closest-side,#000 28%,transparent 92%);
+}
+.lens::after {
+  width:min(145cqh,150cqw);
+  background:repeating-radial-gradient(circle at 50% 50%,transparent 0 7%,#77cdc635 7.15%,transparent 7.35% 8%);
+  mask-image:repeating-conic-gradient(from -65deg,#000 0deg 28deg,transparent 29deg 34deg);
+}
+.preview .glass {
+  display:grid;
+  place-items:center;
+  width:100%;height:100%;
+  background:none;
+  position:relative;
+  padding:0;
+  touch-action:pan-y;
+  z-index:1;
+  cursor:crosshair;
+}
+.glass canvas {
+  pointer-events:none;
+  position:absolute;
+  width:min(99cqh,109cqw);
+  height:min(99cqh,109cqw);
+  top:48%;left:50%;
+  transform:translate(-50%,-50%);
+  mask-image:radial-gradient(closest-side,#000 0 80%,transparent 99%);
+}
+.glass canvas[data-ready="false"] {
+  background:url('/assets/astra/cover.webp') center / cover no-repeat;
+}
+.preview .prompt {
+  display:inline-flex;align-items:center;gap:7px;
+  position:absolute;
+  left:50%;bottom:clamp(9px,4cqh,20px);
+  transform:translateX(-50%);
+  font-size:14px;font-weight:650;
+  background:#061c21df;color:#fffde6;
+  border:1px solid #fff9d55e;
+  box-shadow:0 5px 24px #041d2342;
+  border-radius:99px;
+  padding:8px 14px;
+  white-space:nowrap;
+  pointer-events:none;
+}
+.preview .village {padding:0}
+.village img {
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:43% 50%;
+}
+[data-motion=on] .village img {transition:opacity .85s ease-in-out}
+.evidence {
+  background-color:#23483f;
+  background-image:repeating-linear-gradient(150deg,transparent 0 5px,#ffffff03 5px 6px),
+    radial-gradient(ellipse at 24% 54%,#50745f,#213f38);
+}
+.evidence::before {
+  content:"";position:absolute;inset:5% 11%;
+  background:#eadbb9;box-shadow:0 6px 18px #12292450;
+  transform:rotate(-6deg);
+}
+.document {
+  position:relative;
+  width:min(91cqw,535px);
+  display:grid;gap:clamp(4px,3cqh,18px);
+  background:linear-gradient(120deg,#fffef7,#f7f1da);color:#1d4238;
+  box-shadow:0 4px 28px #16292042;
+  border-radius:5px;
+  padding:clamp(10px,5cqh,26px) clamp(14px,5cqw,32px) clamp(8px,4cqh,22px);
+}
+.document::before {
+  content:"";position:absolute;right:7%;top:0;
+  background:#9c5824;width:18px;height:32px;
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%);
+}
+.preview h3,.preview p,.preview blockquote {margin:0;letter-spacing:.01em}
+.document h3 {font:700 clamp(17px,4.1cqw,24px) "Songti SC","SimSun",serif}
+.document blockquote {
+  font-size:clamp(16px,min(4cqw,5cqh),20px);
+  line-height:1.65;
+  color:#26312a;
+}
+.document mark {color:inherit;background:linear-gradient(transparent 53%,#f7da85 53% 88%,transparent 88%)}
+.reference {
+  display:flex;align-items:center;justify-content:space-between;
+  border-top:1px solid #d8cfae;
+}
+.reference :is(a,button) {
+  display:inline-flex;align-items:center;gap:4px;
+  background:transparent;
+  color:#164639;
+  padding:0;
+  font-size:14px;font-weight:700;
+  min-height:42px;
+}
+.reference :is(a,button):hover {text-decoration:underline;text-underline-offset:4px}
+.trace {
+  align-content:center;gap:clamp(9px,4cqh,19px);
+  background-color:#11262c;
+  background-image:linear-gradient(#96e7dc0f 1px,transparent 1px),linear-gradient(90deg,#96e7dc0f 1px,transparent 1px),radial-gradient(ellipse at center,#174a48,transparent 82%);
+  background-size:24px 24px,24px 24px,auto;
+  color:#e6faf7;
+}
+.trace h3 {font-size:clamp(17px,4cqw,24px)}
+.steps {display:flex;align-items:center;text-align:center;gap:clamp(7px,3cqw,28px)}
+.steps div {
+  display:grid;gap:5px;min-width:clamp(98px,30cqw,145px);border:1px solid #40867b;border-radius:9px;
+  padding:clamp(5px,2.9cqh,20px) 5px;
+  color:#a0c2c1;
+  font-size:14px;
+  background:#0a2127;
+}
+.steps strong {font-size:clamp(19px,7cqw,32px);line-height:1.12;color:#fff}
+.trace p {color:#ffd89a;display:flex;align-items:center;gap:6px;font-size:16px}
+.trace[data-complete=true] p,.trace[data-complete=true] .steps div:last-child strong {color:#95ffd6}
+.preview .trace button {background:#acffdb;color:#1c3534;border-radius:8px;font-weight:700;min-height:44px;padding:5px 18px}
+.trace button:hover {background:#e0ffef}
+@container sample (height<263px) {
+  .document {gap:5px;padding-block:10px 4px}
+  .document blockquote {font-size:16px;line-height:1.45}
+  .document::before {height:24px}
+  .steps div {padding-block:6px}
+}
+@container sample (width<310px) {
+  .document {width:94cqw;padding-inline:12px}
+  .trace p {font-size:14px}
+}

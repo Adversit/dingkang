@@ -14,6 +14,7 @@ parser.add_argument('url', nargs='?', default='http://127.0.0.1:5175')
 parser.add_argument('--case', choices=('desktop', 'touch', 'fallback', 'exhibit', 'clip', 'themes', 'all'), default='all',
                     help='themes requires the integrated workbench and runs separately from all')
 parser.add_argument('--cover', action='store_true')
+parser.add_argument('--external-check', action='store_true', help='Check decoded downloads with PyAV as well as Chrome')
 args = parser.parse_args()
 base = args.url.rstrip('/')
 url = base + '/?space=play&demo=astra'
@@ -456,6 +457,27 @@ def exhibit(browser):
     print('Indigo link, local-only image, misleading image header, replacement, undo, removal and released buffers OK',flush=True)
 
 
+def inspect_video(path):
+    import av
+    with av.open(str(path)) as movie:
+        assert len(movie.streams.video) == len(movie.streams.audio) == 1
+        video, audio = movie.streams.video[0], movie.streams.audio[0]
+        assert (video.width, video.height) == (1080, 1080)
+        times, frames, samples, peak = [], set(), 0, 0.
+        for frame in movie.decode():
+            if isinstance(frame, av.VideoFrame):
+                times.append(frame.time)
+                frames.add(frame.reformat(32, 32, format='gray').to_ndarray().tobytes())
+            else:
+                samples += frame.samples
+                peak = max(peak, float(abs(frame.to_ndarray()).max()))
+        duration = samples / audio.rate
+        assert len(frames) > 4 and 2.8 < duration < 6.5 and peak > .001
+        assert times[-1]-times[0] > 2.4 and abs(times[-1]-times[0]-duration) < 1
+        print('PyAV', av.__version__, video.name, audio.name, len(times), 'frames,',
+              round(times[-1]-times[0],2), 's video,', round(duration,2), 's audio, peak', round(peak,3), flush=True)
+
+
 def clip(browser):
     page, studio, canvas, errors = launch(browser, 1280, 860)
     page.evaluate("""() => {window.trackChecks=[];window.recordedURLs=[];window.releasedURLs=[];
@@ -511,10 +533,16 @@ def clip(browser):
     video.evaluate('v=>v.pause()')
     page.screenshot(path=out/'clip-preview.png')
     assert dialog.get_by_role('link').get_attribute('download').endswith(('.webm','.mp4'))
+    with page.expect_download() as saved:
+        dialog.get_by_role('link').click()
+    path=saved.value.path()
+    assert saved.value.suggested_filename.endswith(('.mp4','.webm')) and path.stat().st_size==meta[0]['size']
+    if args.external_check:
+        inspect_video(path)
     button(dialog,'放弃短片').click()
     page.wait_for_function('recordedURLs.every(x => releasedURLs.includes(x.url))')
     finish(page,errors)
-    print('Short live capture, preview, cancellation, visibility, two decoded tracks, URL revoked; no video saved',meta,flush=True)
+    print('Short live capture, preview, cancellation, visibility, two decoded tracks, URL revoked; downloaded bytes verified',meta,flush=True)
 
 
 def themes(browser):

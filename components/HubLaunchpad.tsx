@@ -1,22 +1,26 @@
 'use client';
 
 import {lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type RefObject} from 'react';
-import {ArrowRight, ArrowUpRight, ChevronDown, FolderOpen, Gamepad2, LoaderCircle, Play, Search, Share2, Sparkles, Star, X} from 'lucide-react';
-import {modules, moduleById, lanternGame, tideDemo, bloomDemo, type HubModule} from '@/lib/hub/catalog';
+import {ArrowRight, ArrowUpRight, ChevronDown, Gamepad2, LoaderCircle, Search, Share2, Sparkles, Star, X} from 'lucide-react';
+import {modules, moduleById, type HubModule} from '@/lib/hub/catalog';
+import type {WorkId} from '@/lib/hub/portfolio';
 import {moduleArtwork, type HubTheme} from '@/lib/hub/theme';
 import {shortGames} from '@/lib/short-games/registry';
 import {launchpadEntries,matchesAction} from '@/lib/hub/launchpad';
+import PersonalStage from './hub-scenes/PersonalStage';
 import ClassicStage from './hub-scenes/ClassicStage';
 import NightHarborStage from './hub-scenes/NightHarborStage';
 import KineticStage from './hub-scenes/KineticStage';
-import CozyStage from './hub-scenes/CozyStage';
+import CozyStage,{CozyRoomFinder} from './hub-scenes/CozyStage';
 import ProjectPrint from './ProjectPrint';
 import GameHall from './GameHall';
 
+const Portfolio=lazy(()=>import('./portfolio/Portfolio'));
 const LanternGame=lazy(()=>import('./LanternGame'));
+const AstraStudio = lazy(()=>import('./AstraStudio'));
 const BloomStudio = lazy(()=>import('./BloomStudio'));
 const TideStudio = lazy(()=>import('./TideStudio'));
-const archived = modules.filter(module => module.archived);
+const archived = modules.filter(module => module.archived && module.category !== 'games');
 const stageFor = {classic:ClassicStage, 'night-harbor':NightHarborStage, kinetic:KineticStage, cozy:CozyStage};
 const projects: Record<string, {action:string; steps:string[]; method:string}> = {
   'evopm-workbench': {action:'规划一次研发', steps:['整理反馈','起草规范','制定计划','绘制架构','核验交付'],method:'把用户反馈与需求、计划和交付记录连在一起。在架构画布点选节点，可以回看每次决策所依据的证据。'},
@@ -37,6 +41,11 @@ type Props = {
   disabled: boolean;
   hidden: boolean;
   authenticated:boolean;
+  selectedWork: WorkId;
+  onSelectWork(id:WorkId):void;
+  onShareWorks():Promise<void>;
+  onInstrument(lens?:string):void;
+  onCloseInstrument():void;
   onShare(module?:HubModule):Promise<boolean>;
   onCloseDirectory(): void;
   onExplore(): void;
@@ -59,9 +68,11 @@ export function HubArchive({disabled,onLaunch}: Pick<Props,'disabled'|'onLaunch'
 
 export default function HubLaunchpad({
   theme, motion, section, search, searchRef, favorites, recents, disabled, hidden,
-  onCloseDirectory, onExplore, onSearch, onSection, onLaunch, onFavorite, onShare, authenticated,
+  selectedWork, onSelectWork, onShareWorks, onInstrument, onCloseInstrument, onCloseDirectory, onExplore, onSearch, onSection, onLaunch, onFavorite, onShare, authenticated,
 }: Props) {
   const query=search.trim();
+  const exhibition=section==='show';
+  const portfolio=section==='portfolio'||exhibition;
   const favoriteView=section==='favorites';
   const play=section==='play';
   const personal=section==='personal';
@@ -75,6 +86,7 @@ export default function HubLaunchpad({
   if(answer&&(answer.query!==query||!authenticated))setAnswer(undefined);
   const {suggestion,message,busy}=answer??{};
   const current=useRef<AbortController|null>(null);
+  const astraMatch=query&&!favoriteView&&matchesAction('astra',query);
   const bloomMatch=query&&!favoriteView&&matchesAction('bloom',query);
   const demoMatch=query&&!favoriteView&&matchesAction('tide',query);
   const lanternMatch=query&&!favoriteView&&matchesAction('lantern',query);
@@ -115,6 +127,9 @@ export default function HubLaunchpad({
   if (section==='lantern') return <Suspense fallback={<p className="hub-content" role="status">正在进入灯港…</p>}>
     <LanternGame motion={motion} onBack={()=>onSection('play')} onShare={()=>onShare()}/>
   </Suspense>;
+  if (section==='astra') return <Suspense fallback={<p className="hub-content" role="status">正在打开万花琴…</p>}>
+    <AstraStudio motion={motion} onClose={onCloseInstrument}/>
+  </Suspense>;
   if (section==='bloom') return <Suspense fallback={<p className="hub-content" role="status">正在点亮星尘…</p>}>
     <BloomStudio motion={motion} onBack={()=>onSection('play')} onShare={()=>onShare()}/>
   </Suspense>;
@@ -124,11 +139,12 @@ export default function HubLaunchpad({
   const Stage=stageFor[theme.id];
   const searchBox=<div className="hub-catalog-search" role="search">
           <Search size={20}/><input type="search" ref={searchRef} aria-label="搜索应用" maxLength={200}
-            placeholder={favoriteView?'搜索收藏':personal?'试试「今天的计划」或「记日记」':play?'试试「我想玩跑酷」或「看动画」':'想做什么？试试「我想查论文」'} value={search}
+            placeholder={favoriteView?'搜索收藏':personal?'搜索应用或操作':play?'试试「去赶集」或「灯塔邮航」':'想做什么？试试「我想查论文」'} value={search}
             onKeyDown={event=>{
               if(event.key!=='Enter'||event.nativeEvent.isComposing||disabled||!query)return;
               if(calendarMatch)onSection('personal');
               else if(lanternMatch&&!entries.length)onSection('lantern');
+              else if(astraMatch&&!entries.length)onSection('astra');
               else if(bloomMatch&&!entries.length)onSection('bloom');
               else if(demoMatch&&!entries.length)onSection('tide');
               else if(showHallLink)onSection('play');
@@ -139,8 +155,18 @@ export default function HubLaunchpad({
             title="将输入交给模型推荐应用">{busy?<LoaderCircle className="hub-spin" size={16}/>:<Sparkles size={16}/>}AI 推荐</button>}
         </div>;
   return <section id="hub-catalog" className="hub-launchpad" data-section={section} aria-label="应用目录">
-    <Stage title={title} section={section} motion={motion} search={search} disabled={disabled}
-      searchBox={searchBox} recentModules={recent} onLaunch={onLaunch} onSection={onSection} onExplore={onExplore}/>
+    {portfolio?<>{!query&&<Suspense fallback={<p role="status">正在准备作品…</p>}>
+      <Portfolio shared={exhibition} theme={theme.id} motion={motion} disabled={disabled}
+        selectedWork={selectedWork} onSelectWork={onSelectWork} onShare={onShareWorks}
+        onInstrument={onInstrument} onLaunch={onLaunch}/>
+    </Suspense>}
+      {!exhibition&&<div className="works-directory">
+        <h2>{query?'搜索结果':'技术工具'}</h2>{searchBox}
+      </div>}
+      {!exhibition&&!query&&theme.id==='cozy'&&<CozyRoomFinder disabled={disabled} onLaunch={onLaunch}/>}
+    </>:personal?<PersonalStage theme={theme.id} count={favorites.length} searching={!!query}
+        searchBox={searchBox} disabled={disabled} onLaunch={onLaunch} onSection={onSection}/>:<Stage title={title} section={section} motion={motion} search={search} disabled={disabled}
+      searchBox={searchBox} recentModules={recent} onLaunch={onLaunch} onSection={onSection} onExplore={onExplore}/>}
     {directory&&<button className="hub-button" onClick={onCloseDirectory}>收起目录<X size={16}/></button>}
     {favoriteView&&<button className="hub-button" onClick={()=>onSection('personal')}>返回个人管理</button>}
     {query&&<div className="hub-results" role="status">
@@ -148,32 +174,21 @@ export default function HubLaunchpad({
       {suggestion&&<button className="hub-button primary" onClick={()=>onLaunch(suggestion)}>AI 推荐 · {suggestion.name}<ArrowRight size={16}/></button>}
       {lanternMatch&&<button className="hub-button" onClick={()=>onSection('lantern')}>进入潮汐灯港</button>}
       {calendarMatch&&<button className="hub-button" onClick={()=>onSection('personal')}>打开日历</button>}
+      {astraMatch&&<button className="hub-button" onClick={()=>onSection('astra')}>打开万花琴</button>}
       {bloomMatch&&<button className="hub-button" onClick={()=>onSection('bloom')}>打开光蝶星云</button>}
       {demoMatch&&<button className="hub-button" onClick={()=>onSection('tide')}>打开潮汐剧场</button>}
     </div>}
-    {personal&&!query&&<div className="personal-actions">
-      {entries.map(module=><button key={module.id} onClick={()=>onLaunch(module)} disabled={disabled}><img src={moduleArtwork[module.id]?.src} alt=""/><strong>{module.name}</strong>对话与手账<ArrowUpRight size={18}/></button>)}
-      <button onClick={()=>onSection('favorites')}><Star size={20}/>我的收藏<span>{favorites.length}</span></button>
-      <button onClick={()=>onSection('data')}><FolderOpen size={20}/>文件与存档<ArrowRight size={18}/></button>
-    </div>}
-    {play&&!query?<><div className="featured-play">
-      <button className="studio-cover bloom-cover" onClick={()=>onSection('bloom')}>
-        <img src="/assets/hub/bloom.webp" alt=""/><span><strong>{bloomDemo.name}</strong>指尖拨开星尘，松手成蝶<b><Sparkles size={18}/>体验光绘</b></span>
-      </button>
-      <button className="studio-cover lantern-cover" onClick={()=>onSection('lantern')}>
-        <img src="/assets/hub/lantern.webp" alt=""/><span><strong>{lanternGame.name}</strong>转动岛屿，点亮灯塔<b><Gamepad2 size={18}/>开始解谜</b></span>
-      </button><button className="studio-cover tide-cover" onClick={()=>onSection('tide')}>
-        <img src="/assets/hub/tide.webp" alt=""/><span><strong>{tideDemo.name}</strong>拨到夜晚，看星鲸跃起<b><Play size={17} fill="currentColor"/>体验 3D 动画</b></span>
-      </button></div>
-      <GameHall favorites={favorites} recentIds={recents} disabled={disabled} onLaunch={onLaunch} onToggleFavorite={onFavorite} onShare={onShare}/>
-    </>:(!personal||query)&&<div className="hub-launch-grid">
+    {exhibition?null:play&&!query?
+      <GameHall favorites={favorites} recentIds={recents} disabled={disabled} theme={theme.id} onSection={onSection}
+        onLaunch={onLaunch} onToggleFavorite={onFavorite} onShare={onShare}/>
+    :(!personal||query)&&<div className="hub-launch-grid">
       {entries.map((module,index)=>{
         const project=projects[module.id];
         return <article key={module.id} data-module={module.id} className="hub-launch-card" data-kinetic-interactive="true"
           style={{'--app-accent':module.color,'--stagger-index':index} as CSSProperties}>
           <button className="hub-launch-action" disabled={disabled} onClick={()=>onLaunch(module)} aria-label={'打开'+module.name}>
             {project?<ProjectPrint id={module.id}/>:<img src={moduleArtwork[module.id]?.src} alt=""/>}
-            <h2>{module.name}</h2><span>{project?.action||shortGames[module.id]?.title||module.subtitle}<ArrowUpRight size={17}/></span>
+            <h2>{module.name}</h2><span>{project?.action||module.subtitle}<ArrowUpRight size={17}/></span>
           </button>
           {favorite(module)}
           <div className="project-actions">
@@ -186,7 +201,7 @@ export default function HubLaunchpad({
         </article>;
       })}
       {showHallLink&&<button className="hub-button" onClick={()=>onSection('play')}><Gamepad2 size={20}/>进入游戏大厅<ArrowRight size={18}/></button>}
-      {!entries.length&&!showHallLink&&!demoMatch&&!bloomMatch&&!lanternMatch&&!calendarMatch&&!suggestion&&<div className="hub-launch-empty" role="status">
+      {!entries.length&&!showHallLink&&!demoMatch&&!astraMatch&&!bloomMatch&&!lanternMatch&&!calendarMatch&&!suggestion&&<div className="hub-launch-empty" role="status">
         <h2>{query?'没有找到匹配的应用':'还没有收藏应用'}</h2>
         {!query&&<p>点应用上的星标，把它放到这里。</p>}
         <button className="hub-button" onClick={()=>query?onSearch(''):onSection('portfolio')}>{query?'清除搜索':'查看技术作品'}</button>

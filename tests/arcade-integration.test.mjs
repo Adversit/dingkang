@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Runner, Archery } from '../public/apps/pocket-arcade-ten/arcade.mjs';
 import { Arrows, Parking, WaterSort } from '../public/apps/pocket-arcade-ten/puzzles.mjs';
-import { collectGarden, puzzleKeys, recommend } from '../public/apps/pocket-arcade-ten/collection.mjs';
+import { collectGarden, puzzleKeys, previousGames } from '../public/apps/pocket-arcade-ten/collection.mjs';
 import { ArcadeSound, themes } from '../public/apps/pocket-arcade-ten/sound.mjs';
-import { tasks } from '../public/apps/pocket-arcade-ten/relay.mjs';
+import { chapters } from '../public/apps/pocket-arcade-ten/relay.mjs';
 
-test('13 distinct tunes cover playable games, pausing and muting stop scheduling', t => {
-  assert.deepEqual(Object.keys(themes).sort(), [...Object.keys(tasks), 'watersort'].sort());
-  assert.equal(new Set(Object.values(themes).map(song => song.call.join(','))).size, 13);
+test('three distinct tunes cover playable games, pausing and muting stop scheduling', t => {
+  assert.deepEqual(Object.keys(themes).sort(), chapters.map(c=>c.id).sort());
+  assert.equal(new Set(Object.values(themes).map(song => song.call.join(','))).size, 3);
   const original = globalThis.document;
   globalThis.document = {hidden:false};
   t.after(() => { globalThis.document = original; });
@@ -29,10 +29,21 @@ test('13 distinct tunes cover playable games, pausing and muting stop scheduling
     assert.ok(notes>8,id);
     sound.pause();
   }
-  assert.equal(disconnected,13);
+  assert.equal(disconnected,3);
+  notes=0;
+  sound.playMusic('battle','potato'); // reachable from a saved expedition's camp
+  assert.ok(notes>8);
+  sound.pause();
+  notes=0;
+  sound.effect('collect');
+  const strike = notes;
+  sound.effect('collect');
+  assert.ok(strike > 0);
+  assert.equal(notes,2*strike);
+  sound.pause();
   notes=0;
   globalThis.document.hidden = true;
-  sound.playMusic('garden','garden');
+  sound.playMusic('garden','conquest');
   sound.effect('collect');
   globalThis.document.hidden = false;
   sound.book.music = sound.book.sfx = 0;
@@ -41,19 +52,18 @@ test('13 distinct tunes cover playable games, pausing and muting stop scheduling
   assert.equal(notes,0);
 });
 
-test('sparks never consume gameplay randomness, relay counts each bell once', t => {
+test('sparks never consume gameplay randomness, every bell uses the saved note sequence', t => {
   const runner = new Runner({});
   const next = t.mock.method(Math,'random',()=>.5);
   runner.emit(240,470);
   assert.equal(next.mock.callCount(),0);
-  const bells = new Archery({relay:true});
-  bells.onPointer('down',200,310);
-  bells.onPointer('down',200,310);
-  assert.equal(bells.hits,1);
-  bells.action('bell');
-  bells.action('bell');
-  assert.ok(tasks.archery.done(bells));
-  assert.equal(bells.done,false);
+  const phrase=Array.from({length:12},(_,i)=>i%3);
+  const bells = new Archery({phrase});
+  for (const n of phrase) bells.action(String(n));
+  assert.equal(bells.hits,12);
+  assert.deepEqual(bells.played,phrase);
+  assert.equal(next.mock.callCount(),0);
+  assert.equal(bells.done,true);
 });
 
 test('three puzzle keys retain old stars, best moves and other levels on a final-stage retry', t => {
@@ -87,13 +97,13 @@ test('three puzzle keys retain old stars, best moves and other levels on a final
   assert.equal(saves.size,3);
 });
 
-test('patrol contributes to exploration and never replaces an expedition record or recommendation',()=>{
+test('patrol contributes to exploration and never replaces an expedition record',()=>{
   const records = {potato:{plays:2,wins:1,best:0}};
   const storage = {getItem:key=>key==='pocket-ash-expedition-v1'
     ?JSON.stringify({run:{wave:5},stats:{best:9,wins:2,runs:7}}):null};
   const garden=collectGarden([{id:'potato'},{id:'runner'}],records,storage);
   assert.deepEqual(garden.stamps[0],{id:'potato',plays:10,wins:3,best:9,wave:5});
-  assert.equal(recommend(garden.stamps,'runner'),'potato');
+  assert.equal(previousGames(records,storage)[0].wave,5);
   assert.equal(garden.played,1);
   assert.equal(garden.won,1);
 });

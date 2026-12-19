@@ -1,3 +1,5 @@
+import {newFair, readFair} from './fair/rules.mjs';
+
 export const SAVE_KEY = 'xilizhuang-koutou.v1';
 const detourPrefix = 'xilizhuang-koutou.diorama-return:';
 
@@ -130,7 +132,7 @@ export function regionAt(world, p) {
   return 'road';
 }
 export function newJourney(world) {
-  return { position: atNode(world, world.route[0].id), facing: 'E', pages: [], keepsakes: [], sound: false };
+  return { position: atNode(world, world.route[0].id), facing: 'E', pages: [], keepsakes: [], sound: false, fair: newFair() };
 }
 export function nearbyStop(world, position) {
   return STOPS.find((stop) => distance(position, world.nodes.get(stop.node)) <= 45);
@@ -263,6 +265,7 @@ export function serialize(world, state) {
     pages: state.pages,
     keepsakes: state.keepsakes,
     sound: state.sound,
+    fair: state.fair,
   });
 }
 export function restore(world, raw) {
@@ -291,6 +294,7 @@ export function restore(world, raw) {
   }
   if (['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'].includes(input.facing)) state.facing = input.facing;
   state.sound = input.sound === true;
+  state.fair = readFair(input.fair);
   if (input.map === world.data.version) {
     const edge = world.nodes.get(p.from)?.links.find((e) =>
       (e.a.id === p.from && e.b.id === p.to) || (e.a.id === p.to && e.b.id === p.from));

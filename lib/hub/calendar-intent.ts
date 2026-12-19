@@ -1,43 +1,135 @@
 type Intent = {date:string; title:string} | {problem:string};
+type DayTitle = {date:string; title:string};
+
 const relative = ['今天', '明天', '后天', '大后天'];
 const dateToken = /今天|明天|大?后天|(?:本|这|下)?(?:周|星期)[一二三四五六日天]|(?:\d{4}年)?\d{1,2}月\d{1,2}[日号]|\d{4}-\d{1,2}-\d{1,2}/;
+const unclearDay = /下下?周|本周|周末|下个?月|本月|明年|下星期|(?:\d{4}年)?\d{1,2}月|\d{4}-\d/;
+const period = /凌晨|早上|早晨|上午|中午|下午|晚上|傍晚/;
+const shorthand = /[今明][早晚]/;
 const ask = {problem:'请写一个明确的日期，或手动选择日期。'};
+const noTask = '请补充要做的事。';
+const limit = 12;
+
+function addDays(date:string, days:number) {
+  const base = new Date(date+'T00:00:00Z');
+  base.setUTCDate(base.getUTCDate()+days);
+  return base.toISOString().slice(0,10);
+}
 
 function calendarDay(token:string, today:string) {
   const base = new Date(today+'T00:00:00Z');
   const day = relative.indexOf(token);
-  if(day>=0) {
-    base.setUTCDate(base.getUTCDate()+day);
-  } else if (/周|星期/.test(token)) {
+  if (day>=0) return addDays(today,day);
+  if (/周|星期/.test(token)) {
     const weekday = '一二三四五六日天'.indexOf(token.slice(-1));
     const delta = Math.min(6,weekday) - (base.getUTCDay()+6)%7;
     const next = token.startsWith('下') || (delta<0 && !/^[本这]/.test(token));
-    base.setUTCDate(base.getUTCDate()+delta+(next?7:0));
-  } else {
-    const parts = token.match(/\d+/g)!.map(Number);
-    const [month, date] = parts.slice(-2);
-    const year = parts.length===3 ? parts[0] : base.getUTCFullYear();
-    base.setUTCFullYear(year,month-1,date);
-    if(parts.length===2 && base.toISOString().slice(0,10)<today)base.setUTCFullYear(year+1);
-    if(base.getUTCDate()!==date || base.getUTCMonth()!==month-1 || base.getUTCFullYear()<1000)return null;
+    return addDays(today,delta+(next?7:0));
   }
+  const parts = token.match(/\d+/g)!.map(Number);
+  const [month, date] = parts.slice(-2);
+  const nextYear = month*100+date < (base.getUTCMonth()+1)*100+base.getUTCDate();
+  const year = parts.length===3 ? parts[0] : base.getUTCFullYear()+(nextYear?1:0);
+  base.setUTCFullYear(year,month-1,date);
+  if (base.getUTCDate()!==date || base.getUTCMonth()!==month-1 || base.getUTCFullYear()<1000) return null;
   return base.toISOString().slice(0,10);
 }
 
-/** Parse a leading date locally. A clock time remains visible in the title of the day-based calendar. */
+const onlyTime = new RegExp('^(?:'+period.source+')?\\s*(?:[一二三四五六七八九十两零\\d]+点(?:半|[一二三四五六七八九十零\\d]+分?)?|\\d{1,2}[:：]\\d{1,2})?$');
+const clockTime = new RegExp('^(?:'+period.source+')?\\s*(\\d{1,2})(?:[:：](\\d{1,2})|点(?:(\\d{1,2})分)?)');
+
+function titleProblem(title:string) {
+  if (title.length>120) return '每项标题最多 120 个字符，请拆分或缩短。';
+  if (onlyTime.test(title)) return noTask;
+  const clock = title.match(clockTime);
+  if (clock && (+clock[1]>23 || +(clock[2]??clock[3])>59)) return '请检查时刻。';
+}
+
+function instruction(raw:string) {
+  return raw.trim().replace(/^(?:请)?(?:帮我|给我)?(?:安排一下|安排|记下|添加|提醒我)\s*/,'');
+}
+
+/** Only an explicit leading date changes the day. Clock text stays in the title. */
 export function parseCalendarIntent(raw:string, today:string):Intent|null {
-  const source = raw.trim().replace(/^(?:请)?(?:帮我|给我)?(?:安排一下|安排|记下|添加|提醒我)\s*/,'');
+  const source = instruction(raw).replace(/^(今|明)(早|晚)/,(_,day,part)=>day+'天'+(part==='早'?'早上':'晚上'));
   const match = source.match(dateToken);
-  if(!match || match.index!==0) {
-    return /^(?:下下?周|本周|周末|下个月|下星期|(?:\d{4}年)?\d{1,2}月|\d{4}-\d)/.test(source) ? ask : null;
+  if (!match || match.index!==0) {
+    return source.search(unclearDay)===0 ? ask : null;
   }
   const date = calendarDay(match[0],today);
   const title = source.slice(match[0].length).replace(/^[\s，,、：:]+/,'');
-  if(!date || dateToken.test(title))return ask;
-  if(!title || /^(?:凌晨|早上|上午|中午|下午|晚上)?\s*(?:[一二三四五六七八九十两零\d]+点(?:半|[一二三四五六七八九十零\d]+分?)?|\d{1,2}[:：]\d{1,2})$/.test(title)){
-    return {problem:'请补充要做的事。'};
+  if (!date || dateToken.test(title) || shorthand.test(title)) return ask;
+  const problem = titleProblem(title);
+  return problem ? {problem} : {date,title};
+}
+
+export type CalendarLine = DayTitle & {
+  key:string;
+  start:number;
+  end:number;
+  problem?:string;
+  duplicate?:'existing'|'draft';
+};
+
+type Preview = {rows:CalendarLine[]; assisted:boolean; problem?:string};
+
+const boundary = new RegExp('[\\r\\n；;]+|[，,、]\\s*(?='+dateToken.source+'|'+unclearDay.source+'|'+period.source+'|'+shorthand.source+'|(?:\\d{1,2}[:：]\\d{1,2}|[一二三四五六七八九十两零\\d]+点))','g');
+const bareDay = new RegExp('^(?:'+dateToken.source+')$');
+const repeat = new RegExp('^从?('+dateToken.source+')(?:开始|起)?\\s*连续\\s*([一二三四五六七八九十两零\\d]+)\\s*天\\s*(.*)$');
+const counts = ['零','一','二','三','四','五','六','七','八','九','十','十一','十二'];
+const tooMany = '每次最多安排 12 项，请分几次添加。';
+const fingerprint = (item:DayTitle) => item.date+' '+item.title.trim().replace(/\s+/g,' ').toLowerCase();
+
+/** Keep offsets into the original text so a selection can go straight back to its clause. */
+export function parseCalendarNote(raw:string, today:string, selected:string, existing:readonly DayTitle[]=[]):Preview {
+  if (!raw.trim()) return {rows:[],assisted:false};
+  if (raw.length>2000) return {rows:[],assisted:true,problem:'一次最多输入 2,000 个字符，请分段处理。'};
+  const rows:CalendarLine[]=[];
+  const stored=new Set(existing.map(fingerprint));
+  const occurrences=new Map<string,number>();
+  let inherited=selected;
+  let assisted=false;
+  let cursor=0;
+
+  function append(end:number) {
+    const segment=raw.slice(cursor,end);
+    const source=segment.trim().replace(/^(?:[-*•]|\d{1,2}[.、])\s+/,'');
+    if (!source) return;
+    const span={start:cursor+segment.indexOf(source),end:cursor+segment.trimEnd().length};
+    const daily=instruction(source).match(repeat);
+    const times=daily ? Number(daily[2]) || counts.indexOf(daily[2].replace('两','二')) : 1;
+    const intent=parseCalendarIntent(daily ? daily[1]+' '+daily[3] : source,today);
+    if (intent || daily || source!==segment.trim()) assisted=true;
+    const title=intent && 'title' in intent ? intent.title : source;
+    const base=intent && 'date' in intent ? intent.date : inherited;
+    const problem=times<1 || times>limit ? '连续天数应在 1 至 12 天之间。'
+      : intent && 'problem' in intent ? intent.problem
+      : base ? titleProblem(title) : '请先补充这件事的日期。';
+    if (problem) {
+      rows.push({...span,date:'',title:source,key:'invalid:'+span.start+':'+source,problem});
+      inherited='';
+      return;
+    }
+    for (let i=0;i<times;i++) {
+      const date=addDays(base,i);
+      const token=fingerprint({date,title});
+      const index=occurrences.get(token)??0;
+      const duplicate=stored.has(token) ? 'existing' : index ? 'draft' : undefined;
+      occurrences.set(token,index+1);
+      rows.push({...span,key:token+':'+index,date,title,duplicate});
+      inherited=date;
+    }
   }
-  const clock = title.match(/^(?:凌晨|早上|上午|中午|下午|晚上)?\s*(\d{1,2})[:：](\d{1,2})/);
-  if(clock && (+clock[1]>23 || +clock[2]>59))return {problem:'请检查时刻。'};
-  return {date,title};
+
+  for (const divider of raw.matchAll(boundary)) {
+    if (/^[，,、]/.test(divider[0]) && bareDay.test(instruction(raw.slice(cursor,divider.index)))) continue;
+    assisted=true;
+    append(divider.index);
+    cursor=divider.index+divider[0].length;
+    if (rows.length>limit) return {rows:[],assisted:true,problem:tooMany};
+  }
+  append(raw.length);
+  if (rows.length>limit) return {rows:[],assisted:true,problem:tooMany};
+  if (!rows.length) return {rows:[],assisted:true,problem:noTask};
+  return {rows,assisted:assisted||rows.length>1||!!rows[0].problem||!!rows[0].duplicate};
 }

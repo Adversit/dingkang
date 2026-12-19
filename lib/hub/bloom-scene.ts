@@ -184,19 +184,39 @@ export function buildBloomScene(mount: HTMLElement) {
     renderer.dispose();
     scene.clear();
   }
+  function frame(w:number,h:number,ratio:number){
+    const scale=Math.min(w/1100,h/870);
+    renderer.setDrawingBufferSize(w,h,ratio);
+    uniforms.extent.value.set(w/(2*scale),h/(2*scale));
+    uniforms.density.value=scale*ratio;
+  }
   function resize(){
     const w=Math.max(1,mount.clientWidth),h=Math.max(1,mount.clientHeight);
-    const scale=Math.min(w/1100,h/870);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75,2200/Math.max(w,h)));
-    renderer.setSize(w,h);
-    uniforms.extent.value.set(w/(2*scale),h/(2*scale));
-    uniforms.density.value=scale*renderer.getPixelRatio();
+    frame(w,h,Math.min(window.devicePixelRatio||1,1.75,2200/Math.max(w,h)));
   }
   function render(seconds:number,x:number,y:number,press:number){
     uniforms.clock.value=seconds;
     uniforms.cursor.value.set(x,y);
     uniforms.press.value=press;
     renderer.render(scene,camera);
+  }
+  // Reframe the original layers at the output resolution, then restore the stage before paint.
+  function capture(target:CanvasRenderingContext2D,seconds:number,x:number,y:number){
+    const gl=renderer.getContext();
+    if(gl.isContextLost())return false;
+    const {width,height}=target.canvas;
+    try{
+      frame(width,height,1);
+      if(gl.drawingBufferWidth!==width||gl.drawingBufferHeight!==height)return false;
+      render(seconds,x,y,0);
+      target.drawImage(canvas,0,0);
+      return !gl.isContextLost();
+    }finally{
+      if(!gl.isContextLost()){
+        resize();
+        render(seconds,x,y,0);
+      }
+    }
   }
   try{
     layer(0,-1200,-1200,2400,2400,.75,paintNebula);
@@ -222,5 +242,5 @@ export function buildBloomScene(mount: HTMLElement) {
     render(0,0,0,0);
     mount.appendChild(canvas);
   }catch(error){dispose();throw error;}
-  return {render,resize,dispose};
+  return {render,resize,capture,dispose};
 }

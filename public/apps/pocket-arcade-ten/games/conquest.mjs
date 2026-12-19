@@ -1,45 +1,107 @@
-import { terrain } from '../terrain.mjs';
-import { BaseGame, circle, rect, txt, line, sprite, reducedMotion } from '../core.mjs';
+import {BaseGame,circle,rect,txt,line,reducedMotion} from '../core.mjs';
+import {chartNames,glint,glow,oval,panorama} from '../art.mjs';
 
 const charts = [
   {target:12, values:[2,3,4,7,6,8]},
   {target:12, values:[-4,9,7,2,-3,8]},
   {target:18, values:[-7,14,11,5,-5,12]},
 ];
-const coords = [[330,155],[350,475],[535,155],[535,475],[740,155],[740,475]];
+const coords=[[184,128],[184,490],[480,128],[480,490],[776,128],[776,490]];
 
-function island(c, n) {
-  const {x,y,owner,count} = n;
-  const blue = owner === 1;
-  circle(c,x,y+9,83,'#cafdf530','#deffea99');
-  circle(c,x,y+8,74,'#935d45');
-  circle(c,x,y,74,blue?'#7eeaff':'#ffdf93','#fff7cb');
-  circle(c,x,y-4,65,blue?'#12608b':count<0?'#a74240':'#187760');
-  // Twin pennants mark visited islands even without colour.
-  if (blue) {
-    line(c,[{x:x+35,y:y-37},{x:x+35,y:y-80}],'#503835',6);
-    line(c,[{x:x+40,y:y-76},{x:x+68,y:y-71},{x:x+40,y:y-65}],'#ffda71',8);
-  }
-  if (count===0) sprite(c,20,x,y+8,130);
-  else txt(c, String(count).replace('-', '−'),x,y,61,'#fffbe0');
+function facet(c,ink,...coords) {
+  c.beginPath();
+  for(let i=0;i<coords.length;i+=2)c.lineTo(coords[i],coords[i+1]);
+  c.closePath();
+  c.fillStyle=ink;
+  c.fill();
 }
 
-function boat(c,x,y) {
-  line(c,[{x:x-28,y},{x:x-17,y:y+12},{x:x+19,y:y+12},{x:x+30,y}],'#723e32',10);
-  line(c,[{x:x-26,y},{x:x+29,y}],'#ffc35d',8);
-  line(c,[{x,y:y-4},{x,y:y-53}],'#663a34',4);
-  c.fillStyle='#fff8d9';
-  c.beginPath();
-  c.moveTo(x+4,y-52);
-  c.lineTo(x+28,y-9);
-  c.lineTo(x+4,y-9);
-  c.fill();
-  c.fillStyle='#ed7051';
-  c.beginPath();
-  c.moveTo(x-4,y-42);
-  c.lineTo(x-4,y-9);
-  c.lineTo(x-24,y-9);
-  c.fill();
+// Small landmarks repeat on the two islands leading to the same constellation.
+function landmark(c,region,t) {
+  c.save();
+  c.translate(-78,-17);
+  if(region===chartNames[0]) {
+    c.translate(0,Math.sin(t*1.9)*2);
+    line(c,[{x:0,y:22},{x:0,y:-63}],'#774831',4);
+    facet(c,'#ec6544',0,-63,29,-55,0,-48);
+    facet(c,'#fff3ba',-4,-55,-35,4,-4,4);
+    facet(c,'#f69b50',4,-41,4,4,24,4);
+    facet(c,'#773f35',-39,9,31,9,16,27,-20,27);
+    facet(c,'#d27c4c',-36,10,21,10,-2,18,-28,19);
+    line(c,[{x:-40,y:9},{x:32,y:9}],'#ffd680',5);
+  } else if(region===chartNames[1]) {
+    for(const [x,y,r] of [[-24,20,13],[0,9,21],[17,20,10]]) {
+      c.save();c.translate(x,y);
+      facet(c,'#6248af',0,-4*r,r,-2*r,r*.63,0,-r*.8,0,-r,-2*r);
+      facet(c,'#b491ff',0,-4*r,r,-2*r,0,-r,-r,-2*r);
+      facet(c,'#ebaaff',0,-4*r,0,-r,-r,-2*r);
+      facet(c,'#8d72e7',0,-r,-r,-2*r,-r*.8,0,0,0);
+      glint(c,0,-3.75*r,6+Math.sin(t*3)*3,'#ffedff');
+      c.restore();
+    }
+  } else {
+    for(const [x,y,k] of [[-9,-42,1],[16,-78,.64]]) {
+      c.save();
+      c.translate(x,y);
+      c.scale(k,k);
+      const tip=-21+Math.sin(t*3)*9;
+      c.beginPath();c.moveTo(-39,tip);
+      c.quadraticCurveTo(-15,tip-5,0,-5);
+      c.quadraticCurveTo(18,tip-5,39,tip);
+      c.quadraticCurveTo(21,tip+6,0,11);
+      c.quadraticCurveTo(-20,tip+6,-39,tip);
+      c.fillStyle='#fff3d2';c.fill();
+      c.restore();
+    }
+  }
+  c.restore();
+  for(const [x,y,k] of [[75,11,1],[94,18,.65]]) {
+    c.save();c.translate(x,y);c.scale(k,k);
+    oval(c,0,4,15,5,'#0647527d');
+    facet(c,'#734233',-5,4,4,4,11,-57,5,-58);
+    c.translate(8,-56);
+    c.rotate(Math.sin(t*1.3+x)*.065);
+    for(let i=0;i<5;i++) {
+      c.rotate(1.2566);
+      facet(c,['#48b778','#b2dc5b','#20896b','#4bb371','#d2eb73'][i],-2,1,14,-14,34,-6,14,-4);
+    }
+    c.restore();
+  }
+}
+
+const onIsland=(node,x,y)=>Math.hypot((x-node.x)/111,(y-node.y)/86)<1||
+  (node.region&&Math.abs(x-node.x)<58&&y-node.y>=51&&y-node.y<=104);
+
+function island(c,{x,y,owner,count,region},sequence,t) {
+  const visited=owner===1;
+  c.save();c.translate(x,y);
+  if (visited) glow(c,0,0,168,'#93fadbd2');
+  const wave=Math.sin(t*2+x+y)*3;
+  oval(c,0,27,115+wave,78+wave,'#64fffa28','#c2f5ffcd');
+  oval(c,0,29,99,69,'#144c5f');
+  oval(c,-2,14,101,71,'#c08559','#e3a969');
+  oval(c,-2,3,99,70,visited?'#8dd9ba':'#ffc471','#ffebaf');
+  oval(c,-2,-3,90,65,visited?'#328977':'#258b77');
+  for(let i=0;i<6;i++) {
+    const a=i*Math.PI/5;
+    oval(c,Math.cos(a)*105,Math.sin(a)*69+23,6+i%3*3,3,'#fff8b982');
+  }
+  if(region)landmark(c,region,t);
+  const inset=c.createLinearGradient(-38,-83,32,47);
+  inset.addColorStop(0,visited?'#155c62':'#1c4869');
+  inset.addColorStop(1,visited?'#16827c':'#18315b');
+  circle(c,0,-9,64,inset,visited?'#b9fff4':'#fff0c9');
+  txt(c,String(count).replace('-','−'),0,-8,72,visited?'#eefff8':'#fff5cc');
+  if(visited) {
+    circle(c,67,-59,29,'#092f45','#7afbd3');
+    txt(c,sequence,67,-58,36,'#bdffe5');
+  }
+  if(region) {
+    rect(c,-58,51,116,53,24,visited?'#11493e':'#071f3e','#ffecb6');
+    txt(c,region,0,79,40,'#fff5c9');
+  }
+  for(const [xx,yy] of [[-68,39],[52,52],[77,23]])glint(c,xx,yy,6,'#fff5be');
+  c.restore();
 }
 
 export class Conquest extends BaseGame {
@@ -50,30 +112,35 @@ export class Conquest extends BaseGame {
   }
 
   loadStage() {
-    const chart = charts[this.stage];
+    const chart = this.ui.chart ?? charts[this.stage];
     this.target = chart.target;
-    this.nodes = [{x:121,y:314,owner:1,count:0}];
+    this.nodes = [{x:94,y:310,owner:1,count:0}];
     // Rotating the later charts gives repeat players a new route with the same solutions.
     const offset = this.stage ? Math.floor(Math.random()*coords.length) : 0;
-    coords.forEach(([x,y],i) => this.nodes.push({x,y,owner:0,count:chart.values[(i+offset)%coords.length]}));
+    const smallest=Math.min(...chart.values);
+    coords.forEach(([x,y],i)=>{
+      const count=chart.values[(i+offset)%coords.length];
+      const region=this.ui.chart?chartNames[Math.floor((count-smallest)/2)]:null;
+      this.nodes.push({x,y,owner:0,count,region});
+    });
     this.path = [this.nodes[0]];
     this.info();
   }
 
   get total() { return this.path.reduce((sum,n)=>sum+n.count,0); }
+  get stranded() {
+    if(this.path.length!==3)return false;
+    const need=this.target-this.total;
+    return !this.nodes.some(n=>!n.owner&&n.count===need);
+  }
 
   info() {
-    if (this.ui.relay) {
-      this.hud([['蓝岛',this.path.length+' / 3'],['可选数字','2、3']]);
-      this.controls([]);
-      return;
-    }
     this.hud([['海域',(this.stage+1)+' / 3'],['目标',this.target],['合计',this.total],['已选',this.path.length-1+' / 3']]);
     this.controls([{id:'undo',icon:'↶',label:'撤回上一步',disabled:this.path.length===1}]);
   }
 
   action(id) {
-    if (this.frozen || this.ui.relay || this.path.length===1 || id!=='undo') return;
+    if (this.frozen || this.path.length===1 || id!=='undo') return;
     this.path.pop().owner=0;
     this.info();
     this.sfx('place');
@@ -89,19 +156,19 @@ export class Conquest extends BaseGame {
     const start=this.dragStart;
     super.onPointer(type,x,y);
     if (type!=='up' || !start) return;
-    const node=this.nodes.find(n=>Math.hypot(x-n.x,y-n.y)<84);
-    if (!node || Math.hypot(start.x-node.x,start.y-node.y)>=84) return;
-    if (node.owner) return this.toast('这座岛已经升旗了');
-    if (this.ui.relay && node.count>3) return this.toast('先点数字 2 和 3 的小岛');
+    const node=this.nodes.slice(1).find(n=>onIsland(n,x,y));
+    if (!node || !onIsland(node,start.x,start.y)) return;
+    if (node.owner) return this.toast('这座岛已经选过了');
     node.owner=1;
     this.path.push(node);
     this.sfx('collect');
     this.emit(node.x,node.y,'#ffdc74',16,165);
     this.info();
-    if (this.ui.relay || this.path.length<4) return;
+    if (this.path.length<4) return;
     const formula=this.path.slice(1).map((n,i)=>n.count<0?' − '+(-n.count):(i?' + ':'')+n.count).join('').trim()+' = '+this.total;
     if (this.total!==this.target) return this.finish(false, formula+'。目标是 '+this.target+'，选最后一座前先算还差多少。');
     this.score+=500;
+    if (this.ui.chart) return this.finish(true,formula+'。航线已点亮。');
     if (this.stage===charts.length-1) return this.finish(true,formula+'。三片海域都已点亮！');
     this.choices('航线点亮',formula,[{icon:'⚑',label:'驶入下一片海域',desc:'红色小岛会减去对应数字'}],()=>{
       this.stage++;
@@ -110,19 +177,21 @@ export class Conquest extends BaseGame {
   }
 
   draw(c) {
-    terrain(this,c,'sea');
-    if (this.path.length>1) {
-      line(c,this.path,'#04436499',16);
-      line(c,this.path,'#ffed93',7,[13,13]);
+    panorama(c,this,0);
+    if(this.path.length>1) {
+      line(c,this.path,'#002c4bb3',20);
+      line(c,this.path,'#ffefaa',7,[14,12]);
     }
-    this.nodes.forEach(n=>island(c,n));
-    const last=this.path.at(-1);
-    boat(c,last.x+72,last.y+58+(reducedMotion()?0:4*Math.sin(this.time*3)));
-    rect(c,242,268,669,84,38,'#06384eef','#9be9e5');
+    const t=reducedMotion()?0:this.time;
+    for(const n of this.nodes.slice(1))island(c,n,this.path.indexOf(n),t);
     const route=this.path.slice(1).map(n=>n.count<0?'('+n.count+')':n.count);
-    while (route.length<3) route.push('□');
-    const caption=this.ui.relay?'点 2 和 3，让三座岛升旗':route.join(' + ')+'  =  '+this.target;
-    txt(c,caption,576,310,this.ui.relay?40:46,'#fff5be');
+    while(route.length<3)route.push('□');
+    rect(c,142,246,676,127,60,'#061b38ef','#f6d598');
+    txt(c,route.join(' + ')+' = '+this.target,480,313,65,'#fff3bc');
+    const remaining=this.target-this.total;
+    txt(c,this.path.length===1?'选三座岛':this.path.length===4?'航线已确定':this.stranded?'换一座岛':'还差 '+remaining,480,-56,48,'#fff7d4');
+    const footer=this.path.length===1?'选岛顺序就是星图顺序':this.path.slice(1).map(n=>n.region??n.count).join('   →   ');
+    txt(c,footer,480,681,42,'#d1f8f0');
     this.effects(c);
   }
 }

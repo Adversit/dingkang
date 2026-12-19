@@ -98,7 +98,7 @@ export default function CozyBaseScene(props:CozyBaseSceneProps) {
   },[room]);
   useEffect(()=>{if(listOpen)itemList.current?.focus({preventScroll:true});},[listOpen]);
   const current=buildings.find(b=>b.category===room),selected=buildings.find(b=>b.category===selectedRoom),hoveredBuilding=buildings.find(b=>b.category===hovered);
-  const roomModules=room?modules.filter(m=>m.category===room):[];
+  const roomModules=room?modules.filter(m=>m.category===room && cozyRoomArt[room].hotspots[m.id]):[];
   const showList=Boolean(room&&(listOpen||status==='fallback')),blocked=disabled||transitioning;
   function closeItems(){
     setListOpen(false);

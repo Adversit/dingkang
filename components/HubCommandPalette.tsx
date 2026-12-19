@@ -28,8 +28,9 @@ const actions = [
   {name: '技术作品集', section: 'portfolio', icon: Sparkles},
   {name: '游戏与 Demo · 游戏大厅', section: 'play', icon: Gamepad2},
   {name: '潮汐灯港 · 海岛益智', section: 'lantern', icon: Gamepad2},
-  {name: '光蝶星云 · 交互光绘', section: 'bloom', icon: Sparkles},
-  {name: '潮汐剧场 · 代码动画', section: 'tide', icon: Sparkles},
+  {name: 'Astra 万花琴 · 图片演奏', section: 'astra', icon: Sparkles},
+  {name: '光蝶星云 · 光绘请柬', section: 'bloom', icon: Sparkles},
+  {name: '潮汐剧场 · 动画片头', section: 'tide', icon: Sparkles},
   {name: '数据中心', section: 'data', icon: FolderOpen},
 ];
 
@@ -37,9 +38,9 @@ const themeCommands = {classic:'经典 · 日光几何', 'night-harbor':'夜航 
 const initials: Record<string,string> = {
   'evopm-workbench':'speckit yf gzt yf gzt yfgzt', 'novel-studio':'ai xsgf xiaoshuo',
   'zhiliu-radar':'zl zhiliu', 'zhizheng-research':'zz zhizheng', 'agent-architecture-journey':'agent jgsys jiagou',
-  'wandeng-evening':'wd wandeng', 'jlu-campus':'jdxymy', 'xilizhuang-koutou':'xlz ktj xilizhuang koutou', 'cloudrush-runner':'zfql', 'starfall-creature-isles':'xytx',
-  'pocket-arcade-ten':'kdylc', 'yourwar-battle-forge':'ndzz', 'mistbound-letters':'whlx', 'moonlit-immortal-chronicle':'yxwxl',
-  'yunque-sanguo':'yqsg', 'roommate-housekeeper':'tz', 'aipm-studio-dk':'aipm', 'ai-dev-collaboration-workbench':'aifyxz',
+  'wandeng-evening':'wd wandeng', 'jlu-campus':'jdxymy', 'xilizhuang-koutou':'xlz ktj xilizhuang koutou', 'starfall-creature-isles':'xydjy xytx',
+  'pocket-arcade-ten':'xhsz kdylc', 'mistbound-letters':'dtyh whlx',
+  'roommate-housekeeper':'tz', 'aipm-studio-dk':'aipm', 'ai-dev-collaboration-workbench':'aifyxz',
 };
 
 export default function HubCommandPalette({disabled, recentIds, currentTheme, onClose, onLaunch, onSection, onTheme, onToday, onMotion, motionDisabled}: Props) {
@@ -72,7 +73,7 @@ export default function HubCommandPalette({disabled, recentIds, currentTheme, on
   function item(module: HubModule) {
     return <Command.Item key={module.id} value={module.id} keywords={[module.name, module.subtitle, module.description, initials[module.id] || '']}
       disabled={disabled} onSelect={() => choose(() => onLaunch(module))}>
-      <span>{module.name}{shortGames[module.id] && ` · ${shortGames[module.id].title}`}</span><ArrowUpRight size={16} aria-hidden="true"/>
+      <span>{module.name}</span><ArrowUpRight size={16} aria-hidden="true"/>
     </Command.Item>;
   }
 
@@ -114,7 +115,7 @@ export default function HubCommandPalette({disabled, recentIds, currentTheme, on
           const entries = active.filter(module => module.space === category.id && (query.trim() || !recent.includes(module)));
           return entries.length > 0 && <Command.Group key={category.id} heading={category.name}>{entries.map(item)}</Command.Group>;
         })}
-        {query.trim() && <Command.Group heading="历史归档">{modules.filter(module => module.archived).map(item)}</Command.Group>}
+        {query.trim() && <Command.Group heading="历史归档">{modules.filter(module => module.archived && module.category !== 'games').map(item)}</Command.Group>}
       </Command.List>
     </Command>
   </dialog>;

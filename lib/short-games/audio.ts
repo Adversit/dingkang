@@ -1,12 +1,46 @@
 import type {ShortDefinition} from './types';
 
+// Filter a different noise stream in each channel. Keep this generator local:
+// changing the sound settings must never advance the game's random sequence.
+function breakers(ctx:AudioContext, duration:number) {
+  const rate=22050;
+  const buffer=ctx.createBuffer(2,Math.ceil(rate*duration),rate);
+  let seed=4812;
+  for(let channel=0;channel<2;channel++) {
+    const samples=buffer.getChannelData(channel);
+    let low=0;
+    for(let i=0;i<samples.length;i++){
+      seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+      low+=.095*(seed/2147483648-1-low);
+      samples[i]=low;
+    }
+  }
+  return buffer;
+}
+
 export function soundtrack(game:ShortDefinition, unavailable:()=>void) {
   let ctx:AudioContext|undefined, next=0, beat=0, enabled=true;
-  function tone(note:number, time:number, volume:number, duration:number, type:OscillatorType) {
+  let sea:AudioBuffer|undefined;
+  const coast=game.arrangement==='coast';
+  const mallet=game.arrangement==='grove';
+  const bassLine=mallet?[0,2,-7,-5]:[0,-3,-7,-5];
+  function wave(start:number,duration:number) {
+    if(!ctx)return;
+    const source=ctx.createBufferSource(),gain=ctx.createGain();
+    sea??=breakers(ctx,duration);
+    source.buffer=sea;
+    gain.gain.setValueAtTime(0,start);
+    gain.gain.linearRampToValueAtTime(.052,start+duration*.42);
+    gain.gain.linearRampToValueAtTime(0,start+duration);
+    source.connect(gain).connect(ctx.destination);
+    source.start(start);
+    source.stop(start+duration);
+  }
+  function tone(note:number, time:number, volume:number, duration:number, type:OscillatorType, partial=1) {
     if (!ctx || !note) return;
     const source=ctx.createOscillator(), gain=ctx.createGain();
     source.type=type;
-    source.frequency.value=440*2**((note-69)/12);
+    source.frequency.value=440*2**((note-69)/12)*partial;
     gain.gain.setValueAtTime(0,time);
     gain.gain.linearRampToValueAtTime(volume,time+.012);
     gain.gain.exponentialRampToValueAtTime(.0001,time+duration);
@@ -34,14 +68,28 @@ export function soundtrack(game:ShortDefinition, unavailable:()=>void) {
       enabled=value;
       if(!value)this.pause();
     },
-    tick() {
+    tick(score = 0) {
       if(!ctx || !enabled || ctx.state!=='running')return;
       const step=30/game.bpm;
       next=Math.max(next,ctx.currentTime);
       while(next<ctx.currentTime+.1) {
         const i=beat%game.melody.length;
-        tone(game.melody[i],next,.04,.46,'sine');
-        if(beat%4===0)tone((game.melody[i]||72)-24,next,.045,.75,'triangle');
+        const root=game.melody[0];
+        const bar=Math.floor(beat/8)%8;
+        const bass=root+bassLine[bar%4]-24;
+        const pitch=game.melody[i];
+        const response=bar===3||bar===7;
+        if(coast&&beat%8===0)wave(next,step*8);
+        if(pitch) {
+          const note=pitch+(response?12:0);
+          tone(note,next,.045,step*(mallet?1.7:2.4),'sine');
+          if(coast)tone(note,next+.018,.017,step*2.75,'triangle',1.004);
+          if(mallet)tone(note,next,.024,step*.56,'sine',2.74);
+        }
+        if(beat%4===0)tone(bass,next,.051,step*3.75,'triangle');
+        if(score>0 && beat%4===2)tone(bass+7,next,.044,step*2.5,'sine');
+        if(score>=200 && beat%2===1)tone(bass+12,next,.036,step*1.6,'triangle');
+        if(pitch&&score>=100&&beat%4===0)tone(pitch+12,next+step*.46,.014,step*2,'sine');
         next+=step;
         beat++;
       }
@@ -49,11 +97,17 @@ export function soundtrack(game:ShortDefinition, unavailable:()=>void) {
     chime(...notes:number[]) {
       if(!ctx || !enabled)return;
       const start=ctx.currentTime;
-      notes.forEach((n,i)=>tone(n,start+.075*i,.095,.35,'sine'));
+      notes.forEach((n,i)=>{
+        const t=start+.075*i;
+        tone(n,t,.095,.35,'sine');
+        if(coast)tone(n+12,t+.014,.034,.23,'sine');
+        if(mallet)tone(n,t,.035,.105,'sine',2.74);
+      });
     },
     dispose() {
       if(ctx)void ctx.close();
       ctx=undefined;
+      sea=undefined;
       beat=next=0;
     }
   };

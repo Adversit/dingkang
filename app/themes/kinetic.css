@@ -79,7 +79,6 @@ html[data-theme=kinetic],.hub-shell.theme-kinetic :is(dialog,[cmdk-list]){color-
 .theme-kinetic .hub-launch-card{background:linear-gradient(135deg,#fffe,#f9faffc7);border-radius:30px;box-shadow:inset 1px 1px white,0 16px 28px -22px #5163b459}
 .theme-kinetic .hub-launch-card[data-card-active=true]{border-color:#7185de;background:radial-gradient(ellipse at var(--card-light-x) var(--card-light-y),white,#edf3ffcc)}
 .theme-kinetic .hub-launch-action .project-print{background:radial-gradient(ellipse at center,var(--print-paper),transparent 72%);height:125px}
-.theme-kinetic .personal-actions button,.theme-kinetic .studio-cover{border-radius:30px}
 @media(min-width:1020px){
   .theme-kinetic .hub-launch-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
   .theme-kinetic .hub-launch-grid article.hub-launch-card:nth-child(n){grid-column:span 1}
@@ -90,7 +89,6 @@ html[data-theme=kinetic],.hub-shell.theme-kinetic :is(dialog,[cmdk-list]){color-
   .theme-kinetic .hub-launch-action .project-print{border:1px solid var(--hub-line);transform:rotate(-7deg)}
   .theme-kinetic .hub-launch-grid [data-module]:nth-child(2n){top:26px}
   .theme-kinetic .hub-launch-grid{padding-bottom:26px}
-  .theme-kinetic .featured-play{grid-template-columns:1.18fr 1fr}
 }
 @media(max-width:575px){
   .theme-kinetic .hub-launch-card{border-radius:32px 14px 32px 14px}

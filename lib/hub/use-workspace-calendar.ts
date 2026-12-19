@@ -22,7 +22,7 @@ export type CalendarSession = {
   displayName?: string;
 } | null;
 
-export type CalendarDraft =
+export type CalendarDraft = (
   | {
       kind: 'record';
       mode: 'create' | 'edit';
@@ -40,7 +40,20 @@ export type CalendarDraft =
       title: string;
       note: string;
       status: PlanStatus;
-    };
+    }) & {
+  manual?: boolean;
+  choices?: Record<string,boolean>;
+  downloaded?: boolean;
+};
+
+type PlanDraft = Extract<CalendarDraft, {kind:'plan'}>;
+type Series = {plans: PlanDraft[]; index: number};
+
+function operationFor(draft: CalendarDraft): CalendarOperation {
+  const {id, date, title, note} = draft;
+  if (draft.kind==='record') return {type:'upsert-record',input:{id,date,title,note}};
+  return {type:'upsert-plan',input:{id,date,title,note,status:draft.status,sourceDate:draft.sourceDate}};
+}
 
 type StoredState = {
   values: Record<string, string>;
@@ -68,6 +81,8 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [readError, setReadError] = useState('');
+  const [series, setSeries] = useState<Series | null>(null);
   const [saveNotice, setSaveNotice] = useState('');
   const [draft, setDraft] = useState<CalendarDraft | null>(null);
   const [failedChange, setFailedChange] = useState<PendingChange | null>(null);
@@ -87,12 +102,15 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
     noticeTimerRef.current = setTimeout(() => setSaveNotice(''), 3200);
   }, []);
 
-  const userId = hubReady && session?.authenticated ? session.userId : undefined;
+  const userId = session?.authenticated ? session.userId : undefined;
   const [displayOwner, setDisplayOwner] = useState<string>();
   if (userId !== displayOwner) {
     setDisplayOwner(userId);
     setLoading(!!userId);
     setSaving(false);
+    setReadError('');
+    setTimelineTab('upcoming');
+    setSeries(null);
     setFailedChange(null);
     setMonths({});
     setDraft(null);
@@ -103,7 +121,7 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
     setCurrentMonth(monthKeyOf(today));
   }
 
-  const loadCalendar = useCallback((afterImport = false) => {
+  const loadCalendar = useCallback(() => {
     if (!userId) return Promise.resolve();
     const seq = ++loadSeqRef.current;
     return fetch(`/api/hub/state/${WORKSPACE_CALENDAR_MODULE_ID}`, {
@@ -111,24 +129,26 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
         headers: { 'X-Hub-User-Id': userId },
     }).then(async response => {
       const body = (await response.json().catch(() => ({}))) as Partial<StoredState> & { error?: string };
-      if (!response.ok) {
+      if (!response.ok || !body.values || typeof body.values !== 'object' ||
+          typeof body.revision!=='number' || !Number.isSafeInteger(body.revision) || body.revision<0) {
         throw new Error(typeof body.error === 'string' ? body.error : '暂时无法读取工作台日历。');
       }
       if (seq !== loadSeqRef.current || ownerRef.current !== userId) return;
-      const values = body.values && typeof body.values === 'object' ? body.values : {};
-      revisionRef.current = typeof body.revision === 'number' ? body.revision : 0;
+      const values = body.values;
+      revisionRef.current = body.revision;
+      setReadError('');
       const parsed = parseCalendarValues(values);
       setMonths(parsed);
-      if (afterImport) {
-        setConflict(previous => previous && { ...previous, latestValues: values, latestRevision: revisionRef.current,
-          latestUpdatedAt: body.updatedAt ?? null });
-      } else {
-        setConflict(null);
-      }
+      // A same-owner refresh updates the conflict target and leaves the choice to the user.
+      const latestRevision = body.revision;
+      setConflict(previous => previous && {...previous,latestValues:values,latestRevision,
+        latestUpdatedAt:body.updatedAt ?? null});
+      return true;
     }).catch(cause => {
       if (seq === loadSeqRef.current && ownerRef.current === userId) {
-        setError(cause instanceof Error ? cause.message : '暂时无法读取工作台日历。');
+        setReadError(cause instanceof Error ? cause.message : '暂时无法读取工作台日历。');
       }
+      return false;
     }).finally(() => {
       if (seq === loadSeqRef.current && ownerRef.current === userId) setLoading(false);
     });
@@ -136,7 +156,6 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
 
   useEffect(() => {
     ownerRef.current = userId;
-    void loadCalendar();
     return () => {
       ownerRef.current = undefined;
       savingRequestRef.current = null;
@@ -144,13 +163,28 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
       revisionRef.current = 0;
       if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
     };
-  }, [userId, loadCalendar]);
+  }, [userId]);
 
-  function reload(afterImport = false) {
-    if (!userId) return Promise.resolve();
+  useEffect(() => {
+    if (hubReady && userId) void loadCalendar();
+  }, [hubReady, userId, loadCalendar]);
+
+  const unsaved = !!(saving || conflict || series ||
+    (draft && (userId || !draft.downloaded) && (draft.title.trim() || draft.note.trim())));
+  useEffect(() => {
+    if (!unsaved) return;
+    const guard = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload',guard);
+    return () => window.removeEventListener('beforeunload',guard);
+  },[unsaved]);
+
+  function reload() {
+    if (!userId) return Promise.resolve(false);
     setLoading(true);
-    if (!afterImport) setError('');
-    return loadCalendar(afterImport);
+    return loadCalendar();
   }
 
   const commitOperation = useCallback(
@@ -159,10 +193,11 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
         setError('请先登录工作空间，再保存日历记录。');
         return false;
       }
-      if (savingRequestRef.current || loading) return false;
+      if (savingRequestRef.current || !hubReady || loading || readError) return false;
       const requestId = Symbol();
       savingRequestRef.current = requestId;
       setSaving(true);
+      setSaveNotice('');
       setFailedChange(null);
       setError('');
       try {
@@ -207,7 +242,7 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
         }
       }
     },
-    [flashNotice, loading, userId],
+    [flashNotice, hubReady, loading, readError, userId],
   );
 
   const selectDate = useCallback((date: string) => {
@@ -216,10 +251,11 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
   }, []);
 
   const goToday = useCallback(() => {
+    if (draft?.mode==='edit' || series || conflict || saving) return;
     const nowToday = getTodayDate();
-    setSelectedDate(nowToday);
-    setCurrentMonth(monthKeyOf(nowToday));
-  }, []);
+    if (draft && draft.date===selectedDate) setDraft({...draft,date:nowToday,downloaded:false});
+    selectDate(nowToday);
+  }, [draft, series, conflict, saving, selectedDate, selectDate]);
 
   const stepMonth = useCallback((delta: number) => {
     setCurrentMonth(prev => shiftMonth(prev, delta));
@@ -266,6 +302,10 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
   const submitDraft = useCallback(async (prepared?: CalendarDraft) => {
     const pending = prepared ?? draft;
     if (!pending) return;
+    if (pending.title.trim().length>120) {
+      setError('每项标题最多 120 个字符。');
+      return;
+    }
     if (!pending.title.trim()) {
       setError('请填写标题。');
       return;
@@ -274,23 +314,7 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
       setError('请选择有效日期。');
       return;
     }
-    const op: CalendarOperation =
-      pending.kind === 'record'
-        ? {
-            type: 'upsert-record',
-            input: { id: pending.id, date: pending.date, title: pending.title, note: pending.note },
-          }
-        : {
-            type: 'upsert-plan',
-            input: {
-              id: pending.id,
-              sourceDate: pending.sourceDate,
-              date: pending.date,
-              title: pending.title,
-              note: pending.note,
-              status: pending.status,
-            },
-          };
+    const op = operationFor(pending);
     const revision = pending.mode === 'edit' && editBase.current?.id === pending.id ? editBase.current.revision : revisionRef.current;
     const ok = await commitOperation(op, pending, revision);
     if (ok) {
@@ -300,6 +324,50 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
     }
     return ok;
   }, [commitOperation, draft]);
+
+  // Each acknowledged row supplies the revision for the next one. On interruption
+  // the current row and all remaining IDs stay frozen until an explicit retry.
+  const saveSeries = useCallback(async (batch: Series, revision = revisionRef.current) => {
+    if (!userId || ownerRef.current!==userId || !hubReady || loading || readError || savingRequestRef.current) return;
+    for (let index=batch.index; index<batch.plans.length; index++) {
+      const plan=batch.plans[index];
+      setSeries({plans:batch.plans,index});
+      const saved=await commitOperation(operationFor(plan),plan,revision);
+      if (!saved || ownerRef.current!==userId) return;
+      revision=revisionRef.current;
+    }
+    setSeries(null);
+    setDraft(null);
+    selectDate(batch.plans[0].date);
+    flashNotice('已保存 '+batch.plans.length+' 项计划');
+  },[userId,hubReady,loading,readError,commitOperation,selectDate,flashNotice]);
+
+  function submitPlans(items: readonly {date:string; title:string}[]) {
+    if (series || conflict || draft?.mode!=='create' || draft.kind!=='plan' || draft.manual) return;
+    if (!items.length || items.length>12 || items.some(item=>!isValidDateKey(item.date) ||
+        !item.title.trim() || item.title.length>120)) {
+      setError('请检查日期和标题，再确认所选计划。');
+      return;
+    }
+    const plans=items.map<PlanDraft>(({date,title},i)=>({
+      kind:'plan',mode:'create',date,title,id:i ? createEntryId('plan') : draft.id,status:'todo',note:'',
+    }));
+    return saveSeries({plans,index:0});
+  }
+
+  function restoreRemainingDraft() {
+    if (!series || savingRequestRef.current) return;
+    const remaining=series.plans.slice(series.index);
+    setDraft({
+      ...remaining[0],
+      date:selectedDate,
+      id:createEntryId('plan'),
+      title:remaining.map(plan=>plan.date+' '+plan.title).join('\n'),
+    });
+    setFailedChange(null);
+    setSeries(null);
+    setError('');
+  }
 
   const removeRecord = useCallback(
     async (record: WorkRecord) => {
@@ -333,40 +401,60 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
   );
 
   const replayChange = useCallback(async (change: PendingChange, revision = revisionRef.current) => {
+    if (series && change.sourceDraft===series.plans[series.index]) return saveSeries(series,revision);
     const ok = await commitOperation(change.operation, change.sourceDraft, revision);
     if (ok && change.sourceDraft) {
       selectDate(change.sourceDraft.date);
       setDraft(current => current === change.sourceDraft ? null : current);
     }
-  }, [commitOperation, selectDate]);
+  }, [commitOperation, selectDate, series, saveSeries]);
 
-  const retryFailedOperation = failedChange && (!failedChange.sourceDraft || draft === failedChange.sourceDraft)
+  const retryFailedOperation = failedChange && (!failedChange.sourceDraft || draft === failedChange.sourceDraft ||
+      series?.plans[series.index] === failedChange.sourceDraft)
     ? () => replayChange(failedChange, failedChange.expectedRevision) : null;
 
   const resolveConflictOverwrite = useCallback(async () => {
     if (conflict) await replayChange(conflict, conflict.latestRevision);
   }, [conflict, replayChange]);
 
-  const resolveConflictAdoptCloud = useCallback(() => {
+  function resolveConflictAdoptCloud() {
     if (!conflict) return;
     revisionRef.current = conflict.latestRevision;
     const parsed = parseCalendarValues(conflict.latestValues);
     setMonths(parsed);
     setConflict(null);
     setFailedChange(null);
-    setDraft(current => current === conflict.sourceDraft ? null : current);
+    if (series) restoreRemainingDraft();
+    else setDraft(current => current === conflict.sourceDraft ? null : current);
     setError('');
     flashNotice('已加载云端最新日历');
-  }, [conflict, flashNotice]);
+  }
 
   return {
     today,
+    ownerKey:displayOwner,
     selectedDate,
     currentMonth,
     months,
-    loading,
+    loading:loading || !hubReady,
     saving,
     error,
+    readError,
+    series,
+    submitPlans,
+    stopSeries() {
+      if (!series || loading || conflict || savingRequestRef.current) return;
+      setFailedChange(null);
+      setSeries(null);
+      setDraft(null);
+      setError('');
+    },
+    async reviewRemaining() {
+      // A lost response can hide a saved row. Read it back before creating a new
+      // draft so its ID can never be reused for a different selected item.
+      if (!series || loading || conflict || !userId || savingRequestRef.current) return;
+      if (await reload() && ownerRef.current===userId) restoreRemainingDraft();
+    },
     saveNotice,
     draft,
     conflict,
@@ -388,7 +476,7 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
     retryFailedOperation,
     resolveConflictOverwrite,
     resolveConflictAdoptCloud,
-    reload: () => reload(),
-    reloadAfterImport: () => reload(true),
+    reload,
+    reloadAfterImport:reload,
   };
 }

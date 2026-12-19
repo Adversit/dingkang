@@ -7,30 +7,62 @@ import * as jsx from 'react/jsx-runtime';
 import * as catalog from '../lib/hub/catalog.ts';
 import * as art from '../lib/hub/cozy-room-art.ts';
 
-// Exercise the stage's own event handlers and React elements without a browser.
-const source=readFileSync(new URL('../components/hub-scenes/CozyStage.tsx',import.meta.url),'utf8');
-const {outputText}=ts.transpileModule(source,{compilerOptions:{
-  module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,
-}});
+import * as launchpad from '../lib/hub/launchpad.ts';
+import * as theme from '../lib/hub/theme.ts';
+
+function compile(file){
+  const source=readFileSync(new URL('../components/'+file+'.tsx',import.meta.url),'utf8');
+  return compileFunction(ts.transpileModule(source,{compilerOptions:{
+    module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,
+  }}).outputText,['exports','require']);
+}
+const stage=compile('hub-scenes/CozyStage');
+const personal=compile('hub-scenes/PersonalStage');
+const directory=compile('HubLaunchpad');
+
 function renderStage(){
-  let workshop=false;
+  const slots=[];
+  let slot=0;
   const imports={
-    react:{useState:()=>[workshop,value=>{workshop=value;}]},
-    'react/jsx-runtime':jsx,'lucide-react':{ArrowUpRight:'svg',BookOpen:'svg',Hammer:'svg',House:'svg'},
-    '@/lib/hub/catalog':catalog,'@/lib/hub/cozy-room-art':art,'../../app/themes/cozy.css':{},
+    react:{useState(initial){
+      const key=slot++;
+      if(!(key in slots))slots[key]=initial;
+      return [slots[key],value=>{slots[key]=value;}];
+    },useRef:current=>({current}),useEffect(){},lazy:()=>null,Suspense:'suspense'},
+    'react/jsx-runtime':jsx,'lucide-react':new Proxy({},{get:()=> 'svg'}),
+    '@/lib/hub/catalog':catalog,'@/lib/hub/cozy-room-art':art,'@/lib/hub/launchpad':launchpad,
+    '@/lib/hub/theme':theme,'@/lib/short-games/registry':{shortGames:{}},
+    './PersonalStage.module.css':{default:{}},
   };
-  const exported={};
-  compileFunction(outputText,['exports','require'])(exported,key=>imports[key]);
-  return (section,search='',disabled=false)=>{
+  function load(run){
+    const result={};
+    run(result,key=>imports[key]??{default:'inactive'});
+    return result;
+  }
+  const cozy=imports['./hub-scenes/CozyStage']=load(stage);
+  const tools=imports['./hub-scenes/PersonalStage']=load(personal);
+  const {default:HubLaunchpad}=load(directory);
+  return (section,search='',disabled=false,expand=true)=>{
     const opened=[],buttons=[];
+    const props={theme:theme.themeById('cozy'),section,search,disabled,recents:[],favorites:[],onLaunch:entry=>opened.push(entry.id)};
     function visit(node){
       if(Array.isArray(node)){node.forEach(visit);return;}
       if(!node?.props)return;
+      if([cozy.default,cozy.CozyRoomFinder,tools.default].includes(node.type)){
+        const rendered=node.type(node.props);
+        if(node.type===cozy.CozyRoomFinder){
+          assert.equal(rendered.type,'details');
+          rendered.props.onToggle({currentTarget:{open:expand}});
+        }
+        visit(rendered);
+        return;
+      }
       if(node.type==='button')buttons.push(node.props);
       visit(node.props.children);
     }
-    visit(exported.default({section,search,disabled,recentModules:[],onLaunch:entry=>opened.push(entry.id)}));
-    const pins=buttons.filter(button=>button['data-number']);
+    // Render once with the panel closed, then after its real toggle callback.
+    for(let i=0;i<2;i++){slot=0;buttons.length=0;visit(HubLaunchpad(props));}
+    const pins=buttons.filter(button=>button['data-number']||button['aria-label']==='晚灯手账');
     for(const pin of pins)if(!pin.disabled)pin.onClick();
     return {opened,buttons,pins};
   };
@@ -38,6 +70,7 @@ function renderStage(){
 
 test('the two portfolio rooms launch all five active projects and exclude archives',()=>{
   const show=renderStage();
+  assert.equal(show('portfolio','',false,false).pins.length,0);
   const study=show('portfolio');
   assert.equal(study.opened.length,3);
   study.buttons.find(button=>button['aria-pressed']===false).onClick();
@@ -53,6 +86,11 @@ test('room pins open their own entries, respect disabled navigation and stay out
   assert.deepEqual(show('personal').opened,['wandeng-evening']);
   assert.deepEqual(show('play').opened,['starfall-creature-isles','pocket-arcade-ten','mistbound-letters']);
   assert.equal(show('play','跑酷').pins.length,0);
+  assert.equal(show('personal','查找').pins.length,0);
+  assert.equal(show('play','',true).opened.length,0);
+  assert.equal(show('show').pins.length,0);
   assert.equal(show('favorites').pins.length,0);
-  assert.ok(show('portfolio','',true).buttons.every(button=>button.disabled));
+  const locked=show('portfolio','',true);
+  assert.equal(locked.pins.length,3);
+  assert.ok(locked.buttons.filter(button=>button['data-number']||button['aria-pressed']!==undefined).every(button=>button.disabled));
 });

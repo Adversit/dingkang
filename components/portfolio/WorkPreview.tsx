@@ -1,0 +1,152 @@
+'use client';
+
+import {useEffect, useRef, useState, type PointerEvent} from 'react';
+import {ArrowRight, ArrowUpRight, Check, CircleAlert, Moon, Music2, Repeat2, Sun, VolumeX} from 'lucide-react';
+import {films, type Lens} from '@/lib/astra/instrument';
+import {Chimes} from '@/lib/astra/music';
+import {illuminate, paintLens} from '@/lib/astra/optics';
+import {getDayItems, upsertWorkPlan} from '@/lib/hub/workspace-calendar';
+import notes from '@/modules/zhizheng-research/lib/reading-notes.json';
+import type {Work} from '@/lib/hub/portfolio';
+import styles from './WorkPreview.module.css';
+
+type SampleProps = {lens:Lens; motion:boolean; onTune:(lens:Lens)=>void};
+
+function Instrument({lens,motion,onTune}:SampleProps) {
+  const canvas=useRef<HTMLCanvasElement>(null);
+  const music=useRef<Chimes|null>(null);
+  const [source,setSource]=useState<ReturnType<typeof illuminate>>();
+  const [offline,setOffline]=useState(false);
+  const [quiet,setQuiet]=useState(false);
+  const [pulse,setPulse]=useState(-1);
+  const first=useRef(true);
+  const previous=useRef({x:0,y:95});
+
+  useEffect(()=>{
+    const picture=new Image();
+    let active=true;
+    picture.src='/assets/astra/'+films[lens.film].image;
+    void picture.decode().then(()=>{
+      if(active)setSource(illuminate(picture,lens.film));
+    }).catch(()=>{if(active)setOffline(true);});
+    function silence(){
+      const sound=music.current;
+      music.current=null;
+      if(sound)void sound.close();
+    }
+    function suspend(){if(document.hidden)silence();}
+    document.addEventListener('visibilitychange',suspend);
+    return ()=>{active=false;document.removeEventListener('visibilitychange',suspend);silence();};
+  },[lens.film]);
+
+  useEffect(()=>{
+    if(!source||!canvas.current)return;
+    const ctx=canvas.current.getContext('2d')!;
+    const duration=motion?(first.current?1190:370):0;
+    first.current=false;
+    const start=performance.now(),from=previous.current;
+    let frame=0;
+    function advance(t:number) {
+      const remain=duration?Math.max(0,1-(t-start)/duration)**3:0;
+      const x=lens.x+(from.x-lens.x)*remain;
+      const y=lens.y+(from.y-lens.y)*remain;
+      previous.current={x,y};
+      paintLens(ctx,source!,{...lens,x,y},pulse);
+      if(remain&&!document.hidden)frame=requestAnimationFrame(advance);
+    }
+    advance(start);
+    return ()=>cancelAnimationFrame(frame);
+  },[source,lens,pulse,motion]);
+
+  function pick(x:number,y:number) {
+    const beat=Math.min(7,Math.floor(x*.08));
+    const pitch=Math.round(7-y*.07);
+    const notes=lens.notes.map((v,i)=>i===beat?pitch:v);
+    onTune({...lens,x,y,notes});
+    setPulse(beat);
+    try {
+      const chimes=music.current??=new Chimes();
+      if(chimes.context.state==='suspended')void chimes.context.resume().catch(()=>setQuiet(true));
+      chimes.play(pitch,lens.film,beat);
+      setQuiet(false);
+    } catch {setQuiet(true);}
+  }
+  function touch(event:PointerEvent<HTMLButtonElement>) {
+    const box=event.currentTarget.getBoundingClientRect();
+    const axis=(n:number)=>Math.max(0,Math.min(100,Math.round(n*100)));
+    const x=axis((event.clientX-box.left)/box.width),y=axis((event.clientY-box.top)/box.height);
+    if(event.type==='pointermove' && Math.abs(lens.x-x)+Math.abs(lens.y-y)<5)return;
+    pick(x,y);
+  }
+  return <div className={styles.lens} data-quiet={quiet||undefined}>
+    <button type="button" className={styles.glass} aria-label="拨动镜面试听，方向键换音"
+      onPointerDown={event=>{
+        if(event.isPrimary&&event.button===0){event.currentTarget.setPointerCapture(event.pointerId);touch(event);}
+      }}
+      onPointerMove={event=>{if(event.isPrimary&&event.currentTarget.hasPointerCapture(event.pointerId))touch(event);}}
+      onClick={event=>{if(event.detail===0)pick((lens.x+26)%101,(lens.y+37)%101);}}
+      onKeyDown={event=>{
+        if(!event.key.startsWith('Arrow'))return;
+        event.preventDefault();
+        const x=(lens.x+101+({ArrowRight:13,ArrowLeft:-13}[event.key]??0))%101;
+        const y=(lens.y+101+({ArrowUp:-14,ArrowDown:14}[event.key]??0))%101;
+        pick(x,y);
+      }}>
+      <canvas ref={canvas} width="720" height="720" aria-hidden="true" data-ready={Boolean(source)}/>
+      <span className={styles.prompt}>{quiet?<VolumeX size={16}/>:<Music2 size={16}/>}
+        {offline?'镜面暂未载入，仍可试音':quiet?'声音不可用，轻触重试':pulse<0?'拨动镜面试听':`第 ${pulse+1} 拍 · ${['C','D','E','G','A','C⁺','D⁺','E⁺'][lens.notes[pulse]]}`}</span>
+    </button>
+  </div>;
+}
+
+function Village(){
+  const [night,setNight]=useState(false);
+  return <button className={styles.village} onClick={()=>setNight(!night)} type="button" aria-label="村庄夜景" aria-pressed={night}>
+    <img src="/assets/portfolio/hometown-day.webp" alt="蓝印花作坊前的西李庄村门楼"/>
+    <img src="/assets/portfolio/hometown-night.webp" alt="" aria-hidden="true" style={{opacity:night?1:0}}/>
+    <span className={styles.prompt}>{night?<Sun size={17}/>:<Moon size={17}/>}{night?'回到白天':'点亮村里的灯'}</span>
+  </button>;
+}
+
+function Evidence(){
+  const [record,setRecord]=useState(0);
+  const item=notes[record];
+  const [start,end]=item.quote.split(item.selector);
+  return <div className={styles.evidence}>
+    <div className={styles.document}>
+      <h3>{item.title}</h3>
+      <blockquote>{start}<mark>{item.selector}</mark>{end}</blockquote>
+      <div className={styles.reference}>
+        <a rel="noreferrer" target="_blank" href={'/assets/zhizheng-research/'+item.file+'#page=2'}>原文第 2 页<ArrowUpRight size={16}/></a>
+        <button onClick={()=>setRecord((record+1)%notes.length)}><Repeat2 size={17}/>换一段</button>
+      </div>
+    </div>
+  </div>;
+}
+
+const plan={id:'sample',title:'展品试音',note:'',status:'todo' as const,date:'2026-12-31'};
+const sample=upsertWorkPlan({},plan,'2026-12-19T00:00:00Z');
+const moved=upsertWorkPlan(sample.months,{...plan,sourceDate:plan.date,date:'2027-01-01'},'2026-12-19T00:01:00Z');
+
+function Trace(){
+  const [complete,setComplete]=useState(false);
+  const visible=complete?moved.months:{...moved.months,'2027-01':{plans:[],records:[]}};
+  const before=getDayItems(visible,plan.date).plans.length;
+  const after=getDayItems(visible,moved.plan.date).plans.length;
+  return <div className={styles.trace} data-complete={Boolean(after)}>
+    <h3>把「{plan.title}」挪到明天</h3>
+    <div className={styles.steps}>
+      <div>12 月 31 日<strong>{before} 项</strong></div>
+      <ArrowRight aria-hidden="true" size={24}/>
+      <div>1 月 1 日<strong>{after} 项</strong></div>
+    </div>
+    <p role="status">{after?<Check size={18}/>:<CircleAlert size={18}/>}{after?'两个列表已同步，找到 1 项':'漏掉一月的写入，日程消失了'}</p>
+    <button onClick={()=>setComplete(!complete)}>{complete?'模拟漏写':'补上目标月份'}</button>
+  </div>;
+}
+
+export default function WorkPreview({work,...instrument}:SampleProps&{work:Work}) {
+  return <div className={styles.preview} data-work-preview={work.id}>
+    {work.id==='astra'?<Instrument {...instrument}/>:work.id==='hometown'?<Village/>:work.id==='research'?<Evidence/>:<Trace/>}
+  </div>;
+}

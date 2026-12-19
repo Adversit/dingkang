@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {modules} from '../lib/hub/catalog.ts';
-import {launchpadEntries, matchesPurpose} from '../lib/hub/launchpad.ts';
+import {launchpadEntries, matchesAction, matchesPurpose} from '../lib/hub/launchpad.ts';
 import {applyFrameAppearance,canOpenHubCommands} from '../components/hub-viewport.ts';
 
 test('the landing directory groups registered games in one hall and keeps the other six active entries unique', () => {
   const home = launchpadEntries(modules, 'all', '  ', []);
-  assert.equal(home.gameCount, modules.filter(entry => entry.category === 'games').length);
+  assert.equal(home.gameCount, 5);
   assert.ok(modules.some(entry => entry.id === 'xilizhuang-koutou' && entry.category === 'games'));
   assert.equal(home.showGameHall, true);
   assert.equal(home.entries.length, 6);
@@ -20,7 +20,7 @@ test('search includes game titles and registry IDs, favorites and categories sco
   assert.equal(launchpadEntries(modules, 'all', '同住', []).entries.length, 0);
   assert.equal(launchpadEntries(modules, 'all', '大厅', []).showGameHall, true);
   assert.equal(launchpadEntries(modules, 'all', 'unmatched-keyword', []).showGameHall, false);
-  assert.deepEqual(launchpadEntries(modules, 'favorites', '', ['yunque-sanguo','roommate-housekeeper']).entries.map(item => item.id), ['yunque-sanguo']);
+  assert.deepEqual(launchpadEntries(modules, 'favorites', '', ['yunque-sanguo','pocket-arcade-ten','roommate-housekeeper']).entries.map(item => item.id), ['pocket-arcade-ten']);
   assert.equal(launchpadEntries(modules, 'research', '星屿', []).entries.length, 0);
 });
 
@@ -70,4 +70,17 @@ test('frame appearance waits for a live document root and hydrated React module,
   const staticRoot={dataset:{}};
   applyFrameAppearance({contentWindow:view,contentDocument:{...doc,location:{pathname:'/apps/game/index.html'},documentElement:staticRoot}},appearance);
   assert.deepEqual(staticRoot.dataset,{hubEmbedded:'true',hubMotion:'on',hubTheme:'kinetic'});
+});
+
+
+test('作品可通过交付物或口述的乡镇名直接找到',()=>{
+  for(const [query,section] of [
+    ['想做张请柬','bloom'],['邀请函','bloom'],['活动开场','tide'],['片头分镜','tide'],['用照片演奏','astra']
+  ]){
+    const hits=['tide','bloom','astra','lantern'].filter(key=>matchesAction(key,query));
+    assert.deepEqual(hits,[section]);
+  }
+  for(const q of ['西庄','葛头镇','逛行唐','摘红枣','想玩印花布']){
+    assert.deepEqual(launchpadEntries(modules,'all',q,[]).entries.map(item=>item.id),['xilizhuang-koutou']);
+  }
 });

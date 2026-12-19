@@ -10,21 +10,18 @@ const purposes: Record<string, RegExp> = {
   'zhizheng-research': /文献|论文|阅读研究|pdf/i,
   'agent-architecture-journey': /智能体|学agent|agent架构|mcp/i,
   'wandeng-evening': /聊聊|聊天|陪伴|心情|手账|日记|复盘/,
-  'pocket-arcade-ten': /小游戏|玩一会|打发时间|种花|花园|解谜/,
-  'xilizhuang-koutou': /家乡|赶集|老家|乡村|西李庄/,
+  'pocket-arcade-ten': /小游戏|玩一会|打发时间|星海|风铃|口袋游乐场|接力|数字群岛/,
+  'xilizhuang-koutou': /家乡|赶集|老家|乡村|西李?庄|行唐|口头镇|葛头镇|枣园|印蓝布|印花布|摘红枣/,
   'jlu-campus': /吉大|校园|吉林大学/,
-  'cloudrush-runner': /跑酷|跳跃|跑一会/,
-  'mistbound-letters': /送信|邮船/,
-  'starfall-creature-isles': /宠物|精灵|星宇同行|星屿/,
-  'moonlit-immortal-chronicle': /修仙|修行/,
-  'yunque-sanguo': /三国|武将/,
-  'yourwar-battle-forge': /布阵|沙盘/,
+  'mistbound-letters': /送信|邮船|雾海来信|邮航/,
+  'starfall-creature-isles': /救援|营救|星宇同行|星屿/,
 };
 export function matchesAction(section:string, query:string) {
   if(section==='personal')return /日历|日程|待办|安排今天|今日计划|今天的计划|明天的计划|记个计划/.test(query);
-  if(section==='bloom')return /光蝶|蝴蝶|星尘|星云|粒子|光绘|bloom|chatgpt|新技能|demo|动画/i.test(query);
-  if(section==='tide')return /动图|动画|视频|鲸|剧场|潮汐剧场|demo|gif|3d/i.test(query);
-  if(section==='lantern')return /灯塔|灯港|水道|海岛益智|转岛|益智/.test(query);
+  if(section==='astra')return /万花|光学|旋律|乐器|弹奏|演奏|语音|控制屏幕|持续模式|长任务|astra|chatgpt|gpt[ -]?6[.]3|skydive|persistent|新技能|demo/i.test(query);
+  if(section==='bloom')return /光蝶|蝴蝶|星尘|星云|粒子|光绘|请柬|邀请函|光轨|bloom|demo|动画/i.test(query);
+  if(section==='tide')return /动图|动画|视频|鲸|剧场|片头|开场|分镜|场记|demo|gif|3d/i.test(query);
+  if(section==='lantern')return /灯港|水道|海岛益智|转岛|益智|解谜/.test(query);
   if(section==='play')return /^游戏(与 demo|大厅)?$/i.test(query);
   return false;
 }

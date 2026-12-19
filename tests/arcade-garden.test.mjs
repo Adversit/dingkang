@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Garden } from '../public/apps/pocket-arcade-ten/games/garden.mjs';
-import { tasks } from '../public/apps/pocket-arcade-ten/relay.mjs';
+import { chapters } from '../public/apps/pocket-arcade-ten/relay.mjs';
 
 function tap(game, x, y) {
   game.onPointer('down', x, y);
@@ -61,7 +61,7 @@ test('bee heals a shield up to its cap and leaves pepper fuse unchanged', () => 
   assert.equal(pepper.timer, .25);
 });
 
-test('a second breach names the lane and settles once, retry and relay are independent', () => {
+test('a second breach names the lane and settles once, retired garden is absent from the relay', () => {
   const results = [];
   const garden = new Garden({finish: result => results.push(result)});
   garden.action('suggest');
@@ -81,10 +81,5 @@ test('a second breach names the lane and settles once, retry and relay are indep
   assert.match(results[0].text, /第 5 行/);
   const retry = new Garden({});
   assert.deepEqual([retry.beeRow, retry.time, retry.gates[4]], [-1, 0, 1]);
-  const relay = new tasks.garden.play({relay:true});
-  tap(relay, 48, 325);
-  relay.update(.02);
-  assert.equal(relay.time, .02);
-  assert.equal(relay.sun, 400);
-  assert.equal(relay.beeRow, -1);
+  assert.equal(chapters.some(chapter=>chapter.id==='garden'),false);
 });

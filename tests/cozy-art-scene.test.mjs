@@ -10,6 +10,7 @@ import {cozyBuildings, COZY_ART_ASPECT} from '../lib/hub/cozy-world.ts';
 
 // These points identify the visible focal objects in the finished paintings.
 // They are independent click fixtures, not centroids derived from hit polygons.
+const roomEntries = modules.filter(m => m.category !== 'games' || !m.archived);
 const objectPoints = {
   'jlu-campus': [.620, .871], 'xilizhuang-koutou': [.240, .552],
   'zhiliu-radar': [.12, .4], 'zhizheng-research': [.53, .67],
@@ -46,6 +47,7 @@ async function sceneHarness(t, {width = 1440, height = 660, motion = false, redu
   const frames = new Map(), deferredTextures = new Map(), requestedTextures = [];
   let nextFrame = 0, renderer, observer, intersection;
   const captureRenderer = value => { renderer = value; };
+  const captureIntersection = value => { intersection = value; };
   const captureObserver = value => { observer = value; };
   class Canvas extends Events {
     style = {}; capture = new Set(); width = 0; height = 0;
@@ -80,7 +82,7 @@ async function sceneHarness(t, {width = 1440, height = 660, motion = false, redu
   const environment = {
     console, document, window: {innerWidth: width, devicePixelRatio: 2, matchMedia: query => query.includes('coarse') ? coarse : media},
     ResizeObserver: class { constructor(callback) { this.callback = callback; captureObserver(this); } observe() {} disconnect() { this.disconnected = true; } },
-    IntersectionObserver: class { constructor(callback) { this.callback = callback; intersection=this; } observe() {} disconnect() { this.disconnected=true; } },
+    IntersectionObserver: class { constructor(callback) { this.callback = callback; captureIntersection(this); } observe() {} disconnect() { this.disconnected=true; } },
     requestAnimationFrame(callback) { frames.set(++nextFrame, callback); return nextFrame; },
     cancelAnimationFrame(id) { frames.delete(id); },
   };
@@ -130,7 +132,7 @@ test('finished room art covers every catalog application once with valid, nonemp
     const art = cozyRoomArt[category.id];
     assert.equal(art.width / art.height, COZY_ART_ASPECT);
     assert.ok(fs.statSync(new URL(`../public${art.src}`, import.meta.url)).size > 0);
-    const expected = modules.filter(module => module.category === category.id).map(module => module.id).sort();
+    const expected = roomEntries.filter(module => module.category === category.id).map(module => module.id).sort();
     assert.deepEqual(Object.keys(art.hotspots).sort(), expected);
     for (const [id, hotspot] of Object.entries(art.hotspots)) {
       assert.ok(hotspot.label.length > 0); assert.ok(hotspot.polygon.length >= 3);
@@ -142,8 +144,9 @@ test('finished room art covers every catalog application once with valid, nonemp
       assert.ok(Math.abs(twiceArea) > .002, `${id} needs a usable painted object region`); covered.push(id);
     }
   }
-  assert.deepEqual(covered.sort(), modules.map(module => module.id).sort());
-  assert.deepEqual(Object.keys(objectPoints).sort(), covered);
+  assert.deepEqual(covered.sort(), roomEntries.map(module => module.id).sort());
+  assert.deepEqual(Object.keys(objectPoints).sort(), modules.map(m => m.id).sort());
+  assert.equal(covered.length,14);
 });
 
 test('clicking each island building previews it without entering or launching an application', async t => {
@@ -159,7 +162,7 @@ test('real polygon raycasts reach every catalog focal object in desktop and narr
     const h = await sceneHarness(subtest, {width, height});
     for (const category of categories) {
       h.controller.enter(category.id, true); await settle();
-      for (const app of modules.filter(module => module.category === category.id)) {
+      for (const app of roomEntries.filter(module => module.category === category.id)) {
         h.controller.highlightModule(app.id);
         const p = h.projected(objectPoints[app.id]);
         assert.ok(Math.abs(p.x) < 1 && Math.abs(p.y) < 1, `${app.id} can be brought into the mobile viewport`);
@@ -168,8 +171,15 @@ test('real polygon raycasts reach every catalog focal object in desktop and narr
         assert.equal(h.calls.launch.at(-1), app, 'the callback receives the canonical shared catalog entry');
       }
     }
-    assert.equal(h.calls.launch.length, modules.length); assert.equal(h.calls.fail, 0);
+    assert.equal(h.calls.launch.length, roomEntries.length); assert.equal(h.calls.fail, 0);
   });
+});
+
+test('paintings for retired games cannot reopen retired titles', async t => {
+  const h = await sceneHarness(t);
+  h.controller.enter('games', true); await settle();
+  for(const id of ['cloudrush-runner','yourwar-battle-forge','moonlit-immortal-chronicle','yunque-sanguo']) h.click(objectPoints[id]);
+  assert.deepEqual(h.calls.launch, []);
 });
 
 test('empty corners of object bounds do not behave like rectangular click targets', async t => {

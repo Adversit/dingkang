@@ -31,6 +31,7 @@ class Rescue implements ShortRound {
   private loop = false;
   private suggested = [7,8,14,13];
   private keyboard = -1;
+  private rescuedKind = 0;
   private time = 0;
   private idle = 6;
   private fall = new Array<number>(36).fill(0);
@@ -102,6 +103,7 @@ class Rescue implements ShortRound {
       return;
     }
     const n=group.length;
+    this.rescuedKind=board[group[0]];
     this.moves--;
     this.rescued+=n;
     this.score+=n*10+Math.max(0,n-3)*5+(loop?60:0);
@@ -190,12 +192,15 @@ class Rescue implements ShortRound {
     }
     for(let i=0;i<46;i++) box((i*103+3*this.time)%360,81+(i*37)%330,16,2,1,'#ffffff6b');
     circle(66,70,50,'#468f63');circle(66,67,50,'#8fcd72');
-    portrait(0,69,40+Math.sin(this.time*2)*2,83);
+    const bounce=!this.host.reducedMotion&&this.idle<.32?Math.sin(this.idle/.32*Math.PI):0;
+    portrait(this.rescuedKind,69,40+Math.sin(this.time*2)*2-6*bounce,83+10*bounce);
     box(119,24,210,42,21,'#11505b');
     box(129,50,190,6,3,'#477779');
     box(129,50,190*Math.min(1,this.rescued/target),6,3,'#f8cd61');
     c.font='bold 15px sans-serif';c.fillStyle='#fff6df';
-    c.fillText(`还有 ${Math.max(0,target-this.rescued)} 只伙伴等你营救`,224,43);
+    const task=this.result?'用 '+(9-this.moves)+' 步救出 '+this.rescued+' 只伙伴':
+      this.rescued?'还有 '+(target-this.rescued)+' 只伙伴等你营救':'从金框里的伙伴开始';
+    c.fillText(this.loop?'松手救出所有同类':task,224,43);
     box(9,78,342,339,22,'#075669');
     box(9,73,342,339,22,'#248987');
     c.save();c.beginPath();c.roundRect(12,78,336,330,18);c.clip();
@@ -209,6 +214,10 @@ class Rescue implements ShortRound {
       if(hint || this.keyboard===i){
         c.lineWidth=3;c.strokeStyle=this.keyboard===i?'#023143':'#ffc445';
         c.beginPath();c.roundRect(x-24,y-24,48,48,13);c.stroke();
+        if(hint&&!this.rescued&&!this.host.reducedMotion) {
+          const a=(this.time*1.1+i)%1;
+          circle(x-16+a*32,y-23,3.2,'#fff8a0');
+        }
       }
     }
     for(let i=0;i<36;i++) {
@@ -236,8 +245,12 @@ class Rescue implements ShortRound {
 
 export default {
   title:'星屿大营救',
-  instruction:'点相连的 3 只同类，或沿同类划个圈。',
+  instruction:'点一组相连的同伴，至少 3 只。划一圈能救出所有同类。',
   accent:'#145d55',background:'#e7f8ec',bpm:108,
-  melody:[72,76,79,0,81,79,76,0,74,77,81,84,79,76,74,0],
+  arrangement:'grove',
+  melody:[
+    72,76,79,0,81,79,76,0, 74,77,81,84,79,76,74,0,
+    77,81,84,0,88,84,81,0, 79,83,86,0,84,79,72,0,
+  ],
   create(host:ShortHost){return new Rescue(host);},
 } satisfies ShortDefinition;

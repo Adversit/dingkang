@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import type { CookieOptions } from '@supabase/ssr';
-import { isEndedSession, isVercelWorkspace, sessionCookie, workspaceAccount, workspaceAuth } from '@/lib/platform/supabase-auth';
+import { chatgptConfig, isEndedSession, isVercelWorkspace, sessionCookie, workspaceAccount, workspaceAuth } from '@/lib/platform/supabase-auth';
 
 const userIdHeader = 'oai-authenticated-user-id';
 const emailHeader = 'oai-authenticated-user-email';
@@ -40,11 +40,13 @@ export async function proxy(request: NextRequest) {
   const hasSession = request.cookies.getAll().some(({ name }) =>
     name === sessionCookie || name.startsWith(sessionCookie + '.'),
   );
-  const { pathname } = request.nextUrl;
+  const { pathname, searchParams } = request.nextUrl;
+  const sessionProbe = pathname === '/api/hub/session';
+  const publicDisplay = pathname === '/' && searchParams.get('space') === 'portfolio' &&
+    searchParams.get('view') === 'show' && !searchParams.has('app');
   let denied = false;
   const authRoute = pathname.startsWith('/auth/workspace') || pathname === '/signin-with-chatgpt' || pathname === '/signout-with-chatgpt';
-  if (hasSession && !authRoute) {
-    const sessionProbe = pathname === '/api/hub/session';
+  if (hasSession && !authRoute && !publicDisplay) {
     const auth = workspaceAuth({
       getAll: () => request.cookies.getAll(),
       setAll(updates) {
@@ -82,6 +84,9 @@ export async function proxy(request: NextRequest) {
   const response = denied
     ? NextResponse.json({error: '此功能仅向站主开放。'}, {status: 403, headers: {'Cache-Control': 'private, no-store'}})
     : NextResponse.next({ request: { headers: requestHeaders } });
+  if (sessionProbe) {
+    response.headers.set('X-Workspace-Login', chatgptConfig(request.nextUrl)?.members ? 'chatgpt' : 'owner');
+  }
   for (const [name, {value, options}] of cookieUpdates) response.cookies.set(name, value, options);
   return response;
 }

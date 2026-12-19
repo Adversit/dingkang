@@ -39,7 +39,13 @@ test('the crest frames the whole whale after resizing, then releases the scene',
   };
   const exports = {};
   runInNewContext(outputText, { exports, require: id => modules[id], devicePixelRatio: 2 });
-  const mount = { clientWidth: 1280, clientHeight: 720, appendChild: el => { canvas = el; } };
+  const mount = {
+    ownerDocument: {createElement: () => ({getContext: () => null})},
+    clientWidth: 1280, clientHeight: 720, appendChild: el => { canvas = el; },
+  };
+  assert.throws(() => exports.buildTideScene(mount), /WebGL 2/);
+  assert.equal(canvas, undefined);
+  mount.ownerDocument.createElement = () => ({getContext: type => type === 'webgl2' ? {} : null});
   const show = exports.buildTideScene(mount);
   assert.ok(canvas);
   show.render(12, 0);

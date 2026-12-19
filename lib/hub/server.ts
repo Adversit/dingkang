@@ -9,6 +9,9 @@ const encoder = new TextEncoder();
 export type HubUser = { userId: string; displayName: string };
 type StateRow = { owner_id: string; module_id: string; values_json: string; revision: number; updated_at: string };
 type FileRow = { id: string; owner_id: string; module_id: string; object_key: string; name: string; mime_type: string; size: number; created_at: string };
+type FileMetadataRow = Omit<FileRow, 'owner_id' | 'object_key'>;
+const fileIdPattern = /^[a-zA-Z0-9_-]{1,100}$/;
+const filePageSize = 200;
 
 export function json(value: unknown, status = 200) {
   return Response.json(value, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } });
@@ -120,23 +123,43 @@ export async function writeState(owner: string, id: string, body: Record<string,
   if (results[1].meta.changes !== 1) throw new HubError('存档已有更新，请先读取最新版本。', 409, { current: await readState(owner, id) });
   return { values, revision: expectedRevision + 1, updatedAt };
 }
-export function fileMetadata(row: FileRow) {
+export function fileMetadata(row: FileMetadataRow) {
   return { id: row.id, moduleId: row.module_id, name: row.name, mimeType: row.mime_type, size: row.size, createdAt: row.created_at };
 }
 export async function ownedFile(owner: string, id: string): Promise<FileRow> {
-  if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id)) throw new HubError('文件不存在。', 404);
+  if (!fileIdPattern.test(id)) throw new HubError('文件不存在。', 404);
   const row = await database().prepare('SELECT * FROM hub_files WHERE id=? AND owner_id=?').bind(id, owner).first<FileRow>();
   if (!row) throw new HubError('文件不存在或无访问权限。', 404);
   return row;
 }
-export async function listFiles(owner: string, id?: string) {
+export async function listFiles(owner: string, id?: string, { q, before }: { q?: string; before?: string } = {}) {
   if (id === '') throw new HubError('请选择模块，或取消筛选。');
-  if (id !== undefined) moduleId(id);
-  const query = id !== undefined
-    ? database().prepare('SELECT * FROM hub_files WHERE owner_id=? AND module_id=? ORDER BY created_at DESC LIMIT 201').bind(owner, id)
-    : database().prepare('SELECT * FROM hub_files WHERE owner_id=? ORDER BY created_at DESC LIMIT 201').bind(owner);
-  const result = await query.all<FileRow>();
-  return { files: result.results.slice(0, 200).map(fileMetadata), hasMore: result.results.length > 200 };
+  const conditions = ['owner_id=?'];
+  const values = [owner];
+  if (id !== undefined) {
+    conditions.push('module_id=?');
+    values.push(moduleId(id));
+  }
+  const name = q?.trim() ?? '';
+  if (name.length > 200 || name.includes('\0')) throw new HubError('文件名关键词无效，最多输入 200 个字符。');
+  if (name) {
+    conditions.push("LOWER(name) LIKE LOWER(?) ESCAPE '!'");
+    values.push('%' + name.replace(/[!%_]/g, '!$&') + '%');
+  }
+  const invalidCursor = '文件位置已失效，请重新加载列表。';
+  if (before !== undefined) {
+    if (!fileIdPattern.test(before)) throw new HubError(invalidCursor);
+    // Include the anchor so one read can validate its owner and filters, even on an empty final page.
+    conditions.push('(created_at,id) <= (SELECT created_at,id FROM hub_files WHERE owner_id=? AND id=?)');
+    values.push(owner, before);
+  }
+  const query = 'SELECT id,module_id,name,mime_type,size,created_at FROM hub_files WHERE '
+    + conditions.join(' AND ') + ' ORDER BY created_at DESC,id DESC LIMIT ?';
+  const { results } = await database().prepare(query).bind(...values, filePageSize + (before === undefined ? 1 : 2)).all<FileMetadataRow>();
+  if (before !== undefined && results.shift()?.id !== before) throw new HubError(invalidCursor);
+  const hasMore = results.length > filePageSize;
+  const files = results.slice(0, filePageSize).map(fileMetadata);
+  return { files, hasMore, nextBefore: hasMore ? files[filePageSize - 1].id : null };
 }
 export async function uploadFile(req: Request, owner: string) {
   const contentType = req.headers.get('content-type') || '';

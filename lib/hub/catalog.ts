@@ -11,6 +11,9 @@ export const tideDemo = {id:'tide', name:'潮汐剧场', space:'play', path:'/?s
 
 export const bloomDemo = {id:'bloom', name:'光蝶星云',space:'play',path:'/?space=play&demo=bloom'} as const;
 
+export const astraDemo = {id:'astra', name:'Astra 万花琴',space:'play',path:'/?space=play&demo=astra'} as const;
+export const showcases = [lanternGame, tideDemo, bloomDemo, astraDemo] as const;
+
 export type HubModule = {
   id: string;
   name: string;
@@ -38,14 +41,14 @@ export const modules:HubModule[] = [
   {id:'agent-architecture-journey',name:'Agent 架构实验室',subtitle:'推演智能体架构与运行轨迹',description:'可视化拆解 Spec、Memory、Plan、MCP 工具与反思闭环',space:'portfolio',category:'research',path:'/apps/agent-architecture-journey/index.html',icon:'code',color:'#7C3AED'},
   {id:'wandeng-evening',name:'晚灯',subtitle:'晚间对话与日常复盘',description:'聊聊今天，留下一页手账与确认记忆',space:'personal',category:'life',path:'/m/wandeng-evening',icon:'lamp',color:'#EA580C'},
   {id:'jlu-campus',name:'吉大校园漫游',subtitle:'前卫校园 · 像素世界',description:'南北校区地图、多人同行与建设计划',space:'play',category:'games',path:'/apps/jlu-campus/index.html',icon:'home',color:'#527e6b'},
-  {id:'xilizhuang-koutou',name:'西李庄到口头集',subtitle:'家乡的村镇漫游',description:'沿村道进镇赶集，把沿途见闻收入纪念册',space:'play',category:'games',path:'/apps/xilizhuang-koutou/index.html',icon:'map',color:'#aa6541'},
-  {id:'cloudrush-runner',name:'逐风奇旅',subtitle:'云端跑酷',description:'跑者、坐骑与浮空岛',space:'play',category:'games',path:'/apps/cloudrush-runner/index.html',icon:'wind',color:'#517a9b'},
-  {id:'starfall-creature-isles',name:'星屿同行',subtitle:'精灵探索物语',description:'捕捉精灵，探索群岛',space:'play',category:'games',path:'/apps/starfall-creature-isles/index.html',icon:'sparkles',color:'#6a8a6b'},
-  {id:'pocket-arcade-ten',name:'口袋游乐场',subtitle:'即玩小游戏合集',description:'短暂放松，随时开始',space:'play',category:'games',path:'/apps/pocket-arcade-ten/index.html',icon:'game',color:'#8a6f99'},
-  {id:'yourwar-battle-forge',name:'YourWar',subtitle:'你的战争',description:'自由布阵的战争沙盘',space:'play',category:'games',path:'/apps/yourwar-battle-forge/index.html',icon:'swords',color:'#8a7863'},
-  {id:'mistbound-letters',name:'雾海来信',subtitle:'群岛送信之旅',description:'驾着邮船，收集故事',space:'play',category:'games',path:'/apps/mistbound-letters/index.html',icon:'mail',color:'#4f7c88'},
-  {id:'moonlit-immortal-chronicle',name:'月下问仙录',subtitle:'文字修仙模拟',description:'奇遇、宗门与修行',space:'play',category:'games',path:'/m/moonlit-immortal-chronicle',icon:'moon',color:'#6e7492'},
-  {id:'yunque-sanguo',name:'云阙三国',subtitle:'群星觉醒',description:'招募武将，谋划阵容',space:'play',category:'games',path:'/m/yunque-sanguo',icon:'flag',color:'#9b6e60'},
+  {id:'xilizhuang-koutou',name:'西李庄到口头集',subtitle:'河北行唐 · 家乡漫游',description:'进枣园、逛口头集、听乡音，带走一张家乡明信片',space:'play',category:'games',path:'/apps/xilizhuang-koutou/index.html',icon:'map',color:'#aa6541'},
+  {id:'cloudrush-runner',name:'逐风奇旅',subtitle:'云端跑酷',description:'跑者、坐骑与浮空岛',space:'play',category:'games',path:'/apps/cloudrush-runner/index.html',icon:'wind',color:'#517a9b',archived:true,archiveNote:'保留旧版存档与原链接'},
+  {id:'starfall-creature-isles',name:'星屿大营救',subtitle:'连线救援',description:'连起相同的伙伴或画圈，救回小动物',space:'play',category:'games',path:'/apps/starfall-creature-isles/index.html',icon:'sparkles',color:'#6a8a6b'},
+  {id:'pocket-arcade-ten',name:'星海三章',subtitle:'三段接力',description:'选航线、收星星、奏风铃，一场指尖接力',space:'play',category:'games',path:'/apps/pocket-arcade-ten/index.html',icon:'game',color:'#8a6f99'},
+  {id:'yourwar-battle-forge',name:'YourWar',subtitle:'你的战争',description:'自由布阵的战争沙盘',space:'play',category:'games',path:'/apps/yourwar-battle-forge/index.html',icon:'swords',color:'#8a7863',archived:true,archiveNote:'保留旧版存档与原链接'},
+  {id:'mistbound-letters',name:'灯塔邮航',subtitle:'绕礁送信',description:'掌舵绕开暗礁，把信送到灯塔',space:'play',category:'games',path:'/apps/mistbound-letters/index.html',icon:'mail',color:'#4f7c88'},
+  {id:'moonlit-immortal-chronicle',name:'月下问仙录',subtitle:'文字修仙模拟',description:'奇遇、宗门与修行',space:'play',category:'games',path:'/m/moonlit-immortal-chronicle',icon:'moon',color:'#6e7492',archived:true,archiveNote:'保留旧版存档与原链接'},
+  {id:'yunque-sanguo',name:'云阙三国',subtitle:'群星觉醒',description:'招募武将，谋划阵容',space:'play',category:'games',path:'/m/yunque-sanguo',icon:'flag',color:'#9b6e60',archived:true,archiveNote:'保留旧版存档与原链接'},
   {id:'roommate-housekeeper',name:'同住',subtitle:'合租生活管家（已归档）',description:'AI 面试作品归档保留',space:'personal',category:'life',path:'/apps/roommate-housekeeper/index.html',icon:'home',color:'#64748b',archived:true,archiveNote:'AI 面试作品 · 已归档'},
   {id:'aipm-studio-dk',name:'AI PM Studio',subtitle:'产品构想（已并入 SpecKit）',description:'已合并至 SpecKit 研发工作台',space:'portfolio',category:'product',path:'/apps/aipm-studio-dk/index.html',icon:'idea',color:'#64748b',archived:true,archiveNote:'已并入 SpecKit 研发工作台'},
   {id:'ai-dev-collaboration-workbench',name:'AI 研发协作',subtitle:'交付画布（已并入 SpecKit）',description:'已合并至 SpecKit 研发工作台',space:'portfolio',category:'product',path:'/m/ai-dev-collaboration-workbench',icon:'code',color:'#64748b',archived:true,archiveNote:'已并入 SpecKit 研发工作台'},

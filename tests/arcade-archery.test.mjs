@@ -58,14 +58,28 @@ test('twelve taps complete three faster phrases exactly once', () => {
   assert.ok(g.period<first);
 });
 
-test('relay accepts any order and counts each bell once, without ordinary settlement', () => {
-  const g=new Archery({relay:true,finish:()=>assert.fail('normal result')});
-  tap(g,2);tap(g,2);
-  assert.equal(g.hits,1);
-  g.action('bell');
-  g.action('bell');
-  g.action('bell');
-  assert.equal(g.hits,3);
-  assert.equal(g.frozen,false);
-  assert.equal(g.score,0);
+test('the last chapter plays the twelve collected notes, including repeated bells',()=>{
+  const phrase=[2,1,1,0,2,0,2,2,0,1,2,1];
+  const results=[];
+  const game=new Archery({phrase,finish:r=>results.push(r)});
+  for(const [i,note] of phrase.entries()) {
+    assert.equal(game.target,note);
+    tap(game,note);
+    assert.equal(game.hits,i+1);
+  }
+  assert.deepEqual(game.played,phrase);
+  assert.equal(results.length,1);
+  assert.ok(results[0].win);
+});
+
+test('the visible strike cue above a bell is tappable without hitting its neighbours',()=>{
+  const game=new Archery({phrase:[0,2,1,1,0,2,1,0,1,2,0,2]});
+  const [first,,last]=game.targets;
+  game.onPointer('down',last.x,last.y-146);
+  assert.equal(game.started,false);
+  game.onPointer('down',first.x,first.y-146);
+  assert.deepEqual(game.played,[0]);
+  game.onPointer('down',last.x-48,last.y-158);
+  assert.deepEqual(game.played,[0,2]);
+  assert.equal(game.hearts,3);
 });

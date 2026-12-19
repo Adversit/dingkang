@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Frontline} from '../public/apps/pocket-arcade-ten/defense.mjs';
-import {tasks} from '../public/apps/pocket-arcade-ten/relay.mjs';
+import {Relay} from '../public/apps/pocket-arcade-ten/relay.mjs';
 
 function tap(game, x) {
   game.onPointer('down', x, 380);
@@ -63,15 +63,6 @@ test('staying put loses, freezes the score and permits a clean retry', () => {
   assert.deepEqual([retry.round,retry.lives,retry.score],[0,3,0]);
 });
 
-test('relay keeps continuous movement and only counts its own falling lanterns',()=>{
-  const game = new tasks.frontline.play({relay:true});
-  tap(game, 312);
-  assert.equal(game.p.x, 312);
-  assert.equal(game.lamps.length, 0);
-  for (let i=0; i<750 && !tasks.frontline.done(game); i++) {
-    if (game.lights.length) tap(game, game.lights[0].x);
-    game.update(.04);
-  }
-  assert.equal(tasks.frontline.done(game), true);
-  assert.equal(game.score, 0);
+test('the retired catch game cannot re-enter from the practice launcher',()=>{
+  assert.throws(()=>new Relay({practice:'frontline'}),/没有这个练习章节/);
 });

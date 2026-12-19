@@ -28,3 +28,6 @@ export const gameCatalog: GameCatalogEntry[] = modules
       },
     };
   });
+
+// All nine identifiers remain valid for existing state endpoints and shared links.
+export const featuredGames = gameCatalog.filter(game => !game.archived);
