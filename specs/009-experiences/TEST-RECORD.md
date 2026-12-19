@@ -304,3 +304,97 @@ Chrome 159 正式构建运行于 127.0.0.1:3287。四主题作品集 `scripts/ve
 - 同一 Next.js 预演站，`verify-brief-product.py` 全组通过含重试、11 类文件失败、6 种篡改、180 行边界和离线交付。`verify-porcelain.py` 五组通过，9 种肖像均可扫码，新配置中三种器型闭合，硬件与无 WebGL、二次修改和失败恢复可用。`verify-astra-kiosk.py` 从三款胶片、印花和照片到独立离线设备，隐私、拒绝、离线文件、8 次换尺寸、八键、30.03 秒交还控制。日志 {brief,porcelain,kiosk}-preview-r3c.log。
 
 - 01:35–01:37，四主题 `verify-theme-layouts.py` 28/28、作品集 `verify-portfolio-v7.py` 16/16、地图链接与交接 8/8、走路与遇见两宽 8/8。蓝印弹窗首次严选命中 Next 流式隐藏副本和可见区两件，改为按可访问名称匹配唯一 region，并断言 data-source=indigo。复测手机与桌面制作蓝印、八音、返回、加载、模拟账号冲突、旧档、横竖图形 6/6。见 outputs/v7/themes-preview-r3c、portfolio-preview-r3c、atlas-pre-r3c、walk-preview-r3c、pre-r3{c,d}-tour 的日志。
+
+### 01:37–01:40 · 第三轮正式发布
+
+- Git 非强制同步 `main`，确认 [5dcc9b6](https://github.com/Adversit/dingkang/commit/5dcc9b63cff16ae82b1e73192690b539dc5499d7)。Vercel 连接器两次回报 BUILDING，01:39:46 生产 dpl_5Xo87FMSU6iek9nDgVui8mL5azE8 为 READY，耗时 123.736 秒。01:40 详情同一提交和域名 dingkang.vercel.app。Supabase 连接器两次 ACTIVE_HEALTHY，未改表或迁移。
+- Chrome 网页端 Vercel 跳到 /login，Supabase 首次空白，等页面跳转完成后为 /dashboard/sign-in。浏览器未获得后台会话，状态以已授权连接器为据。日志 outputs/v7/dashboard-r3{,b}.log。
+
+### 01:40–01:43 · 公开站入口和弱设备诊断
+
+- 正式域名无登录浏览器 4/4 分享入口比对通过，`work/v7/live.py` 完成 63/63 个公开页面、受保护接口和资源检查。地形、分层房屋、路网、模型代码与 Git 主分支的文件字节一致。目录 3 个空间、5 件互动作品、游戏 5 款在架。6 个受限 GET 返回 401。生产仍是站主入口。日志 r3-http.json、entry-live-r3.log。
+- 单次 Windows Chrome 159 移动尺寸 390×844，独立空白上下文，网络仍有其他测试并行。由开始请求主站到可见三维，村子地图直达 9.394s 和普通乡集 11.096s。地图 three.core.js 在第 7.669s 才发起，模型下载从第 8.342s 开始。见 outputs/v7/cold-r3-{story,village}.json。数值反映本次网络。
+- 同机 SwiftShader 再取 2 次 390 宽行走，6.42/6.25 次每秒，间隔中位数 150.4/147.0ms。用临时 Playwright 应答替换计算场景，确认初版行走最后一帧含阴影 952,913 个三角面，静止约 487k。关闭实时阴影、按网格裁剪的方案在 296×604 绘制最后一帧 116,609 面，同采样窗 15.45 次每秒，禁用抗锯齿的对照为 22.76。各一次，用作选型。硬件及强制 SwiftShader 都接受 WebGL 的 failIfMajorPerformanceCaveat，无法以它作为唯一分流依据。详见 outputs/v7/fair-profile-{a,b}.log、people-soft-{a,b}.log，浏览器局部试验尚未进主站。
+
+- 01:40–01:45 Chrome 159 正式站 `verify-hometown-atlas.py --cases village town route lake phone desktop pick-phone themes` 8/8，点击三维与平面都到 2,500 米。四主题在飞到 532 米时保留状态。桌面跑到 5,322 米重播。配乐测试实际偏移换算米数分别 [0,2500,2551,2590]、[0,2500,2549,2589]，两个 AudioContext 均 closed。主题 20 种视口、取消 8 组和匿名边界 8/8 完成。匿名灯港结局输出 357,212 字节 PNG，知证本地两 PDF 比较报告 3,906 字节，无非 GET/跨域/原文网络请求。详见 outputs/v7/{atlas,fly-music,themes,tools,access}-live-r3.log。
+
+### 01:43–01:46 · F1 方案验证
+
+本机 Next.js 预演，第 3 轮资源，Chrome 390 宽，实际 WebGL clear 时刻与 4.3 秒视窗。独显下原场景 115.90，12 米网格 115.93，8 米网格 116.15 次每秒，分别提交 69、103、118 批次和 426,931、116,609、98,122 三角面（到达帧）。软件 12 米网格同分辨率加单采样离屏画布后 22.59，校准天空与 sRGB 后 20.12 次每秒。均为浏览器改写本地场景的对照实验，未写入产品。见 fair-profile-{hw,c,srgb}.log。
+
+### 01:40–01:48 · 线上作品与推广
+
+- Chrome 159 `verify-portfolio-v7.py` 在正式站检查 gallery 和 launch，390/1440 两宽 × 四套主题，16/16。来自作品、日间和夜间地图的启动参数、公开元数据见 portfolio-live-r3.log。
+- 实地道路、真人账户授权、手持设备和客户收货仍在用户验收清单。
+
+### 01:47–01:49 · T66 软件降档首轮
+
+- Node 质量测试第一次为未实现。第二次 2/3，首个用例先制造的 120 帧最后一帧正好是卡顿，再补 9 帧慢帧已连续 10 次。加入一个有断言的正常帧，即时验证恢复与空窗行为。重跑 3/3，hometown-quality-a.log。
+- 5173 的 Chrome 159，4.3 秒，同机同尺寸。两次强制 SwiftShader，行走绘制 21.08、17.94 次每秒，同 296×604，帧间隔中位数 45.45、52.4ms，均行至 (18.42,3.92)。第三轮本地构建下 6.42、6.25，窗口结束尚在路上。RTX 4070 Laptop 在 390/1440 宽分别 116.13/114.65，均未改分辨率。均无旧人物请求。截图查看两种模式，地面和人物可辨识，软件模式光照更浅、边缘较软。日志与 JSON 在 outputs/v7/frame-r4a-{0,1,2}。本次开发态与前轮本地生产构建条件有差别，最终同环境复测。
+
+### 01:50–01:52 · T69 固定网络对照
+
+`scripts/verify-hometown-entry.py --rounds 3` 在 Vite 5173 的静态子站，Windows Chrome，延迟 180ms、下载 2.5 MB/s、上传 1.25 MB/s，390×844，空上下文禁用缓存。乡集三维从 5,574/5,148/5,018ms 到 4,846/4,206/4,206ms，地图从 4,356/4,114/4,090ms 到 3,230/3,012/3,035ms。修改为入口预取必需模块和公共道路。每次验证路网、主程序、三维共用模块均无重复拉取，地图无 GLB，乡集没有遥感图层请求。详见 outputs/v7/entry-speed-{a,b}。
+
+### 01:53–02:00 · T69 预载取舍与故障检查
+
+- 临时调度 C、D 分别将乡集与地图的三维出现中位数带到 4,017/2,995 和 4,011/3,016ms。D 主动取模型，对轻量入口有额外成本。保留 E 的静态公用资源顺序，避免维护额外的一份模型或条件导入清单。乡集三次 4,898/4,136/4,137ms，地图 3,255/2,995/2,981ms。较起点中位数快 1,011 和 1,119ms。每轮 69–70 / 45 请求。协议同上，见 entry-speed-{c,d,e}.log。
+- 5173 和 Chrome，verify-hometown-v7.py 的 loader、storage、flat、narrow、wide、tour 六种通过，涵盖加载中印染、模拟故障重试至三维、后台、丢失绘制上下文、旧档、冲突、损坏与临时游玩、横屏、窄屏和相册导出。见 dev-r4a-loader.log。
+- 第三轮生产匿名夜航页未打开设置，外观预览仍传输暖居图 232,946 字节。320×568 的万花琴内上滑 3/3 误改音乐。见 outputs/v7/first-visit/REVIEW.md、slow.json、fresh-swipes.json，分配至 T69 和 T70。
+
+### 02:03–02:05 · T66 软件实玩与 T71 参数
+
+- 5173 Chrome 指定 --use-angle=swiftshader，verify-hometown-walk.py --software --widths 390 --cases travel meet 两项通过，含沿路中断、切后台再上路、GL 丢失与轻量切换、见四处人物。verify-hometown-v7.py --software --cases desktop tour-desk 两项通过，1366×900 的印染、明信片、后台与四站路书。见 walk-software-r4a.log、soft-tour-r4a-desktop.log。真实手机仍待核验。
+- tests/hub-spaces-v5.test.mjs 初次因新返回函数未实现报错，加入解析与导航清理后 7/7。异常、重复、跨域和无标签均退回游戏目录。见 return-{before,after}.log。
+
+### 02:06–02:09 · S3 四主题启动页
+
+- build-hometown-welcome.py --check 按 OSM 快照生成 8,799 B 的 SVG，并读回比对。verify-hometown-welcome.py 实际拦住 game.mjs，观察父页路图、状态、署名和恢复。首遍强制断图后看到损坏图标。第二遍发现 onError 先于激活；追加 ref 判断完成状态后，五个入口均恢复。第三遍另遇个人管理页显示按钮先于事件绑定。按钮接入 ready 标志后，第四遍完整通过。结果见 outputs/v7/welcome-dev{,2,3,4}.log 与截图 welcome-dev4/{route,village,town,lake,story,themes}.png。
+- 320×568 经典、390×844 夜航、812×375 灵感、1440×900 暖居各覆盖一处；第五个测试缺图仍能进乡集。夜航分享和经典个人管理的隐藏外观预览均未下载暖居背景，打开设置后请求一次，两个预览图均可见。设置入口的可用状态由 ready 统一控制。
+- T71 验证脚本首次在暖居 390 进入瓷器后缺少 via。避免新标签重复植入隔离剪贴板时发生覆盖冲突，改用测试上下文可配置属性。
+
+### 02:10–02:12 · 访客取件
+
+- 5173 新访客 Chrome 390×844，匿名本地读写、脚本拒绝跨站、GET 以外请求和样本文字外发。晚灯得到 1,926,616 字节 1500×2000 信笺，知证摘录 HTML 为 3,213 字节，含有指定批注和一条引文，未选段落未出现。知流第一份对照提供两条，界面按三条内可直接看完的逻辑未出搜索框，改用四条后测试筛出一条，按保留的四条输出 5,890 字节的网页版。日志 public-tools-dev-r4{,b}.log。
+- 知流、晚灯、知证各模块工作树内用例分别见 [T63](press-product-test.md)、[T64](letter-product-test.md)、[T65](excerpts-product-test.md)。独立开发环境与整站提测分列。
+
+### 02:14–02:18 · T70 与 T71 合流
+
+- 手势来自 7937e26（见 [T70](portfolio-touch-test.md)）。合流后更改了两个次入口的起点参数和外观。全新 Chrome 触控/桌面真实打开新标签。初次重现 SSR 梅瓶可见但未接管第一下器型选择，pw:api 轨迹与断言见 returns-trace.log。激活后才开放操作，保留首次渲染。父页单测 23/23、TypeScript（添加公共 useHydrated 前）成功。
+- scripts/verify-portfolio-return.py 四种主题 × 公开分享 390＋站内 1440 共 8/8。改成花口钵、刷新、复制含旋律的纯作品链接、回到原作品及主题。另打开地理飞览、切到口头镇、回到原作品、切换作品，原标签旋律保留。详见 returns-dev2.log。桌面和触屏同时核对新页 opener 为 null。
+- scripts/verify-portfolio-touch.py 合流后分组 swipes/play/workspace/interruptions/desktop 均通过。无误奏；手势轨迹见 touch-dev-r4.log 与 touch-dev-r4。未接入用户真实剪贴板，脚本使用独立的窗口内存储。
+
+### 02:18–02:21 · 三分支合流与主树预检
+
+- T68 由 958be70 合入。独立端口浏览器原生录像、解码和二维码见[记录](village-film-test.md)，包括平面 WebM、无声 MP4 和实录 1080×1920。T72 [来源验证](village-earth-test.md)包含两份 PBF 与 OGC XSD。主站 5173 验证桌面、390、320、横屏 812 四组均由资料内点击下载 57,410 字节，四份与静态数据相同，127 点相符，点击后仍可继续操作，见 atlas-dev-r4.log。
+- T73 前一版 git diff --cached --check、Spec Kit prerequisites、UTF-8 454 份文本扫描、pnpm typecheck、pnpm build:vercel、pnpm build 成功。Windows Node 22.14.0，162 份测试中 1,199/1,201，asset-pack.test.mjs:250 的文件 symlink 创建 EPERM，计子项与父项各一次。Linux WSL Ubuntu 22.04 使用完整 162 文件清单、Linux 原生依赖和隔离的个人存储夹具，1,201/1,201，通过且零跳过。对 70a01c2 至暂存区的 255 份可检查代码比较 ESLint 错误 47→0、警告 43→8。见 outputs/v7/{node-windows-r4.tap,linux-r4.log,lint-r4.log,type-r4.log,build-vercel-r4.log,build-r4.log}。
+
+### 02:19–02:24 · KML 与外部底图核对
+
+- Google Earth 网页版，在 Chrome 临时匿名上下文「文件 → 本地 KML 文件 → 打开本地 KML 文件」载入仓库 route.kml，界面提示存在这台设备上。未创建在线项目。检查 4 组、6 个对象、村口、双折弯、镇上路口、水库。以地球显示长度 5,323.45 米对照本地平面 5,322.36 米，差 1.09 米，两处均为约 5.32 公里。长度差来自投影口径，无法当作定位误差。地名和路网节点相距约 30 米和 59 米。
+- 街巷和转弯大致吻合。部分底图标注 2024-07-17，树冠和地形会遮路。水库西侧部分岸线在影像上对应裸滩和植被。初始窗口需要缩小显示北湾。使用者可打开完整图层或局部细看。观察记录 outputs/v7/earth-web/REVIEW.md、verify.json。保留为内部验收资料，工程没有打包第三方卫星画面。当地通行与最新影像另验。
+- 本地 Next 3287，verify-hometown-people.py 的 390×844 低速行走两次 17.81 和 22.18 次每秒，画布 296×604，均在 4.3 秒内走到同一目标点。独显 390/1440 宽 116.77 和 114.91 次每秒，同机同设置，见 frame-pre-r4-{0,1,2}.log。测量的是指定 WebGL 主画面 clear 次数。
+
+### 02:22–02:26 · R4 本地生产预演
+
+- Next 3287 第一次构建。verify-hometown-film.py 主站触屏、平面、故障、模块缺失、媒体损坏通过。720 × 1280 有声 444 帧、18.838 秒，另有平面 WebM。verify-hometown-flight.py 两项原地理配乐，通过暂停、跳转与释放。原始结果见 film-pre-r4.log、fly-music-pre-r4.log。
+- verify-press-product.py 的 8 组、verify-letter-product.py 5 类、verify-evidence-product.py 全矩阵通过。verify-excerpts.py 首次检测损坏文件时页面同时有业务 alert 和 Next 空的 __next-route-announcer__，脚本无法唯一定位。限定业务 alert，保留消息断言及应有数量，重新跑包含旧版对读的整套脚本通过。结果见 {press,letter,evidence,excerpts}-pre-r4.log、excerpts-pre-r4b.log。使用内部身份与回执夹具，未写入真实账户。
+- T73 新增“做插画信笺”等归类断言前，8 项中通过 7 项，新增用例第一次返回 0 匹配。加入 4 个产品关键词和地图入口后首次 9/9，含正常赶集未被地图截走。另补地名常见写法，纳入完整二次测试。
+
+### 02:25–02:28 · T73 合流后重新构建与首访
+
+- 四个直达请求与旧故事路径分别验证。scripts/verify-visitor-search.py 本地 Next 充当公开入口，390 经典点按「我想看西里庄村子的布局」、1440 夜航 Ctrl+K 查询口头镇并确认、1440 灵感查路线回车、390 暖居点按水库均定位正确。普通「我想去赶集」直接进乡集。检索词片段不会进入地址、资源请求和复制链接。返回恢复本地输入。额外核实知流、知证、晚灯三项用途均有入口。见 find-pre-r4b.log 与 find-pre-r4b。verify-hometown-welcome.py 的四种等候图、模拟缺失和外观设置懒加载也通过。
+- 前端最终应用版本第二次 pnpm typecheck、pnpm build:vercel、pnpm build 均退出 0。162 份测试清单，Linux 1,203/1,203，无跳过（linux-r4b.log）。Windows 1,201/1,203，asset-pack.test.mjs 同一个创建文件符号链接 EPERM 及父项，其他均通过（node-windows-r4b.tap）。未改权限或跳过断言。255 份改动代码 ESLint 与 70a01c2 对照，47 → 0 错误，43 → 8 警告（lint-r4b.log），保留 Next 静态图片提示。
+
+### 02:27–02:31 · R4b 整站联测
+
+- 3287 Next 生产构建下，verify-theme-layouts.py 四主题共 28/28、verify-artwork-entry.py 首次配方 4/4。verify-portfolio-v7.py 的 gallery launch recovery，320 与 1440 各四主题，共 24/24；verify-portfolio-return.py 8/8。复看四个 390×844 屏幕的家乡入口和跳转。verify-porcelain.py routes/input/files/fallback/finish 完整通过。见 {themes,art,portfolio,returns,porcelain}-pre-r4b.log。
+- 强制触屏测试第一次直接查所有 section 时包括 Next 隐藏的流式片段。改用「音乐瓷」可访问区域后，移动通过，另有一次桌面拖拽后曲谱变化断言失败。状态读数限定在已激活作品集，加入不一致时的两帧输出，保留变化与音效断言。桌面三次单跑和完整五组均通过，详见 touch-pre-desk-{0,1,2}.log 与 touch-pre-r4{b,c,d}.log。没有足够证据把单次拖拽失败归因于某个具体事件。
+- verify-hometown-atlas.py 地图 28/28，四个视口中的 KML 均由真实链接下载，并与仓库字节相同。verify-hometown-print.py 11 份明信片两种视图、四种窗口、尺寸与扫码确认。verify-hometown-walk.py 390 与 1440 宽的 meet、walk、paper、travel 共 8 组，用按钮、点击、按键和摇杆走到四站。见 {atlas,print,walk}-pre-r4b.log。
+- 预览站真实访客，不注入账户，390×844。晚灯插画信笺 PNG 1,930,910 字节，知流网页版 5,890 字节，知证单份摘录单 3,213 字节、双份对读报告 3,906 字节，灯港战绩 357,694 字节。见 public-{base,tools}-pre-r4b.log。
+
+- 02:31，verify-access-v7.py 的 guest、files、public 四主题×320/1440，共 24/24；verify-hometown-v7.py 的 tour、tour-desk、loader、storage、narrow、wide 共 6/6，通过。证据 access-pre-r4b.log、pre-r4b-tour.log。
+
+### 发布边界
+
+用户已明示合并、非强制推送、部署与网页复核。未代签 review 或实机。线上确认在提交产生后进行，按 main 的完整 SHA、部署编号、公开域名和浏览器产物记在本机 outputs/v7/RELEASE.md 与任务账本。静态演示包单独验收。

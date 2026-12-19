@@ -3,6 +3,7 @@
 import {lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type RefObject} from 'react';
 import {ArrowRight, ArrowUpRight, ChevronDown, Gamepad2, LoaderCircle, Search, Share2, Sparkles, Star, X} from 'lucide-react';
 import {modules, moduleById, type HubModule} from '@/lib/hub/catalog';
+import {porcelainReturn} from '@/lib/hub/space-navigation';
 import type {WorkId} from '@/lib/hub/portfolio';
 import {moduleArtwork, type HubTheme} from '@/lib/hub/theme';
 import {shortGames} from '@/lib/short-games/registry';
@@ -54,7 +55,7 @@ type Props = {
   onExplore(): void;
   onSearch(search: string): void;
   onSection(section: string): void;
-  onLaunch(module: HubModule): void;
+  onLaunch(module: HubModule,query?:string): void;
   onFavorite(id: string): void;
 };
 
@@ -131,9 +132,13 @@ export default function HubLaunchpad({
   if (section==='lantern') return <Suspense fallback={<p className="hub-content" role="status">正在进入灯港…</p>}>
     <LanternGame motion={motion} onBack={()=>onSection('play')} onShare={()=>onShare()}/>
   </Suspense>;
-  if (section==='porcelain') return <Suspense fallback={<p className="hub-content" role="status">正在取出瓷器…</p>}>
-    <PorcelainStudio entrySearch={entrySearch} motion={motion} onEdit={onEditPorcelain} onBack={()=>onSection('play')}/>
-  </Suspense>;
+  if (section==='porcelain') {
+    const from=porcelainReturn(entrySearch);
+    return <Suspense fallback={<p className="hub-content" role="status">正在取出瓷器…</p>}>
+      <PorcelainStudio entrySearch={entrySearch} motion={motion} onEdit={onEditPorcelain}
+        backLabel={from==='play'?'返回游戏与 Demo':'返回作品集'} onBack={()=>onSection(from)}/>
+    </Suspense>;
+  }
   if (section==='astra') return <Suspense fallback={<p className="hub-content" role="status">正在打开万花琴…</p>}>
     <AstraStudio entrySearch={entrySearch} motion={motion} onClose={onCloseInstrument}/>
   </Suspense>;
@@ -156,7 +161,7 @@ export default function HubLaunchpad({
               else if(bloomMatch&&!entries.length)onSection('bloom');
               else if(demoMatch&&!entries.length)onSection('tide');
               else if(showHallLink)onSection('play');
-              else if(entries.length===1)onLaunch(entries[0]);
+              else if(entries.length===1)onLaunch(entries[0],query);
             }} onChange={event=>onSearch(event.target.value)}/>
           {search&&<button aria-label="清除搜索" onClick={()=>{onSearch('');searchRef.current?.focus();}}><X size={17}/></button>}
           {query&&!favoriteView&&authenticated&&aiReady&&<button className="hub-suggest" disabled={disabled||busy} onClick={()=>void suggest()}
@@ -195,7 +200,7 @@ export default function HubLaunchpad({
         const project=projects[module.id];
         return <article key={module.id} data-module={module.id} className="hub-launch-card" data-kinetic-interactive="true"
           style={{'--app-accent':module.color,'--stagger-index':index} as CSSProperties}>
-          <button className="hub-launch-action" disabled={disabled} onClick={()=>onLaunch(module)} aria-label={'打开'+module.name}>
+          <button className="hub-launch-action" disabled={disabled} onClick={()=>onLaunch(module,query)} aria-label={'打开'+module.name}>
             {project?<ProjectPrint id={module.id}/>:<img src={moduleArtwork[module.id]?.src} alt=""/>}
             <h2>{module.name}</h2><span>{project?.action||module.subtitle}<ArrowUpRight size={17}/></span>
           </button>

@@ -112,7 +112,7 @@ def visit(browser, args, width, height, theme='night-harbor', reduced=False, sha
 def state(page):
     return page.evaluate(
         """() => {
-      const area=document.querySelector('[data-work-preview=astra]');
+      const area=document.querySelector('.work-gallery:not([inert]) [data-work-preview=astra]');
       const link=area.querySelector('a[href*="porcelain"]');
       const rect=area.querySelector('button').getBoundingClientRect();
       return {
@@ -231,7 +231,7 @@ def play(browser, args):
                 with p.expect_popup() as target:
                     p.locator('a[href*="porcelain"]').tap()
                 q = target.value
-                q.locator('section[aria-label="音乐瓷"]').wait_for(timeout=30000)
+                q.get_by_role('region',name='音乐瓷',exact=True).wait_for(timeout=30000)
                 assert parse_qs(urlsplit(q.url).query)['lens'] == [final_lens]
                 q.close()
                 p.bring_to_front()
@@ -331,7 +331,7 @@ def desktop(browser, args):
         p.mouse.move(*point(pad, 0.75, 0.52), steps=9)
         p.mouse.up()
         after = state(p)
-        assert first['lens'] != after['lens'] and first['tones'] < after['tones']
+        assert first['lens'] != after['lens'] and first['tones'] < after['tones'],(first,after)
         rows.extend([first, after])
         pad.focus()
         for key in ('ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'Enter', 'Space'):

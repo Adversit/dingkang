@@ -56,7 +56,7 @@ void main(){
     range=mix(range,vec3(.19,.27,.422)-vec3(.042,.05,.067)*row,dusk);
     col=mix(col,range,edge);
   }
-  gl_FragColor=vec4(col,1.);
+  gl_FragColor=linearToOutputTexel(sRGBTransferEOTF(vec4(col,1.)));
 }`;
 
 const waterShader = `
@@ -76,7 +76,7 @@ void main(){
   col+=mix(vec3(1.,.789,.512),vec3(.535,.716,.973),dusk)*flash*(.28+ripple*.46);
   col+=(longWave-.5)*.12;
   col+=smoothstep(.78,1.02,longWave*.6+ripple*.42+flash*.19)*vec3(.94,.915,.746);
-  gl_FragColor=vec4(col,1.);
+  gl_FragColor=linearToOutputTexel(sRGBTransferEOTF(vec4(col,1.)));
 }`;
 
 export function horizon(scene,small) {
@@ -88,7 +88,6 @@ export function horizon(scene,small) {
     new T.ShaderMaterial({uniforms:{dusk,clock},vertexShader,fragmentShader:waterShader}));
   lake.rotation.x=-Math.PI/2;lake.position.set(0,-.24,-82);
   const sun=new T.DirectionalLight(0xffd9a8,2);
-  sun.castShadow=true;
   sun.shadow.mapSize.setScalar(small?1024:2048);
   Object.assign(sun.shadow.camera,{left:-14,right:14,top:13,bottom:-13,near:.5,far:75});
   sun.shadow.camera.updateProjectionMatrix();
@@ -101,7 +100,8 @@ export function horizon(scene,small) {
   const daylight=new T.Color(0xffe0b6),moonlight=new T.Color(0xb6d5ff);
   const lamp=new T.PointLight(0xff9e49,0,7,1.6);
   scene.add(sky,lake,sun,sun.target,fill,rim,lamp);
-  function update(camera,target,time,k) {
+  function update(camera,target,time,k,shadows) {
+    sun.castShadow=shadows;
     sky.position.copy(camera.position);
     dusk.value=k;clock.value=time;
     sun.position.set(target.x+15,19,target.z-4);

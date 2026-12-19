@@ -90,8 +90,12 @@ export function mapPanel(){
           <button data-geo="market">${badge('market')}镇上赶集</button>
           <button data-geo="lake">${badge('lake')}水边放风筝</button>
         </section>
-        <h3>在高德地图查地名</h3>
-        <nav class="geo-links">${search('西李庄村')}${search('口头镇')}${search('口头水库')}</nav>
+        <h3>对照卫星图看村镇</h3>
+        <p>把路线文件导入 Google Earth 等支持 KML 的地图，照着橘线找村口、街巷和水库。也可以在高德地图查地名。</p>
+        <nav class="geo-links" aria-label="地图与路线">
+          <a href="./data/route.kml" download="西李庄村到口头镇-行唐-20261201.kml">${badge('download')}下载路线 KML</a>
+          ${search('西李庄村')}${search('口头镇')}${search('口头水库')}
+        </nav>
         <h3>资料与取舍</h3>
         <p data-geo-summary></p>
         <p>村镇地名点和橘线端点相隔约 30 米和 59 米。街巷、道路通行条件及当前岸线有待当地核对。此图用于游戏导览。</p>

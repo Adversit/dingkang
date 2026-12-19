@@ -177,6 +177,8 @@
 .geo-content {padding:4px 23px 23px}
 .geo-links,.geo-handoff {display:flex;flex-wrap:wrap;gap:6px}
 .geo-links a {padding:8px 11px;color:#225449;background:#dfebde;border-radius:9px}
+.geo-links a[download$=".kml"] {display:inline-flex;align-items:center;gap:6px;background:#1b514b;color:#fff;min-height:44px}
+.geo-links a[download$=".kml"] svg {width:19px;height:19px}
 .geo-handoff h3 {width:100%;margin-bottom:6px}
 .geo-share input {display:block;width:calc(100% - 42px);margin:4px auto 24px;padding:12px;font:inherit;border:1px solid #b7a98e;border-radius:10px}
 @media (hover:hover) {

@@ -9,6 +9,20 @@
   <link rel="stylesheet" href="./fair/encounter.css">
   <link rel="stylesheet" href="./fair/geo.css">
   <script type="importmap">{"imports":{"three":"/apps/yourwar-battle-forge/assets/vendor/three.module.js"}}</script>
+  <!-- Shared by the story and the four atlas links. Keep GLBs and map layers on demand. -->
+  <link rel="modulepreload" href="./game.mjs">
+  <link rel="modulepreload" href="./world.mjs">
+  <link rel="modulepreload" href="./fair/main.mjs">
+  <link rel="modulepreload" href="./fair/geo.mjs">
+  <link rel="preload" href="./data/roads.json" as="fetch" crossorigin>
+  <link rel="modulepreload" href="./scene.mjs">
+  <link rel="modulepreload" href="./art.mjs">
+  <link rel="modulepreload" href="./fair/geo-camera.mjs">
+  <link rel="modulepreload" href="./fair/prints.mjs">
+  <link rel="modulepreload" href="./fair/paths.mjs">
+  <link rel="modulepreload" href="./fair/encounter-art.mjs">
+  <link rel="modulepreload" href="/apps/yourwar-battle-forge/assets/vendor/three.core.js" fetchpriority="low">
+  <link rel="modulepreload" href="/apps/yourwar-battle-forge/assets/vendor/three.module.js" fetchpriority="low">
 </head>
 <body>
   <main id="hometown" aria-label="行唐乡集">

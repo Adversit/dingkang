@@ -77,7 +77,9 @@ export function instancer(scene, models) {
   const bright=new T.MeshBasicMaterial();
   const batches=new Map(),dummy=new T.Object3D(),tint=new T.Color();
   function add(geo,material,color,matrix,shadows) {
-    const key=geo.uuid+material.uuid+shadows;
+    // Keep distant groves and courtyards out of both the camera and shadow passes.
+    const x=Math.floor((matrix.elements[12]+6)/12),z=Math.floor((matrix.elements[14]+4)/12);
+    const key=geo.uuid+material.uuid+shadows+':'+x+':'+z;
     let batch=batches.get(key);
     if(!batch) {
       batch={geo,material,shadows,matrices:[],colors:[]};

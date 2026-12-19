@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {modules,hubSpaces,lanternGame,tideDemo,bloomDemo,astraDemo,porcelainDemo} from '../lib/hub/catalog.ts';
-import {launchpadEntries, matchesAction} from '../lib/hub/launchpad.ts';
-import {routeSection,sectionSearch,spaceFor,initialArtworkSearch} from '../lib/hub/space-navigation.ts';
+import {launchpadEntries, matchesAction, requestedMapPlace} from '../lib/hub/launchpad.ts';
+import {routeSection,sectionSearch,spaceFor,initialArtworkSearch,porcelainReturn} from '../lib/hub/space-navigation.ts';
 import {moduleNavigationAction} from '../lib/hub/module-navigation.ts';
 import {recommend} from '../lib/hub/recommend.ts';
 import {buildHubUrl} from '../lib/hub/theme.ts';
@@ -89,4 +89,40 @@ test('the initial artwork query keeps duplicate and empty fields for recipe vali
   assert.equal(q.get('lens'),'a&b');
   assert.equal(q.get('indigo'),'18911');
   assert.equal(initialArtworkSearch({app:'xilizhuang-koutou',map:'town'}),'');
+});
+
+test('the vessel returns only to a specific gallery, never a supplied destination URL',()=>{
+  for(const via of ['portfolio','show']){
+    const first=initialArtworkSearch({demo:'porcelain',lens:'eight',via});
+    assert.equal(porcelainReturn(first),via);
+    const path=sectionSearch('porcelain',first);
+    assert.equal(porcelainReturn(path),via);
+    for(const dest of ['all','personal','astra','portfolio','show','play']){
+      const next=new URLSearchParams(sectionSearch(dest,path));
+      assert.equal(next.has('via'),false);
+      assert.equal(porcelainReturn(next.toString()),'play');
+    }
+  }
+  for(const search of ['','via=','via=Show','via=show&via=show','via=portfolio&via=','via=https://example.com','via=//other','via=personal']){
+    assert.equal(porcelainReturn(search),'play');
+  }
+  assert.equal(porcelainReturn(initialArtworkSearch({demo:'porcelain',via:['portfolio','show']})),'play');
+  assert.equal(porcelainReturn(initialArtworkSearch({demo:'astra',via:'show'})),'play');
+});
+
+test('use visitor language to open a local output or a specific geographical view',()=>{
+  for(const [request,id] of [
+    ['导出带插画的信笺','wandeng-evening'],['制作离线选编','zhiliu-radar'],
+    ['我想给原文加批注','zhizheng-research'],['摘录一份资料','zhizheng-research'],
+    ['看西里庄村子的布局','xilizhuang-koutou'],['下载 KML','xilizhuang-koutou'],
+  ])assert.deepEqual(launchpadEntries(modules,'all',request,[]).entries.map(item=>item.id),[id]);
+});
+
+test('route requests have a bounded map destination and ordinary play keeps its entrance',()=>{
+  for(const [q,dest] of [
+    ['我要看西里庄村子的布局','village'], ['西李庄村街巷','village'],
+    ['我想看口头镇的地图','town'], ['口头真的布局','town'], ['口头水库航拍','lake'],
+    ['从西李庄到口头镇的路线','route'], ['西里庄到口头镇','route'], ['下载 KML','route'],
+    ['Google Earth','route'], ['我想去赶集',null], ['西李庄到口头集',null], ['口头镇',null], ['', null],
+  ])assert.equal(requestedMapPlace(q),dest);
 });

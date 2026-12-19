@@ -8,9 +8,11 @@ import {illuminate, paintLens} from '@/lib/astra/optics';
 import {getDayItems, upsertWorkPlan} from '@/lib/hub/workspace-calendar';
 import notes from '@/modules/zhizheng-research/lib/reading-notes.json';
 import type {Work} from '@/lib/hub/portfolio';
+import type {HubThemeId} from '@/lib/hub/theme';
 import styles from './WorkPreview.module.css';
 
-type SampleProps = {lens:Lens; motion:boolean; onTune:(lens:Lens)=>void};
+type Origin = {theme:HubThemeId; shared:boolean};
+type SampleProps = Origin & {lens:Lens; motion:boolean; onTune:(lens:Lens)=>void};
 type PadEvent = PointerEvent<HTMLButtonElement>;
 type Finger = {id:number; x:number; y:number; start:number; playing:boolean};
 
@@ -18,7 +20,7 @@ const padHint = '轻点或横向拨动镜面试听';
 const tapSlop = 10; // CSS pixels
 const holdTime = 450; // milliseconds
 
-function Instrument({lens,motion,onTune}:SampleProps) {
+function Instrument({lens,motion,onTune,theme,shared}:SampleProps) {
   const canvas=useRef<HTMLCanvasElement>(null);
   const music=useRef<Chimes|null>(null);
   const [source,setSource]=useState<ReturnType<typeof illuminate>>();
@@ -158,7 +160,7 @@ function Instrument({lens,motion,onTune}:SampleProps) {
         {offline?'镜面暂未载入，仍可试音':quiet?'声音不可用，轻触重试':pulse<0?padHint:`第 ${pulse+1} 拍 · ${['C','D','E','G','A','C⁺','D⁺','E⁺'][lens.notes[pulse]]}`}</span>
     </button>
     {!offline&&<a className={styles.openWork} target="_blank" rel="noopener noreferrer"
-      href={'/?space=play&demo=porcelain&lens='+encodeLens(lens)} aria-label="用这段旋律做音乐瓷，在新窗口打开">
+      href={'/?'+new URLSearchParams({space:'play',demo:'porcelain',lens:encodeLens(lens),style:theme,via:shared?'show':'portfolio'})} aria-label="用这段旋律做音乐瓷，在新窗口打开">
       做音乐瓷<ArrowUpRight size={17}/>
     </a>}
     {offline&&<button className={styles.retry} type="button" onClick={()=>{
@@ -169,7 +171,7 @@ function Instrument({lens,motion,onTune}:SampleProps) {
   </div>;
 }
 
-function Village(){
+function Village({theme,shared}:Origin){
   const [night,setNight]=useState(false);
   return <>
     <button className={styles.village} onClick={()=>setNight(!night)} type="button" aria-label="村庄夜景" aria-pressed={night}>
@@ -178,7 +180,7 @@ function Village(){
       <span className={styles.prompt}>{night?<Sun size={17}/>:<Moon size={17}/>}{night?'回到白天':'点亮村里的灯'}</span>
     </button>
     <a className={styles.openWork} target="_blank" rel="noopener noreferrer"
-      href="/?app=xilizhuang-koutou&map=route" aria-label="飞览西李庄村到口头镇，在新窗口打开">
+      href={'/?'+new URLSearchParams({app:'xilizhuang-koutou',map:'route',space:'portfolio',work:'hometown',style:theme,...(shared?{view:'show'}:{})})} aria-label="飞览西李庄村到口头镇，在新窗口打开">
       飞览 5.32 公里<ArrowUpRight size={17}/>
     </a>
   </>;
@@ -223,6 +225,6 @@ function Trace(){
 
 export default function WorkPreview({work,...instrument}:SampleProps&{work:Work}) {
   return <div className={styles.preview} data-work-preview={work.id}>
-    {work.id==='astra'?<Instrument {...instrument}/>:work.id==='hometown'?<Village/>:work.id==='research'?<Evidence/>:<Trace/>}
+    {work.id==='astra'?<Instrument {...instrument}/>:work.id==='hometown'?<Village theme={instrument.theme} shared={instrument.shared}/>:work.id==='research'?<Evidence/>:<Trace/>}
   </div>;
 }

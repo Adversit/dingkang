@@ -1,7 +1,7 @@
 'use client';
 import { moduleSignInPath } from '@/lib/hub/auth-path';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -60,18 +60,19 @@ import type { ReadingCard } from '@/modules/zhizheng-research/lib/study-schema';
 import PDFReader, { inspectPDF } from './pdf-reader';
 
 import {EvidenceSpread} from './evidence-spread';
-import {LocalPicker, LocalReview} from './local-review';
-import {reviewDirty, type Review} from '../lib/local-pairing';
+import {deskDirty, LocalPicker, LocalReview} from './local-review';
+import type {Desk} from '../lib/local-excerpts';
+import {projectItem, request, responses, type ModelState, type ProjectItem} from '../lib/workbench-contract';
 import {citeEvidence, pastedSource} from '../lib/citation';
 import {downloadText as download} from '@/components/tool-draft';
 
 type ActiveTab = 'library' | 'reading' | 'synthesis' | 'compare';
 
-async function request(url: string, options: RequestInit = {}) {
-  const res = await fetch(url, options);
-  const data: any = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || '请求失败'), {status: res.status});
-  return data;
+function withCards(state:ResearchState, pending:ReadonlyMap<string,ReadingCard>) {
+  if (!pending.size) return state;
+  return {...state,readingCards:[
+    ...state.readingCards.filter(card=>!pending.has(card.paperId)),...pending.values(),
+  ]};
 }
 
 const initialEvidence = (paperId: string, file?: SourceFile, page = 1): Evidence => ({
@@ -111,10 +112,10 @@ function TagChips({ label, values, onChange }: {label: string; values: string[];
 
 export default function Workbench() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('library');
-  const [projects, setProjects] = useState<any[]>([]);
+  const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [project, setProject] = useState<Project | null>(null);
   const [files, setFiles] = useState<SourceFile[]>([]);
-  const [versions, setVersions] = useState<any[]>([]);
+  const [saveError, setSaveError] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -123,16 +124,15 @@ export default function Workbench() {
   const [toast, setToast] = useState('');
   const [demo, setDemo] = useState(false);
   const [restricted, setRestricted] = useState(false);
-  const jumpToPage = useRef<number | null>(null);
   const volatile = useRef(false);
   const editedNotes = useRef(new Map<string,string>());
   const [paste, setPaste] = useState({title:'',quote:''});
   const pasteDirty = useRef(false);
-  const [review,setReview] = useState<Review|null>(null);
+  const [review,setReview] = useState<Desk|null>(null);
   const localDirty = useRef(false);
   const localOpen = activeTab==='compare'&&!!review;
-  function changeReview(next:Review|null) {
-    localDirty.current=!!next&&reviewDirty(next);
+  function changeReview(next:Desk|null) {
+    localDirty.current=!!next&&deskDirty(next);
     allowedToLeave.current=false;
     setReview(next);
   }
@@ -146,20 +146,20 @@ export default function Workbench() {
     pasteDirty.current || localDirty.current || unsavedEvidence.current || unsavedSynthesis.current;
   const allowedToLeave = useRef(false);
   const [modal, setModal] = useState('');
-  const [model, setModel] = useState<any>({ configured: false });
+  const [model, setModel] = useState<ModelState>({ configured: false });
 
   // Library & Search state
   const [paperId, setPaperId] = useState('');
-  const [page, setPage] = useState(1);
+  const [requestedPage, setPage] = useState(1);
   const [libraryQuery, setLibraryQuery] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<Paper[]>([]);
-  const [pendingPapers, setPendingPapers] = useState<Paper[]>([]);
 
   // Reading & Evidence state
   const [cardDraft, setCardDraft] = useState<ReadingCard | null>(null);
   const queuedProject = useRef<string | null>(null);
   const queuedCards = useRef(new Map<string, ReadingCard>());
+  const savingCards = useRef<Promise<boolean>|null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [draftStatus, setDraftStatus] = useState('');
   const [notesOpen, setNotesOpen] = useState(true);
@@ -175,9 +175,8 @@ export default function Workbench() {
   const [aiOutput, setAiOutput] = useState('');
 
   const createRequest = useRef('');
-  if (!createRequest.current) createRequest.current = uid();
   const projectRef = useRef(project);
-  projectRef.current = project;
+  const loadingProject = useRef(false);
   const inFlight = useRef(false);
   const bibInput = useRef<HTMLInputElement>(null);
   const pdfInput = useRef<HTMLInputElement>(null);
@@ -191,6 +190,8 @@ export default function Workbench() {
     () => files.find((f) => f.id === selectedPaper?.fileId),
     [files, selectedPaper],
   );
+  const pageLimit = currentFile?.pages ?? 5000;
+  const page = Math.min(requestedPage, pageLimit);
   const paperEvidence = useMemo(
     () => state.evidence.filter((e) => e.paperId === selectedPaper?.id),
     [state.evidence, selectedPaper],
@@ -201,23 +202,42 @@ export default function Workbench() {
     setTimeout(() => setToast(''), 4200);
   };
 
+  const connect=useEffectEvent(loadProjects);
   useEffect(() => {
-    void loadProjects();
+    const controller=new AbortController();
+    void connect(controller.signal);
+    return ()=>controller.abort();
   }, []);
 
-  // Keep ReadingCard draft synced when switching papers
-  useEffect(() => {
-    if (!selectedPaper) {
-      setCardDraft(null);
-      return;
+  function publish(snapshot:Project) {
+    projectRef.current=snapshot;
+    setProject(snapshot);
+    if (snapshot.id!=='demo') {
+      const summary=projectItem(snapshot);
+      setProjects(items=>items.some(p=>p.id===snapshot.id)
+        ?items.map(p=>p.id===snapshot.id?summary:p)
+        :[summary,...items]);
     }
-    const existing = (queuedProject.current === project?.id ? queuedCards.current.get(selectedPaper.id) : undefined) ?? state.readingCards.find((c) => c.paperId === selectedPaper.id) ?? blankCard(selectedPaper.id);
-    setCardDraft({ ...existing });
-    setPage(jumpToPage.current ?? existing.lastPage ?? 1);
-    jumpToPage.current = null;
-  }, [selectedPaper?.id, project?.id]);
+  }
 
-  function resetTemporary(next:ResearchState) {
+  function focusPaper(snapshot:Project, id:string, atPage?:number) {
+    const paper=snapshot.state.papers.find(p=>p.id===id)??snapshot.state.papers[0];
+    const card=paper && ((queuedProject.current===snapshot.id?queuedCards.current.get(paper.id):undefined)
+      ?? snapshot.state.readingCards.find(c=>c.paperId===paper.id) ?? blankCard(paper.id));
+    setPaperId(paper?.id??'');
+    setCardDraft(card??null);
+    setPage(atPage??card?.lastPage??1);
+  }
+
+  function openSnapshot(snapshot:Project, attachments:SourceFile[]) {
+    const next=snapshot.state;
+    publish(snapshot);
+    setFiles(attachments);
+    setDemo(snapshot.id==='demo');
+    setDraftStatus('');
+    setSaveError('');
+    setError('');
+    focusPaper(snapshot,next.papers[0]?.id??'');
     volatile.current = false;
     unsavedEvidence.current = false;
     unsavedSynthesis.current = false;
@@ -229,8 +249,6 @@ export default function Workbench() {
     setSearchQuery('');
     setSearchResults([]);
     setLibraryQuery('');
-    setPendingPapers([]);
-    setPaperId(next.papers[0]?.id || '');
     setEvidenceDraft(null);
     setSelectedSynthesisPapers(next.syntheses[0]?.paperIds ?? next.papers.slice(0,5).map(p=>p.id));
     setSynthesisBody(next.syntheses[0]?.body || '');
@@ -248,22 +266,23 @@ export default function Workbench() {
     if (unsavedEvidence.current && !window.confirm('当前摘录尚未保存，确定切换文献吗？')) return false;
     unsavedEvidence.current = false;
     setEvidenceDraft(null);
-    setPaperId(id);
+    if (project) focusPaper(project,id);
     return true;
   }
 
-  async function loadProjects() {
+  async function loadProjects(signal?:AbortSignal) {
     setLoading(true);
     try {
-      const data = await request('/api/m/zhizheng-research/workspace');
-      setProjects(data.projects || []);
+      const data=await request(responses.list,'/api/m/zhizheng-research/workspace',{signal});
+      if (signal?.aborted) return;
+      setProjects(data.projects);
       setAuth(true);
-      request('/api/m/zhizheng-research/ai').then(setModel)
-        .catch(() => setModel({configured:false, unavailable:true}));
-      if (data.projects?.length) {
-        await loadProject(data.projects[0].id, true);
-      }
+      request(responses.model,'/api/m/zhizheng-research/ai',{signal})
+        .then(config=>{if (!signal?.aborted) setModel(config);})
+        .catch(()=>{if (!signal?.aborted) setModel({configured:false, unavailable:true});});
+      if (data.projects.length) await loadProject(data.projects[0].id,signal);
     } catch (e) {
+      if (signal?.aborted) return;
       const status = (e as {status?:number}).status;
       if (status === 401 || status === 403) {
         setAuth(false);
@@ -274,31 +293,30 @@ export default function Workbench() {
       setAuth(null);
       setError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }
 
-  async function loadProject(id: string, force = false) {
-    if (!force && queuedCards.current.size && !await flushCards()) return;
-    if (!force && hasUnsavedChanges() && !confirm('当前修改尚未带走，确定切换吗？')) return;
-    if (!force && (busy || inFlight.current)) {
+  async function loadProject(id: string, signal?:AbortSignal) {
+    if (busy || loadingProject.current || inFlight.current) {
       notify('正在保存，请稍候切换课题');
       return;
     }
+    if (queuedCards.current.size && !await flushCards()) return;
+    if (hasUnsavedChanges() && !confirm('当前修改尚未带走，确定切换吗？')) return;
+    loadingProject.current=true;
     setBusy(true);
     try {
-      const data = await request('/api/m/zhizheng-research/workspace?id=' + id);
-      setDraftStatus('');
-      setProject(data.project);
-      resetTemporary(data.project.state);
-      setFiles(data.files || []);
-      setVersions(data.versions || []);
-      setDemo(false);
-      setError('');
+      const data=await request(responses.details(id),'/api/m/zhizheng-research/workspace?id='+encodeURIComponent(id),{signal});
+      if (!signal?.aborted) openSnapshot(data.project,data.files);
     } catch (e) {
-      setError((e as Error).message);
+      if (!signal?.aborted) {
+        setError((e as Error).message);
+        if (!projectRef.current) setAuth(null);
+      }
     } finally {
-      setBusy(false);
+      loadingProject.current=false;
+      if (!signal?.aborted) setBusy(false);
     }
   }
 
@@ -306,48 +324,46 @@ export default function Workbench() {
     if (busy || inFlight.current || (queuedCards.current.size && !await flushCards())) return;
     if (hasUnsavedChanges() && !confirm('当前摘录尚未带走，确定重新加载示例吗？')) return;
     const s = demoState();
-    resetTemporary(s);
-    setDraftStatus('');
-    setProject({ id: 'demo', revision: 1, updatedAt: now(), state: s });
-    setFiles(demoFiles);
-    setDemo(true);
-    setError('');
+    openSnapshot({id:'demo',revision:1,updatedAt:now(),state:s},demoFiles);
     setActiveTab('compare');
   }
 
-  async function persist(next: ResearchState) {
-    if (!projectRef.current) throw new Error('请先创建或打开研究课题');
-    const target = projectRef.current;
+  async function persist(next:ResearchState, target=project) {
+    if (!target || target.id!==projectRef.current?.id || target.revision!==projectRef.current.revision)
+      throw new Error('课题已更新，请核对本次修改后重试。');
     if (inFlight.current) throw new Error('上一项修改正在保存，请稍候');
-    inFlight.current = true;
+    const pending=new Map(queuedProject.current===target.id ? queuedCards.current : undefined);
+    if (pending.size) {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      next=withCards(next,pending);
+    }
+    inFlight.current=true;
     setSaving(true);
     try {
-      if (target.id === 'demo') {
-        volatile.current = true;
-        setProject((current) =>
-          current?.id === target.id
-            ? { ...target, state: next, revision: target.revision + 1, updatedAt: now() }
-            : current,
-        );
-        return;
+      const demoProject=target.id==='demo';
+      const receipt=demoProject ? {revision:target.revision+1,updatedAt:now()}
+        :await request(responses.saved(target.revision),'/api/m/zhizheng-research/workspace',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({action:'save',id:target.id,revision:target.revision,state:next}),
+        });
+      if (projectRef.current?.id!==target.id) return;
+      if (demoProject) volatile.current=true;
+      publish({...target,state:next,...receipt});
+      setSaveError('');
+      setError('');
+      if (pending.size) {
+        // An edit made while the request was outstanding supersedes only its own card.
+        for (const [id,card] of pending) if (queuedCards.current.get(id)===card) queuedCards.current.delete(id);
+        setDraftStatus(queuedCards.current.size?'草稿待保存':demoProject?'示例草稿已更新':'草稿已自动保存');
       }
-      const data = await request('/api/m/zhizheng-research/workspace', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'save',
-          id: target.id,
-          revision: target.revision,
-          state: next,
-        }),
-      });
-      setProject((current) =>
-        current?.id === target.id
-          ? { ...target, state: next, revision: data.revision, updatedAt: data.updatedAt }
-          : current,
-      );
+    } catch (error) {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      if (queuedCards.current.size) setDraftStatus('草稿待重试');
+      setSaveError((error as {status?:number}).status===409?'保存冲突':'尚未确认保存');
+      throw error;
     } finally {
-      inFlight.current = false;
+      inFlight.current=false;
       setSaving(false);
     }
   }
@@ -381,25 +397,24 @@ export default function Workbench() {
       }
     }
     await persist({ ...state, papers: merged });
-    if (!paperId && merged.length) setPaperId(merged[0].id);
+    if (!paperId && merged.length && projectRef.current) focusPaper(projectRef.current,merged[0].id);
     setModal('');
-    setPendingPapers([]);
     notify(`已加入文献库（新增 ${incoming.length - duplicates} 篇，合并重复 ${duplicates} 篇）`);
   }
 
   async function uploadFile(file: File, kind: string, extra: Record<string, unknown> = {}) {
-    if (demo) throw new Error('示例模式不支持上传文件到服务器，请先点击右上角「+ 新建课题」');
+    if (!project || demo) throw new Error('请先选择课题，或在证据对照中使用本机摘录。');
     const form = new FormData();
     form.set('file', file);
     form.set('kind', kind);
-    form.set('projectId', project!.id);
+    form.set('projectId', project.id);
     Object.entries(extra).forEach(([k, v]) => form.set(k, String(v)));
-    const data = await request('/api/m/zhizheng-research/files', {
+    const data = await request(responses.upload(project.id),'/api/m/zhizheng-research/files', {
       method: 'POST',
       body: form,
     });
     setFiles((prev) => (prev.some((f) => f.id === data.file.id) ? prev : [...prev, data.file]));
-    return data.file as SourceFile;
+    return data.file;
   }
 
   async function handlePDFUpload(file: File) {
@@ -419,27 +434,38 @@ export default function Workbench() {
   }
 
   async function flushCards(): Promise<boolean> {
-    const target = projectRef.current;
+    if (savingCards.current) return savingCards.current;
+    const target=projectRef.current;
     if (!queuedCards.current.size) return true;
-    if (!target || queuedProject.current !== target.id) return false;
-    if (inFlight.current) return false;
-    const pending = new Map(queuedCards.current);
-    try {
-      await persist({ ...target.state, readingCards: [
-        ...target.state.readingCards.filter(card => !pending.has(card.paperId)),
-        ...pending.values(),
-      ]});
-      for (const [id,card] of pending) if (queuedCards.current.get(id) === card) queuedCards.current.delete(id);
-      setDraftStatus(queuedCards.current.size ? '草稿待保存' : target.id === 'demo' ? '示例草稿已更新' : '草稿已自动保存');
-      return !queuedCards.current.size;
-    } catch (cause) {
-      setError((cause as Error).message); setDraftStatus('草稿待重试'); return false;
+    if (!target || queuedProject.current!==target.id || inFlight.current) return false;
+    savingCards.current=persist(target.state,target)
+      .then(()=>!queuedCards.current.size)
+      .catch(cause=>{setError((cause as Error).message); return false;})
+      .finally(()=>{savingCards.current=null;});
+    return savingCards.current;
+  }
+
+  async function removePaper(paper:Paper) {
+    const pending=selectedPaper?.id===paper.id && unsavedEvidence.current;
+    if (!confirm(pending ? '这篇文献还有未保存的摘录，确定放弃摘录并移除文献吗？'
+      : `确定从当前课题移除《${paper.title}》吗？`)) return;
+    if (!await flushCards()) return;
+    const owner=projectRef.current;
+    if (!owner || owner.id!==project?.id) return;
+    const next={...owner.state,papers:owner.state.papers.filter(item=>item.id!==paper.id)};
+    await persist(next,owner);
+    if (selectedPaper?.id===paper.id) {
+      unsavedEvidence.current=false;
+      setEvidenceDraft(null);
+      focusPaper({...owner,state:next},next.papers[0]?.id??'');
     }
+    setSelectedSynthesisPapers(ids=>ids.filter(id=>id!==paper.id));
+    notify('已移除该文献');
   }
 
   function editReadingCard(patch: Partial<ReadingCard>) {
     if (!cardDraft || !selectedPaper) return;
-    const next = { ...cardDraft, lastPage:page, ...patch, id:selectedPaper.id, paperId:selectedPaper.id, updatedAt:now() };
+    const next = { ...cardDraft, lastPage:page, ...patch, updatedAt:now() };
     setCardDraft(next);
     if (queuedProject.current !== projectRef.current?.id) {
       queuedCards.current.clear();
@@ -455,12 +481,13 @@ export default function Workbench() {
     saveTimer.current = setTimeout(saveWhenReady,650);
   }
 
-  useEffect(() => {
-    const canLeave = async () => {
+  const prepareLeave=useEffectEvent(async () => {
       if (inFlight.current || !await flushCards()) return false;
       allowedToLeave.current = !hasUnsavedChanges() || window.confirm('还有摘录和笔记只留在本页，确定离开吗？');
       return allowedToLeave.current;
-    };
+  });
+  useEffect(() => {
+    const canLeave = () => prepareLeave();
     const cancel = () => {allowedToLeave.current = false;};
     const warn = (event: BeforeUnloadEvent) => {
       if (!allowedToLeave.current && (hasUnsavedChanges() || queuedCards.current.size || inFlight.current)) {
@@ -502,14 +529,17 @@ export default function Workbench() {
     notify(old ? '原文证据已更新' : '原文证据已保存');
   }
 
-  function handleRuleSynthesize() {
+  async function handleRuleSynthesize() {
     const ids = selectedSynthesisPapers.filter(id=>state.papers.some(p=>p.id===id));
     if (!ids.length) {
       notify('请先在文献库中添加至少一篇论文');
       return;
     }
     if (unsavedSynthesis.current && !confirm('重新整理会替换未保存的综述，确定继续吗？')) return;
-    const generated = synthesize(state, ids);
+    if (!await flushCards()) return;
+    const saved=projectRef.current;
+    if (!saved || saved.id!==project?.id) return;
+    const generated = synthesize(saved.state, ids);
     unsavedSynthesis.current=true;
     setSynthesisBody(demo ? generated.replace(/\s+\[(?:paper|evidence):[^\]]+\]/gu,'') : generated);
     notify('已按精读卡与原文证据生成结构化对比综述');
@@ -525,7 +555,7 @@ export default function Workbench() {
       paperIds: ids,
       body: synthesisBody,
       origin: 'manual' as const,
-      sourceSignature: sourceSignature(state, ids),
+      sourceSignature: sourceSignature(withCards(state,queuedCards.current), ids),
       updatedAt: now(),
     };
     await persist({
@@ -544,8 +574,11 @@ export default function Workbench() {
     if (!ids.length) throw new Error('请先勾选要分析的文献');
     if (!model.configured) throw new Error('当前没有可用的研究模型。');
     if (!confirm('将向模型提交 '+ids.length+' 篇文献的题名、摘要、摘录与阅读卡，可能产生费用。确定继续吗？')) return;
-    const material = paperContext(state, ids);
-    const res = await request('/api/m/zhizheng-research/ai', {
+    if (!await flushCards()) return;
+    const saved=projectRef.current;
+    if (saved?.id!==project.id) return;
+    const material = paperContext(saved.state, ids);
+    const res = await request(responses.answer,'/api/m/zhizheng-research/ai', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -557,7 +590,7 @@ export default function Workbench() {
         requestId: uid(),
       }),
     });
-    setAiOutput(res.text || '');
+    setAiOutput(res.text);
     notify('AI 研究分析已完成');
   }
 
@@ -565,9 +598,8 @@ export default function Workbench() {
     if (unsavedEvidence.current && !confirm('要放弃当前未保存的摘录并打开此处吗？')) return;
     unsavedEvidence.current=false;
     setToast('');
-    if (selectedPaper?.id !== ev.paperId) jumpToPage.current = ev.page;
-    setPaperId(ev.paperId);
-    setPage(ev.page);
+    if (!project) return;
+    focusPaper(project,ev.paperId,ev.page);
     setActiveTab('reading');
     setNotesOpen(true);
     setReadingPaneMode('evidence');
@@ -577,13 +609,14 @@ export default function Workbench() {
   function pasteExcerpt() {
     const title = paste.title.trim();
     const quote = paste.quote.trim();
-    if (!demo || !title || !quote) return;
+    if (!demo || !title || !quote || !project) return;
     const paper:Paper = {id:uid(),title,abstract:quote,authors:'',year:'',source:pastedSource,doi:'',
       fileId:'',verified:false,readStatus:'abstract',updatedAt:now()};
     const entry:Evidence = {...initialEvidence(paper.id),quote,section:'手动摘录'};
     editedNotes.current.set(entry.id,entry.note);
-    setProject(current=>current && ({...current,state:{...current.state,
-      papers:[paper,...current.state.papers],evidence:[entry,...current.state.evidence]}}));
+    const snapshot={...project,state:{...state,papers:[paper,...state.papers],evidence:[entry,...state.evidence]}};
+    publish(snapshot);
+    if (!selectedPaper) focusPaper(snapshot,paper.id);
     editPaste({title:'',quote:''});
     return entry;
   }
@@ -595,11 +628,11 @@ export default function Workbench() {
   }
 
   function annotateDemo(ev: Evidence, text: string) {
-    if (!demo) return;
+    if (!demo || !project) return;
     editedNotes.current.set(ev.id, text);
-    setProject(current => current && ({...current, state: {...current.state,
-      evidence: current.state.evidence.map(row => row.id === ev.id ? {...row, note:text} : row),
-    }}));
+    publish({...project,state:{...state,
+      evidence:state.evidence.map(row=>row.id===ev.id?{...row,note:text}:row),
+    }});
   }
 
   async function copyEvidence(ev: Evidence) {
@@ -615,10 +648,12 @@ export default function Workbench() {
   }
 
   async function handleExport(kind: 'md' | 'bib' | 'backup') {
+    if (!project) return;
+    const draft=withCards(state,queuedCards.current);
     if (kind === 'md') {
       const content =
         synthesisBody.trim() ||
-        exportMarkdown(state, files);
+        exportMarkdown(draft, files);
       download(`${state.title || '知证研究综述'}.md`, content);
     } else if (kind === 'bib') {
       const b = await import('@/modules/zhizheng-research/lib/bibliography');
@@ -626,14 +661,14 @@ export default function Workbench() {
     } else {
       download(
         `${state.title || '知证课题备份'}.json`,
-        JSON.stringify({ project, files, exportedAt: now() }, null, 2),
+        JSON.stringify({project:{...project,state:draft},files,exportedAt:now()}, null, 2),
         'application/json',
       );
       if (demo) deliveredNotes(state.evidence);
       if (demo && !queuedCards.current.size && !inFlight.current && !evidenceDraft &&
         synthesisBody === state.syntheses[0]?.body && synthesisTitle === state.syntheses[0]?.title) volatile.current = false;
     }
-    notify('已请求下载文件');
+    notify(kind==='backup'&&draft!==state?'已请求下载，含未同步的精读卡。':'已请求下载文件');
   }
 
   const filteredPapers = useMemo(
@@ -644,6 +679,37 @@ export default function Workbench() {
     [state.papers, libraryQuery],
   );
 
+  function tab(key:ActiveTab) {
+    const active=key===activeTab;
+    return {
+      role:'tab', id:'zz-'+key, 'aria-selected':active, 'aria-controls':'zz-panel',
+      tabIndex:active?0:-1, className:active?'zz-tab is-active':'zz-tab',
+      onClick:()=>setActiveTab(key),
+    };
+  }
+  function navigateTabs(event:React.KeyboardEvent<HTMLDivElement>) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const tabs=Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]'));
+    const at=tabs.indexOf(event.target as HTMLButtonElement);
+    if (at<0) return;
+    const to=event.key==='Home'?0:event.key==='End'?tabs.length-1
+      :event.key==='ArrowRight'?(at+1)%tabs.length
+      :event.key==='ArrowLeft'?(at+tabs.length-1)%tabs.length:-1;
+    if (to<0) return;
+    event.preventDefault();
+    tabs[to].focus();
+    tabs[to].click();
+  }
+  const panel={role:'tabpanel', id:'zz-panel', 'aria-labelledby':'zz-'+activeTab};
+  const issue=error && (auth || demo) && (
+    <div className="zz-alert is-error" role="alert">
+      <AlertTriangle size={18} />
+      <span>{error}</span>
+      <button type="button" aria-label="关闭错误提示" onClick={() => setError('')}>
+        <X size={16} />
+      </button>
+    </div>
+  );
   const signIn = <a className="zz-btn" href={moduleSignInPath('zhizheng-research')} target="_top">
     <LogIn size={17} /> 登录工作空间
   </a>;
@@ -710,52 +776,39 @@ export default function Workbench() {
 
       {/* Source reading and comparison use the same project. */}
       {!loading && (auth || demo) && <div className="zz-nav-bar">
-        <div className="zz-tabs" role="tablist" aria-label="研究工具">
-          <button role="tab" aria-selected={activeTab === 'compare'}
-            className={`zz-tab ${activeTab === 'compare' ? 'is-active' : ''}`}
-            onClick={()=>setActiveTab('compare')}>
+        <div className="zz-tabs" role="tablist" aria-label="研究工具" onKeyDown={navigateTabs}>
+          <button {...tab('compare')}>
             <Quote size={17}/>证据对照
           </button>
-          <button
-            role="tab"
-            aria-selected={activeTab === 'library'}
-            className={`zz-tab ${activeTab === 'library' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('library')}
-          >
+          <button {...tab('library')}>
             <BookOpen size={17} />
             <span>文献库</span>
             <em className="zz-count">{state.papers.length}</em>
           </button>
 
-          <button
-            role="tab"
-            aria-selected={activeTab === 'reading'}
-            className={`zz-tab ${activeTab === 'reading' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('reading')}
-          >
+          <button {...tab('reading')}>
             <FilePenLine size={17} />
             <span>精读</span>
             <em className="zz-count">{state.evidence.length}</em>
           </button>
 
-          <button
-            role="tab"
-            aria-selected={activeTab === 'synthesis'}
-            className={`zz-tab ${activeTab === 'synthesis' ? 'is-active' : ''}`}
-            onClick={() => setActiveTab('synthesis')}
-          >
+          <button {...tab('synthesis')}>
             <Files size={17} />
             <span>综述</span>
             <em className="zz-count">{state.syntheses.length}</em>
           </button>
         </div>
 
-        {!demo && !localOpen && <div className="zz-status-pill">
+        {!demo && !localOpen && <div className="zz-status-pill" role="status">
           {saving ? (
             <>
               <LoaderCircle size={15} className="zz-spin" />
               <span>正在保存…</span>
             </>
+          ) : saveError ? (
+            <><AlertTriangle size={15}/><span>{saveError} · 本地版本 v{project?.revision}</span></>
+          ) : draftStatus==='草稿待保存' ? (
+            <span>{draftStatus}</span>
           ) : (
             <>
               <CheckCheck size={15} />
@@ -770,15 +823,7 @@ export default function Workbench() {
       </div>}
 
       {/* Alerts */}
-      {error && (auth || demo) && (
-        <div className="zz-alert is-error" role="alert">
-          <AlertTriangle size={18} />
-          <span>{error}</span>
-          <button aria-label="关闭错误提示" onClick={() => setError('')}>
-            <X size={16} />
-          </button>
-        </div>
-      )}
+      {(!modal || modal==='export') && issue}
 
       {demo && !localOpen && (
         <div className="zz-alert is-demo">
@@ -836,9 +881,9 @@ export default function Workbench() {
           <button className="zz-btn" onClick={() => { setError(''); void loadProjects(); }}>重新连接</button>
         </main>
       ) : !project && localOpen && review ? (
-        <main className="zz-main"><LocalReview review={review} onReview={changeReview}/></main>
+        <main inert={busy}><div {...panel} className="zz-main"><LocalReview review={review} onReview={changeReview}/></div></main>
       ) : !project ? (
-        <div className="zz-empty-stage">
+        <div {...panel} className="zz-empty-stage">
           <BookMarked size={40} />
           <h2>建立第一个课题</h2>
           <div className="zz-btn-row">
@@ -850,13 +895,13 @@ export default function Workbench() {
             </button>
           </div>
           {review ? (
-            <button className="zz-btn" onClick={()=>setActiveTab('compare')}>回到本机对读</button>
+            <button className="zz-btn" onClick={()=>setActiveTab('compare')}>{'source' in review?'回到本机摘录':'回到本机对读'}</button>
           ) : (
             <LocalPicker onReview={next=>{changeReview(next);setActiveTab('compare');}}/>
           )}
         </div>
       ) : (
-        <main className="zz-main">
+        <main inert={busy}><div {...panel} className="zz-main">
           {/* Project Context Strip */}
           {activeTab === 'library' && <section className="zz-topic-strip">
             <svg className="zz-books" aria-hidden viewBox="0 0 112 98" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1002,17 +1047,7 @@ export default function Workbench() {
                             <button
                               className="zz-btn is-small is-danger"
                               aria-label="移除该文献"
-                              onClick={() => {
-                                if (confirm(`确定从当前课题移除《${p.title}》吗？`)) {
-                                  runAction(async () => {
-                                    await persist({
-                                      ...state,
-                                      papers: state.papers.filter((x) => x.id !== p.id),
-                                    });
-                                    notify('已移除该文献');
-                                  });
-                                }
-                              }}
+                              onClick={() => void runAction(()=>removePaper(p))}
                             >
                               <Trash2 size={14} />
                             </button>
@@ -1038,10 +1073,10 @@ export default function Workbench() {
                     e.preventDefault();
                     if (!searchQuery.trim()) return;
                     runAction(async () => {
-                      const r = await request(
+                      const r = await request(responses.search,
                         '/api/m/zhizheng-research/search?q=' + encodeURIComponent(searchQuery.trim()),
                       );
-                      setSearchResults(r.papers || []);
+                      setSearchResults(r.papers);
                     });
                   }}
                 >
@@ -1205,11 +1240,14 @@ export default function Workbench() {
                           </div>
                           <p>
                             {selectedPaper.abstract ||
-                              '当前文献尚未录入摘要。你可以点击上方「上传 PDF 全文」开启 PDF 阅读器，或在右侧直接记录精读笔记与原文摘录。'}
+                              (demo?'当前文献尚未录入摘要，可以直接记录笔记或在本机摘录资料。':'当前文献尚未录入摘要。你可以点击上方「上传 PDF 全文」开启 PDF 阅读器，或在右侧直接记录精读笔记与原文摘录。')}
                           </p>
                         </div>
 
-                        <div className="zz-upload-callout">
+                        {demo?(review
+                          ? <button type="button" className="zz-btn" onClick={()=>setActiveTab('compare')}>回到本机资料</button>
+                          : <LocalPicker singleOnly onReview={next=>{changeReview(next);setActiveTab('compare');}}/>
+                        ):<div className="zz-upload-callout">
                           <FileText size={30} />
                           <div>
                             <h4>上传 PDF 全文进行逐页阅读与划词摘录</h4>
@@ -1218,7 +1256,7 @@ export default function Workbench() {
                           <button className="zz-btn is-primary" onClick={() => pdfInput.current?.click()}>
                             <Upload size={16} /> 上传 PDF
                           </button>
-                        </div>
+                        </div>}
                       </div>
                     )}
                   </section>
@@ -1265,10 +1303,10 @@ export default function Workbench() {
                             <input
                               type="number"
                               min={1}
-                              max={5000}
+                              max={pageLimit}
                               value={page}
                               onChange={(e) => {
-                                const nextPage = Math.min(5000,Math.max(1,Math.trunc(Number(e.target.value)) || 1));
+                                const nextPage = Math.min(pageLimit,Math.max(1,Math.trunc(Number(e.target.value)) || 1));
                                 setPage(nextPage);
                                 editReadingCard({ lastPage:nextPage });
                               }}
@@ -1481,7 +1519,7 @@ export default function Workbench() {
                     <p>勾选要对比的文献，一键汇整精读卡与原文证据，生成结构化 Markdown 综述</p>
                   </div>
                   <div className="zz-btn-row">
-                    <button className="zz-btn is-small" disabled={!selectedSynthesisPapers.length} onClick={handleRuleSynthesize}>
+                    <button className="zz-btn is-small" disabled={!selectedSynthesisPapers.length} onClick={()=>void runAction(handleRuleSynthesize)}>
                       <Files size={15} /> 按所选文献整理初稿
                     </button>
                     <button
@@ -1582,7 +1620,7 @@ export default function Workbench() {
                     <p>提交前可核对勾选文献。模型回答需回到原文复核。</p>
                   </div>
                   <span className={`zz-pill ${model.configured ? 'is-green' : 'is-neutral'}`}>
-                    {model.unavailable ? '模型状态暂不可用' : model.configured ? `模型已就绪 (${model.model})` : '规则模式可用'}
+                    {'unavailable' in model ? '模型状态暂不可用' : model.configured ? `模型已就绪 (${model.model})` : '规则模式可用'}
                   </span>
                 </div>
 
@@ -1643,7 +1681,7 @@ export default function Workbench() {
               </aside>}
             </div>
           )}
-        </main>
+        </div></main>
       )}
 
       {/* Toast Notification */}
@@ -1676,12 +1714,13 @@ export default function Workbench() {
                   if (!auth) throw new Error('请先登录工作空间，再创建长期保存的课题。');
                   if (queuedCards.current.size && !await flushCards()) return;
                   if (hasUnsavedChanges() && !confirm('当前摘录尚未带走，确定切换到新课题吗？')) return;
-                  const d = await request('/api/m/zhizheng-research/workspace', {
+                  const requestId=createRequest.current ||= uid();
+                  const d = await request(responses.created(requestId),'/api/m/zhizheng-research/workspace', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                       action: 'create',
-                      requestId: createRequest.current,
+                      requestId,
                       title: f.get('title'),
                       topic: f.get('topic'),
                       scope: f.get('scope'),
@@ -1690,22 +1729,8 @@ export default function Workbench() {
                       unresolved: '',
                     }),
                   });
-                  createRequest.current = uid();
-                  setDraftStatus('');
-                  resetTemporary(d.project.state);
-                  setProject(d.project);
-                  setFiles([]);
-                  setVersions([]);
-                  setDemo(false);
-                  setProjects((prev) => [
-                    {
-                      id: d.project.id,
-                      title: d.project.state.title,
-                      revision: 1,
-                      updated_at: d.project.updatedAt,
-                    },
-                    ...prev,
-                  ]);
+                  createRequest.current = '';
+                  openSnapshot(d.project,[]);
                   setModal('');
                   setActiveTab('library');
                   notify('新研究课题已创建');
@@ -1719,7 +1744,7 @@ export default function Workbench() {
                   required
                   autoFocus
                   maxLength={200}
-                  defaultValue="金融 Agent 的多 Agent 评估系统设计"
+                  placeholder="例如，公共图书馆读者服务调查"
                 />
               </label>
               <label className="zz-field">
@@ -1745,6 +1770,7 @@ export default function Workbench() {
                   <input name="scope" placeholder="研究对象与适用场景" />
                 </label>
               </div>
+              {issue}
               <div className="zz-modal-actions">
                 <button type="button" className="zz-btn" onClick={() => setModal('')}>
                   取消
@@ -1798,6 +1824,7 @@ export default function Workbench() {
                 <span>研究范围与边界</span>
                 <textarea name="scope" rows={2} defaultValue={state.scope} />
               </label>
+              {issue}
               <div className="zz-modal-actions">
                 <button type="button" className="zz-btn" onClick={() => setModal('')}>
                   取消
@@ -1869,6 +1896,7 @@ export default function Workbench() {
                 <span>论文摘要（可选）</span>
                 <textarea name="abstract" rows={4} placeholder="粘贴论文摘要，方便后续摘录与综述…" />
               </label>
+              {issue}
               <div className="zz-modal-actions">
                 <button type="button" className="zz-btn" onClick={() => setModal('')}>
                   取消
