@@ -80,7 +80,7 @@ test('作品可通过交付物或口述的乡镇名直接找到',()=>{
     const hits=['tide','bloom','astra','lantern'].filter(key=>matchesAction(key,query));
     assert.deepEqual(hits,[section]);
   }
-  for(const q of ['西庄','葛头镇','逛行唐','摘红枣','想玩印花布']){
+  for(const q of ['西庄','葛头镇','逛行唐','摘红枣','想玩印花布','西李庄','西里庄','西里 庄村','口头镇','口头水库','河北行唐路线']){
     assert.deepEqual(launchpadEntries(modules,'all',q,[]).entries.map(item=>item.id),['xilizhuang-koutou']);
   }
 });

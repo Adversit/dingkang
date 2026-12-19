@@ -277,9 +277,12 @@ with sync_playwright() as pw:
                     assert not errors and not env['unexpected'],(errors,env['unexpected'])
                     saved.append(name)
                     print('OK',name,flush=True)
-                except Exception:
-                    snapshot(page,name+'-fail')
+                except Exception as failure:
                     print(name,env['api'][-10:],errors,flush=True)
+                    try:
+                        snapshot(page,name+'-fail')
+                    except Exception as evidence_failure:
+                        failure.add_note('Snapshot also failed: '+str(evidence_failure))
                     raise
                 finally:
                     page.close()

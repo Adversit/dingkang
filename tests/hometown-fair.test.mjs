@@ -125,7 +125,8 @@ test('each shipped GLB has one source, a pinned revision, embedded data and its 
   assert.equal([...credits.matchAll(/github\.com\/[^\s]+\/tree\/[a-f0-9]{40}\//g)].length,2);
   const files=readdirSync(folder).filter(name=>name.endsWith('.glb')).sort();
   const listed=[...credits.matchAll(/\/([\w-]+\.glb)  SHA256 (\w{64})/g)];
-  assert.equal(files.length,27);
+  assert.equal(files.length,20);
+  assert.equal(files.some(file=>file.startsWith('character-')),false);
   assert.deepEqual(listed.map(m=>m[1]).sort(),files);
   for(const [,name,sha] of listed) {
     const data=readFileSync(new URL(name,folder));

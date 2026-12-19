@@ -85,8 +85,21 @@ export function parseAppearance(raw?:string):HubAppearance {
 export function appearanceForRoute(saved:HubAppearance,urlTheme:HubThemeId|null):HubAppearance {
   return {...saved,theme:urlTheme||saved.theme};
 }
+export const hometownId = 'xilizhuang-koutou';
+export function parseMapPlace(value:unknown) {
+  return value==='route'||value==='village'||value==='town'||value==='lake' ? value : null;
+}
+export type MapPlace = ReturnType<typeof parseMapPlace>;
+
+export function hometownPlace(moduleId:string|null|undefined,query:URLSearchParams):MapPlace {
+  if(moduleId!==hometownId || query.getAll('app').length>1)return null;
+  const places=query.getAll('map');
+  return places.length===1 ? parseMapPlace(places[0]) : null;
+}
+
 export function buildHubUrl(moduleId:string|null,style:HubThemeId|null,search=''):string {
   const params=new URLSearchParams(search);
+  if(!hometownPlace(moduleId,params))params.delete('map');
   params.delete('app');params.delete('style');
   if(style)params.set('style',style);
   if(moduleId)params.set('app',moduleId);

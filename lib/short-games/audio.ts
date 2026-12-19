@@ -1,4 +1,5 @@
 import type {ShortDefinition} from './types';
+import type {IslandSong} from './rescue-song';
 
 // Filter a different noise stream in each channel. Keep this generator local:
 // changing the sound settings must never advance the game's random sequence.
@@ -21,6 +22,13 @@ function breakers(ctx:AudioContext, duration:number) {
 export function soundtrack(game:ShortDefinition, unavailable:()=>void) {
   let ctx:AudioContext|undefined, next=0, beat=0, enabled=true;
   let sea:AudioBuffer|undefined;
+  let recording:{source:AudioBufferSourceNode;start:number;turnDuration:number}|undefined;
+  function stopSong() {
+    if(!recording)return;
+    recording.source.onended=null;
+    recording.source.stop();
+    recording=undefined;
+  }
   const coast=game.arrangement==='coast';
   const mallet=game.arrangement==='grove';
   const bassLine=mallet?[0,2,-7,-5]:[0,-3,-7,-5];
@@ -63,7 +71,41 @@ export function soundtrack(game:ShortDefinition, unavailable:()=>void) {
         }
       } catch {fail();}
     },
-    pause() {if(ctx?.state==='running')void ctx.suspend();},
+    pause() {
+      stopSong();
+      if(ctx?.state==='running')void ctx.suspend();
+    },
+    stopSong,
+    songPosition() {
+      if(!recording||!ctx)return -1;
+      return (ctx.currentTime-recording.start)/recording.turnDuration;
+    },
+    playSong({rate,left,right,leadIn,turnDuration}:IslandSong,ended:()=>void) {
+      if(!ctx||!enabled)return false;
+      stopSong();
+      try {
+        const buffer=ctx.createBuffer(2,left.length,rate);
+        buffer.copyToChannel(left,0);
+        buffer.copyToChannel(right,1);
+        const source=ctx.createBufferSource();
+        source.buffer=buffer;
+        const volume=ctx.createGain();
+        volume.gain.value=.4;
+        source.connect(volume).connect(ctx.destination);
+        source.onended=()=>{
+          if(source!==recording?.source)return;
+          recording=undefined;
+          ended();
+        };
+        const start=ctx.currentTime;
+        source.start(start);
+        recording={source,start:start+leadIn,turnDuration};
+        return true;
+      } catch {
+        fail();
+        return false;
+      }
+    },
     setEnabled(value:boolean) {
       enabled=value;
       if(!value)this.pause();
@@ -105,6 +147,7 @@ export function soundtrack(game:ShortDefinition, unavailable:()=>void) {
       });
     },
     dispose() {
+      stopSong();
       if(ctx)void ctx.close();
       ctx=undefined;
       sea=undefined;

@@ -191,3 +191,116 @@ Chrome 159 正式构建运行于 127.0.0.1:3287。四主题作品集 `scripts/ve
 知证异常用例的全页面 `role=alert` 同时找到 Next 路由播报器和文件错误。保留所有错误内容和关闭校验，限定到本机 PDF 文件选择器所在区域。
 
 23:30 `scripts/verify-evidence-product.py http://127.0.0.1:3287` 全套退出 0。6 个宽度，合成 PDF 阅读、交付、文件换序后重开、失败分支与中断、游客/成员/站主及空权限模拟。仅使用测试数据和接口替身。见 outputs/v7/evidence-preview-r2b.log。
+
+### 23:31–23:33 · 第二轮正式发布
+
+`git diff --cached --check 87a509c` 干净，较 70a01c2 新增或变更 334 个路径中 288 个文本完成 UTF-8 和常见密钥模式检查。集成 25a109f，非强制推送，`git ls-remote` 核实 main 为 [c88f09f](https://github.com/Adversit/dingkang/commit/c88f09fce98ac087b8ef19752491e6907af1151b)。Chrome 打开 Vercel 和 Supabase 控制台，均重定向登录页（outputs/v7/dashboard-r2.log）。Vercel 连接器将生产 dpl_828ftSdyQTzucFXE4VsHTFFHF2Lp 报为 READY，Git SHA 相同，别名 dingkang.vercel.app，构建时长 98.6 秒。Supabase 连接器报告 dingkang-workspace ACTIVE_HEALTHY，本轮没有数据库变更。
+
+`python work/v7/portfolio-speed.py https://dingkang.vercel.app r2`。同机 Chrome、375×812 触控模拟、减弱动效，五个全新上下文从点击顶部作品集到真实 canvas 就绪，顺序为夜港、经典、夜港、动感、温馨。两次公开发布实测分别为 2899/2867/2363/1998/5970 ms 与 2390/1365/1353/1553/888 ms，中位数由 2867 变为 1365 ms。第二轮五次无网络错误，见 outputs/v7/{r1,r2}-navigation.json。小样本包含公网波动。
+
+### 23:33–23:36 · 线上第二轮首访与挑战排查
+
+正式站 `scripts/verify-hometown-walk.py --cases meet walk --widths 390 1440` 4/4，两种视口实际往返四个地点、访客集齐 4 则手记、点按、方向键、摇杆、退出和直接换景。见 outputs/v7/walk-live-r2.log 和同名目录。
+
+`work/v7/live.py` 第一轮 curl 39/44，三次连接失败，两处 JS 与本机 CRLF 工作副本差 23 行和 436 行。改用 `git show main:public/…` 比对已发布 Git 对象的原字节，第二轮 42/44，这两处匹配。会话与邮航船体两个请求各遇 Schannel 35、56 错误。前两轮互相补足有每个入口的成功结果，另用长连接完整重测。见 outputs/v7/{r2,r2b}-http.json。
+
+23:36–23:38 改为单个 HTTPS 连接会话，`python -X utf8 work/v7/live.py https://dingkang.vercel.app r2c` 44/44，使用 Python requests 默认校验证书，按 main 对象原字节。匿名 API、私有拒绝、分享元数据、船体与家乡及轨迹资源通过。生产四套主题 `verify-theme-layouts.py` 的 20 个视口与 8 个取消通过，沿用原 5 秒检查。作品集 `verify-portfolio-v7.py` 在 390/1440 宽通过 16/16 个上下文，含实际 HTML 与 QR 解码。见 outputs/v7/{r2c-http.json,theme-live-r2.log,portfolio-live-r2.log}。独立的匿名账号页脚本中，夜港 320 异常被失败截图超时覆盖，调整取证保留主异常，再运行。
+
+23:37 合入独立展品 9fff2e7，六次镜面归位像素抽样一致，见展品树 outputs/v7/astra-kiosk/reset-observation.txt。音乐瓷接口检查（灯港安全二维码、目录、导航、作品集）30/30，见 outputs/v7/porcelain-nav.tap。音乐瓷几何导出另见[专项验证](porcelain-mesh-test.md)。
+
+23:39 匿名权限页同一 10 秒时限下 `scripts/verify-access-v7.py --cases public --widths 320 1440` 重跑四主题 8/8。无访客文件区和云备份，登录入口为站主登录，见 outputs/v7/access-live-r2b.log。
+
+23:40 对正式域名匿名打开 `work/v7/public-tools.py https://dingkang.vercel.app r2`。新建 Chrome 390×844 触控上下文，屏蔽非同站或非 GET 请求。灯港 c01 触摸中心灯岛后实得 357,212 字节 1080×1440 PNG。知证选择本地生成的 3 页、4 页两份测试 PDF，定位 93.2% 和 89.5% 及相应段落，导出含两处原数的 3,906 字节 HTML。两个上下文均无被拦截请求和脚本异常。见 outputs/v7/live-tools/r2 和 tools-live-r2.log。
+
+### 23:54–23:55 · 人物改动前的正式版测速
+
+`scripts/verify-hometown-people.py --base https://dingkang.vercel.app --out outputs/v7/people-before`。Chrome 159.0.8154.112，ANGLE NVIDIA GeForce RTX 4070 Laptop GPU D3D11，DPR 1。以可见默认帧缓冲的 clear 时间为一次绘制，排除阴影贴图，空闲和出发到集市各采 4.3 秒。390×844 触控模拟，空闲 30.09、行进 30.25 帧/秒，行进帧间 p95 37.4 ms。1440×900 桌面，空闲 29.79、行进 30.11 帧/秒，行进帧间 p95 37.7 ms。同期 requestAnimationFrame 132–133 次/秒。对应 main.mjs 主循环 30 ms 限速。首次均加载七个人物 GLB。实测设备为本机硬件加速 Chrome。
+
+### 23:59–00:00 · 实际路网与高程预检
+
+[Geofabrik 河北](https://download.geofabrik.de/asia/china/hebei.html) 的 hebei-261218.osm.pbf 109755060 B，下载途中改用续传，完整文件 work/v7/geo/dec18-partial.pbf 经原站 MD5 d3410599623ccd66b441bfa41903d491 校验，osmium 4.3.2 在独立工作目录执行 `specs/006-xilizhuang-koutou/audit-map.py`。45 条 highway、22 个建筑，村名点 600 米内 6 条候选路，起止接近 30 与 59 米。与 12 月 1 日相同的 9 个 way，图上最短候选步行线 5,322 米。证据 outputs/v7/osm-audit.log。尚需逐点比较。公开 [3D-GloBFP](https://doi.org/10.6084/m9.figshare.28904453.v4) 图幅 2282 初查 3,018 条窗口相交记录，非最终建筑数，按来源 2020 年产品对待。Copernicus DEM GLO-30 一块 1024² 栅格在本机使用独立 NumPy 1.26.4 解码成功，候选区域高程窗口 156.4–402.5 米。系统 NumPy 与 imagecodecs ABI 版本不合，使用项目临时依赖完成，没有替换全局包。
+
+### 00:00–00:02 · 第三轮主题与体验初查
+
+万花琴 9fff2e7 和研发台 42bcb3b 已合并至本地。阅览 [工程包专项](brief-product-test.md) 的 67 项 Node 记录和浏览器结果，单独检查新增 12 个文件索引、编码与授权。初版音乐瓷类型检查发现绘画函数与局部器形同名，重命名后首次挑选游鱼仍会因同名路径变量失败。更名为 bodyPath 后运行 `python -X utf8 work/v7/snap-pottery.py pottery-2 1440x900 390x844 320x568 812x375`，12 次检查均显示 studio，页面未横向溢出，ANGLE 着色器精度提示保留。见 outputs/v7/pottery-2。正式下载和浏览器交互另验。
+
+### 00:03 · 逐点对照
+
+`python work/v7/geo/compare.py` 首轮直接比较内存二元组/三元组与 JSON 数组，导致 edges 不等。统一 JSON 序列化口径后，12 月 18 日复算与游戏 12 月 1 日数据的 871 个节点、891 条边、44 个 way、127 个主线节点、22 个 OSM 轮廓和水库完整一致，均保留顺序。见 outputs/v7/geo-compare{,2}.log。保留现有版本与存档契约，无需转换历史坐标。
+
+## 2026-12-20 00:13 北京 · T61 首轮改后对照
+
+- 同一台 Windows 笔记本、Chrome 159.0.8154.112、ANGLE Direct3D 11 / NVIDIA RTX 4070 Laptop、DPR 1、Vite 5173。运行 `python -X utf8 scripts/verify-hometown-people.py --out outputs/v7/people-after`，两次从村口进入漫步后点集市，各 4.3 秒。在游戏 WebGL 上下文对绘制帧采样，保留清屏帧间隔与 rAF 回调；不等同于面板实际显示或手机帧率。
+- 390×844 的走路窗口平均由 30.25 到 116.80 帧/秒，p95 间隔 37.4 → 8.6 ms，回调 131.75 帧/秒。1440×900 由 30.11 到 114.66，p95 间隔 37.7 → 9.4 ms，回调 131.38。静立 26.36 / 26.42 帧/秒。两边终点 (18.42, 3.92)，旧人形 GLB 请求均为 0，移除 7 个文件共 980,608 字节。记录位于 outputs/v7/people-after/{390,1440}-{summary,idle,walk}.json。
+
+### 00:13–00:15 像素画面与原游戏联动
+
+本机 Vite 5173 用 `scripts/verify-hometown-walk.py --cases meet walk paper travel --widths 390 1440 812 320 --out outputs/v7/walk-people-a`。首次输入未经支持的 844 宽度被参数解析器拒绝，改正为脚本的 812 横屏预设。4×4 共 16 例通过。四人活动、自动行走、摇杆与键盘、四地切换、沿路走返回、失焦与中止、重寻路、WebGL 失效后轻量交谈通过。人工查看村口初始、集市漫步、村口与果园及水库交谈、戏台视图。未覆盖真实手机和用户审美。
+
+### 00:36–00:43 · T62 乡土模型初次联调
+
+`python -X utf8 work/v7/geo/browser.py v1`、`... v2` 在本机 Chrome 159 为 1120×690 测试页面加载真实 4,083 条几何、12km × 12km 地表和高程。窗口内分别截取全局、镇、村、水库、街区、起点及半路，见 outputs/v7/geo-test-v1、geo-test-v2。首版太阳与相机同向使投影几乎全被房屋挡住，第二版更换入射方向并调整地表和水面光影。v2 取样时，`openLandscape` 在已经取到数据后初始化约 424 毫秒（不包括首次渲染），无脚本和着色器错误，静态截图已复核。完整交互另验。
+
+### T62 · 本地首轮画面与参考实现
+
+- 北京时间 12 月 20 日 00:54，Chrome 桌面，直入 Vite iframe `?map=route`，减少动态，脚本 `work/v7/geo/look.py a 390:start:village:town:lake:mode:fly:info 1440:start:town:fly:story 320:start:town 812:start:village 568:start:town 1024:start:lake`。19 个快照保留在本机 `outputs/v7/geo-ui-a/`。已看主线、村、镇、水库、平面图、里程与资料。发现鼠标停在选中地名时变浅，568 横屏的镇名压住控制条，直达时焦点曾移到回村键。下一轮修复。
+- 三维单画布实测及数据重建证据另见 [建筑](village-buildings-test.md)。在 Windows Chrome 检查页面，真实手机与本地道路通行情况待核对。
+
+### T62 · 第二次构图走查
+
+00:57 Chrome 减少动态，`work/v7/geo/look.py b`，图在 `outputs/v7/geo-ui-b/`。390 和 388 宽的全程、故事主屏、湖面，812 横屏湖面及 568/428 横屏全程。确认当前地点可读、湖面次级镇名让位，低高度时 570 以下横屏的版权文字与播放条同高，最窄横屏两侧控件紧贴道路。调整后复查。
+
+### T61 与 T62 · 角色与布局
+
+- 00:59 `node --test tests/hometown-people.test.mjs` 4/4 通过。七个角色的正背面和眨眼、左右方向像素逐点镜像、20 帧侧行、脚底行号、八方向角度滞回已核对。
+- 00:59 临时浏览器布局探针 `work/v7/geo/sizes.py a` 覆盖宽度 320–1920，检查全屏边界及每对控件矩形。35/37 通过。320×480 和 360×465 旋转键与来源提示相碰。428×278 的镇名被来源提示遮挡，单独处理。
+
+- 01:01 `work/v7/geo/sizes.py b` 37/37 通过。逐控件测量含 320×480 和 360×465 窄竖屏、428×278 和 568×261 窄横屏、真实浏览器的 1024–1920 宽窗口。直接载入地图、标准图层，DOM 矩形未超界或相互覆盖。无 WebGL 的状态反馈分开校核。
+
+- 01:02 `node --test tests/hometown-camera.test.mjs`，第一轮平面图在 568×267 出现 1.56px 底部侵犯。改用横屏可见高度及 22px 上移，重跑 5/5 通过。覆盖十种窗口的主线投影、两端、中心平移和锚点缩放、跟随拐弯连续性与跨 ±π、空地和弯道命中。
+
+- 01:03 `pnpm typecheck` 通过，`node --experimental-strip-types --test tests/lantern-share-qr.test.mjs` 6/6 通过，包括三种器形、三种釉、三首示范曲的改拍与二维码路径回读，拒绝越界与重复参数。
+
+- 01:02–01:04 游戏本轮本地 `scripts/verify-hometown-v7.py --cases tour tour-desk tour-narrow tour-wide storage loader flat desktop touch narrow wide` 11/11 通过，截图在 outputs/v7/legacy-next。旧故事全景的四处地点、与万花琴联动、模拟账号冲突、坏档临时游玩、延迟加载与图形丢失、轻量和三维收集四枚章、导出 PNG 均覆盖。
+
+### 01:05–01:06 · 飞完整条路
+
+`work/v7/geo/riding.py http://127.0.0.1:5173 a 390x844`。Windows Chrome，NVIDIA RTX 4070 Laptop ANGLE D3D11，工作台内地图画布 390×796，DPR 1。在 WebGL 主画面 clear 时收时间戳，采样期间不截图。56.622 秒到达 5,322 米，7,493 次主画面绘制，平均每秒 132.32 次，间隔中位数 7.5ms，95 分位 8.2ms，最大 15.3ms，页面脚本异常 0。此轮飞行在配乐接入前，记录位置 outputs/v7/geo-ride-a/data.json，非真机或 GPU 实际呈现率。
+
+### 01:10–01:11 · 四地明信片初稿
+
+`work/v7/geo/print.py a route town village lake flat-route flat-town flat-village flat-lake` 在本地 Chrome 390×844，禁用自动动画，主站 cozy，进入地图分别保存 8 份 PNG。见 outputs/v7/geo-proof-a。验出西李庄村标签贴边、镇名贴近印章，水库改竖图需多留水岸。样式加入相机和音乐图标后，`work/v7/geo/sizes.py c` 37/37 通过。图像与强制中断继续复核。
+
+- 01:11–01:12 `work/v7/geo/print.py b` 重走主站 390 宽的全程、村、镇、湖面和两份平面卡片，地点边框、文字位置与水库岸线按截图复核。预览见 outputs/v7/geo-proof-b。初稿西李庄在 720px 缩图有一个检测器未识别原图的码，后续将二维码上移 1px，再按邮戳专项验证。
+
+### 01:14–01:16 · 第一轮完整音画与展示入口
+
+- `scripts/capture-village-views.py` 用浏览器实际游戏重拍昼夜 WebP 分别 165,338 与 151,814 字节。`node scripts/prepare-portfolio-thumbs.mjs` 家乡缩图 14,408，其他三枚无字节差异。
+- `scripts/verify-hometown-flight.py --out outputs/v7/fly-music-dev`，5173 的公开飞行入口，Chrome 模拟触屏。三维 390×844 的实际 Web Audio 长音源起点米数为 [0,2500,2550,2595]，禁用三维的 320×568 为 [0,2500,2549,2587]。拒绝播放、主动重试、暂停、2,500 米续播、拍照暂停、失焦静音、关闭音乐、播放中重新开、退出关闭上下文均通过。每次开始的音频偏移量乘 94 与拖杆误差小于 1 米，设备扬声器主观听感另计。
+
+### 01:15–01:22 · 发布前整合
+
+- Spec Kit `SPECIFY_FEATURE=009-experiences` 运行 `.specify/scripts/powershell/check-prerequisites.ps1 -Json -RequireTasks -IncludeTasks` 正确找到 009 和任务表。主站作品集 `scripts/verify-portfolio-v7.py --cases gallery launch --widths 390 1440 --check-card --scan --qr-reader <本地已验 jsQR>` 四种主题 16/16，核对昼夜、飞览入口、产品卡与原游戏进入。输出 outputs/v7/portfolio-geo-r3。
+- 基于 70a01c2 的改动语义 lint 比较 234 个文件。ESLint 47→34 错误，43→28 警告。错误均在三个旧工具页，`geo-camera` 新增的未使用变量已经删去。工作台一张和作品预览两张静态图产生 img 提示。详见 outputs/v7/lint-r3.log。
+- 本地 Node 22.14 全部 155 个测试文件第一轮。Windows 1,157/1,159，失败为非提权创建文件链接时的 EPERM 及父用例；Linux WSL 1,160/1,160 含同一链接测试。总数差异来自并行补写的音频取消用例。音频收尾后按同一份文件重验。输出 outputs/v7/node-windows-r3.tap、linux-r3.log 和 work/v7/linux-X1hnblEJ。
+
+### 01:22–01:26 · 同版音频与双系统
+
+- Chrome `scripts/verify-hometown-flight.py --out outputs/v7/fly-music-dev2` 在音乐收尾后重测。三维与平面四个播放起点分别为 [0,2500,2550,2588] 与 [0,2500,2550,2589] 米，两次退出均为 closed。采样率和成曲动态范围见[配乐专测](village-music-test.md)。
+- `pnpm typecheck` 通过。对 155 份文件以 Node 22.14 `--experimental-strip-types --test --test-concurrency=3` 重跑。WSL Ubuntu 22.04 为 1,160/1,160。Windows 为 1,158/1,160，失败为创建测试用符号链接被拒 EPERM 的 part file 与其父测试，无跳过。日志 outputs/v7/type-r3.log、node-windows-r3b.tap、linux-r3b.log 以及 work/v7/linux-Y703Ypvw/full.tap。
+- 首次 `pnpm build:vercel` 报音乐瓷三枚 `data-paint` 选择器缺少局部类。将三枚选择器作用域收进 `.choice`，保留其颜色值。修正后 `pnpm build:vercel` 和 `pnpm build` 均退出 0，后者照常提示部分路由首次请求时分类。日志 outputs/v7/build-vercel-r3{,b}.log 和 build-r3.log。
+
+### 01:27–01:30 · 本机 Next.js 3287 首次走访
+
+- Chrome 159。地图 `verify-hometown-atlas.py` 28/28，含故障、点路和登录存档模拟。四视口共 11 张 1200×1600 PNG 在 1200/720/600/480 四宽可由两种算法读回，在 390/320 由一种读回。三维与平面配乐播放起点分别为 [0,2500,2550,2587] 和 [0,2500,2549,2587]，均关闭。日志 atlas-pre-r3、print-pre-r3、fly-music-pre-r3。
+- `verify-hometown-people.py --software --widths 390` 强制 Chrome SwiftShader，和其他检查并行时绘制 296×604，静止/行走 7.81/5.91 次每秒，行走间隔中位 164.05ms。首轮提供低配改进基准，日志 people-software。
+- 主题五宽与取消 28/28，文件与公开边界 24/24，救援五组，小说含 PyMuPDF 回读，轨迹与双 PDF 全脚本退出 0。见 outputs/v7/{themes,rescue,novel,traces,evidence}-preview-r3.log、access-pre-r3.log。
+- 研发台的错误与 Next 路由播报都匹配全局 alert。两件作品的测试把流式服务端隐藏节点也算入。另用本机 DOM 变动记录查出蓝印直达时先露出默认胶片。见 {brief,kiosk,porcelain}-preview-r3.log、demo-pre-r3.log。
+
+### 01:30–01:35 · 第三轮发布候选
+
+- `verify-artwork-entry.py` 原始 HTML 与浏览器接管对照，在改动前记录 'film' 对 'indigo'。主站传同一份参数后，测试自身先把第二件胶片当音乐瓷查找按钮，改为按作品类别查找模块，保留两端属性校验。新版四件对照 4/4，包括带重复器型的非法输入。见 entry-red-r3、entry-pre-r3c、entry-pre-r3d。
+- `pnpm typecheck`、`pnpm build:vercel` 与 `pnpm build` 通过。155 文件 Node 22.14 全集，Linux 1,161/1,161（work/v7/linux-WOfdg6gP），Windows 1,159/1,161，原文件链接 EPERM 与父项，日志 {type,build-vercel,build,linux}-r3c.log、node-windows-r3c.tap。临时 lint 对照工具初次读到并发测试自清的临时文件，改读 Git 暂存内容。lint-r3d.log 共 235 文件，错误 47→34，警告 43→27。余下错误都在知证、晚灯和知流。
+- 同一 Next.js 预演站，`verify-brief-product.py` 全组通过含重试、11 类文件失败、6 种篡改、180 行边界和离线交付。`verify-porcelain.py` 五组通过，9 种肖像均可扫码，新配置中三种器型闭合，硬件与无 WebGL、二次修改和失败恢复可用。`verify-astra-kiosk.py` 从三款胶片、印花和照片到独立离线设备，隐私、拒绝、离线文件、8 次换尺寸、八键、30.03 秒交还控制。日志 {brief,porcelain,kiosk}-preview-r3c.log。
+
+- 01:35–01:37，四主题 `verify-theme-layouts.py` 28/28、作品集 `verify-portfolio-v7.py` 16/16、地图链接与交接 8/8、走路与遇见两宽 8/8。蓝印弹窗首次严选命中 Next 流式隐藏副本和可见区两件，改为按可访问名称匹配唯一 region，并断言 data-source=indigo。复测手机与桌面制作蓝印、八音、返回、加载、模拟账号冲突、旧档、横竖图形 6/6。见 outputs/v7/themes-preview-r3c、portfolio-preview-r3c、atlas-pre-r3c、walk-preview-r3c、pre-r3{c,d}-tour 的日志。

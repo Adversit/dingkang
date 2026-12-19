@@ -169,3 +169,15 @@
   .document {width:94cqw;padding-inline:12px}
   .trace p {font-size:14px}
 }
+
+.preview .openWork {
+  position:absolute;
+  top:12px;right:12px;z-index:2;
+  display:flex;align-items:center;gap:4px;min-height:44px;padding:0 12px;
+  border:1px solid #ffe3ad7a;border-radius:22px;
+  background:#091828e8;color:#ffe8b4;font-size:15px;font-weight:700;
+}
+.preview .openWork:hover {color:#091828;background:#ffe8b4}
+@container sample (height<210px) {
+  .preview .openWork {top:5px;right:5px;font-size:14px}
+}

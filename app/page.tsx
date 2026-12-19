@@ -1,11 +1,11 @@
 'use client';
 
-import {use,useEffect,useEffectEvent,useRef,useState,type ChangeEvent,type CSSProperties} from 'react';
+import {use,useEffect,useEffectEvent,useRef,useState,type ChangeEvent,type CSSProperties,type RefObject} from 'react';
 import {ArrowUpRight,ChevronLeft,CloudCheck,CloudOff,LoaderCircle,RefreshCw,Upload,Download,ShieldCheck,X,Sparkles,Pause,ExternalLink,Check,AlertCircle,FolderOpen,SlidersHorizontal,Maximize2,Minimize2,LogOut,Menu,Search,Share2} from 'lucide-react';
-import {isShowcase, routeSection, sectionSearch, spaceFor} from '@/lib/hub/space-navigation';
+import {initialArtworkSearch, isShowcase, routeSection, sectionSearch, spaceFor} from '@/lib/hub/space-navigation';
 import {portfolioPath,workFor,type WorkId} from '@/lib/hub/portfolio';
 import {hubSpaces,moduleById,type HubModule,type ModuleCategory} from '@/lib/hub/catalog';
-import {hubThemes,defaultAppearance,parseAppearance,themeById,themeVariables,parseThemeId,appearanceForRoute,buildHubUrl,type HubThemeId,type HubAppearance} from '@/lib/hub/theme';
+import {hubThemes,defaultAppearance,parseAppearance,themeById,themeVariables,parseThemeId,appearanceForRoute,buildHubUrl,hometownId,hometownPlace,parseMapPlace,type MapPlace,type HubThemeId,type HubAppearance} from '@/lib/hub/theme';
 import {GAME_IMPORT_METADATA} from '@/lib/hub/legacy-import';
 import {parseBackupText,maxBackupBytes,prepareBackupPreview,type BackupPreview} from '@/lib/hub/backup-preview';
 import {useWorkspaceCalendar} from '@/lib/hub/use-workspace-calendar';
@@ -46,11 +46,21 @@ async function result<T=Stored>(response:Response):Promise<T>{
 type RouteParams=Record<string,string|string[]|undefined>;
 const firstRouteValue=(value:RouteParams[string])=>Array.isArray(value)?value[0]:value;
 
+function ModuleFrame({module,place,frameRef,onLoad}:{
+  module:HubModule;place:MapPlace;frameRef:RefObject<HTMLIFrameElement|null>;onLoad:()=>void;
+}){
+  // The document is keyed by module. Its live map location must never change its launch src.
+  const [src]=useState(()=>module.id===hometownId&&place ? module.path+'?map='+place : module.path);
+  return <iframe ref={frameRef} data-module={module.id} src={src} title={module.name}
+    allow="fullscreen; clipboard-write; autoplay" onLoad={onLoad}/>;
+}
+
 export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   const params=use(searchParams);
   const initialTheme=parseThemeId(firstRouteValue(params.style)),initialAppId=firstRouteValue(params.app);
   const initialModule=initialAppId?moduleById(initialAppId)||null:null;
   const [section,setSection]=useState(()=>routeSection(firstRouteValue(params.space)??initialModule?.space,firstRouteValue(params.demo),firstRouteValue(params.view))),[search,setSearch]=useState(''),[open,setOpen]=useState<HubModule|null>(initialModule);
+  const [mapPlace,setMapPlace]=useState<MapPlace>(()=>initialModule?.id===hometownId&&!Array.isArray(params.app)?parseMapPlace(params.map):null);
   const [selectedWork,setSelectedWork]=useState<WorkId>(()=>workFor(firstRouteValue(params.work)).id);
   const astraReturn=useRef<'portfolio'|'show'|'play'>('play');
   const inExhibition=section==='show'&&!open;
@@ -59,7 +69,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   const [cozyDirectoryOpen,setCozyDirectoryOpen]=useState(false),[catalogRequest,setCatalogRequest]=useState(0);
   const [session,setSession]=useState<Session|null>(null),[favorites,setFavorites]=useState<string[]>([]),[recents,setRecents]=useState<string[]>([]);
   const [appearance,setAppearance]=useState<HubAppearance>(()=>appearanceForRoute(defaultAppearance,initialTheme)),[reducedMotion,setReducedMotion]=useState(true),[pageVisible,setPageVisible]=useState(true);
-  const [saving,setSaving]=useState(false),[ready,setReady]=useState(false),[error,setError]=useState(''),[toast,setToast]=useState('');
+  const [saving,setSaving]=useState(false),[ready,setReady]=useState(false),[error,setError]=useState(''),[toast,setToast]=useState<{message:string;sharedPlace?:MapPlace}|null>(null);
   const appleKeys=ready&&/Mac|iPhone|iPad/.test(navigator.platform);
   const [health,setHealth]=useState<Health>('checking'),[healthError,setHealthError]=useState('');
   const [backup,setBackup]=useState<BackupPreview[]|null>(null),[backupWarnings,setBackupWarnings]=useState<string[]>([]),[legacyGame,setLegacyGame]=useState('auto'),[readingBackup,setReadingBackup]=useState(false),[importing,setImporting]=useState(false);
@@ -73,7 +83,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   const readyRef=useRef(false);readyRef.current=ready;
   const frameAppearanceRef=useRef({theme:appearance.theme,motion:false});
   frameAppearanceRef.current={theme:appearance.theme,motion:appearance.motion&&!reducedMotion};
-  const explicitTheme=useRef<HubThemeId|null>(initialTheme),routeSearch=useRef('');
+  const explicitTheme=useRef<HubThemeId|null>(initialTheme),routeSearch=useRef(initialArtworkSearch(params));
   const cozyRoom=useRef<ModuleCategory|null>(null),catalogFocusRequested=useRef(false);
   const catalogViewRef=useRef({section,search,selectedWork});catalogViewRef.current={section,search,selectedWork};
   const catalogReturn=useRef<CatalogView|null>(null),pendingCatalogScroll=useRef<number|null>(null);
@@ -88,7 +98,11 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   const toastTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
   const calendarFocusHandled=useRef(0);
 
-  function notify(message:string){setToast(message);if(toastTimer.current)clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(''),4200);}
+  function notify(message:string,sharedPlace?:MapPlace){
+    setToast({message,sharedPlace});
+    if(toastTimer.current)clearTimeout(toastTimer.current);
+    toastTimer.current=setTimeout(()=>setToast(null),4200);
+  }
   function assertOwner(owner:string|undefined){if(!owner||owner!==sessionRef.current?.userId||!sessionRef.current?.authenticated)throw Error('账号已变化，请重新连接后再试。');}
   function clearAccountState(){
     stored.current={values:{},revision:0};preferenceSaveError.current=null;favRef.current=[];recentRef.current=[];appearanceRef.current={...defaultAppearance};
@@ -161,6 +175,11 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
         if(mode==='pop')setSelectedWork(selected);
         query.set('work',selected);
       }
+      if(previous?.id!==target?.id){
+        if(mode==='push')query.delete('map');
+        if(previous?.id===hometownId)setToast(current=>current?.sharedPlace===undefined?current:null);
+        setMapPlace(hometownPlace(target?.id,query));
+      }
       const url=moduleUrl(target,nextTheme,query.toString());
       if(!target&&!returning&&nextSection)window.scrollTo({top:0,behavior:'instant'});
       if(mode==='push')history.pushState({hubSection:destinationSection},'',url);
@@ -221,6 +240,13 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     acceptedUrl.current=url;
     routeSearch.current=new URL(url,location.origin).search;
   }
+  function keepPorcelain(path:string){
+    if(navigationLock.current||section!=='porcelain')return;
+    const url=moduleUrl(null,appearance.theme,new URL(path,location.origin).search);
+    history.replaceState({...history.state,hubSection:section},'',url);
+    acceptedUrl.current=url;
+    routeSearch.current=new URL(url,location.origin).search;
+  }
   function tryInstrument(pattern?:string) {
     astraReturn.current=section==='show'?'show':'portfolio';
     const query=new URLSearchParams();
@@ -233,8 +259,11 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     catch {window.prompt('复制公开作品集链接',href);}
   }
   async function share(module?:HubModule){
-    const url=new URL(moduleUrl(module??null,appearance.theme,sectionSearch(module?.space??section,'')),location.origin).href;
-    try {await navigator.clipboard.writeText(url);notify('分享链接已复制');return true;}
+    const target=new URL(moduleUrl(module??null,appearance.theme,sectionSearch(module?.space??section,'')),location.origin);
+    const place=module?.id===hometownId&&openRef.current?.id===hometownId?mapPlace:undefined;
+    if(place)target.searchParams.set('map',place);
+    const url=target.href;
+    try {await navigator.clipboard.writeText(url);notify('分享链接已复制',place);return true;}
     catch {window.prompt('复制分享链接',url);return false;}
   }
   function accountPath(signOut=false){
@@ -245,6 +274,27 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     return base+'return_to='+encodeURIComponent(path);
   }
   function toggleFavorite(id:string){persist({favorites:favRef.current.includes(id)?favRef.current.filter(item=>item!==id):[...favRef.current,id]});}
+  function acceptMapMessage(event:MessageEvent){
+    const app=openRef.current,frame=frameRef.current;
+    if(navigationLock.current||app?.id!==hometownId||!frame?.contentWindow||
+      event.origin!==location.origin||event.source!==frame.contentWindow||frame.dataset.module!==app.id)return;
+    const input:unknown=event.data;
+    if(!input||typeof input!=='object'||Array.isArray(input)||!('type' in input)||
+      input.type!=='hub:hometown-map'||!('map' in input))return;
+    const place=parseMapPlace(input.map);
+    if(input.map!==null&&!place)return;
+    const query=new URLSearchParams(routeSearch.current);
+    if(place===hometownPlace(app.id,query))return;
+    if(place)query.set('map',place);
+    else query.delete('map');
+    const url=moduleUrl(app,explicitTheme.current,query.toString());
+    history.replaceState({...history.state},'',url);
+    acceptedUrl.current=url;
+    routeSearch.current=new URL(url,location.origin).search;
+    setToast(current=>current?.sharedPlace===undefined?current:null);
+    setMapPlace(place);
+  }
+
   function frameLoaded(){
     setFrameLoading(false);
     setLegacyNovelPage(openRef.current?.id==='novel-studio'&&hubStorageMode('novel-studio',frameRef.current?.contentWindow)==='bridge');
@@ -255,11 +305,17 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   }
   useEffect(synchronizeFrameAppearance,[appearance.theme,appearance.motion,reducedMotion,open]);
 
+  const receiveMap=useEffectEvent(acceptMapMessage);
   const restoreFrame=useEffectEvent(frameLoaded);
   const restoreNavigation=useEffectEvent(navigateTo);
   const connectAccount=useEffectEvent(initialize);
   useEffect(()=>{
     const initialUrl=new URL(location.href),initial=initialUrl.searchParams.get('app'),selected=initial?moduleById(initial)||null:null;
+    const place=hometownPlace(selected?.id,initialUrl.searchParams);
+    if(initialUrl.searchParams.has('map')&&!place){
+      initialUrl.searchParams.delete('map');
+      history.replaceState({...history.state},'',initialUrl);
+    }
     explicitTheme.current=parseThemeId(initialUrl.searchParams.get('style'));routeSearch.current=initialUrl.search;
     setAppearance(appearanceForRoute(appearanceRef.current,explicitTheme.current));
     openRef.current=selected;setOpen(selected);acceptedUrl.current=location.pathname+location.search;
@@ -326,6 +382,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   },[calendarFocusRequest,open,section,search,ready]);
   useEffect(()=>{
     const message=(event:MessageEvent)=>{
+      if(event.data?.type==='hub:hometown-map'){receiveMap(event);return;}
       if(event.origin===location.origin&&event.source===frameRef.current?.contentWindow&&event.data?.type==='hub:presentation-ready'){
         synchronizeFrameAppearance();
         return;
@@ -411,6 +468,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   const controlsDisabled=(!inExhibition&&!ready)||navigating||importing;
   const cozyHome=!open&&theme.id==='cozy'&&section==='all';
   const gameOpen=open?.category==='games';
+  const shareConfirmation=open?.id===hometownId&&toast?.sharedPlace===mapPlace?toast.message:null;
   const gameStarting=gameOpen&&(!ready||(!inShortGame&&frameLoading));
   const moduleMenu=open&&(open.id!=='novel-studio'||legacyNovelPage)&&(
     <button ref={moduleToolsButtonRef} type="button" className={'hub-module-launcher'+(hasIssue?' has-issue':'')}
@@ -484,8 +542,10 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
           <button type="button" className="hub-game-back" onClick={()=>void navigateTo(null)} disabled={gameStarting||navigating} aria-label="返回" title="返回">
             {gameStarting||navigating?<LoaderCircle size={19} className="hub-spin"/>:<ChevronLeft size={20}/>}<span>{gameStarting?'加载中':'返回'}</span>
           </button>
-          <strong>{open.name}</strong>
-          <button type="button" disabled={gameStarting} onClick={()=>void share(open)} title="分享游戏" aria-label="分享游戏"><Share2 size={18}/></button>
+          <strong aria-live="polite">{shareConfirmation??open.name}</strong>
+          <button type="button" disabled={gameStarting} onClick={()=>void share(open)} title={shareConfirmation??'分享游戏'} aria-label="分享游戏">
+            {shareConfirmation?<Check size={18}/>:<Share2 size={18}/>}
+          </button>
           {moduleMenu}
         </nav>:moduleMenu}
         <section ref={moduleToolsRef} id="hub-module-tools" className="hub-module-tools" hidden={!moduleToolsOpen} aria-label="工作台菜单" onKeyDown={event=>{if(event.key==='Escape'&&!(event.target as HTMLElement).closest('dialog[open]')){event.preventDefault();event.stopPropagation();closeModuleTools();}}}>
@@ -509,7 +569,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
               setFrameLoading(true);
               setClassicGame(true);
             }}/>:
-          <>{frameLoading&&<div className="hub-frame-loading" role="status"><LoaderCircle size={28} className="hub-spin"/><p>正在打开{open.name}…</p></div>}<iframe key={open.id} ref={frameRef} src={open.path} title={open.name} allow="fullscreen; clipboard-write; autoplay" onLoad={frameLoaded}/></>}
+          <>{frameLoading&&<div className="hub-frame-loading" role="status"><LoaderCircle size={28} className="hub-spin"/><p>正在打开{open.name}…</p></div>}<ModuleFrame key={open.id} module={open} place={mapPlace} frameRef={frameRef} onLoad={frameLoaded}/></>}
         </div>
       </div>:<>
         {cozyHome&&<div className="hub-cozy-space"><CozyBaseScene {...sceneProps} initialRoom={cozyRoom.current} onRoomChange={rememberCozyRoom} onQuickLaunch={()=>setCommandsOpen(true)} onOpenCalendar={()=>selectSection('personal')} onOpenGameHall={()=>selectSection('games')}/></div>}
@@ -527,10 +587,10 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
           </section>
           </>}
         </div>:<>
-          <HubLaunchpad theme={theme} motion={isShowcase(section)?appearance.motion&&!reducedMotion:moving} section={section} search={search} searchRef={searchRef} favorites={favorites.filter(id=>!moduleById(id)?.archived)} recents={recents}
+          <HubLaunchpad theme={theme} entrySearch={routeSearch.current} motion={isShowcase(section)?appearance.motion&&!reducedMotion:moving} section={section} search={search} searchRef={searchRef} favorites={favorites.filter(id=>!moduleById(id)?.archived)} recents={recents}
             disabled={controlsDisabled} hidden={cozyHome&&!cozyDirectoryOpen} onCloseDirectory={()=>setCozyDirectoryOpen(false)} onExplore={exploreCatalog}
             selectedWork={selectedWork} onSelectWork={chooseWork} onShareWorks={shareCollection}
-            onInstrument={tryInstrument} onCloseInstrument={()=>selectSection(astraReturn.current)}
+            onEditPorcelain={keepPorcelain} onInstrument={tryInstrument} onCloseInstrument={()=>selectSection(astraReturn.current)}
             onSearch={setSearch} onSection={selectSection} onLaunch={launch} onFavorite={toggleFavorite} onShare={share} authenticated={!!session?.authenticated}/>
           {section==='personal'&&!search.trim()&&<div id="hub-workspace-calendar" data-kinetic-section="true"><WorkspaceCalendar calendar={calendar} signInLabel={signInLabel} authenticated={!!session?.authenticated} onSignIn={()=>void leaveFor(accountPath())}/></div>}
           {(section==='all'||section==='portfolio')&&!search.trim()&&(!cozyHome||cozyDirectoryOpen)&&<div className="hub-content"><HubArchive disabled={controlsDisabled} onLaunch={launch}/></div>}
@@ -539,7 +599,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
       </>}
     </main>
 
-    {toast&&<div className="hub-toast" role="status"><Check size={20}/>{toast}</div>}
+    {toast&&toast.sharedPlace===undefined&&<div className="hub-toast" role="status"><Check size={20}/>{toast.message}</div>}
 
     <dialog ref={settingsRef} className="hub-dialog hub-settings" aria-labelledby="appearance-title">
       <div className="hub-dialog-heading"><h2 id="appearance-title">外观与账号</h2><button className="hub-icon-button" onClick={()=>settingsRef.current?.close()} aria-label="关闭外观设置"><X size={22}/></button></div>

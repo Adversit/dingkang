@@ -29,6 +29,7 @@ const actions = [
   {name: '游戏与 Demo · 游戏大厅', section: 'play', icon: Gamepad2},
   {name: '潮汐灯港 · 海岛益智', section: 'lantern', icon: Gamepad2},
   {name: 'Astra 万花琴 · 图片演奏', section: 'astra', icon: Sparkles},
+  {name: '音乐瓷 · 八拍做瓷器', section: 'porcelain', icon: Sparkles},
   {name: '光蝶星云 · 光绘请柬', section: 'bloom', icon: Sparkles},
   {name: '潮汐剧场 · 动画片头', section: 'tide', icon: Sparkles},
   {name: '数据中心', section: 'data', icon: FolderOpen},

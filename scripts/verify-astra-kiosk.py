@@ -120,7 +120,7 @@ def sample(canvas):
 def studio(browser, width=1440, height=920, params=''):
     page = make_page(browser, width, height)
     page.goto(url+params, wait_until='domcontentloaded')
-    root = page.locator('section[aria-label="Astra 万花琴"]')
+    root = page.get_by_role('region',name='Astra 万花琴',exact=True)
     expect(root.locator('canvas[role="button"]')).to_have_attribute('data-state','ready',timeout=20000)
     expect(button(root,'离线展演')).to_be_enabled()
     return page, root
