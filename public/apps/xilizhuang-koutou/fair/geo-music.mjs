@@ -12,6 +12,14 @@ const D = [38, 50, 57, 62, 66, 76], Bm = [35, 54, 57, 62, 66, 71];
 const G = [31, 50, 55, 59, 66, 69], A = [33, 52, 57, 62, 64, 71];
 const F = [30, 50, 57, 62, 64, 69], Em = [40, 52, 59, 62, 67, 71];
 const changes = [D, Bm, G, A, F, G, Bm, A, G, A, Bm, A, Em, F, G, A, F, G, Bm, A, G, A, D, D];
+const roadBars = changes.map((_,i) => i);
+const filmBars = [0, 1, 2, 3, 16, 17, 22, 23];
+export const filmDuration = filmBars.length * 4 * beat;
+
+// Two bars per scene. Keep the opening pluck, high market phrase and resolving D chord.
+export function filmScore(context, signal) {
+  return compose(context, () => !signal.aborted, filmBars);
+}
 
 // Each phrase spans two bars. [entrance in beats, pitch, held beats, touch].
 const tune = [
@@ -35,8 +43,9 @@ const sin = turn => wave[(turn * 8192) & 8191];
 const cap = x => Math.min(1, Math.max(0, x));
 
 /** One stereo clip per visit. No scheduling loop or audio graph per note. */
-async function compose(context, active) {
-  const sound = context.createBuffer(2, Math.ceil(rate * duration), rate);
+async function compose(context, active, bars = roadBars) {
+  const length = bars.length * 4 * beat;
+  const sound = context.createBuffer(2, Math.ceil(rate * length), rate);
   const l = sound.getChannelData(0), r = sound.getChannelData(1);
   const breathe = () => globalThis.scheduler?.postTask?.(() => {}, { priority: 'background' })
     ?? new Promise(resolve => setTimeout(resolve, 0));
@@ -160,8 +169,8 @@ async function compose(context, active) {
     .94,.98,1,.94, .8,.72,.49,.19];
   const up = [[.49,2],[1,3],[1.49,4],[2.51,3],[3,5],[3.52,4]];
   const down = [[.53,3],[1,4],[1.52,3],[2,2],[2.52,4],[3.53,3]];
-  for (let bar = 0; bar < changes.length; ++bar) {
-    const b = bar * 4;
+  for (const [index, bar] of bars.entries()) {
+    const b = index * 4;
     const c = changes[bar], v = pulse[bar];
     const fork = bar === 11, last = bar === 23;
     const width = fork ? 2.41 : last ? 3.72 : 4.62;
@@ -214,10 +223,11 @@ async function compose(context, active) {
     await breathe();
     if (!active()) return null;
   }
-  KEEPSAKES.forEach(({ pitch }, i) => bell(bellMeters[i], pitch, i % 2 ? .52 : -.49));
-  chirp(36.44, -.61, 1740);
-  chirp(36.83, .68, 2040);
-  for (let i = 0; i < 6; ++i) brush(86.18 + .17 * i, .048 - .004 * i);
+  const short = bars === filmBars;
+  KEEPSAKES.forEach(({ pitch }, i) => bell(bellMeters[i] * (short ? 1/3 : 1), pitch, i % 2 ? .52 : -.49));
+  chirp(short ? 8.44 : 36.44, -.61, 1740);
+  chirp(short ? 8.83 : 36.83, .68, 2040);
+  for (let i = 0; i < 6; ++i) brush((short ? 22.18 : 86.18) + .17 * i, .048 - .004 * i);
 
   // Unequal cross-room reflections. Let the last chord settle before the map freezes.
   const far = 4111, near = 1597, block = 16 * rate;

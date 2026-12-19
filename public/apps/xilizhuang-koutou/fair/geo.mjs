@@ -79,6 +79,8 @@ export function openMap(root,world,{place,reduced,onReturn}){
   const status=one('.geo-status'),sources=one('.geo-info'),share=one('.geo-share');
   const post=one('.geo-post'),image=one('.geo-post img'),progressText=one('.geo-post-wait');
   const saveButton=one('[data-geo=download]');
+  const filmButton=one('[data-geo=film]');
+  let studio;
   const song=one('[data-geo=music]');
   let sounding=false;
   song.setAttribute('aria-pressed','false');
@@ -214,6 +216,7 @@ function toggleMarks(){
     plan=landscape=null;
   }
   function fallback(text){
+    studio?.interrupt('三维画面已中断，请回到地图重拍。',true);
     playState(false);
     trip=null;
     landscape?.dispose();landscape=null;
@@ -297,14 +300,44 @@ function toggleMarks(){
   }
 
   function discardPhoto(){
+    studio?.close();
     photoSequence++;
     image.hidden=true;
     image.removeAttribute('src');
     if(photoUrl)URL.revokeObjectURL(photoUrl);
     photoUrl=null;
   }
+  async function prepareFilm(){
+    if(studio||filmButton.disabled)return;
+    filmButton.disabled=true;
+    try{
+      const {filmStudio}=await import('./geo-film.mjs');
+      if(signal.aborted)return;
+      studio=filmStudio(root,signal);
+      filmButton.disabled=false;
+    }catch(error){
+      post.querySelector('footer>span').textContent='短片未载入，请刷新后重试';
+      console.warn('短片组件未能加载',error);
+    }
+  }
+  function film(){
+    if(!post.open||!studio)return;
+    const screen=flat?plan:landscape;
+    studio.open({
+      path,flat,reduced:reduced(),monitor:sounding,source:flat?paper:land,
+      missing:layers.missing.join('、'),
+      groundAt:layers.terrain?.groundAt,
+      draw:(lens,time)=>screen.draw(lens,flat?true:time),
+      restore(){
+        if(!signal.aborted&&screen===(flat?plan:landscape)){
+          screen.draw(view,flat?clean:reduced()?0:last*.001);
+        }
+      },
+    });
+  }
   async function photo(){
     freeze();
+    void prepareFilm();
     const serial=++photoSequence;
     saveButton.disabled=true;
     progressText.hidden=false;progressText.textContent='正在印制…';
@@ -375,6 +408,7 @@ function toggleMarks(){
       case 'play':play();break;
       case 'copy':void copy();break;
       case 'photo':void photo();break;
+      case 'film':film();break;
       case 'music':void toggleSong();break;
       case 'download':download();break;
       case 'clean':toggleMarks();break;

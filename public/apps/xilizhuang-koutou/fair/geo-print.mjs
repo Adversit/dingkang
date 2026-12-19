@@ -117,8 +117,8 @@ function ridges(c){
   path(c,ridge(1041,26,.5),honey,2);
   for(let i=0;i<=16;i++)blossom(c,65+67*i,1534,23,'#739396',ink);
 }
-function branch(c){
-  c.save();c.translate(35,1034);c.rotate(-.31);
+export function jujubeBranch(c,x=35,y=1034,angle=-.31){
+  c.save();c.translate(x,y);c.rotate(angle);
   const twig='#203e42';
   path(c,[[-10,0],[53,-64],[108,-86],[148,-136],[211,-157],[268,-184]],twig,9);
   path(c,[[151,-132],[138,-181],[157,-249]],twig,6);
@@ -149,7 +149,7 @@ export function makeCard(frame){
   text(c,'河 北   ·   石 家 庄   ·   行 唐',75,105,35,ink,serif,true);
   text(c,title,70,213,98,ink,serif,true);
   post(c);
-  ridges(c);branch(c);
+  ridges(c);jujubeBranch(c);
   text(c,'西李庄村',76,1166,53,paper,serif,true);
   path(c,[[311,1148],[381,1148],[367,1134]],honey,4);
   text(c,'口头镇',411,1166,53,paper,serif,true);
