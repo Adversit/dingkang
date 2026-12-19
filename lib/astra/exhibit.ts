@@ -86,7 +86,9 @@ export async function openExhibit(file: File, signal: AbortSignal): Promise<Phot
   const bitmap = await createImageBitmap(file);
   try {
     signal.throwIfAborted();
-    if (bitmap.width * bitmap.height !== width * height) throw new Error(badImage);
+    // Portrait EXIF metadata can rotate the browser's decoded pixels.
+    if (!(bitmap.width === width && bitmap.height === height) &&
+      !(bitmap.height === width && bitmap.width === height)) throw new Error(badImage);
     const image = document.createElement('canvas');
     const side = image.width = image.height = 1024;
     const c = image.getContext('2d')!;

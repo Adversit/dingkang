@@ -1,6 +1,6 @@
 'use client';
 
-import {useCallback, useEffect, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent} from 'react';
+import {useCallback, useEffect, useEffectEvent, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent} from 'react';
 import {
   ArrowLeft, BookOpen, CircleHelp, Download, ImagePlus, Infinity as InfinityIcon,
   MonitorPlay, MousePointer2, Music2, Play, RotateCcw, Share2, Square, Video, Volume2, VolumeX, X,
@@ -38,7 +38,7 @@ function Guide({mode, open}: {mode: Mode; open(view: Exhibition): void}) {
   if (mode === 'skydive') return <p>
     <button type="button" aria-label="了解 Skydive 原理" onClick={() => open(mode)}>
       Skydive<CircleHelp size={16}/>
-    </button> 持续接收屏幕视频和语音，边操作边看结果。点口令试试，模拟时不录音、不读屏。
+    </button> 边听语音边看屏幕操作。点选口令模拟，不录音、不读屏。
   </p>;
   return <p>拖动镜面，左右换拍，上下变调。<span>点琴键逐拍换音。</span></p>;
 }
@@ -197,8 +197,16 @@ export default function AstraStudio({onClose, motion = true}: Props) {
   useEffect(() => {
     const host = root.current!;
     const header = host.closest('.hub-shell')?.querySelector('.hub-topbar');
+    let resizeFrame = 0;
     const size = new ResizeObserver(() => {
-      if (header) host.style.setProperty('--nav-height', header.clientHeight + 'px');
+      // A taller stage changes the scrollbar and therefore the header's
+      // width. Keep geometry writes outside this ResizeObserver delivery.
+      if (!header || resizeFrame) return;
+      resizeFrame = requestAnimationFrame(() => {
+        resizeFrame = 0;
+        const height = header.clientHeight + 'px';
+        if (height !== host.style.getPropertyValue('--nav-height')) host.style.setProperty('--nav-height', height);
+      });
     });
     if (header) size.observe(header);
     const media = matchMedia(reduceQuery);
@@ -221,6 +229,7 @@ export default function AstraStudio({onClose, motion = true}: Props) {
     document.addEventListener('keydown', escape);
     return () => {
       size.disconnect();
+      cancelAnimationFrame(resizeFrame);
       media.removeEventListener('change', preference);
       document.removeEventListener('visibilitychange', visibility);
       document.removeEventListener('keydown', escape);
@@ -230,12 +239,22 @@ export default function AstraStudio({onClose, motion = true}: Props) {
     };
   }, [cancelRecording, silence]);
 
+  // Keep a fixed clock across repaints so the cost of redrawing each mirror
+  // does not accumulate in the length of an eight-beat performance.
+  const playBeat = useEffectEvent(() => {
+    if (run.kind !== 'loop') return;
+    if (capture.current && run.next === 0) capture.current.finish();
+    else dispatch({type: 'tick'});
+  });
   useEffect(() => {
-    if (run.kind === 'idle' || hidden) return;
-    const timer = window.setTimeout(() => {
-      if (capture.current && run.kind === 'loop' && run.next === 0) capture.current.finish();
-      else dispatch({type: 'tick'});
-    }, stepDelay(run, lens.tempo));
+    if (run.kind !== 'loop' || hidden) return;
+    const timer = window.setInterval(playBeat, 60000 / lens.tempo);
+    return () => window.clearInterval(timer);
+  }, [run.kind, lens.tempo, hidden]);
+
+  useEffect(() => {
+    if (run.kind === 'idle' || run.kind === 'loop' || hidden) return;
+    const timer = window.setTimeout(() => dispatch({type: 'tick'}), stepDelay(run, lens.tempo));
     return () => window.clearTimeout(timer);
   }, [run, lens.tempo, hidden]);
 

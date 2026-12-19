@@ -3,10 +3,8 @@
   --gold: #f3d49b;
   --cream: #f9edcf;
   --muted: #bbccc9;
-  --bronze: #ac8455;
   --light: #67f5e0;
   --beam: 22 194 195;
-  --shadow: #051313;
   --song: "Songti SC", STSong, SimSun, "Noto Serif CJK SC", serif;
   --gutter: clamp(22px, 4vw, 74px);
   width: 100%;
@@ -382,7 +380,7 @@
 .catalog::backdrop { background: #010608b8; backdrop-filter: blur(8px) }
 .pages { padding: 22px 29px 26px }
 .pages > header { display: flex; justify-content: space-between; align-items: center; gap: 12px }
-.pages h2 { font: 600 25px/1.3 var(--song); color: var(--gold) }
+.pages h2 { font: 600 25px/1.3 var(--song); color: var(--gold); text-wrap: balance }
 .pages > p, .byline, .pages footer { font-size: 14px; color: var(--muted); line-height: 1.8 }
 .pages article { border-block-start: 1px solid #f1c17d40; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 22px; padding-block: 16px }
 .pages article:first-of-type { margin-top: 14px }
@@ -407,6 +405,35 @@
   background: #0a191a;
   font-size: 18px;
 }
+.importer .upload[data-replace="true"] { margin-top: 12px; padding-block: 11px }
+.photoScore { margin: 0 auto; width: min(100%, 270px); text-align: center }
+.crop {
+  position: relative;
+  width: min(100%, 28dvh, 244px);
+  aspect-ratio: 1;
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: 10px 10px 0 0;
+}
+.crop canvas { display: block; width: 100%; height: 100% }
+.crop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(12.5% - 1px), #07141060 calc(12.5% - 1px) 12.5%);
+}
+.bars {
+  display: flex;
+  width: min(100%, 28dvh, 244px);
+  height: 36px;
+  margin-inline: auto;
+  padding-block: 4px;
+  border-radius: 0 0 10px 10px;
+  background: #071717;
+}
+.bars i { flex: 1; display: flex; align-items: end; justify-content: center }
+.bars b { width: 45%; border-radius: 2px; background: linear-gradient(var(--light), rgb(var(--beam) / .4)) }
+.photoScore figcaption { margin-top: 8px; font-size: 14px; color: var(--muted); text-wrap: balance }
 .importer [role="alert"] { color: #ffb993; margin-top: 12px }
 .importer .limit { font-size: 14px; color: var(--muted); margin: 9px 0 16px }
 .importer .controls { flex-wrap: wrap }
@@ -444,7 +471,7 @@
   .stage { grid-template-columns: minmax(0, 1fr) 378px }
   .console { padding-inline: 14px }
 }
-@media (max-width: 769px) and (orientation: portrait), (max-width: 690px) {
+@media (max-width: 769px) and (orientation: portrait), (max-width: 539px), (max-width: 690px) and (min-height: 531px) {
   .studio { --gutter: 14px; --nav-height: 100px }
   .top { display: flex; justify-content: space-between; min-height: 54px }
   .top > div { gap: 0 }
@@ -503,8 +530,9 @@
   .controls button { padding-inline: 8px; gap: 5px }
   .controls .record svg { display: none }
   .pages article { gap: 9px }
+  .pages h2 { font-size: 18px }
 }
-@media (max-width: 769px) and (orientation: portrait), (max-width: 690px) {
+@media (max-width: 769px) and (orientation: portrait), (max-width: 539px), (max-width: 690px) and (min-height: 531px) {
   .studio:not([data-mode="play"]) .console { order: 1; margin-top: 10px }
   .studio:not([data-mode="play"]) .guide { text-align: start }
   .cues { margin-top: 3px }
@@ -514,9 +542,14 @@
   .controls { margin-top: 3px }
   .status { margin-bottom: 8px }
 }
-@media (max-height: 530px) and (min-width: 691px) {
-  .projection { width: min(92%, 60dvh) }
-  .stage { align-items: start; padding-block: 8px }
+@media (max-height: 530px) and (min-width: 540px) {
+  .studio[data-expanded="false"] { overflow: clip }
+  .studio[data-expanded="false"] .projection {
+    position: sticky;
+    top: calc(var(--nav-height) + 8px);
+    width: min(92%, max(148px, 100dvh - var(--nav-height) - 60px))
+  }
+  .stage { grid-template-columns: minmax(0, 1fr) clamp(316px, 53%, 405px); align-items: start; padding-block: 8px; gap: 14px }
   .desk { display: flex; flex-direction: column; padding-block: 0 }
   .keyboard button { height: 58px; font-size: 14px; padding-bottom: 6px }
   .keyboard button i { bottom: 21px }
@@ -525,13 +558,32 @@
   .tabs button { gap: 1px; padding-bottom: 2px }
   .tabs span { font-size: 15px }
   .controls, .cues { margin-top: 4px }
-  .controls button { min-height: 44px }
-  .console { order: 1; padding: 3px 9px; margin-top: 6px }
+  .controls { gap: 8px }
+  .controls button { min-height: 44px; padding-inline: 10px }
+  .studio[data-mode="skydive"] .status { order: 2 }
+  .desk [data-aim="true"] { scroll-margin-block: calc(var(--nav-height) + 8px) 6px }
+  .console { order: 1; padding: 2px 9px; margin-top: 4px }
   .sample { width: 30px }
   .films { padding: 0 }
   .tempo { margin-top: 0 }
   .status { margin: 4px 0; min-height: 20px }
   .status:empty { display: none }
+  .pages { padding-block: 12px }
+  .pages article { padding-block: 12px }
+}
+@media (max-height: 530px) and (min-width: 540px) and (max-width: 710px) {
+  .top { margin-inline: 12px }
+  .tabs button, .films button { font-size: 14px }
+  .films { grid-template-columns: repeat(3,minmax(0,1fr)) 82px; gap: 2px }
+  .films .sample { width: 25px }
+  .films button { gap: 3px }
+  .controls button { padding-inline: 8px; gap: 5px }
+  .controls .record svg { display: none }
+  .projection .enlarge { right: -5%; bottom: -3% }
+}
+@media (max-height: 374px) and (min-width: 540px) {
+  .keyboard button { height: 44px; padding-bottom: 3px }
+  .keyboard button i { bottom: 18px }
 }
 .studio[data-expanded="true"] {
   --nav-height: 0px;

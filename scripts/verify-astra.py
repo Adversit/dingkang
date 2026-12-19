@@ -11,12 +11,14 @@ from playwright.sync_api import expect, sync_playwright
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('url', nargs='?', default='http://127.0.0.1:5175')
-parser.add_argument('--case', choices=('desktop', 'touch', 'fallback', 'exhibit', 'clip', 'all'), default='all')
+parser.add_argument('--case', choices=('desktop', 'touch', 'fallback', 'exhibit', 'clip', 'themes', 'all'), default='all',
+                    help='themes requires the integrated workbench and runs separately from all')
 parser.add_argument('--cover', action='store_true')
 args = parser.parse_args()
 base = args.url.rstrip('/')
 url = base + '/?space=play&demo=astra'
-out = Path('outputs/v7/astra') / urlsplit(base).hostname
+host = urlsplit(base)
+out = Path('outputs/v7/astra') / (host.hostname if host.port in (None, 5175) else f'{host.hostname}-{host.port}')
 out.mkdir(parents=True, exist_ok=True)
 
 
@@ -35,9 +37,16 @@ def launch(browser, width, height, *, reduced=False, failures=False, stamp=None)
     page.on('pageerror', lambda exc: errors.append(str(exc)[:150]))
     # Observe actual samples on the output bus without recording the microphone
     # or writing any audio. Reject unexpected requests for real media access.
-    page.add_init_script("""window.probe = {peak:0, devices:0, outputs:[], attacks:0};
+    page.add_init_script("""window.probe = {peak:0, devices:0, outputs:[], attacks:0, onsets:[], resizeErrors:0};
+      window.addEventListener('error', event=>{
+        if(event.message.startsWith('ResizeObserver loop'))probe.resizeErrors++
+      });
       const play = OscillatorNode.prototype.start;
-      OscillatorNode.prototype.start = function(...args) {probe.attacks++;return play.apply(this,args)};
+      OscillatorNode.prototype.start = function(...args) {
+        probe.attacks++;
+        if (probe.onsets.at(-1) !== args[0]) probe.onsets.push(args[0]);
+        return play.apply(this,args)
+      };
       for (const name of ['getUserMedia','getDisplayMedia']) {
         if (navigator.mediaDevices) navigator.mediaDevices[name] = () => {
           probe.devices++; return Promise.reject(new Error('Not granted'));
@@ -66,7 +75,7 @@ def launch(browser, width, height, *, reduced=False, failures=False, stamp=None)
     page.goto(url + ('&lens=not-a-recipe' if failures else '') + ('&indigo=' + stamp if stamp else ''), wait_until='domcontentloaded')
     studio = page.locator('section[aria-label="Astra 万花琴"]')
     expect(studio).to_be_visible(timeout=25000)
-    canvas = studio.locator('canvas')
+    canvas = studio.locator('canvas[role="button"]')
     expect(canvas).to_have_attribute('data-state', 'error' if failures else 'ready', timeout=20000)
     if not failures:
         page.wait_for_function("""canvas => !canvas.dataset.opening
@@ -96,6 +105,7 @@ def score(studio):
 
 def finish(page, errors):
     assert page.evaluate('probe.devices') == 0
+    assert page.evaluate('probe.resizeErrors') == 0
     assert not errors, errors
     page.context.close()
 
@@ -257,7 +267,7 @@ def desktop(browser):
 
 
 def touch(browser):
-    for width, height in [(390,844), (320,640), (812,375)]:
+    for width, height in [(390,844), (320,640), (812,375), (640,360)]:
         page, studio, canvas, errors = launch(browser, width, height, reduced=True)
         expect(studio).to_have_attribute('data-motion', 'false')
         check_width(page, studio)
@@ -289,6 +299,10 @@ def touch(browser):
         check_width(page, studio)
         button(studio, '再快一点').tap()
         expect(studio.locator('[data-aim="true"]')).to_be_in_viewport()
+        if width in (812,640):
+            for cue in ['换成云纹', '再快一点', '改第三拍']:
+                assert button(studio,cue).evaluate("""e=>e.getBoundingClientRect().top>=
+                  (document.querySelector('.hub-topbar')?.getBoundingClientRect().bottom || 0)""")
         page.screenshot(path=out/f'touch-{width}-cue.png')
         button(studio, '取消口令').tap()
         button(studio, '本周作品').tap()
@@ -393,11 +407,16 @@ def exhibit(browser):
     assert set(params) == {'space','demo','lens'}
     assert params['lens'][0].split('.')[-1] == ''.join(str(n) for n in first)
     button(studio, '我的展品').tap()
+    expect(dialog.get_by_role('img',name='本地展品的中心取景')).to_be_visible()
+    expect(dialog.get_by_role('img',name='原始八拍的音高 ' + '、'.join(str(n+1) for n in first))).to_be_visible()
+    assert page.evaluate('photoBuffers[0].isConnected')
+    page.screenshot(path=out/'exhibit-score.png')
     upload.set_input_files(dict(name='local-check.png',mimeType='image/png',buffer=b'<svg>' + b' ' * 50 + b'</svg>'))
     expect(dialog.get_by_role('alert')).to_contain_text('静态')
     assert score(studio) == first and sample(canvas) == first_image
     upload.set_input_files(str(Path('public/assets/astra/cover.webp').resolve()))
     expect(dialog).not_to_be_visible()
+    assert not page.evaluate('photoBuffers.some(x=>x.isConnected)')
     assert score(studio) != first
     button(studio, '我的展品').tap()
     button(dialog, '撤销替换').tap()
@@ -469,6 +488,7 @@ def clip(browser):
     assert page.evaluate('trackChecks.length') == 2
     button(studio,'开启声音').click()
     studio.get_by_role('slider').press('End')
+    page.evaluate('probe.onsets=[];probe.peak=0')
     button(studio,'录短片').click()
     page.wait_for_function('trackChecks.length===3')
     expect(studio).to_contain_text('正在录制第')
@@ -476,6 +496,10 @@ def clip(browser):
     expect(dialog).to_be_visible(timeout=15000)
     video = dialog.locator('video')
     page.wait_for_function('video=>video.readyState>=1',arg=video.element_handle())
+    onsets = page.evaluate('probe.onsets')
+    assert len(onsets) == 8 and page.evaluate('probe.peak') > .001, onsets
+    print('Recorded performance, beat intervals in milliseconds:',[round(1000*(b-a)) for a,b in zip(onsets,onsets[1:])],flush=True)
+    page.wait_for_function('probe.outputs.every(c=>c.state==="closed")')
     assert video.evaluate('video=>[video.videoWidth,video.videoHeight]') == [1080,1080]
     await_tracks = page.evaluate("trackChecks.map(tracks=>tracks.map(t=>[t.kind,t.readyState]).sort())")
     assert await_tracks == [[['audio','ended'],['video','ended']]] * 3, await_tracks
@@ -491,6 +515,51 @@ def clip(browser):
     page.wait_for_function('recordedURLs.every(x => releasedURLs.includes(x.url))')
     finish(page,errors)
     print('Short live capture, preview, cancellation, visibility, two decoded tracks, URL revoked; no video saved',meta,flush=True)
+
+
+def themes(browser):
+    page, studio, canvas, errors = launch(browser, 1280, 840, stamp='23093')
+    expect(studio).to_have_attribute('data-source','indigo')
+    switcher = page.get_by_role('radiogroup',name='界面风格')
+    expect(switcher).to_be_visible()
+    motion = button(page,'场景动效开关')
+    expect(motion).to_be_enabled()
+    if motion.get_attribute('aria-pressed') == 'true':
+        motion.click()
+    expect(studio).to_have_attribute('data-motion','false')
+    button(studio, '我的展品').click()
+    studio.locator('input[type=file]').set_input_files(str(Path('public/assets/astra/1960.276.jpg').resolve()))
+    expect(studio).to_have_attribute('data-source','photo')
+    canvas.press('ArrowRight')
+    canvas.press('Enter')
+    studio.get_by_role('slider').press('Home')
+    tune = score(studio)
+    photo = sample(canvas)
+    original = canvas.element_handle()
+    for theme,title in [('classic','经典工作台'), ('kinetic','灵感轨道'), ('cozy','暖居小镇'), ('night-harbor','夜航实验室')]:
+        entry = switcher.get_by_role('radio',name='切换为'+title)
+        entry.click()
+        expect(entry).to_have_attribute('aria-checked','true')
+        expect(studio).to_have_attribute('data-source','photo')
+        expect(studio.get_by_role('slider')).to_have_value('60')
+        assert original.evaluate('node=>node.isConnected')
+        assert score(studio) == tune and sample(canvas) == photo
+        assert parse_qs(urlsplit(page.url).query)['indigo'] == ['23093']
+        page.screenshot(path=out/f'theme-{theme}.png')
+    motion.click()
+    expect(studio).to_have_attribute('data-motion','true')
+    assert not errors,errors
+    assert page.evaluate('probe.resizeErrors') == 0
+    button(studio,'播放旋律').click()
+    switcher.get_by_role('radio',name='切换为经典工作台').click()
+    expect(studio).to_have_attribute('data-run','loop')
+    button(studio,'停止').click()
+    button(studio,'返回').click()
+    expect(studio).to_have_count(0)
+    query = parse_qs(urlsplit(page.url).query)
+    assert 'lens' not in query and 'indigo' not in query
+    finish(page,errors)
+    print('Integrated theme switches, motion preference, private photo, tune, playback and clean exit OK',flush=True)
 
 
 def cover(browser):
@@ -513,6 +582,8 @@ with sync_playwright() as playwright:
     print('Chrome', chrome.version, 'WebGL disabled', flush=True)
     if args.cover:
         cover(chrome)
+    elif args.case == 'themes':
+        themes(chrome)
     else:
         for case in [desktop,touch,fallback,exhibit,clip]:
             if args.case in ('all',case.__name__):
