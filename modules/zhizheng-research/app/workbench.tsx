@@ -60,6 +60,8 @@ import type { ReadingCard } from '@/modules/zhizheng-research/lib/study-schema';
 import PDFReader, { inspectPDF } from './pdf-reader';
 
 import {EvidenceSpread} from './evidence-spread';
+import {LocalPicker, LocalReview} from './local-review';
+import {reviewDirty, type Review} from '../lib/local-pairing';
 import {citeEvidence, pastedSource} from '../lib/citation';
 import {downloadText as download} from '@/components/tool-draft';
 
@@ -126,6 +128,14 @@ export default function Workbench() {
   const editedNotes = useRef(new Map<string,string>());
   const [paste, setPaste] = useState({title:'',quote:''});
   const pasteDirty = useRef(false);
+  const [review,setReview] = useState<Review|null>(null);
+  const localDirty = useRef(false);
+  const localOpen = activeTab==='compare'&&!!review;
+  function changeReview(next:Review|null) {
+    localDirty.current=!!next&&reviewDirty(next);
+    allowedToLeave.current=false;
+    setReview(next);
+  }
   function editPaste(draft:typeof paste) {
     pasteDirty.current = !!draft.title.trim() || !!draft.quote.trim();
     setPaste(draft);
@@ -133,7 +143,7 @@ export default function Workbench() {
   const unsavedSynthesis = useRef(false);
   const unsavedEvidence = useRef(false);
   const hasUnsavedChanges = () => volatile.current || !!editedNotes.current.size ||
-    pasteDirty.current || unsavedEvidence.current || unsavedSynthesis.current;
+    pasteDirty.current || localDirty.current || unsavedEvidence.current || unsavedSynthesis.current;
   const allowedToLeave = useRef(false);
   const [modal, setModal] = useState('');
   const [model, setModel] = useState<any>({ configured: false });
@@ -213,6 +223,7 @@ export default function Workbench() {
     unsavedSynthesis.current = false;
     editedNotes.current.clear();
     editPaste({title:'',quote:''});
+    changeReview(null);
     setAiOutput('');
     setAiQuestion('');
     setSearchQuery('');
@@ -686,14 +697,14 @@ export default function Workbench() {
               </button>}
             </div>
           </details>}
-          <button
+          {!localOpen&&<button
             className="zz-btn"
             disabled={!project}
             onClick={() => setModal('export')}
           >
             <Download size={16} />
             导出
-          </button>
+          </button>}
         </div>}
       </header>
 
@@ -739,7 +750,7 @@ export default function Workbench() {
           </button>
         </div>
 
-        {!demo && <div className="zz-status-pill">
+        {!demo && !localOpen && <div className="zz-status-pill">
           {saving ? (
             <>
               <LoaderCircle size={15} className="zz-spin" />
@@ -769,7 +780,7 @@ export default function Workbench() {
         </div>
       )}
 
-      {demo && (
+      {demo && !localOpen && (
         <div className="zz-alert is-demo">
           <FlaskConical size={17} />
           <span>
@@ -824,6 +835,8 @@ export default function Workbench() {
           <p role="alert">暂时无法读取你的研究课题。</p>
           <button className="zz-btn" onClick={() => { setError(''); void loadProjects(); }}>重新连接</button>
         </main>
+      ) : !project && localOpen && review ? (
+        <main className="zz-main"><LocalReview review={review} onReview={changeReview}/></main>
       ) : !project ? (
         <div className="zz-empty-stage">
           <BookMarked size={40} />
@@ -836,6 +849,11 @@ export default function Workbench() {
               <FlaskConical size={16} /> 载入示例研究课题
             </button>
           </div>
+          {review ? (
+            <button className="zz-btn" onClick={()=>setActiveTab('compare')}>回到本机对读</button>
+          ) : (
+            <LocalPicker onReview={next=>{changeReview(next);setActiveTab('compare');}}/>
+          )}
         </div>
       ) : (
         <main className="zz-main">
@@ -876,6 +894,7 @@ export default function Workbench() {
             state={state} files={files} demo={demo} onRead={readSource}
             onAnnotate={annotateDemo} onCopy={copyEvidence} onDelivered={deliveredNotes}
             paste={paste} onPaste={pasteExcerpt} onEditPaste={editPaste}
+            review={review} onReview={changeReview}
             onStart={()=>setActiveTab(state.papers.length ? 'reading' : 'library')}/>}
 
           {/* TAB 1: LITERATURE LIBRARY & CROSSREF SEARCH */}

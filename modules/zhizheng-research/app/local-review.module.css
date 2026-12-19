@@ -1,0 +1,243 @@
+.filePicker,.pickFiles,.load,.load button,.travel,.heading,.heading>div,.controls,.controls>div,
+.contents header,.pairHead,.pairHead label,.sheet header,.annotations>div,.context,.context p,
+.dialog header,.dialog footer,.viewMenu,.pageButtons,.notice {
+  display:flex;align-items:center;gap:10px
+}
+.filePicker {flex-wrap:wrap;margin:0 0 18px;align-items:stretch}
+.pickFiles,.filePicker :global(.zz-paste) {
+  display:flex;align-items:center;justify-content:flex-start;gap:12px;min-height:56px;flex:1;
+  margin:0;padding:9px 16px;text-align:left;font-weight:650;background:#f5f9f2;
+  color:#21483c;border:1px solid #b9ccbe;border-radius:8px;
+}
+.pickFiles {color:#154f49;background:#fbfaf0;border-color:#c7c6a6}
+.pickFiles span {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pickFiles small,.load small {font-size:14px;font-weight:400}
+.pickFiles svg {flex:none}
+.filePicker :global(.zz-paste[open]) {display:block;flex-basis:100%;font-weight:400}
+.filePicker[data-compact=true] {margin:0;max-width:100%}
+.filePicker[data-compact=true] .pickFiles {background:none;border:0;padding:4px;min-height:36px;justify-content:flex-end}
+.filePicker .load {
+  flex-basis:100%;background:#f6f9f4;padding:10px 12px 10px 16px;
+  font-size:16px;overflow-wrap:anywhere;border-left:3px solid var(--zz-primary);
+}
+.load span {flex:1;min-width:0}
+.load small {display:block}
+.load button {font-size:14px;min-height:40px;flex:none}
+.load[role=alert] {border-color:#984122;color:#833918;background:#fcf3e8}
+.desk,.dialog {color:#172e29;line-height:1.6;font-size:16px;overflow-wrap:anywhere}
+.desk :is(h2,h3,p,ul,ol,blockquote),.dialog :is(h3,p,fieldset) {margin:0;padding:0}
+.desk button,.dialog button {display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:600}
+.desk button:not(:global(.zz-btn)),.dialog button:not(:global(.zz-btn)) {min-height:40px;color:#1f5348;font-size:14px}
+.desk :is(input,select,textarea),.dialog :is(input,select) {min-width:0}
+.desk input[type=checkbox],.dialog input[type=radio] {appearance:auto;accent-color:#165b4e;width:18px;height:18px;flex:none;margin:0;cursor:pointer}
+.desk small,.dialog small {font-size:14px}
+.desk svg,.dialog svg {flex:none}
+.desk :is(button:not(:global(.zz-btn)),summary):hover,.dialog button:not(:global(.zz-btn)):hover {color:#13392d;background:#1e66520c}
+.pickFiles:hover,.filePicker :global(.zz-paste):hover {border-color:#558471}
+.filePicker :is(button,summary):focus-visible,.desk :is(button,summary,input,textarea,select):focus-visible,
+.dialog :is(button,input,select):focus-visible {outline:2px solid #37715d;outline-offset:2px}
+.travel {justify-content:space-between;margin:0 0 8px;flex-wrap:wrap}
+.travel>button {padding:0}
+.travel>button:first-child {margin-right:auto}
+.desk {scroll-margin-top:52px}
+.travel:has(.load) .filePicker {width:100%}
+.heading {gap:16px;flex-wrap:wrap}
+.heading label {
+  display:flex;align-items:center;gap:6px;min-width:0;
+  flex:1 1 310px;border-bottom:1px solid #a9bdb0;color:var(--zz-primary)
+}
+.heading label input {
+  border:0;background:none;border-radius:0;line-height:1.3;font-weight:700;color:#132d25;
+  font:700 clamp(24px,2.5vw,37px)/1.3 "Songti SC","STSong","SimSun",serif;padding:1px 0 6px
+}
+.heading>div {flex-wrap:wrap}
+.context {gap:12px;color:#375349;justify-content:space-between;align-items:baseline;margin:14px 0;flex-wrap:wrap;font-size:14px}
+.context details {max-width:100%}
+.context details[open] {width:100%}
+.context summary {cursor:pointer}
+.context details>div {padding:8px 0;display:grid;border-bottom:1px solid #c1d1c6}
+.context :is(code,small) {display:block;color:#4e5b56;font-size:14px}
+.context small {margin-top:8px}
+.desk .notice,.desk .caution {padding:10px 14px;background:#f7fcf5;border-left:3px solid #37715d;margin:12px 0;font-size:14px}
+.desk .caution {background:#fff2d7;color:#684524;border-color:#9c5d0c}
+.layout {display:grid;grid-template-columns:minmax(238px,24%) minmax(0,1fr);gap:24px;align-items:start}
+.contents {
+  background:#f8faf5;border:1px solid #c1d3c6;border-radius:6px;
+  overflow:hidden;min-width:0;margin-top:4px
+}
+.contents header {padding:6px 12px 6px 18px;justify-content:space-between}
+.contents ol {list-style:none;max-height:min(62vh,710px);overflow:auto}
+.contents ol>li {display:flex;align-items:stretch;gap:1px;border-top:1px solid #d5dfd6}
+.contents li[data-active=true] {box-shadow:inset 4px 0 #246553;background:#e3efe5}
+.contents li label {cursor:pointer;padding:16px 10px 12px 16px}
+.contents li button:not(:global(.zz-btn)) {
+  min-width:0;flex:1;align-items:stretch;flex-direction:column;gap:5px;padding:12px 14px 12px 2px;
+  text-align:left;line-height:1.5;color:#21382f;
+}
+.contents li span {display:flex;gap:4px 9px;align-items:center;color:#455a52;font-size:14px;flex-wrap:wrap;font-weight:450}
+.contents b {font-weight:650;color:#286257}
+.contents b[data-number=true] {color:#864414}
+.contents li strong {
+  font-weight:550;font-size:16px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
+}
+.reading {min-width:0}
+.controls {justify-content:space-between;margin:0 0 10px}
+.controls>div {font-size:14px;font-variant-numeric:tabular-nums}
+.controls>div button,.pageButtons button {min-width:40px;border-radius:6px;background:#fcfdf8;border:1px solid #c4d6c8}
+.controls button[aria-controls] {display:none}
+.controls svg,.pageButtons svg {width:18px;height:18px}
+.openBook {
+  min-width:0;background:#fffefa;border:1px solid #c5d0c6;border-radius:6px;position:relative;
+  box-shadow:0 5px 0 -2px #fdfbf2,0 6px 0 -2px #c8d1c6,0 16px 28px -19px #30534942;
+}
+.pairHead,.annotations>div,.viewMenu,.dialog header {justify-content:space-between}
+.pairHead {padding:14px 24px 10px}
+.pairHead h3 {font-size:19px;line-height:1.4}
+.pairHead label {min-height:40px;cursor:pointer;font-weight:600;color:#1c544b}
+.leaves {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-block:1px solid #d8ded3}
+.sheet {--ribbon:#92551e;--shade:#fcf8ed;position:relative;min-width:0;background:var(--shade);padding:0 24px 23px}
+.sheet+.sheet {--ribbon:#246253;--shade:#f1f8f2;border-left:1px solid #d8ded3}
+.sheet header {min-height:54px;align-items:baseline;color:var(--ribbon);overflow-wrap:anywhere}
+.sheet header b {
+  flex:none;text-align:center;min-width:25px;background:var(--ribbon);color:white;padding:6px 0 13px;
+  font:650 16px/1.4 Georgia,serif;clip-path:polygon(0 0,100% 0,100% 100%,50% 81%,0 100%);
+}
+.sheet header span {flex:1;min-width:0;font-weight:620;font-size:15px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.desk .sheet header button:not(:global(.zz-btn)) {flex:none;color:var(--ribbon);padding-inline:1px;text-decoration:underline;text-underline-offset:4px}
+.sheet blockquote {
+  font:500 clamp(18px,1.45vw,22px)/1.82 Georgia,"Songti SC","STSong","SimSun",serif;
+  white-space:pre-wrap;line-break:strict;text-wrap:pretty;
+}
+.sheet mark,.fullPage mark {color:inherit;background:linear-gradient(transparent 40%,#f4ce79 40% 96%,transparent 96%);font-weight:700}
+.sheet+.sheet mark {background:linear-gradient(transparent 40%,#a9d9c0 40% 96%,transparent 96%)}
+.annotations {padding:14px 24px 20px}
+.annotations label {font-weight:650}
+.annotations select {width:auto;cursor:pointer;font-size:16px;padding:6px 12px;background:#f5f7f0;border:1px solid #cad8ca}
+.annotations textarea {
+  margin:10px 0 0;display:block;border:0;border-radius:0;border-left:3px solid #a9bfad;
+  background:repeating-linear-gradient(to bottom,#fcfcf8 0 calc(2em - 1px),#dde5dc calc(2em - 1px) 2em);
+  padding:0 12px;line-height:2;field-sizing:content;min-height:4em;max-height:260px
+}
+.annotations small {margin-top:8px;color:#7f4f23}
+.desk .footnote {font-size:14px;color:#42574c;line-height:1.5;margin:17px 0}
+.noMatch {padding:28px 18px;text-align:center;background:#fffef8;border:1px solid #c7d7cb;border-radius:6px}
+.noMatch h3 {font-size:20px}
+.noMatch p {margin:6px 0 18px}
+.dialog {
+  background:#fcfdf9;border:1px solid #c5d2c7;border-radius:8px;box-shadow:0 15px 80px #0a2c2040;
+  max-width:min(960px,calc(100vw - 22px));width:100%;max-height:92dvh;margin:auto;padding:0;
+  overflow:auto;overscroll-behavior:contain;
+}
+.dialog::backdrop {background:#0d30296c}
+.dialog>div {padding:0 24px 14px}
+.dialog header,.dialog footer {position:sticky;z-index:1;background:#fcfdf9}
+.dialog header {top:0;padding:10px 0;border-bottom:1px solid #c7d6cc}
+.dialog header h3 {font:700 21px/1.5 "Songti SC","STSong","SimSun",serif}
+.dialog header button {min-width:40px}
+.dialog footer {bottom:0;justify-content:flex-end;flex-wrap:wrap;padding:12px 0;border-top:1px solid #d5e0d4}
+.dialog footer span {margin-right:auto;font-size:14px}
+.dialog small {display:block;margin:10px 0 0;color:#485f54}
+.viewMenu {margin:12px 0;flex-wrap:wrap}
+.viewMenu span {font-weight:650}
+.fullPage {margin:8px 0;max-height:56dvh;overflow:auto;padding:16px;background:#f2f4ef;color:#26372a;line-height:1.95;white-space:pre-wrap}
+.sourceGrid {display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0}
+.dialog .picker {min-width:0;border:none}
+.picker legend {width:100%;font-weight:650;color:#1b4d3e}
+.picker legend b {font-family:Georgia,serif;margin-right:5px}
+.lookup {display:flex;gap:8px;margin:10px 0}
+.lookup label {position:relative;flex:1;min-width:0}
+.lookup svg {position:absolute;top:50%;left:10px;transform:translateY(-50%)}
+.lookup input {padding-left:34px}
+.lookup select {width:auto;max-width:45%;padding:9px 7px}
+.results {max-height:min(38dvh,400px);overflow:auto;background:#fff;border-block:1px solid #cadacd;overscroll-behavior:contain}
+.results label {display:flex;gap:10px;cursor:pointer;padding:10px 12px}
+.results label+label {border-top:1px solid #e1e9e1}
+.results label:hover,.results label[data-current=true] {background:#e3efe5}
+.results input[type=radio] {margin-top:4px}
+.results span {min-width:0}
+.results small {display:inline;color:#326854;margin:0 10px 0 0}
+.results p {padding:14px;color:#415047}
+.pageButtons {margin-top:8px;justify-content:space-between;font-size:14px}
+.dialog :global(.pdf-body) {max-height:55dvh}
+.dialog :global(.pdf-toolbar input) {min-width:54px;font-size:16px}
+@media (prefers-reduced-motion:no-preference) {
+  .openBook,.dialog[open] {animation:open .18s ease-out}
+  @keyframes open {from{opacity:.5;transform:translateY(5px)}to{opacity:1;transform:none}}
+}
+@media (max-width:980px) {
+  .layout {gap:14px;grid-template-columns:235px minmax(0,1fr)}
+  .sheet,.annotations,.pairHead {padding-inline:16px}
+  .sheet header {gap:7px}
+  .sheet blockquote {font-size:18px}
+}
+@media (max-width:800px) {
+  .layout {grid-template-columns:minmax(0,1fr);gap:0}
+  .reading {display:contents}
+  .controls {grid-row:1}
+  .controls button[aria-controls] {display:flex}
+  .contents {grid-row:2;margin:0 0 12px}
+  .contents[data-open=false] {display:none}
+  .contents ol {max-height:42dvh}
+  .openBook {grid-row:3}
+  .desk .footnote {grid-row:4;margin-top:13px}
+  .heading {gap:10px}
+  .heading label {flex-basis:100%}
+  .heading>div {width:100%}
+  .heading>div button {flex:1;min-height:42px;padding:7px 10px}
+  .context {margin:8px 0 6px;gap:3px 10px}
+  .sourceGrid {grid-template-columns:minmax(0,1fr)}
+  .dialog>div {padding:0 14px 12px}
+  .dialog header h3 {font-size:18px}
+  .results {max-height:27dvh}
+}
+@media (max-width:650px) {
+  .filePicker {gap:8px}
+  .filePicker:not([data-compact=true]) .pickFiles,.filePicker :global(.zz-paste) {
+    padding:8px 10px;font-size:16px;justify-content:center;line-height:1.45;gap:7px
+  }
+  .pickFiles span {display:grid;gap:0}
+  .filePicker :global(.zz-paste[open]) {display:block;min-width:100%}
+  .pickFiles svg {width:17px}
+  .travel {margin-bottom:4px;gap:7px;justify-content:space-between}
+  .travel>button:first-child {margin-right:0}
+  .controls {gap:3px;margin-bottom:7px}
+  .controls>div {gap:7px}
+  .leaves {grid-template-columns:minmax(0,1fr)}
+  .sheet {padding:0 16px 13px}
+  .sheet+.sheet {border-left:0;border-top:1px solid #d8ded3}
+  .sheet header {min-height:45px}
+  .sheet header b {min-width:21px;padding:3px 0 11px}
+  .pairHead,.annotations {padding:9px 16px}
+  .pairHead h3 {font-size:17px}
+  .annotations {padding-bottom:15px}
+  .annotations select {padding:5px 9px}
+  .dialog footer {gap:6px}
+  .dialog footer button {padding:6px 10px}
+  .dialog :global(.pdf-body) {padding:8px}
+  .dialog :global(.pdf-toolbar) {padding:8px}
+  .dialog :global(.pdf-toolbar > div) {gap:3px}
+}
+@media(max-width:370px) {
+  .filePicker:not([data-compact=true]) .pickFiles svg,.controls>button svg,.travel>button:nth-of-type(2) svg {display:none}
+  .filePicker:not([data-compact=true]) .pickFiles,.filePicker :global(.zz-paste) {padding:8px 5px}
+  .heading>div {gap:6px}
+  .heading>div button {padding:6px 4px;font-size:14px}
+  .controls button {padding-inline:3px}
+  .controls>div button {min-width:36px}
+  .dialog footer button {padding:6px 9px;font-size:14px}
+  .dialog footer button svg {display:none}
+}
+
+@media (max-height:520px) and (orientation:landscape) {
+  .travel,.controls {margin-bottom:3px}
+  .desk .travel button:not(:global(.zz-btn)),.desk .controls button:not(:global(.zz-btn)) {min-height:33px}
+  .heading label {flex:1;min-width:0}
+  .heading label input {font-size:20px}
+  .heading>div {width:auto}
+  .heading>div button {min-height:35px;font-size:14px;padding:4px 8px;white-space:nowrap}
+  .context {margin:4px 0}
+  .pairHead {padding:2px 14px}
+  .sheet header {min-height:42px}
+  .sheet {padding-bottom:12px}
+  .sheet blockquote {font-size:16px;line-height:1.65}
+}
