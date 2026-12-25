@@ -7,6 +7,7 @@ import ts from 'typescript';
 import {build} from 'vite';
 import * as instrument from '../lib/astra/instrument.ts';
 import * as theme from '../lib/hub/theme.ts';
+import {portfolioPath,works} from '../lib/hub/portfolio.ts';
 
 function compile(path) {
   const code=readFileSync(new URL(path,import.meta.url),'utf8');
@@ -47,8 +48,17 @@ test('the minified offline QR chunk retains its upstream copyright and full MIT 
 function painter(origin=production) {
   const adapter={},vendor={},tiles=[],links=[];
   runInNewContext(upstream,{exports:vendor});
-  const encode=vendor.QrCode.encodeText.bind(vendor.QrCode);
-  vendor.QrCode.encodeText=(target,ecc)=>{links.push(target);return encode(target,ecc);};
+  // Observe the actual bytes, including their order when several segments share a symbol.
+  const encode=vendor.QrCode.encodeSegments.bind(vendor.QrCode);
+  vendor.QrCode.encodeSegments=(segments,...args)=>{
+    links.push(segments.map(segment=>{
+      assert.equal(segment.mode,vendor.Mode.BYTE);
+      const bytes=Buffer.alloc(segment.numChars);
+      segment.getData().forEach((bit,i)=>{bytes[i>>3]|=bit<<(7-i%8);});
+      return bytes.toString('utf8');
+    }).join(''));
+    return encode(segments,...args);
+  };
   runInNewContext(share,{exports:adapter,URL,location:new URL(origin),require:key=>{
     if(key==='../porcelain/recipe')return recipe;
     if(key==='../astra/music-box-link')return musicBox;
@@ -139,6 +149,54 @@ test('scaled export aligns dark modules to whole pixels and reserves all four qu
   }
   ctx.getTransform=()=>({a:1,b:1,c:0,d:1,e:0,f:0});
   assert.equal(draw(base),false);
+});
+
+test('portfolio QR has the original address and whole dark cells and margins at both source and display sizes',()=>{
+  for(const origin of [production,'http://127.0.0.1:49331','http://localhost:49331']){
+    const {draw,tiles,links,ctx}=painter(origin);
+    ctx.getTransform=()=>({a:1,b:0,c:0,d:1,e:0,f:0});
+    ctx.canvas={width:360,height:360};
+    for(const item of works)for(const {id} of theme.hubThemes){
+      const path=portfolioPath(id,item.id);
+      tiles.length=0;
+      assert.ok(draw(path,0,0,360));
+      assert.equal(links.at(-1),origin+path);
+      const [background,...modules]=tiles;
+      assert.deepEqual(background,[0,0,360,360]);
+      const step=modules[0][2];
+      assert.ok(step>=6);
+      for(const [x,y,w,h] of modules){
+        assert.ok([x,y,w,h].every(n=>Number.isInteger(n/3)),path);
+        assert.ok(w===step&&h===step);
+        assert.ok(Math.min(x,y,360-x-w,360-y-h)>=4*step);
+      }
+    }
+  }
+});
+
+test('non-portfolio symbols retain all original cells at their export sizes',()=>{
+  const vendor={};
+  runInNewContext(upstream,{exports:vendor});
+  const lens=instrument.encodeLens(instrument.presets[0]);
+  for(const [path,size,ecc] of [
+    [base,288,vendor.Ecc.MEDIUM],
+    ['/?space=play&demo=lantern&beacon=w0000&style=night-harbor',288,vendor.Ecc.MEDIUM],
+    ['/?space=play&demo=music-box&lens='+lens,444,vendor.Ecc.MEDIUM],
+    ['/?space=play&demo=porcelain&lens='+lens+'&shape=plum&glaze=midnight',352,vendor.Ecc.QUARTILE],
+    ['/?app=xilizhuang-koutou&map=ride',360,vendor.Ecc.MEDIUM],
+  ]){
+    const {draw,tiles,ctx}=painter();
+    ctx.getTransform=()=>({a:1,b:0,c:0,d:1,e:0,f:0});
+    assert.ok(draw(path,0,0,size));
+    const qr=vendor.QrCode.encodeText(production+path,ecc);
+    const step=Math.floor(size/(qr.size+8));
+    const border=Math.floor((size-qr.size*step)/2);
+    const expected=[[0,0,size,size]];
+    for(let y=0;y<qr.size;y++)for(let x=0;x<qr.size;x++){
+      if(qr.getModule(x,y))expected.push([border+x*step,border+y*step,step,step]);
+    }
+    assert.deepEqual(tiles,expected,path);
+  }
 });
 
 test('Porcelain shares only the public eight-note recipe for all glazes and shapes',()=>{
