@@ -13,6 +13,7 @@ import {Chimes} from '@/lib/astra/music';
 import {musicBoxPath} from '@/lib/astra/music-box-link';
 import type {FilmTexture} from '@/lib/astra/optics';
 import {beginTake, supportedVideo, type Take} from '@/lib/astra/record';
+import {useHydrated} from './use-hydrated';
 import AstraClip from './AstraClip';
 import AstraDialog from './AstraDialog';
 import AstraExhibit, {useExhibits} from './AstraExhibit';
@@ -47,6 +48,7 @@ function Guide({mode, open}: {mode: Mode; open(view: Exhibition): void}) {
 }
 
 export default function AstraStudio({entrySearch, onClose, motion = true}: Props) {
+  const hydrated = useHydrated();
   const root = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const music = useRef<Chimes | null>(null);
@@ -317,7 +319,7 @@ export default function AstraStudio({entrySearch, onClose, motion = true}: Props
   }
 
   const pointer = <MousePointer2 className={styles.pointer} size={26} fill="currentColor" aria-hidden="true"/>;
-  return <section ref={root} className={styles.studio} aria-label="Astra 万花琴"
+  return <section ref={root} className={styles.studio} aria-label="Astra 万花琴" inert={!hydrated}
     data-film={lens.film} data-motion={moving} data-run={run.kind} data-mode={mode}
     data-source={source} data-expanded={expanded} data-show={showing} onKeyDown={containFocus}>
     <header className={styles.top}>

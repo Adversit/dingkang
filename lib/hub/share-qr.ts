@@ -72,7 +72,7 @@ export function drawShareQr(ctx: CanvasRenderingContext2D, href: string | URL, x
   const top = Math.round(y * transform.d + transform.f);
   if (left < 0 || top < 0 || left + side > ctx.canvas.width || top + side > ctx.canvas.height) return false;
   const demo = new URL(link).searchParams.get('demo');
-  const qr = QrCode.encodeText(link, demo === 'porcelain' || demo === 'music-box' ? Ecc.QUARTILE : Ecc.MEDIUM);
+  const qr = QrCode.encodeText(link, demo === 'porcelain' ? Ecc.QUARTILE : Ecc.MEDIUM);
   const step = Math.floor(side / (qr.size + 8));
   if (step < 2) return false;
   const margin = Math.floor((side - step * qr.size) / 2);

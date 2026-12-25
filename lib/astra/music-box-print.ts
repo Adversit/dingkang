@@ -86,24 +86,34 @@ export function proofSheet(lens:Lens) {
   heading(c,'三   剪下纪念卡',15,207,5);
   c.fillStyle=paper;
   c.fillRect(15,214,90,54);
-  c.strokeStyle=brass;c.lineWidth=.2;
+  c.strokeStyle=brass;c.lineWidth=.28;
   c.strokeRect(15,214,90,54);
   c.strokeRect(17,216,86,50);
-  for(let i=0;i<9;i++) {
-    c.beginPath();c.arc(22+i*4.8,225,2.4,Math.PI,Math.PI*2);c.stroke();
+  c.fillStyle=ink;
+  c.fillRect(17,216,47,50);
+  heading(c,'一曲八拍',21,227,6.4,paper);
+  const accent='#ffda93';
+  for (const [i,pitch] of lens.notes.entries()) {
+    const x=22.5+i*5.1;
+    const y=242-pitch*1.3;
+    line(c,x,231,x,243.8,'#e4cb9e80',.18);
+    c.beginPath();
+    c.arc(x,y,1.24,0,Math.PI*2);
+    c.fillStyle=accent;c.fill();
+    label(c,tones[pitch],x,248,2.6,paper,true,true);
   }
-  heading(c,'一曲八拍',21,236,7.6);
-  label(c,lens.notes.map(n=>tones[n]).join(' '),21,245,2.75,ink,true);
-  label(c,lens.tempo+' 拍 / 分',21,253,3.3,brass);
+  label(c,'手摇八音盒   /   '+lens.tempo+' 拍/分',21,255,3,accent);
+  label(c,'赠',21,262,3,paper);
+  line(c,26,262.5,59,262.5,accent,.15);
   const code=new URL(musicBoxPath(lens),location.origin);
-  const qr=drawShareQr(c,code,68,223,33);
+  const qr=drawShareQr(c,code,65,219,37);
   if (!qr) label(c,'手摇八音盒',71,241,4,ink,true);
-  label(c,qr?'扫码回听与改作':'按左侧八个音依次重填',21,261,3.3,ink,true);
+  label(c,qr?'扫码回听与改作':'按左侧八拍重填',83.5,262,3.25,ink,true,true);
   heading(c,'给制作者',115,220,5);
   label(c,'试音条从低音开始，依次上行两个八度，',115,231,3.55);
   label(c,'最后两拍回到中音和低音。',115,238,3.55);
   label(c,'确认同音可连响，再制作旋律条。',115,248,3.55);
-  label(c,'数字试听的拍速仅供参考。',115,255,3.55);
+  label(c,'手摇快慢决定实际拍速。',115,255,3.55);
   label(c,'适配性待实物试打。',115,265,3.7,red,true);
   line(c,15,276,195,276,brass,.21);
   label(c,'尺寸参考   Darren Embry   /   github.com/dse/music-box-paper',15,283,3.2,brass);
