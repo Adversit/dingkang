@@ -111,8 +111,15 @@ def print_check(page, reader, expected, name):
         assert len(document) == 1, (name, len(document))
         paper = document[0]
         images = paper.get_image_info()
-        assert len(images) == 1 and images[0]['width'] == 360
-        area = fitz.Rect(images[0]['bbox'])
+        has_cover = page.locator('header img').count()
+        assert has_cover == int(name.startswith('guest-'))
+        assert len(images) == 1 + has_cover
+        qr, = [image for image in images if image['width'] == image['height'] == 360]
+        area = fitz.Rect(qr['bbox'])
+        if has_cover:
+            cover, = [image for image in images if image['width'] == 320]
+            rect = fitz.Rect(cover['bbox'])
+            assert rect in paper.rect and not area.intersects(rect)
         assert area in paper.rect and area.width >= 89 and area.height >= 89
         assert all(not area.intersects(fitz.Rect(item[:4])) for item in paper.get_text('blocks') if item[6] == 0)
         if name.endswith('research'):
