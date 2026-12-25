@@ -226,7 +226,7 @@ function lowPatch(batch, ring, terrain, color) {
   for (const tri of triangles(ring)) fitTriangle(tri, terrain, .08, add);
 }
 
-export function createBuildings(buildings, groundAt) {
+export function createBuildings(buildings, groundAt, tileSize = 2200) {
   const group = new T.Group();
   group.name = 'Settlement outlines';
   const stats = {gabled: 0, flat: 0, low: 0};
@@ -268,7 +268,7 @@ export function createBuildings(buildings, groundAt) {
     if (schematic) review.schematic++;
     const cx = ring.reduce((n, p) => n + p.x, 0) / ring.length;
     const cz = ring.reduce((n, p) => n + p.z, 0) / ring.length;
-    const tile = Math.round(cx / 2200) + ',' + Math.round(cz / 2200);
+    const tile = Math.round(cx / tileSize) + ',' + Math.round(cz / tileSize);
     if (!regions.has(tile)) regions.set(tile, {wall: new Batch(), roof: new Batch()});
     const batch = regions.get(tile);
     const {outline, rise} = frame;

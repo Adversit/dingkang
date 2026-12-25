@@ -45,7 +45,7 @@ function crownMesh() {
   return g;
 }
 
-export function orchard(world,buildings,groundAt,cover) {
+export function orchard(world,buildings,groundAt,cover,exclude) {
   const group=new T.Group();
   group.name='Autumn grove';
   const open=openings(world,buildings);
@@ -64,7 +64,7 @@ export function orchard(world,buildings,groundAt,cover) {
     const x=(i%1200)*10-3900+Math.floor(random()*10),z=Math.floor(i/1200)*10-8400+Math.floor(random()*10);
     if(x<-1600||x>5730||z<-5840||z>1510)continue;
     const chance=tag===10?.63:tag===50?.115:.0083;
-    if(random()>chance||!open(x,z))continue;
+    if(random()>chance||!open(x,z)||exclude?.(x,z))continue;
     const height=tag===10?5.33+8.25*random():3.77+6.02*random();
     const key=Math.floor(x/712)+100*Math.floor(z/712);
     if(!patches.has(key))patches.set(key,[]);

@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {createWorld} from '../public/apps/xilizhuang-koutou/world.mjs';
 import {journey} from '../public/apps/xilizhuang-koutou/fair/geo-data.mjs';
-import {coordinates, mapsUrl, crossings} from '../public/apps/xilizhuang-koutou/fair/geo-reference.mjs';
+import {coordinates, mapsUrl, earthUrl, crossings, verifiedRoad} from '../public/apps/xilizhuang-koutou/fair/geo-reference.mjs';
 
 const load = file => readFileSync(new URL('../public/apps/xilizhuang-koutou/data/'+file, import.meta.url), 'utf8');
 const world = createWorld(JSON.parse(load('roads.json')));
@@ -47,4 +47,33 @@ test('unusable or out-of-area input cannot produce an unrelated outgoing map', (
   assert.throws(()=>mapsUrl(origin,path.stops[0],'custom',17),RangeError);
   assert.throws(()=>mapsUrl([0,0],path.stops[0],'terrain',17),RangeError);
   assert.throws(()=>mapsUrl(origin,path.stops[0],'satellite',NaN),RangeError);
+});
+
+test('Earth uses the selected place or intersection without sending player data',()=>{
+  for(const [key,range] of [['village',1500],['town',2200]]){
+    const xy=world.data.places[key].xy;
+    const [x,z]=xy;
+    const [lon,lat]=coordinates(xy,origin);
+    const href=earthUrl(origin,{x,z,key,owner:'ignored'});
+    assert.equal(href,'https://earth.google.com/web/@'+lat+','+lon+',0a,'+range+'d,35y,0h,0t,0r');
+  }
+  assert.throws(()=>earthUrl(origin,{x:Infinity,z:0,key:'town'}),RangeError);
+  for(const stop of path.stops){
+    const [lon,lat]=coordinates([stop.x,stop.z],origin);
+    const link=new URL(earthUrl(origin,stop));
+    assert.equal(link.origin+link.pathname,'https://earth.google.com/web/@'+lat+','+lon+',0a,740d,35y,0h,0t,0r');
+    assert.equal(link.search+link.hash,'');
+  }
+});
+
+test('verified S241 follows the measured OSM section and never bridges gaps',()=>{
+  const span=verifiedRoad(world,path);
+  assert.equal(span.ref,'S241');
+  assert.equal(+span.start.toFixed(2),1238.9);
+  assert.equal(+span.end.toFixed(2),4445.82);
+  assert.equal(+((span.end-span.start)/1000).toFixed(2),3.21);
+  const changed=structuredClone(world.data);
+  const interrupted=changed.edges.find(e=>e[2]===674034616);
+  interrupted[2]=674594920;
+  assert.equal(verifiedRoad(createWorld(changed),path),null);
 });

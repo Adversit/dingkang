@@ -26,6 +26,34 @@ export function mapsUrl(origin, {x,z}, layer, zoom) {
   return 'https://www.google.com/maps/@?'+query;
 }
 
+// This is a web view, separate from the downloadable KML. The range is a
+// viewing distance. The village and town have different extents on screen.
+export function earthUrl(origin, {x,z,key}) {
+  const [lon,lat] = coordinates([x,z],origin);
+  const range=key==='town' ? 2200 : key==='village' ? 1500 : 740;
+  return 'https://earth.google.com/web/@'+lat+','+lon+',0a,'+range+'d,35y,0h,0t,0r';
+}
+
+// Three successive survey ways carry ref=S241. See data/SOURCES.txt.
+// Resolve the ends on this graph instead of storing a second pair of coordinates.
+export function verifiedRoad(world,path) {
+  const ids=[674034615,674034616,674034617];
+  let first=-1,last=-1,index=-1;
+  for (let i=1;i<world.route.length;i++) {
+    const a=world.route[i-1], b=world.route[i];
+    const way=a.links.find(edge=>edge.a===b || edge.b===b)?.way;
+    const step=ids.indexOf(way);
+    if(step===-1)continue;
+    if(first===-1)first=i-1;
+    else if(last!==i-1)return null;
+    if(step===index+1)index=step;
+    else if(step!==index)return null;
+    last=i;
+  }
+  if(index!==ids.length-1)return null;
+  return {ref:'S241',start:path.stops[first].m,end:path.stops[last].m};
+}
+
 export function crossings(world,path) {
   return path.stops.map((stop,i)=>({...stop,i})).filter(({i})=>
     i===0 || i===world.route.length-1 || world.route[i].links.length>=3);

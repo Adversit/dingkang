@@ -28,7 +28,12 @@ export function offer(seed, basket, items) {
 }
 
 const angle = (a,b) => Math.atan2(b.x-a.x,b.z-a.z);
-export function ridingLine(path) {
+export function ridingLine(path,road) {
+  function lane(m) {
+    if(!road||m<=road.start||m>=road.end)return 0;
+    const t=Math.min(1,(m-road.start)/42,(road.end-m)/42);
+    return 2.51*t*t*(3-2*t);
+  }
   const bends = [];
   for (let i=1;i<path.stops.length-1;i++) {
     const a = path.stops[i-1], b = path.stops[i], c = path.stops[i+1];
@@ -48,11 +53,11 @@ export function ridingLine(path) {
     const toTurn = Math.min(...bends.map(at=>Math.abs(m-at)));
     return Math.min(cruise,6+toTurn*.38);
   }
-  return {pose,bends,pace};
+  return {pose,bends,pace,lane};
 }
 
-export function rideGame(path,seed) {
-  const line = ridingLine(path);
+export function rideGame(path,seed,road) {
+  const line = ridingLine(path,road);
   const picks = [], gifts = [];
   let m=0, speed=0, side=0;
   function basket() {

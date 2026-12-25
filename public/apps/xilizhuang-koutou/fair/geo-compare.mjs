@@ -1,4 +1,4 @@
-import {coordinates,crossings,mapsUrl} from './geo-reference.mjs';
+import {coordinates,crossings,earthUrl,mapsUrl} from './geo-reference.mjs';
 import {stopNames} from './geo-camera.mjs';
 
 const km = m => (m/1000).toFixed(2)+' km';
@@ -42,7 +42,8 @@ export function mapComparison(dialog, world, path, locate, signal) {
     open.textContent = labels.has(value)||value==='along'?'看此处':'看路口';
     box.querySelector('output').textContent = (+lat).toFixed(5)+'°N  '+(+lon).toFixed(5)+'°E';
     const zoom = value==='camera' ? Math.log2(122300/center.mpp) : 18;
-    for (const link of box.querySelectorAll('a')) {
+    box.querySelector('[data-earth]').href=earthUrl(origin,target);
+    for (const link of box.querySelectorAll('[data-google]')) {
       link.href = mapsUrl(origin,target,link.dataset.google,zoom);
     }
     // A north-up crop around the exact point being sent. Fit the overview when zoomed out.

@@ -5,6 +5,8 @@
 许可全文：https://opendatacommons.org/licenses/odbl/1-0/
 原始提取：https://download.geofabrik.de/asia/china/hebei.html
 快照：hebei-261201.osm.pbf，2026-12-01，MD5 9631928ef6b22693dbb5baaa88f0ff57。
+复核：hebei-261224.osm.pbf，2026-12-24，MD5 e5872f54ecb4b099771f4137bda27598。按同一筛选方式对比路网与地名，见 scripts/verify-hometown-snapshot.py。
+本路线的 674034615、674034616、674034617 三条 OSM way 连续标注 ref=S241，投影路程约 1.24–4.45 公里。为游戏标识用。数据没有给出当前骑行许可与路况，不能作导航。
 本作裁剪并转换为以村名点为原点、米为单位的游戏局部坐标，按同一 ODbL 1.0 许可提供可下载的衍生数据库 roads.json。
 生成工具：仓库 scripts/build-xilizhuang-map.py；路网取舍和步行资格筛选见 specs/006-xilizhuang-koutou/audit-map.py。
 地名交叉核对：GeoNames（CC BY 4.0，https://creativecommons.org/licenses/by/4.0/ ），https://www.geonames.org/export/ ，西李庄村 8562082，口头镇 1804712。

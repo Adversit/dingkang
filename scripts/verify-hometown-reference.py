@@ -42,6 +42,7 @@ def visit(browser, args, w, h):
         blocked.append(route.request.url)
         route.fulfill(status=200, body='<html lang="en"><title>Outbound URL captured</title></html>', content_type='text/html')
     context.route('https://www.google.com/**',outbound)
+    context.route('https://earth.google.com/**',outbound)
     page = context.new_page()
     page.on('pageerror',lambda e: errors.append(str(e)))
     page.set_default_timeout(20000)
@@ -53,6 +54,14 @@ def visit(browser, args, w, h):
     menu = pop.get_by_label('对照位置')
     land = pop.locator('[data-google="satellite"]')
     relief = pop.locator('[data-google="terrain"]')
+    earth = pop.locator('[data-earth]')
+    def globe(x,z,distance):
+        expect(earth).to_be_visible()
+        assert 'noreferrer' in earth.get_attribute('rel') and earth.get_attribute('target')=='_blank'
+        href = earth.get_attribute('href')
+        a = lat-z/111320
+        b = lon+x/(111320*cos(lat*pi/180))
+        assert href == f'https://earth.google.com/web/@{a:.7f},{b:.7f},0a,{distance}d,35y,0h,0t,0r', href
     def inspect():
         click(geo.locator('.geo-meta [data-geo=info]'))
         expect(pop).to_be_visible()
@@ -72,11 +81,13 @@ def visit(browser, args, w, h):
         for key in ('village','town'):
             menu.select_option(key)
             check(land,*roads['places'][key]['xy'],'satellite',18)
+            globe(*roads['places'][key]['xy'],1500 if key=='village' else 2200)
         for n, i in ((0,0),(8,57),(18,126)):
             menu.select_option(str(n))
             x,z = nodes[roads['route'][i]]
             href = check(land,x,z,'satellite',18)
             check(relief,x,z,'terrain',14)
+            globe(x,z,740)
             assert pop.locator('.geo-sample-main').get_attribute('d')
             if n==8:
                 snap('junction')

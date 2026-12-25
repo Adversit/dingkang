@@ -83,7 +83,7 @@ export function mapPanel(){
       <header><h2 id="geo-caption">从西李庄村到口头镇</h2>${button('dismiss','close','关闭地图说明')}</header>
       <div class="geo-content">
         <section class="geo-check" aria-labelledby="geo-google">
-          <h3 id="geo-google">对照 Google Maps</h3>
+          <h3 id="geo-google">地图对照</h3>
           <div class="geo-location">
             <select aria-label="对照位置"></select>
             <button type="button" data-geo="locate">看路口</button>
@@ -95,18 +95,20 @@ export function mapPanel(){
             </svg>
             <div>
               <output aria-live="polite"></output>
-              <nav aria-label="在 Google Maps 查看">
+              <nav aria-label="在 Google Maps 或 Google Earth 查看">
                 <a data-google="satellite"${external}>卫星图↗</a>
                 <a data-google="terrain"${external}>地形图↗</a>
+                <a data-earth${external}>Google Earth ↗</a>
               </nav>
             </div>
           </div>
-          <p>小图上北下南。外部地图的道路与影像可能错位。</p>
+          <p>小图上北下南。卫星图和地形图在 Google Maps 打开，地图与影像可能错位。</p>
         </section>
         <p>河北省石家庄市行唐县。橘线连接村、镇附近的两个路网节点。点地名放大街区。点橘线或拖动进度条，可以从任意一段开始「沿路飞」。</p>
         <p>拖动画面平移，双指或滚轮缩放。三维画面可以双指旋转，或按住右键拖动调整角度。按方向键移动，Q 和 E 转动，空格播放。点眼睛隐藏路线，方便看街巷。</p>
         <p>《风过枣林》为这条路而作。飞过六处信物时，配乐会响起对应的铃声。点相机能把眼前的村镇做成明信片，或录一段有配乐的家乡短片。明信片扫码回到选中的地点，短片扫码打开全程。</p>
         <section class="geo-handoff"><h3>去故事里</h3>
+          <button data-geo="ride">${badge('bike')}骑车赶集</button>
           <button data-geo="village">${badge('village')}回村印花</button>
           <button data-geo="market">${badge('market')}镇上赶集</button>
           <button data-geo="lake">${badge('lake')}水边放风筝</button>

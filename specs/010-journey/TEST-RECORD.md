@@ -21,3 +21,29 @@
 2026-12-25 22:29–22:31 北京时间 · `tests/hometown-ride.test.mjs` 初次缺少 journey 模块，加入后 5/5。新增 map=ride、搜索和离线印票码后重跑 `node --experimental-strip-types --test tests/hometown-ride.test.mjs tests/hometown-postmarks.test.mjs tests/hub-theme.test.mjs tests/hub-spaces-v5.test.mjs tests/lantern-share-qr.test.mjs`，55/55。含 48 个种子全部三步选择可解、路线转向、停靠、暂停、踏步、重新出发和二维码矩阵核对。证据 outputs/v8/ride-engine.log。
 
 2026-12-25 22:36 北京时间 · 首轮 `python -X utf8 work/v8/ride-study.py study1 1120x672 ...` 在 Chrome 实际 RTX 4070 Laptop (ANGLE D3D11)，同一场景 21 个指定位置、含 6 个大弯和反向观察，证据 outputs/v8/ride-study1。首屏有路网起点的接缝，角色过低，树冠与空地需要补细节。该样片未含输入与 HUD。
+
+2026-12-25 22:40–22:44 北京时间 · 第二、三轮三维样片。`work/v8/ride-study.py` 读取临时 Vite，390×790 和 1120×672。第三轮覆盖竖屏 15 处及横屏 12 处指定里程/角度。复看 outputs/v8/ride-study3m 的 0、39、5229、5322 和 ride-study3 的 0，入口接缝在该视点已合拢，16 米范围门楼与蓝布院落可辨。画面是 Three.js 运行截图，门楼和演绎布景未作地理实测。输入、音轨及移动性能待下一轮。
+
+2026-12-25 22:55 北京时间 · `python -X utf8 work/v8/ride-quick.py hq1 390x844 1360x800 320x568 812x375`，临时 Vite、Chrome 访客。4 个视口均进入 three 视图，停车切逐站、点选 12 件、到达 5322 米。outputs/v8/hq1.log 和 ride-hq1/ 20 张图。发现竖屏自动票面截去村名、路线终点文字压图标、窄屏停车面板压在人物身上，拟调整。全程计时与设备实机另记。
+
+2026-12-25 23:00 北京时间 · `python -X utf8 -u scripts/verify-hometown-road.py http://127.0.0.1:49301 outputs/v8/road1` 第一轮实际时长 233.035 秒，Chrome 1080×750、RTX 4070 Laptop D3D11、无加速，12 件 600 分并显示结算。失败在终点值自动断言。data-metres 最后为 5315，里程文本已是 5.32 km，readout 按两位小数提前返回，连带跳过了最终位置、进度和 口头集 更新。保留 5322 的断言。见 outputs/v8/road1.log 和 road1/times.json。
+
+2026-12-25 23:01–23:02 北京时间 · 添加窗格与灯彩后 hq2 初轮前两个窗口出现平面降级，新建近景建筑组和原始数据变量同名。修正为 homes 后，`work/v8/ride-quick.py hq3 390x844 320x568 1110x686 812x375` 四窗均进入 three，切换灯会、旋转、俯瞰、逐站、下载至 ride-hq3；夜灯、停车面板、夕照、票面右侧地名和村门入镜见 390x844-{night,pick5,end}.png 与 320x568-{start,pause}.png。逐站均 5322 米。之后将车尾红灯和光源固定至会倾斜的车架上。
+
+2026-12-25 23:04–23:06 北京时间 · [Geofabrik 河北 2026-12-24](https://download.geofabrik.de/asia/china/hebei/hebei-261224.osm.pbf) 109876600 字节，核对发布方 MD5 e5872f54ecb4b099771f4137bda27598。`python -X utf8 work/v8/geo/compare.py` 使用原 build-xilizhuang-map.py 在比较进程中单独校对新快照，未改锁定原始数据。两版 871 节点、891 边、44 路、127 路线点、2 个地名、22 建筑、库面及全字段内容一致（除版本和原文件散列），见 outputs/v8/geo-dec24.log。完整街巷和当地可走性尚待核实。
+
+2026-12-25 23:02–23:06 北京时间 · `python -X utf8 -u scripts/verify-hometown-road.py http://127.0.0.1:49301 outputs/v8/road2`，Chrome 1080×750、RTX 4070 Laptop D3D11、每次在选项出现后按对应的可见按钮、开声音、不跳站。232.943 秒，12 件，600 分，原断言 5322 米通过。30,639 个 requestAnimationFrame 回调间隔，p50 7.5 ms，p95 8.1 ms，p99 8.5 ms，一次超过 100 ms（441 ms 待定位）。计数含自动截屏，未测 GPU 呈现耗时。见 outputs/v8/road2/{times.json,ticket.png} 和 24 个位置的截图。本机浏览器数据不代表手机实机。
+
+2026-12-25 23:06–23:08 北京时间 · `python -X utf8 -u scripts/verify-hometown-ride.py http://127.0.0.1:49301 outputs/v8/rideA small phone wide old audio lost flat no-terrain` 8/8。Chrome 159，桌面与触摸视口逐站到终点、票面下载和原图及裁切扫码、灯会和日光、转向与俯瞰、旧档版本 17 原值保留、退出后再入及到市集，模拟失焦后 Web Audio 挂起、恢复和关闭，无 WebGL、丢上下文、地形 503 仍可完成。`python -X utf8 -u scripts/verify-hometown-ride.py http://127.0.0.1:49331 outputs/v8/rideHostA hub0 hub1 hub2 hub3` 4/4。主站四主题访客、搜索及命令面板、分享重开、返回，classic 开局后四主题来回，帧 timeOrigin 和第一件货均不变。存档与剪贴板使用隔离替身，未调用用户设备麦克风。证据 rideA、rideHostA 对应日志、JSON、截图在 outputs/v8。
+
+2026-12-25 23:09–23:12 北京时间 · 工作台搜索补充测试首轮 8/10，谷歌地图/谷歌地球各一类未命中。改后 `node --experimental-strip-types --test tests/hometown*.test.mjs tests/hub-spaces-v5.test.mjs tests/hub-theme.test.mjs tests/lantern-share-qr.test.mjs` 153/153，`pnpm typecheck` 成功。见 outputs/v8/{aliases-red,map-integration,v8-main-a}.log。
+
+`python -B -X utf8 scripts/verify-hometown-snapshot.py work/v8/geo/hebei-261224.osm.pbf e5872f54ecb4b099771f4137bda27598` 用 pyosmium 独立检查地名节点，西李庄村 6319038470、口头镇 6312235444 的 name、WGS84 均与固定参考相符。9 条 way 逐段，共 126 段，其中 674034615、674034616、674034617 连续三条标 S241，沿投影路径从 1238.90 m 到 4445.82 m。所核对字段中没有 bicycle、access 或 oneway 标签，实际通行条件未知。outputs/v8/geo-observe.json。错误散列及新 PBF 传入原生产构建命令分别报 PBF digest mismatch 与 Unexpected PBF checksum，均退出 1，未创建输出，详见 geo-failure.log。
+
+2026-12-25 23:12–23:13 北京时间 · 经站点界面核对 Google Earth 两个原点的卫星影像。相机距离分别 1500 m 和 2200 m，视图均加载到 100%，标注 2024-07-17。西李庄呈院落与耕地、树带相间的布局，口头镇街区和建筑群较集中。视点链接见 ride.md。用于目视对照，未复制底图或提取坐标。Google Maps 网页的人机验证与 Earth 分开记录，实际村巷完整度、骑行安全和当前通行均未确认。
+
+2026-12-25 23:15–23:16 北京时间 · `node --experimental-strip-types --test tests/hometown-reference.test.mjs tests/hometown-ride.test.mjs`，新增地球和实标路段单测先因尚未导出失败，接入后 10/10。`python -X utf8 -u scripts/verify-hometown-reference.py http://127.0.0.1:49301 --out outputs/v8/ref4`，新增地名和路口 Earth 跳转地址、noopener 与位置检查，Chrome 320/1360/390/812 全部通过，外链点击在验证脚本中拦截，两个实访页面的独立记录见上。详见 outputs/v8/{earth-red,earthA,ref4}.log。
+
+2026-12-25 23:18 北京时间 · `node --experimental-strip-types --test tests/hometown-ride.test.mjs` 6/6。以 4,083 个轮廓检查投影路线上每整数米及 12 个选货点，偏移和车道宽度均符合设定，实体视觉轮廓和车身没有相交，原始对象无变化。见 outputs/v8/road-clear.log。
+
+2026-12-25 23:16–23:20 北京时间 · 第三次同命令 `scripts/verify-hometown-road.py http://127.0.0.1:49301 outputs/v8/road3 --size 390x844` 更新镜头向右并逐位置记录。实测 233.018 秒，12 件 600 分，5322 米。S241 可见文本和车道检查通过。30,661 个浏览器回调间隔 p95 8.1 ms，p99 8.5 ms；唯一 >65 ms 在 0 m 第一次选货前（427.9 ms），已在行驶中的各段没有发现同类长间隔。该检查未分解初始 GPU、起音与截图耗时。见 outputs/v8/road3。

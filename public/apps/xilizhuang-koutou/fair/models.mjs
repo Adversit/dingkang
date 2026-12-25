@@ -8,10 +8,10 @@ export const MODELS = [
   'Cart','Crate','MarketStand_2','Bag_Open','Well',
 ];
 
-export async function loadVillageModels() {
+export async function loadVillageModels(ids=MODELS) {
   const loader=new GLTFLoader();
   const models=new Map();
-  await Promise.all(MODELS.map(async id=>{
+  await Promise.all(ids.map(async id=>{
     const {scene,animations}=await loader.loadAsync(new URL('./models/'+id+'.glb',import.meta.url).href);
     if(['CommonTree_3','Willow_1','PineTree_3','BirchTree_2','Bush_1'].includes(id)) {
       const foliage = {

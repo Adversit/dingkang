@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {createWorld} from '../public/apps/xilizhuang-koutou/world.mjs';
-import {journey} from '../public/apps/xilizhuang-koutou/fair/geo-data.mjs';
+import {verifiedRoad} from '../public/apps/xilizhuang-koutou/fair/geo-reference.mjs';
+import {corridor} from '../public/apps/xilizhuang-koutou/ride/corridor.mjs';
+import {journey, checkBuildings} from '../public/apps/xilizhuang-koutou/fair/geo-data.mjs';
 import {bundle,completeSet,offer,rideGame,ridingLine,stations} from '../public/apps/xilizhuang-koutou/ride/journey.mjs';
 
 const world=createWorld(JSON.parse(readFileSync(new URL('../public/apps/xilizhuang-koutou/data/roads.json',import.meta.url),'utf8')));
@@ -118,4 +120,31 @@ test('replay varies while reduced motion and real-time play return the same harv
   assert.deepEqual(play.gifts,quiet.gifts);
   assert.equal(play.m,path.length);
   assert.notDeepEqual(offer(0,0,[]),offer(321,0,[]));
+});
+
+test('every station and metre of road stay clear of the rendered buildings',()=>{
+  const data=['footprints','footprints-extra'].flatMap(id=>checkBuildings(
+    JSON.parse(readFileSync(new URL('../public/apps/xilizhuang-koutou/data/'+id+'.json',import.meta.url),'utf8')),world));
+  const snapshot=JSON.stringify(data);
+  const scene=corridor(world,data);
+  assert.equal(data.length,4083);
+  assert.equal(scene.footprints.length,data.length);
+  assert.equal(JSON.stringify(data),snapshot);
+  const solid=scene.footprints.filter(p=>!p.roadOverlap&&!p.waterOverlap);
+  const lots=corridor({...world,edges:[]},solid);
+  const ref=verifiedRoad(world,path);
+  const line=ridingLine(path,ref);
+  assert.equal(line.lane(ref.start),0);
+  assert.equal(line.lane(ref.end),0);
+  assert.ok(line.lane(3150)>2);
+  for(let m=0;m<=path.length;m++){
+    const width=scene.radiusAt(m);
+    const {x,z,yaw}=line.pose(m);
+    const shift=line.lane(m);
+    assert.ok(shift>=0&&shift+.76<width);
+    assert.ok(lots.free(x-Math.cos(yaw)*shift,z+Math.sin(yaw)*shift,.65),'clear at '+m);
+    assert.equal(scene.free(x,z,.3),false,'no crops in the road at '+m);
+    assert.ok(Math.abs(shift-line.lane(m+1))<.1);
+  }
+  for(const m of stations)assert.ok(scene.radiusAt(m)>line.lane(m)+1.27);
 });

@@ -91,6 +91,8 @@
   flex:1;min-width:0;min-height:54px;border-radius:15px;position:relative;
 }
 .fair-dock button[aria-current=true] {background:var(--tea);color:#fffbe6}
+.fair-dock [data-fair=ride] {color:#fff8dc;background:#a43516}
+.fair-dock [data-fair=ride]:hover {background:#87280d}
 .fair-dock button:last-child {color:#8e321c}
 .fair-dock button:last-child::before {
   content:"";position:absolute;top:20%;left:-3px;bottom:20%;border-left:1px solid var(--line);
@@ -407,7 +409,7 @@
 }
 .fair-walk {font-size:15px;left:calc(var(--gutter) + 140px);bottom:calc(var(--gutter) + 6px)}
 #hometown[data-mode=walk] .fair-locations>button,
-#hometown[data-mode=walk] .fair-dock [data-fair=road]{display:none}
+#hometown[data-mode=walk] .fair-dock :is([data-fair=road],[data-fair=ride]){display:none}
 #hometown[data-mode=walk] .fair-dock button:nth-child(4)::before{content:none}
 #hometown[data-mode=walk] .fair-view {cursor:crosshair}
 .fair-stroll {position:absolute;inset:0;pointer-events:none}

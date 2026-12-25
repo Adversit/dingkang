@@ -1,6 +1,7 @@
 import {PLACES,NOTES,FRUIT,motifs} from './rules.mjs';
 
 const shapes={
+  bike:'M9 16a4 4 0 1 1-8 0 4 4 0 1 1 8 0M23 16a4 4 0 1 1-8 0 4 4 0 1 1 8 0M5 16l4-8h7l-5 8H5Zm6 0L8 5H6m13 11L15 4h3',
   village:'M2 10l10-8 10 8M4 9v12h16V9M10 21v-7h4v7M2 10h20',
   orchard:'M12 9C8 5 3 8 3 13c0 6 4 9 9 7 5 2 9-1 9-7 0-5-5-8-9-4Zm0 0c0-5 4-7 8-7-1 4-4 6-8 7Zm0 1C11 6 9 4 7 3',
   market:'M4 12v9h16v-9M4 3h16l2 6a3 3 0 0 1-5 3 3 3 0 0 1-5 0 3 3 0 0 1-5 0 3 3 0 0 1-5-3l2-6ZM9 21v-5h6v5M7 9l1-6m9 6-1-6',
@@ -87,6 +88,7 @@ export function shell() {
       <button data-fair="album" class="fair-collection">${icon('diary',19)}<span></span></button>
       <nav class="fair-dock" aria-label="自由换景">
         ${Object.entries(PLACES).map(([id,{name}])=>`<button data-place="${id}">${icon(id,22)}<span>${name}</span><i hidden>${icon('check',13)}</i></button>`).join('')}
+        <button data-fair="ride" aria-label="骑行进镇">${icon('bike',22)}<span>骑行</span></button>
         <button data-fair="road">${icon('route',22)}<span>沿路走</span></button>
       </nav>
     </div>

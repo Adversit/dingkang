@@ -20,7 +20,7 @@ import {
   detourKey,
   takeDetour,
 } from './world.mjs';
-import { mapEntry, openMap } from './fair/geo.mjs';
+import { mapEntry, openMap, loadAtlas, publish } from './fair/geo.mjs';
 import { createFair } from './fair/main.mjs';
 import { createScore } from '../game-score.mjs';
 const music = createScore('village');
@@ -638,12 +638,48 @@ function showRoad(pause) {
   wake();
 }
 
+function returnFromRide(destination) {
+  publish(null);
+  if (destination === 'route') {
+    showGeography();
+    return;
+  }
+  showTown();
+  if (destination === 'market') fair.arrive(destination);
+  town.querySelector('[data-fair=ride]').focus({ preventScroll: true });
+}
+
+async function startRide() {
+  const root = document.querySelector('#ride');
+  publish('ride');
+  root.hidden = false;
+  root.innerHTML = '<div class="ride-loading" role="status">正在准备单车…</div>';
+  try {
+    const { openRide } = await import('./ride/main.mjs');
+    openRide(root, world, { reduced, loadAtlas, leave: returnFromRide, print: state.fair.print });
+  } catch (error) {
+    console.error('骑行组件启动失败', error);
+    root.hidden = true;
+    root.replaceChildren();
+    returnFromRide();
+    fair.notice('骑行未能打开，请检查网络后重试。');
+  }
+}
+
 function showGeography(place = 'route') {
   fair.hide();
+  if (place === 'ride') {
+    void startRide();
+    return;
+  }
   openMap(document.querySelector('#geo'), world, {
     place,
     reduced,
     onReturn(destination) {
+      if (destination === 'ride') {
+        void startRide();
+        return;
+      }
       if (destination === 'road') {
         showRoad(false);
         return;

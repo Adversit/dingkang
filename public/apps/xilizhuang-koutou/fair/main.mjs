@@ -254,6 +254,7 @@ export function createFair(root,state,{reduced,save,onRoad,onMap}) {
         fair.night=!fair.night;
         sound.effect('change');save();tools();wake();break;
       case 'geo':book.close();onMap();break;
+      case 'ride':book.close();onMap('ride');break;
       case 'atlas':book.close();flyover();break;
       case 'walk':wander();break;
       case 'visit':leave();break;

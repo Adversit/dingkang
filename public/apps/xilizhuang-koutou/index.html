@@ -8,8 +8,9 @@
   <link rel="stylesheet" href="./fair/fair.css">
   <link rel="stylesheet" href="./fair/encounter.css">
   <link rel="stylesheet" href="./fair/geo.css">
+  <link rel="stylesheet" href="./ride/ride.css">
   <script type="importmap">{"imports":{"three":"/apps/yourwar-battle-forge/assets/vendor/three.module.js"}}</script>
-  <!-- Shared by the story and the four atlas links. Keep GLBs and map layers on demand. -->
+  <!-- Shared by the story and the atlas and ride links. Keep GLBs and map layers on demand. -->
   <link rel="modulepreload" href="./game.mjs">
   <link rel="modulepreload" href="./world.mjs">
   <link rel="modulepreload" href="./fair/main.mjs">
@@ -29,6 +30,7 @@
     <div class="fair-wait" role="status">正在打开西李庄…</div>
   </main>
   <section id="geo" aria-label="西李庄村到口头镇路线图" hidden></section>
+  <section id="ride" aria-label="骑车赶集" hidden></section>
   <div class="xk-app" hidden>
     <main class="xk-stage" aria-label="西李庄到口头集漫游画面">
       <canvas

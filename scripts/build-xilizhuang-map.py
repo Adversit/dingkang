@@ -76,6 +76,10 @@ def build(snapshot):
         raise ValueError('Unexpected PBF checksum. Review source and route before changing the map version.')
     survey = MapSurvey()
     survey.apply_file(str(snapshot), locations=True)
+    return road_graph(survey, checksum)
+
+
+def road_graph(survey, checksum):
     start, end = [min(survey.edges, key=lambda n: audit.metres(survey.points[n], p)) for p in (audit.VILLAGE, audit.TOWN)]
     route, metres = trace(survey.edges, start, end)
     reachable = {start}

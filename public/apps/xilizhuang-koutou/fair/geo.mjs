@@ -22,7 +22,7 @@ async function coverPixels(blob){
   }finally{image.close();}
 }
 
-async function loadAtlas(world,signal){
+export async function loadAtlas(world,signal){
   async function layer(file,method){
     const response=await fetch('./data/'+file,{signal});
     if(!response.ok)throw new Error(file+' '+response.status);
@@ -41,10 +41,10 @@ async function loadAtlas(world,signal){
 
 export function mapEntry(){
   const place=new URLSearchParams(location.search).get('map');
-  return Object.hasOwn(stopNames,place)?place:null;
+  return place==='ride'||Object.hasOwn(stopNames,place)?place:null;
 }
 
-function publish(place){
+export function publish(place){
   if(window.parent!==window){
     window.parent.postMessage({type:'hub:hometown-map',map:place},location.origin);
   }else{
@@ -425,7 +425,7 @@ function toggleMarks(){
       case 'clean':toggleMarks();break;
       case 'info':freeze();compare(view,progress,place);break;
       case 'dismiss':button.closest('dialog').close();break;
-      case 'road':case 'village':case 'market':case 'lake':leave(action);break;
+      case 'ride':case 'road':case 'village':case 'market':case 'lake':leave(action);break;
     }
   },{signal});
   for(const dialog of [sources,share,post]){
