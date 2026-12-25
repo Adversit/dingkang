@@ -549,7 +549,8 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   const status=!ready||health==='checking'?'正在连接':saving?'正在保存偏好':hasIssue?'连接需要留意':session?.authenticated&&health==='ready'?'工作空间已连接':session?.authenticated?'保存服务待确认':'尚未登录';
   const ownerOnly=session?.login==='owner';
   const signInLabel=ownerOnly?'站主登录':session?.login==='chatgpt'?'使用 ChatGPT 登录':'登录工作空间';
-  const controlsDisabled=(!inExhibition&&!ready)||navigating||importing;
+  const busy=navigating||importing;
+  const controlsDisabled=(!inExhibition&&!ready)||busy;
   const cozyHome=!open&&theme.id==='cozy'&&section==='all';
   const gameOpen=open?.category==='games';
   const shareConfirmation=open?.id===hometownId&&toast?.sharedPlace===mapPlace?toast.message:null;
@@ -673,7 +674,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
           </>}
         </div>:<>
           <HubLaunchpad theme={theme} entrySearch={routeSearch.current} motion={isShowcase(section)?appearance.motion&&!reducedMotion:moving} section={section} search={search} searchRef={searchRef} favorites={favorites.filter(id=>!moduleById(id)?.archived)} recents={recents}
-            disabled={controlsDisabled} hidden={cozyHome&&!cozyDirectoryOpen} onCloseDirectory={()=>setCozyDirectoryOpen(false)} onExplore={exploreCatalog}
+            disabled={controlsDisabled} allowPublicStudios={!ready&&!busy} hidden={cozyHome&&!cozyDirectoryOpen} onCloseDirectory={()=>setCozyDirectoryOpen(false)} onExplore={exploreCatalog}
             selectedWork={selectedWork} onSelectWork={chooseWork} onShareWorks={shareCollection}
             onEditArtwork={keepArtwork} onInstrument={tryInstrument} instrumentReturn={instrumentReturn}
             onSearch={setSearch} onSection={selectSection} onLaunch={launch} onFavorite={toggleFavorite} onShare={share} authenticated={!!session?.authenticated}/>

@@ -5,12 +5,14 @@ import {BookOpen, Clock3, MapPin, Play, Share2, Star, Users} from 'lucide-react'
 import {astraDemo,bloomDemo,lanternGame,musicBoxDemo,porcelainDemo,tideDemo,type HubModule} from '@/lib/hub/catalog';
 import type {HubThemeId} from '@/lib/hub/theme';
 import {featuredGames, type GameCatalogEntry} from '@/lib/hub/game-catalog';
+import {useHydrated} from './use-hydrated';
 import styles from './GameHall.module.css';
 
 type Props = {
   favorites: readonly string[];
   recentIds: readonly string[];
   disabled?: boolean;
+  allowPublicStudios?: boolean;
   theme:HubThemeId;
   onSection:(id:string)=>void;
   onLaunch: (module: HubModule) => void;
@@ -27,15 +29,16 @@ const guides: Record<string,string> = {
 };
 
 const experiences=[
-  {app:musicBoxDemo,image:'/assets/music-box/cover.svg',action:'哼唱变纸谱'},
-  {app:astraDemo,image:'/assets/astra/cover.webp',action:'用照片演奏'},
-  {app:porcelainDemo,image:'/assets/porcelain/cover.svg',action:'八拍做一件瓷器'},
-  {app:bloomDemo,image:'/assets/hub/bloom.webp',action:'画光轨做请柬'},
-  {app:tideDemo,image:'/assets/hub/tide.webp',action:'制作开场片头'},
+  {app:musicBoxDemo,image:'/assets/music-box/cover.svg',action:'哼唱变纸谱',publicStudio:true},
+  {app:astraDemo,image:'/assets/astra/cover.webp',action:'用照片演奏',publicStudio:true},
+  {app:porcelainDemo,image:'/assets/porcelain/cover.svg',action:'八拍做一件瓷器',publicStudio:true},
+  {app:bloomDemo,image:'/assets/hub/bloom.webp',action:'画光轨做请柬',publicStudio:true},
+  {app:tideDemo,image:'/assets/hub/tide.webp',action:'制作开场片头',publicStudio:true},
   {app:lanternGame,image:'/assets/hub/lantern.webp',action:'转动小岛解谜'},
 ];
 
-export default function GameHall({favorites,recentIds,disabled=false,onLaunch,onToggleFavorite,onShare,theme,onSection}: Props) {
+export default function GameHall({favorites,recentIds,disabled=false,allowPublicStudios=false,onLaunch,onToggleFavorite,onShare,theme,onSection}: Props) {
+  const previewReady=useHydrated()&&allowPublicStudios;
   const [savedOnly,setSavedOnly]=useState(false);
   const visible=featuredGames.filter(game=>!savedOnly||favorites.includes(game.id));
   const recent=recentIds.find(id=>featuredGames.some(game=>game.id===id));
@@ -71,8 +74,8 @@ export default function GameHall({favorites,recentIds,disabled=false,onLaunch,on
     {(village||!savedOnly)&&<div className={styles.spotlight}>
       {village&&poster(village)}
       {!savedOnly&&<nav className={styles.studios} aria-label="创作与解谜">
-        {experiences.map(({app,image,action})=>
-          <button key={app.id} data-kinetic-interactive="true" type="button" disabled={disabled} onClick={()=>onSection(app.id)} className={app.id+'-cover'}>
+        {experiences.map(({app,image,action,publicStudio})=>
+          <button key={app.id} data-kinetic-interactive="true" type="button" disabled={disabled&&!(previewReady&&publicStudio)} onClick={()=>onSection(app.id)} className={app.id+'-cover'}>
             <img src={image} alt=""/>
             <strong>{app.name}</strong>
             <span>{action}</span>

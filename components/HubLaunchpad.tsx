@@ -43,6 +43,7 @@ type Props = {
   favorites: readonly string[];
   recents: readonly string[];
   disabled: boolean;
+  allowPublicStudios: boolean;
   hidden: boolean;
   authenticated:boolean;
   selectedWork: WorkId;
@@ -72,7 +73,7 @@ export function HubArchive({disabled,onLaunch}: Pick<Props,'disabled'|'onLaunch'
 }
 
 export default function HubLaunchpad({
-  theme, motion, section, search, searchRef, favorites, recents, disabled, hidden,
+  theme, motion, section, search, searchRef, favorites, recents, disabled, allowPublicStudios, hidden,
   entrySearch, selectedWork, onSelectWork, onShareWorks, onInstrument, onEditArtwork, instrumentReturn, onCloseDirectory, onExplore, onSearch, onSection, onLaunch, onFavorite, onShare, authenticated,
 }: Props) {
   const query=search.trim();
@@ -212,7 +213,7 @@ export default function HubLaunchpad({
       {demoMatch&&<button className="hub-button" onClick={()=>onSection('tide')}>打开潮汐剧场</button>}
     </div>}
     {exhibition?null:play&&!query?
-      <GameHall favorites={favorites} recentIds={recents} disabled={disabled} theme={theme.id} onSection={onSection}
+      <GameHall favorites={favorites} recentIds={recents} disabled={disabled} allowPublicStudios={allowPublicStudios} theme={theme.id} onSection={onSection}
         onLaunch={onLaunch} onToggleFavorite={onFavorite} onShare={onShare}/>
     :(!personal||query)&&<div className="hub-launch-grid">
       {entries.map((module,index)=>{
