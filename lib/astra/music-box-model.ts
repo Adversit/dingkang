@@ -1,6 +1,6 @@
 import {
-  CanvasTexture, CylinderGeometry, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial,
-  Path, PlaneGeometry, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, TorusGeometry,
+  AdditiveBlending, CanvasTexture, CylinderGeometry, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial,
+  MeshStandardMaterial, Path, PlaneGeometry, RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, TorusGeometry,
   type BufferGeometry,
 } from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -96,16 +96,58 @@ function enamel() {
   return texture;
 }
 
+// Contact shadows under the bridge, the fluted rollers and the overhanging dial.
+// One stationary transparent plate keeps the shadow fixed as holes travel beneath it.
+function shadows() {
+  const sheet = document.createElement('canvas');
+  sheet.width=1024;
+  sheet.height=736;
+  const c=sheet.getContext('2d')!;
+  c.scale(8,8);
+  c.translate(64,46);
+  for (const [blur,alpha] of [[6,.45],[19,.36],[42,.38]]) {
+    c.shadowBlur=blur;
+    c.shadowColor=`rgba(38,12,3,${alpha})`;
+    c.shadowOffsetX=blur*.4;
+    c.shadowOffsetY=blur*.35;
+    c.fillStyle='#110d08';
+    c.fillRect(-49,-27,26,34);
+    for(const x of [-54,55])c.fillRect(x-1.78,-30,3.56,40);
+    c.beginPath();
+    c.arc(wheel.x,-wheel.y,19.7,0,turn);
+    c.fill();
+  }
+  const texture=new CanvasTexture(sheet);
+  texture.colorSpace=SRGBColorSpace;
+  return texture;
+}
+
+function flash() {
+  const sheet=document.createElement('canvas');
+  sheet.width=sheet.height=96;
+  const c=sheet.getContext('2d')!;
+  const glow=c.createRadialGradient(48,48,0,48,48,48);
+  glow.addColorStop(0,'#ffffc4');
+  glow.addColorStop(.1,'#ffe97ada');
+  glow.addColorStop(.35,'#ed5e1788');
+  glow.addColorStop(1,'#961e0000');
+  c.fillStyle=glow;
+  c.fillRect(0,0,96,96);
+  return new Mesh(new PlaneGeometry(24,20),new MeshBasicMaterial({
+    map:new CanvasTexture(sheet),transparent:true,blending:AdditiveBlending,depthWrite:false,
+  }));
+}
+
 export function movement(image: HTMLCanvasElement) {
   const frame = new Group();
   const fixed = new Group();
   frame.add(fixed);
-  const brass = metal(0xe8ac51);
-  const light = metal(0xffd991,.25);
+  const brass = metal(0xf1b454,.19,.89);
+  const light = metal(0xffd991,.19,.92);
   const bronze = metal(0x9f5534,.36,.72);
   const dark = metal(0x151a1b,.4,.58);
   const teal = metal(0x124a45,.35,.36);
-  const silver = metal(0xece2ce,.3,.76);
+  const silver = metal(0xece2ce,.22,.89);
   const lacquer = metal(0xc12e16,.17,.21);
 
   function plate(group: Group, mat: MeshStandardMaterial, x:number,y:number,z:number,w:number,h:number,d:number,r=.48) {
@@ -130,8 +172,8 @@ export function movement(image: HTMLCanvasElement) {
   face.map = enamel();
   plate(fixed,face,0,0,-1.05,124,90,2.4,1.15);
   for (const x of [-56,56]) for (const y of [-38,38]) screw(fixed,x,y,.3,2);
-  plate(fixed,bronze,-18,-23,.4,84,29,1.1);
-  plate(fixed,dark,-18,-23,.82,83,28,.76);
+  plate(fixed,bronze,-18,-25,.4,84,29,1.1);
+  plate(fixed,dark,-18,-25,.82,83,28,.76);
   plate(fixed,dark,0,tapeMid,.72,124,43,1);
   for (const y of [-11.4,31.4]) plate(fixed,brass,0,y,1.5,121,1.25,1.3);
   for (const x of [-54,55]) {
@@ -140,8 +182,8 @@ export function movement(image: HTMLCanvasElement) {
       screw(fixed,x,y,5.6);
     }
     place(fixed,new CylinderGeometry(2.3,2.3,42.3,32),bronze,x,tapeMid,4.05);
-    for(const offset of [-19,0,19]) {
-      place(fixed,new CylinderGeometry(2.41,2.41,2.1,32),light,x,tapeMid+offset,4.05);
+    for(const offset of [-19,-17.55,-1.36,0,1.36,17.55,19]) {
+      place(fixed,new CylinderGeometry(2.47,2.47,.86,32),light,x,tapeMid+offset,4.05);
     }
   }
   // The bridge arches over the paper. The teeth line up with the 15 real tracks.
@@ -172,6 +214,11 @@ export function movement(image: HTMLCanvasElement) {
     frame.add(gear);
     place(gear, gearBlank(r,r*2,6),i%2?light:brass,0,0,0);
     rim(gear,bronze,0,0,1.25,r*.8,.12);
+    rim(gear,light,0,0,1.26,r*.84,.14);
+    for(let j=0;j<6;j++){
+      const a=turn*j/6;
+      rim(gear,bronze,Math.cos(a)*r*.58,Math.sin(a)*r*.58,1.21,r*.194,.13);
+    }
     axle(gear,bronze,0,0,1,r*.32,1.6);
     rim(gear,light,0,0,2,r*.28,.24);
     screw(gear,0,0,2.05,1.32);
@@ -193,8 +240,12 @@ export function movement(image: HTMLCanvasElement) {
     plate(handle,light,Math.cos(a)*19.27,Math.sin(a)*19.27,6.02,
       i%4 ? .82 : 1.72,i%4 ? .16 : .33,.32).rotation.z=a;
     if (i%8===0) {
-      plate(handle,brass,Math.cos(a)*10,Math.sin(a)*10,6.15,11,1,.65).rotation.z=a;
-      axle(handle,light,Math.cos(a)*15.6,Math.sin(a)*15.6,6.25,.53,.52);
+      const b=a+turn/16;
+      for (const side of [-1,1]) {
+        plate(handle,brass,Math.cos(a+side*.13)*10.3,Math.sin(a+side*.13)*10.3,6.15,11,.53,.65).rotation.z=a-side*.05;
+      }
+      plate(handle,light,Math.cos(b)*13,Math.sin(b)*13,6.18,4,2,.4).rotation.z=b;
+      axle(handle,light,Math.cos(a)*15.6,Math.sin(a)*15.6,6.25,.67,.52);
     }
   }
   axle(handle,bronze,0,0,6.8,5.9,1.7);
@@ -218,22 +269,35 @@ export function movement(image: HTMLCanvasElement) {
   paper.repeat.x=180/loop;
   paper.anisotropy=2;
   const paperSurface = new MeshStandardMaterial({map:paper,roughness:.95,alphaTest:.58});
-  const ribbon = new PlaneGeometry(180,strip.width,80,1);
+  const ribbon = new PlaneGeometry(180,strip.width,100,1);
   const vertices = ribbon.attributes.position;
   for(let i=0;i<vertices.count;i++) {
-    const x=Math.abs(vertices.getX(i));
-    vertices.setZ(i, Math.min(0,62-x)**2*-.024);
+    const x=vertices.getX(i);
+    const bend=Math.max(0,Math.abs(x)-62)/12;
+    if (bend>0) {
+      vertices.setX(i, Math.sign(x)*(62+8*Math.sin(bend)));
+      vertices.setZ(i, (Math.cos(bend)-1)*12);
+    }
   }
   ribbon.computeVertexNormals();
   const tape=place(frame,ribbon,paperSurface,0,tapeMid,1.72);
   tape.castShadow=false;
+  const shade=new Mesh(new PlaneGeometry(128,92),new MeshBasicMaterial({map:shadows(),transparent:true,depthWrite:false}));
+  shade.position.z=1.81;
+  const pulse=flash();
+  frame.add(shade,pulse);
   return {frame, paper, update({position,pitch,age,motion}:Frame) {
     paper.offset.x = (-90-first+strip.step*(.5+position))/loop;
     for(const [i,group] of gears.entries()) {
       const ratio=17/axes[i][1];
-      group.rotation.z=(i%2 ? .65/axes[i][1] : 0) - position*Math.PI/2*ratio*(i%2?-1:1);
+      group.rotation.z=(i%2 ? -.33*Math.PI/axes[i][1] : 0) - position*Math.PI/2*ratio*(i%2?-1:1);
     }
-    const impulse = motion ? Math.exp(-age/138) : .42;
+    const impulse = motion ? Math.exp(-age/186) : .42;
+    pulse.visible=motion && pitch>=0 && age<640;
+    if (pulse.visible) {
+      pulse.material.opacity=impulse;
+      pulse.position.set(reader,tapeMid+strip.width/2-trackY(rows[pitch]),6.5);
+    }
     for (const [i,blade] of blades.entries()) {
       const hot=i===rows[pitch];
       blade.material.emissiveIntensity=hot ? impulse*2.8 : 0;

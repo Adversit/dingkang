@@ -2,7 +2,7 @@ import {holes, release, strip} from './music-box-score';
 
 export const reader = -21;
 export const tapeMid = 10;
-export const wheel = {x: 37, y: -22, radius: 22};
+export const wheel = {x: 37, y: -24, radius: 22, knobHeight: 18.62};
 export const loop = strip.step * 8;
 
 export function paperImage(notes: number[]) {
@@ -59,7 +59,6 @@ export function paperImage(notes: number[]) {
 export const first = reader + release * strip.step - strip.radius;
 
 export type Frame = {position: number; pitch: number; age: number; motion: boolean};
-export type Planet = {x: number; y: number; radius: number; step: number};
 
 export function drawPlan(c: CanvasRenderingContext2D, paper: HTMLCanvasElement, {position,pitch}: Frame, row: number) {
   const gold = c.createLinearGradient(-46, -24, 7, 39);

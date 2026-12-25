@@ -1,6 +1,7 @@
 import type {Lens} from './instrument';
 import {mountBox} from './music-box-stage';
-import {crankDelta, frequencies, release, strikesAt} from './music-box-score';
+import {crankDelta, frequencies, release, strikesAt, strip} from './music-box-score';
+import {wheel} from './music-box-paper';
 
 export type NowPlaying = {beat: number; playing: boolean; muted: boolean; unavailable: boolean};
 export const silence: NowPlaying = {beat:-1, playing:false, muted:false, unavailable:false};
@@ -9,10 +10,11 @@ export const silence: NowPlaying = {beat:-1, playing:false, muted:false, unavail
 // clock so that a slow WebGL frame cannot stretch a note or lose a beat.
 function pluck(context: AudioContext, pitch: number, at: number) {
   const f = frequencies[pitch];
-  const notes: OscillatorNode[] = [];
+  const notes = new Map<OscillatorNode,AudioParam>();
   for (const [ratio, volume, duration] of [[1,.177,1.74],[2.003,.048,.94],[5.31,.021,.27],[3.08,.04,.042]]) {
     const source=context.createOscillator();
     const amp=context.createGain();
+    amp.gain.value=0;
     source.frequency.value=f*ratio;
     amp.gain.setValueAtTime(0,at);
     amp.gain.linearRampToValueAtTime(volume,at+.004);
@@ -20,7 +22,7 @@ function pluck(context: AudioContext, pitch: number, at: number) {
     source.connect(amp).connect(context.destination);
     source.start(at);
     source.stop(at+duration+.01);
-    notes.push(source);
+    notes.set(source,amp.gain);
   }
   return notes;
 }
@@ -30,7 +32,7 @@ export function makePlayer(host: HTMLElement, start: Lens, notify: (status: NowP
   let lens=start;
   let state=silence;
   let audio: AudioContext | undefined;
-  const ringing = new Set<OscillatorNode>();
+  const ringing = new Map<OscillatorNode,AudioParam>();
   let position=0;
   let moving=true;
   let hit=-Infinity;
@@ -44,7 +46,12 @@ export function makePlayer(host: HTMLElement, start: Lens, notify: (status: NowP
     notify(state);
   }
   function stopSound() {
-    for (const note of ringing) note.stop();
+    for (const [note,gain] of ringing) {
+      const now=note.context.currentTime;
+      gain.cancelScheduledValues(now);
+      gain.setTargetAtTime(0,now,.004);
+      note.stop(now+.022);
+    }
     ringing.clear();
   }
   function unlock() {
@@ -66,10 +73,10 @@ export function makePlayer(host: HTMLElement, start: Lens, notify: (status: NowP
       update({unavailable:true});
     }
   }
-  function sound(index:number, offset=0) {
+  function sound(index:number, at?:number) {
     if (!audio || state.muted || state.unavailable || document.hidden) return;
-    for(const note of pluck(audio,lens.notes[index],audio.currentTime+offset)) {
-      ringing.add(note);
+    for(const [note,gain] of pluck(audio,lens.notes[index],at??audio.currentTime)) {
+      ringing.set(note,gain);
       note.onended=()=>ringing.delete(note);
     }
   }
@@ -94,8 +101,8 @@ export function makePlayer(host: HTMLElement, start: Lens, notify: (status: NowP
         update({playing:false});
       }
     }
-    const age=now-hit;
-    stage.draw({position:moving ? position : Math.trunc(position),pitch:lens.notes[state.beat]??-1,age,motion:moving});
+    const age=Math.min(now-hit,1000);
+    stage.draw({position:moving || !run ? position : 0,pitch:lens.notes[state.beat]??-1,age,motion:moving});
     if (run || (moving && age<710)) schedule();
   }
   function halt() {
@@ -114,7 +121,8 @@ export function makePlayer(host: HTMLElement, start: Lens, notify: (status: NowP
     run={from:position,context:clock,time:clock?.currentTime ?? performance.now()};
     const first=strikesAt(position);
     update({beat:first-1,playing:true});
-    for(let i=first;i<full;i++) sound(i,(i+release-position)*60/lens.tempo);
+    const epoch=audio?.currentTime ?? 0;
+    for(let i=first;i<full;i++) sound(i,epoch+(i+release-position)*60/lens.tempo);
     schedule();
   }
   function move(delta:number) {
@@ -124,7 +132,8 @@ export function makePlayer(host: HTMLElement, start: Lens, notify: (status: NowP
     position=next%full;
     if (reached !== previous) {
       if (reached>previous) {
-        for (let i=previous;i<reached;i++) sound(i%full);
+        const epoch=audio?.currentTime ?? 0;
+        for (let i=previous;i<reached;i++) sound(i%full, epoch+(i-previous)*.025);
         hit=performance.now();
       } else hit=-Infinity;
       update({beat:reached ? (reached-1)%full : -1});
@@ -167,9 +176,7 @@ export function makePlayer(host: HTMLElement, start: Lens, notify: (status: NowP
     }
   }
   function point(event:PointerEvent) {
-    const rect=host.getBoundingClientRect();
-    const x=event.clientX-rect.left-stage.dial.x;
-    const y=event.clientY-rect.top-stage.dial.y;
+    const {x,y}=stage.point(event.clientX,event.clientY);
     return {x,y,angle:Math.atan2(y,x),distance:Math.hypot(x,y)};
   }
   function grab(event:PointerEvent) {
@@ -177,7 +184,7 @@ export function makePlayer(host: HTMLElement, start: Lens, notify: (status: NowP
     halt();
     unlock();
     const {x,y,distance,angle}=point(event);
-    const turning=distance<=stage.dial.radius*1.23;
+    const turning=distance<=wheel.radius*1.22;
     drag={id:event.pointerId,x,y,moved:false,angle:turning ? angle : null};
     host.setPointerCapture(event.pointerId);
     host.dataset.drag=turning ? 'turn' : 'slide';
@@ -185,11 +192,11 @@ export function makePlayer(host: HTMLElement, start: Lens, notify: (status: NowP
   function roll(event:PointerEvent) {
     if (!drag || drag.id!==event.pointerId) return;
     const {x,y,angle,distance}=point(event);
-    if (!drag.moved && Math.hypot(x-drag.x,y-drag.y)<4) return;
+    if (!drag.moved && Math.hypot(x-drag.x,y-drag.y)<1.5) return;
     drag.moved=true;
-    if (drag.angle===null) move((drag.x-x)/stage.dial.step);
+    if (drag.angle===null) move((drag.x-x)/strip.step);
     else {
-      if (distance>stage.dial.radius*.22) move(crankDelta(angle,drag.angle));
+      if (distance>wheel.radius*.22) move(crankDelta(angle,drag.angle));
       drag.angle=angle;
     }
     drag.x=x; drag.y=y;
@@ -209,6 +216,9 @@ export function makePlayer(host: HTMLElement, start: Lens, notify: (status: NowP
       delete host.dataset.drag;
     } else schedule();
   }
+  // Keep a fast paper pull from arming the browser fling that eats the next tap.
+  const takePaper=(event:TouchEvent)=>{if(event.cancelable)event.preventDefault();};
+  host.addEventListener('touchstart',takePaper,{passive:false});
   host.addEventListener('pointerdown',grab);
   host.addEventListener('pointermove',roll);
   host.addEventListener('pointerup',drop);
@@ -219,6 +229,7 @@ export function makePlayer(host: HTMLElement, start: Lens, notify: (status: NowP
     motion(enabled:boolean) { moving=enabled; schedule(); },
     destroy() {
       document.removeEventListener('visibilitychange',visibility);
+      host.removeEventListener('touchstart',takePaper);
       host.removeEventListener('pointerdown',grab);
       host.removeEventListener('pointermove',roll);
       host.removeEventListener('pointerup',drop);

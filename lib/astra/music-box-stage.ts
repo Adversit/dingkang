@@ -4,8 +4,8 @@ import {
 } from 'three';
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';
 import {movement} from './music-box-model';
-import {drawPlan, paperImage, wheel, type Frame, type Planet} from './music-box-paper';
-import {rows, strip} from './music-box-score';
+import {drawPlan, paperImage, wheel, type Frame} from './music-box-paper';
+import {rows} from './music-box-score';
 
 export function mountBox(host: HTMLElement, notes: number[]) {
   let alive=true;
@@ -19,7 +19,7 @@ export function mountBox(host: HTMLElement, notes: number[]) {
   let model: ReturnType<typeof movement> | undefined;
   let renderer: WebGLRenderer | undefined;
   let reflection: Texture | undefined;
-  const dial: Planet={x:0,y:0,radius:0,step:0};
+  const dial={x:0,y:0,scale:1};
   const sun=new DirectionalLight(0xfff1ce,2.44);
   const ambient=new HemisphereLight(0xfff4ed,0x99aeae,1.68);
   let width=0, height=0;
@@ -46,6 +46,7 @@ export function mountBox(host: HTMLElement, notes: number[]) {
     if (!width || !height) return;
     const dpr=Math.min(devicePixelRatio||1,2.5,1600/Math.max(width,height));
     const scale=Math.min(width/148,height/110);
+    dial.scale=scale;
     if (renderer && model) {
       renderer.setDrawingBufferSize(width,height,dpr);
       camera.right=width/2/scale;
@@ -54,7 +55,7 @@ export function mountBox(host: HTMLElement, notes: number[]) {
       camera.bottom=-camera.top;
       camera.updateProjectionMatrix();
       // Project the axle into the same CSS pixel space as the drag.
-      const center=model.frame.localToWorld(new Vector3(wheel.x,wheel.y,12)).project(camera);
+      const center=model.frame.localToWorld(new Vector3(wheel.x,wheel.y,wheel.knobHeight)).project(camera);
       dial.x=(1+center.x)*width/2;
       dial.y=(1-center.y)*height/2;
     } else {
@@ -63,8 +64,6 @@ export function mountBox(host: HTMLElement, notes: number[]) {
       dial.x=width/2+wheel.x*scale;
       dial.y=height/2-wheel.y*scale;
     }
-    dial.radius=scale*wheel.radius;
-    dial.step=scale*strip.step;
     pose();
   }
 
@@ -138,15 +137,29 @@ export function mountBox(host: HTMLElement, notes: number[]) {
       sun.intensity=1.98;
       canvas.dataset.light='studio';
       pose();
-    });
+    }, undefined, ()=>{ if(renderer) canvas.dataset.light='daylight'; });
   } else showPlan();
 
   const observer=new ResizeObserver(fit);
   observer.observe(host);
   document.addEventListener('visibilitychange',pose);
   return {
-    dial,
-    draw(next:Frame) { current=next; pose(); },
+    // Invert the two projected axes of the tilted crank. Even the far arc
+    // of the grip tracks the finger; the flat fallback has no foreshortening.
+    point(clientX:number,clientY:number) {
+      const rect=host.getBoundingClientRect();
+      const dx=(clientX-rect.left-dial.x)/dial.scale;
+      const dy=(clientY-rect.top-dial.y)/dial.scale;
+      if(!model)return {x:dx,y:dy};
+      const m=model.frame.matrixWorld.elements;
+      const det=m[0]*m[5]-m[4]*m[1];
+      return {x:(m[5]*dx+m[4]*dy)/det,y:(m[1]*dx+m[0]*dy)/det};
+    },
+    draw(next:Frame) {
+      const still=!next.motion && !current.motion && next.pitch===current.pitch && next.position===current.position;
+      current=next;
+      if(!still)pose();
+    },
     tune(next:number[]) {
       if (notes===next) return;
       notes=next;
