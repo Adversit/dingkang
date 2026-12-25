@@ -249,6 +249,66 @@ for (const platform of platforms) {
     assert.equal(requests.length,1);
   });
 
+  test(platform + ' shipped default bundle defers audio after mute across challenge, return and relaunch events', async () => {
+    const bundle=archiveLantern(await normal());
+    const files=new Map(Object.entries(unzipSync(bundle)));
+    files.set('game.js',Buffer.from(files.get('game.js')).toString('utf8'));
+    const stored=JSON.stringify({version:1,best:{},active:'01',music:true,rounds:{}});
+    const p=run(files,platform,{stored,beacon:'w0000'});
+    p.tap(260,28);
+    p.tap(70,416);
+    p.callbacks.hide();
+    p.callbacks.show({query:{beacon:'w0000'}});
+    p.tap(56,659);
+    p.callbacks.hide();
+    p.callbacks.show({});
+    assert.equal(p.saved().music,true);
+    assert.equal(p.sounds.filter(Array.isArray).length,0);
+    p.tap(260,28);
+    assert.deepEqual(p.sounds.at(-1),['audio/harbor.mp3',true]);
+    p.callbacks.hide();
+    p.callbacks.show({});
+    p.callbacks.show({});
+    assert.equal(p.sounds.filter(Array.isArray).length,2);
+    assert.deepEqual(p.video.requests,[]);
+    assert.equal(p.video.shows,0);
+  });
+
+  test(platform + ' a lost inner track cannot strand the app on hide or suppress the next authorized play', async () => {
+    const tracks=[];
+    const audioApi={createInnerAudioContext(){
+      const track={
+        onPlay(fn){this.onPlaying=fn;},onError(fn){this.fail=fn;},
+        play(){this.playing=true;this.onPlaying();},
+        pause(){if(this.revoked)throw Error('revoked track');this.playing=false;},
+        stop(){this.pause();},destroy(){this.destroyed=true;this.playing=false;},
+      };
+      tracks.push(track);
+      return track;
+    }};
+    const p=run(await normal(),platform,{audioApi});
+    p.tap(260,28);
+    assert.ok(tracks[0].playing);
+    tracks[0].revoked=true;
+    p.callbacks.hide();
+    assert.ok(tracks[0].destroyed);
+    p.tick(12000);
+    assert.equal(p.saved().rounds['01'].ms,0);
+    p.callbacks.show({});
+    assert.equal(tracks.length,2);
+    assert.ok(tracks[1].playing);
+    tracks[1].fail();
+    assert.ok(tracks[1].destroyed);
+    p.tap(260,28);
+    p.tap(260,28);
+    assert.equal(tracks.length,3);
+    assert.ok(tracks[2].playing);
+    tracks[1].fail();
+    assert.ok(!tracks[2].destroyed);
+    assert.equal(tracks.length,3);
+    p.win();
+  });
+
   test(platform + ' unavailable audio is visible and cannot lock the puzzle', async () => {
     const game=run(await normal(),platform,{audioApi:{createInnerAudioContext(){throw Error('No sound');}}});
     game.tap(260,28);

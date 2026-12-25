@@ -103,6 +103,7 @@ export function mountLantern(api: MiniApi, createGame: (host: LanternHost) => La
   const ctx = canvas.getContext('2d');
   if (!ctx) throw Error('设备无法创建游戏画布');
   const tracks = new Map<Sound, Track>();
+  const failed = new Set<Sound>();
   const voices = new Map<Sound, AudioBufferSourceNode>();
   let tones: {ctx: ToneContext; turn: AudioBuffer; light: AudioBuffer} | undefined;
   let requestedTones = false;
@@ -151,6 +152,19 @@ export function mountLantern(api: MiniApi, createGame: (host: LanternHost) => La
       return false;
     }
   }
+  function unavailable(name: Sound, track?: Track) {
+    if (disposed || (track && tracks.get(name) !== track)) return;
+    failed.add(name);
+    host.audioWarning = '音频不可用，仍可继续解谜';
+    if (track) {
+      tracks.delete(name);
+      track.destroy();
+    }
+  }
+  function playing(name: Sound) {
+    failed.delete(name);
+    if (!failed.size) host.audioWarning = '';
+  }
   const host: LanternHost = {
     ctx, width: 0, height: 0,
     beacon: api.getLaunchOptionsSync?.()?.query?.beacon,
@@ -168,31 +182,38 @@ export function mountLantern(api: MiniApi, createGame: (host: LanternHost) => La
     sound(name, pitch = 1) {
       if (!shown || disposed || watching) return;
       if (!requestedTones) { requestedTones = true; void prepareTones(); }
-      if ((name === 'turn' || name === 'light') && playTone(name, pitch)) return;
-      function unavailable() { if (!disposed) host.audioWarning = '音频不可用，仍可继续解谜'; }
+      if ((name === 'turn' || name === 'light') && playTone(name, pitch)) {
+        playing(name);
+        return;
+      }
+      let track = tracks.get(name);
       try {
-        let track = tracks.get(name);
         if (!track) {
           track = api.createInnerAudioContext();
-          track.onError?.(unavailable);
-          track.onPlay?.(() => { if (!disposed) host.audioWarning = ''; });
+          tracks.set(name, track);
+          track.onError?.(() => unavailable(name, track));
+          track.onPlay?.(() => {
+            if (!disposed && tracks.get(name) === track) playing(name);
+          });
           track.loop = name === 'harbor';
           track.src = 'audio/' + name + '.mp3';
-          tracks.set(name, track);
         } else if (!track.loop) track.stop();
         if (name === 'turn' || name === 'light') {
           host.simpleNotes = !('playbackRate' in track);
           if (!host.simpleNotes) track.playbackRate = pitch;
         }
         track.play();
-      } catch { unavailable(); }
+        if (!track.onPlay && tracks.get(name) === track) playing(name);
+      } catch { unavailable(name, track); }
     },
     silence() {
       for (const voice of voices.values()) voice.stop();
       voices.clear();
-      for (const track of tracks.values()) {
-        if (track.loop) track.pause();
-        else track.stop();
+      for (const [name, track] of tracks) {
+        try {
+          if (track.loop) track.pause();
+          else track.stop();
+        } catch { unavailable(name, track); }
       }
     },
   };
@@ -245,7 +266,6 @@ export function mountLantern(api: MiniApi, createGame: (host: LanternHost) => La
   }
   function hide() {
     shown = false;
-    host.silence();
     game.visible(false);
   }
   function show(info: Launch) {

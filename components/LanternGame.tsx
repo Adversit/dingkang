@@ -71,7 +71,11 @@ export default function LanternGame({motion,onBack,onShare}:{motion:boolean;onBa
         errors.delete(name);
         if(!disposed)setAudioUnavailable(errors.size>0);
       }).catch((error:DOMException)=>{
-        if(!disposed&&error.name!=='AbortError'){
+        if(!disposed&&error.name!=='AbortError'&&audio.get(name)===track){
+          // A failed media element stays in error even after connectivity is restored.
+          audio.delete(name);
+          track.removeAttribute('src');
+          track.load();
           errors.add(name);
           setAudioUnavailable(true);
         }
@@ -96,7 +100,11 @@ export default function LanternGame({motion,onBack,onShare}:{motion:boolean;onBa
       read:()=>localStorage.getItem(LANTERN_SAVE_KEY),write:(s:string)=>localStorage.setItem(LANTERN_SAVE_KEY,s),
       sound,silence,reducedMotion:media.matches||!animate.current,onExit:()=>exit.current(),
       beacon:incoming.length>1?'':incoming[0],
-      startChallenge(code){activeCode.current=code;setShared(false);},
+      startChallenge(code){
+        activeCode.current=code;setShared(false);
+        const link=challengeLink(code);
+        if(location.href!==link)history.replaceState(history.state,'',link);
+      },
       endChallenge(){
         activeCode.current='';setShared(false);
         const url=new URL(location.href);
@@ -116,6 +124,7 @@ export default function LanternGame({motion,onBack,onShare}:{motion:boolean;onBa
     });
     resize.observe(el);
     const visibility=()=>game.visible(!document.hidden&&!sheetOpen.current);
+    const leavePage=()=>game.visible(false);
     const preference=()=>{
       host.reducedMotion=media.matches||!animate.current;
       game.resize(host.width,host.height);
@@ -128,12 +137,14 @@ export default function LanternGame({motion,onBack,onShare}:{motion:boolean;onBa
       game.tap(e.clientX-box.left,e.clientY-box.top);
     };
     el.addEventListener('pointerdown',tap);document.addEventListener('visibilitychange',visibility);
+    window.addEventListener('pagehide',leavePage);window.addEventListener('pageshow',visibility);
     media.addEventListener('change',preference);visibility();
     el.focus({preventScroll:true});
     return ()=>{
       disposed=true;copyCode.current=null;updateMotion.current=null;dialog.close();gameRef.current=null;
       document.documentElement.style.overflow=previous;
       document.removeEventListener('visibilitychange',visibility);el.removeEventListener('pointerdown',tap);
+      window.removeEventListener('pagehide',leavePage);window.removeEventListener('pageshow',visibility);
       media.removeEventListener('change',preference);resize.disconnect();game.dispose();
       audio.forEach(track=>{track.removeAttribute('src');track.load();});audio.clear();
     };

@@ -712,3 +712,52 @@ test('the next local chart wraps at w9999, with untouched main-line undo after r
   assert.equal(p.round.moves, 0);
   assert.deepEqual(p.round.board, initialBoard(levels[0]));
 });
+
+test('a muted challenge stays quiet on return, hide and replay without changing saved sound preferences', () => {
+  const p=openGame();
+  p.press('声音');
+  assert.equal(p.progress.music,true);
+  assert.ok(p.game.playCode('w0000'));
+  const pristine=p.raw;
+  p.press('静音');
+  p.sound.length=0;
+  p.island(0);
+  p.island(3);
+  p.tick(450);
+  p.press('水路弹奏');
+  p.tick(350);
+  p.island(0);
+  p.press('返回战绩');
+  p.press('下一张海图');
+  p.game.visible(false);
+  p.game.visible(true);
+  assert.equal(p.raw,pristine);
+  p.press('回原局');
+  p.game.visible(false);
+  p.game.visible(true);
+  p.press('暂停');
+  p.press('继续航行');
+  assert.deepEqual(p.sound.filter(n=>n!=='silent'),[]);
+  assert.ok(p.find('声音'));
+  assert.equal(p.progress.music,true);
+  p.press('声音');
+  assert.equal(p.sound.at(-1),'harbor');
+  p.press('静音');
+  assert.equal(p.progress.music,false);
+});
+
+test('temporary opt-in never enables a silent campaign and changing charts publishes just one new code',()=>{
+  const codes=[];
+  const p=openGame({startChallenge:code=>codes.push(code),endChallenge:()=>codes.push('home')});
+  assert.ok(p.game.playCode('w0000'));
+  p.press('声音');
+  assert.equal(p.sound.at(-1),'harbor');
+  assert.ok(p.game.playCode('d20240229'));
+  assert.ok(!p.game.playCode('d20240230'));
+  p.sound.length=0;
+  p.press('回原局');
+  p.island(4);
+  assert.deepEqual(p.sound.filter(n=>n!=='silent'),[]);
+  assert.equal(p.progress.music,false);
+  assert.deepEqual(codes,['w0000','d20240229','home']);
+});

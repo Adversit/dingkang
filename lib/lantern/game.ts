@@ -56,7 +56,8 @@ export function createGame(host:LanternHost):LanternGame{
   let level=courses.find((l,i)=>l.id===progress.active&&(l===daily||unlocked(i)))||levels[0];
   let round:Round,light:ReturnType<typeof trace>,panel:Panel='play',mapChapter=0;
   // Challenge rounds have no slot in the v1 save, including a challenge for the active level.
-  let away:{level:Level;undo:number[][];music:boolean}|null=null;
+  let music=progress.music;
+  let away:{level:Level;undo:number[][]}|null=null;
   let invitation:Level|null=null,priorPanel:Panel='play',lastInvite:unknown=host.beacon;
   let reviewAt:number|null=null,note=-1,manualIsland=-1,manualAt=-1,exporting:Round|null=null;
   let highlighted:number|null=null,turnIndex=-1,turnAt=-1,help='',helpEnd=0;
@@ -81,7 +82,7 @@ export function createGame(host:LanternHost):LanternGame{
   function say(message:string){help=message;helpEnd=activeTime+3.5;host.announce?.(message);}
   function audio(){
     host.silence();
-    if(started&&shown&&panel==='play'&&!adOpen&&progress.music)host.sound('harbor');
+    if(started&&shown&&panel==='play'&&!adOpen&&music)host.sound('harbor');
   }
   function begin(course:Level,restart=false){
     level=course;
@@ -99,7 +100,7 @@ export function createGame(host:LanternHost):LanternGame{
   function challenge(course:Level){
     if(!away){
       if(started)save();
-      away={level,undo:undo.slice(),music:progress.music};
+      away={level,undo:undo.slice()};
     }
     invitation=null;
     begin(course,true);
@@ -110,7 +111,8 @@ export function createGame(host:LanternHost):LanternGame{
     if(!away)return;
     const home=away;
     away=null;
-    progress.music=home.music;
+    // A challenge can silence this session but never turn on a muted campaign.
+    music=music&&progress.music;
     begin(home.level);
     undo.push(...home.undo);
     host.endChallenge?.();
@@ -149,10 +151,10 @@ export function createGame(host:LanternHost):LanternGame{
       }
       if(leftWhale>=0)nextWhale=(Number(level.id.slice(1))+1)%10000;
       panel='won';wonAt=activeTime;round.coral=false;host.silence();
-      if(progress.music)host.sound('win');
+      if(music)host.sound('win');
     }else{
       if(light.target&&light.lamps!==light.total)say('灯塔已亮，还要点亮所有菱形灯岛');
-      if(progress.music){
+      if(music){
         if(!crossed&&light.lit[leftWhale]){
           host.sound('turn',toneAt(leftWhale));
           host.sound('light',toneAt(rightWhale));
@@ -162,9 +164,11 @@ export function createGame(host:LanternHost):LanternGame{
     save();
   }
   function toggleSound(){
-    progress.music=!progress.music;audio();save();
-    if(panel==='review'&&progress.music)startReview();
-    else if(progress.music&&panel!=='play'&&!adOpen)host.sound('light');
+    music=!music;
+    if(!away)progress.music=music;
+    audio();save();
+    if(panel==='review'&&music)startReview();
+    else if(music&&panel!=='play'&&!adOpen)host.sound('light');
   }
   function back(){
     if(trial){setTrial(false);return;}
@@ -221,7 +225,7 @@ export function createGame(host:LanternHost):LanternGame{
     if(depth===note)return;
     if(depth>Math.max(...light.distance)){reviewAt=null;return;}
     note=depth;
-    if(progress.music){
+    if(music){
       const lamp=level.cells.findIndex((cell,i)=>cell.lamp&&light.distance[i]===depth);
       const island=lamp>=0?lamp:light.distance.indexOf(depth);
       host.sound(lamp>=0||island===rightWhale?'light':'turn',toneAt(island));
@@ -236,7 +240,7 @@ export function createGame(host:LanternHost):LanternGame{
     // Choosing any illuminated island takes over from the automatic phrase.
     reviewAt=null;
     manualIsland=index;manualAt=activeTime;
-    if(progress.music){
+    if(music){
       host.sound(level.cells[index].lamp||index===rightWhale?'light':'turn',toneAt(index));
       host.announce?.('弹奏第 '+(light.distance[index]+1)+' 个音');
     }else say('点右上角的声音，就能听见音符');
@@ -446,7 +450,7 @@ export function createGame(host:LanternHost):LanternGame{
     text('本关用时 '+stopwatch(round.ms)+'  ·  '+round.moves+' 步',195,wide?133:181,16);
     button(42+side,wide?56:212,306,48,'继续航行',resume,true);
     button(42+side,wide?119:276,306,48,away?'回到原局':'选关与每日一题',away?returnHome:showMap);
-    button(42+side,wide?182:340,306,48,progress.music?'关闭音乐与音效':'开启音乐与音效',toggleSound);
+    button(42+side,wide?182:340,306,48,music?'关闭音乐与音效':'开启音乐与音效',toggleSound);
     if(host.sidebar)button(42+side,wide?245:407,306,46,'去首页侧边栏',()=>{
       void host.sidebar!().then(ok=>{if(!ok)say('当前无法打开侧边栏');}).catch(()=>say('当前无法打开侧边栏'));
     });
@@ -492,7 +496,7 @@ export function createGame(host:LanternHost):LanternGame{
     if(panel==='play'||review){
       text(review?'水路弹奏':'潮汐灯港',20,31,22,'#fffbe8',true,'left',102);
       if(!review)button(130,10,96,41,trial?'取消试转':'试转',()=>setTrial(!trial),trial);
-      button(review?288:234,10,review?86:68,41,progress.music?'静音':'声音',toggleSound);
+      button(review?288:234,10,review?86:68,41,music?'静音':'声音',toggleSound);
       if(!review)button(311,10,63,41,'暂停',()=>{setTrial(false);panel='pause';save();audio();});
       const info=wide?139:193+offset;
       rect(9,info,372,62,17,'rgba(4,28,50,.72)');
@@ -508,7 +512,7 @@ export function createGame(host:LanternHost):LanternGame{
       leftWhale>=0?crossing:level===levels[0]?firstStep:level.lesson||'接通左右两岸，点亮所有菱形灯岛';
     const footer=wide?257:634+offset;
     if(review){
-      const musicalTip=!progress.music?'打开声音听水路演奏，也可以自己点岛弹':
+      const musicalTip=!music?'打开声音听水路演奏，也可以自己点岛弹':
         host.simpleNotes?'原速节拍 · 点岛敲节奏，菱形灯岛响铃':'点亮起的岛屿，弹一段自己的旋律';
       text(help&&activeTime<helpEnd?help:musicalTip,195,footer-30,16,ivory,true,'center',358);
       button(17,footer,170,48,'再播一次',startReview);
@@ -536,7 +540,7 @@ export function createGame(host:LanternHost):LanternGame{
     else if(panel==='map')map();
     else if(panel==='archive')drawArchive();
     else if(panel==='invite')drawInvite();
-    const warning=saveWarning||progress.music&&host.audioWarning;
+    const warning=saveWarning||music&&host.audioWarning;
     const saved=warning||(away?'同题练习 · 不改变原局进度':'进度保存在本机');
     if(warning||panel==='play'||review)text(saved,195,wide?331:711+offset,14,warning?orange:'#c8deea');
     c.restore();
@@ -599,7 +603,6 @@ export function createGame(host:LanternHost):LanternGame{
     playCode(code){
       const course=beaconLevel(code);
       if(!course||ended||adOpen)return false;
-      host.endChallenge?.();
       challenge(course);draw();return true;
     },
     tap(x,y,input){
@@ -611,7 +614,7 @@ export function createGame(host:LanternHost):LanternGame{
       if(!control)return;
       if(!started){
         started=true;last=Date.now();lastSave=activeTime;
-        if(control.run!==toggleSound&&progress.music)audio();
+        if(control.run!==toggleSound&&music)audio();
       }
       control.run();if(!ended)draw();
     },
