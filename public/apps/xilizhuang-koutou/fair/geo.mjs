@@ -1,3 +1,4 @@
+import {asset,offline,shareOrigin} from '../files.mjs';
 import {travelMusic} from './geo-music.mjs';
 import {mapPanel,badge} from './geo-panel.mjs';
 import {checkBuildings,decodeTerrain,journey} from './geo-data.mjs';
@@ -24,7 +25,7 @@ async function coverPixels(blob){
 
 export async function loadAtlas(world,signal){
   async function layer(file,method){
-    const response=await fetch('./data/'+file,{signal});
+    const response=await fetch(asset('data/'+file),{signal});
     if(!response.ok)throw new Error(file+' '+response.status);
     return response[method]();
   }
@@ -45,6 +46,7 @@ export function mapEntry(){
 }
 
 export function publish(place){
+  if(offline)return;
   if(window.parent!==window){
     window.parent.postMessage({type:'hub:hometown-map',map:place},location.origin);
   }else{
@@ -288,7 +290,7 @@ function toggleMarks(){
     publish(null);onReturn(where);
   }
   async function copy(){
-    const url=new URL('/?app=xilizhuang-koutou&map='+place,location.origin);
+    const url=new URL('/?app=xilizhuang-koutou&map='+place,shareOrigin());
     try{
       await navigator.clipboard.writeText(url.href);
       if(!signal.aborted)message('已复制「'+stopNames[place]+'」地图链接');

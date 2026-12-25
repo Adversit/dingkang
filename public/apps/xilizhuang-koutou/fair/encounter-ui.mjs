@@ -1,3 +1,4 @@
+import {asset} from '../files.mjs';
 import {
   encounters, pourTea, polish, woodSections, weights, oneJin, weigh, landscapePages, upsideDown, turnPage,
 } from './encounters.mjs';
@@ -179,7 +180,7 @@ async function picturePng(print, signal) {
     try {
       picture = await createImageBitmap(print);
       if (signal.aborted) return null;
-      worker = new Worker(new URL('./encounter-png.mjs', import.meta.url), {type: 'module'});
+      worker = new Worker(asset('fair/encounter-png.mjs'), {type: 'module'});
       return await new Promise((resolve, reject) => {
         worker.onmessage = e => resolve(e.data);
         worker.onerror = reject;

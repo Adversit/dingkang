@@ -56,7 +56,7 @@ export function createFair(root,state,{reduced,save,onRoad,onMap}) {
   }
   function draw(dt=0) {
     if(roam.active)roam.update(dt);
-    const result=view.draw({dt,route:roam.route,reduced:reduced(),progress:game.display,beat:game.beat,kite:game.kite});
+    const result=view.draw({dt,opening:root.dataset.exhibit==='opening',route:roam.route,reduced:reduced(),progress:game.display,beat:game.beat,kite:game.kite});
     moving=result.moving;
     if(result.step)sound.effect('step');
     game.locate(result);
@@ -249,6 +249,14 @@ export function createFair(root,state,{reduced,save,onRoad,onMap}) {
       return;
     }
     switch(action) {
+      case 'restart':
+        if(confirm('清除这次的印花、集章和行程，回到开场？')){
+          const start=new URL(location.href);
+          start.search='';
+          start.hash='';
+          location.replace(start);
+        }
+        break;
       case 'sound': void toggleSound();break;
       case 'time':
         fair.night=!fair.night;

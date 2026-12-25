@@ -62,6 +62,7 @@ export async function openValley(canvas,fair) {
   const destination=new T.Vector3(),companion=new T.Vector3();
   let place,mode='look',origin,angle=0,rotation=0,viewSize=1,viewTilt=0;
   let width=0,height=0,dusk=Number(fair.night),transition=1,flightHeight=0;
+  let openingMix=0;
   let time=0,still=0,lastFootfall=0,greet=0,needsShadows=true;
   const focusPoints = {
     village:[-3.23,1.69,6.1], orchard:[-18.04,2.77,2.92], market:[18.29,1.94,.32], lake:[0,2.8,-20],
@@ -146,7 +147,9 @@ export async function openValley(canvas,fair) {
     const fov=T.MathUtils.radToDeg(2*Math.atan(.394*desired/distance));
     if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
     angle=roaming?0:meeting?(place==='orchard'||place==='market'?-.323:.37):high ? (camera.aspect<.92?1.32:.115)+rotation : close?(place==='lake'?.09:0):step.angle+rotation;
-    const pitch=roaming?.787+narrow*.15:meeting?.159:high ? .92+viewTilt : close?(picking?.018:place==='lake'?.092:.13):step.pitch+viewTilt+narrow*.022;
+    if(openingMix)angle+=Math.sin(time*.21-.82)*.148*openingMix;
+    let pitch=roaming?.787+narrow*.15:meeting?.159:high ? .92+viewTilt : close?(picking?.018:place==='lake'?.092:.13):step.pitch+viewTilt+narrow*.022;
+    if(openingMix)pitch+=openingMix*(.025+.08*Math.exp(-time*.46)+.025*Math.sin(time*.34));
     const radial=distance*Math.cos(pitch);
     camera.position.set(nextTarget.x+Math.sin(angle)*radial,nextTarget.y+Math.sin(pitch)*distance,nextTarget.z+Math.cos(angle)*radial);
     camera.position.lerp(origin.position,1-f);
@@ -231,7 +234,7 @@ export async function openValley(canvas,fair) {
     const running=animateActor(pup,companion,dt,6.71,reduced,false);
     return {moving,running};
   }
-  function draw({progress,dt,reduced,kite,beat,route}) {
+  function draw({progress,dt,reduced,kite,beat,route,opening=false}) {
     if(!compact&&!reduced&&slow(dt)){
       compact=singleSample();
       renderer.shadowMap.enabled=false;
@@ -239,9 +242,10 @@ export async function openValley(canvas,fair) {
     } else if(width!==canvas.clientWidth || height!==canvas.clientHeight)size();
     if(!reduced)time+=dt;
     const oldDusk=dusk;
-    const amount=Number(progress.night)-dusk;
-    dusk=reduced?Number(progress.night):dusk+clamp(amount,-dt*1.4,dt*1.4);
-    if(Math.abs(amount)<.001)dusk=Number(progress.night);
+    openingMix=reduced?0:opening?1:Math.max(0,openingMix-dt*1.5);
+    const light=opening&&!reduced?(1-Math.cos(time*.23))*.5:Number(progress.night);
+    const amount=light-dusk;
+    dusk=reduced||Math.abs(amount)<.001?light:dusk+clamp(amount,-dt*1.4,dt*1.4);
     let walking,running;
     if(route) {
       const motion=stride(route,dt,reduced);

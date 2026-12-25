@@ -100,3 +100,33 @@ GitHub Adversit/dingkang 非强制推送，git ls-remote origin refs/heads/main 
 - 00:13 北京，实站 Chrome 390×844、减少动态、触控模拟，新匿名上下文 GET 真实会话、资源、地图，无请求替换，`work/v8/production-ride.py b` 使用 `verify-hometown-ride.py` 的布局、十二站、出票与双区域扫码断言。第 23.006 秒三维首站可操作，逐站选择拿到 600 分、5322 米，已下载的票可解码为正式域名的 map=ride，回到游戏大厅。脚本主动关闭 iframe 时三笔尚在准备的短片和村落模块请求被取消；配置不发写请求，未记录页面异常。证据 `outputs/v8/live-ride-b.log` 和 `outputs/v8/live-ride-b/`。本次为按站快速走通，正常速度另见本地 road4。
 
 - 00:09–00:14 北京，`python work/v8/live.py https://dingkang.vercel.app b df4c803` 未带会话、禁止跟随重定向，只读 120/120。78 个公开资源逐字节等于对应提交内容，5 个作品入口的分享卡元数据正确，8 次私有端点读取均返回 401。目录为三个空间、18 个模块记录、6 个展品、5 个在列游戏与 4 个归档游戏。公开会话为 no-store 匿名响应，登录开关为 owner，两个旧/新登录地址仍给出站主入口。未启用访客 ChatGPT 身份，未读取个人记录。日志 `outputs/v8/production-b.log` 和 `outputs/v8/b-http.json`。
+
+### E3 · 骑行冷启动基线，2026-12-26 00:18 北京
+
+`python scripts/verify-hometown-latency.py http://127.0.0.1:49301 outputs/v8/net-a.json --sample`，4bf194a 游戏，Chrome 新上下文，390×844、减少动态，CDP 140 ms、下行 2,000,000 B/s、上行 600,000 B/s。首站 5623 / 5646 / 5678 ms，中位 5646。独立页面共 83 条资源记录。首组 Cart.glb 到第 3382 ms 才发请求；单独扣住会话响应、路网下完再等 1 秒，完成的模型为 0，尚未启动骑行。模拟条件用于比较依赖路径，实际公网结果另记。
+
+- 00:19–00:20，北京，同一脚本和网络条件。初版同时预加载 net-b 全部通过，3 次 4426 / 4398 / 4422 ms，中位 4422。首个模型提前至约 333 ms 发起，11 个文件无重复下载，但 /session 约 1.8 秒才完成。所有非模块资源设低优先级的 net-c 为 4630 / 4587 / 4646 ms，会话约 1 秒，扣住响应后的模型观测只有 1/11，未通过预加载要求。继续调整竞争顺序。
+
+- 00:20–00:22，net-d 尝试降低大图层优先级，4 次首站中位 4919.5 ms，会话 1300–1323 ms。net-e 让浏览器先发现原本必需的 hub-storage.js，保持原执行位置和接口，预热街景模块、11 个 GLB 及四层地图。4 次首站 5516、4519、4516、4393 ms，中位 4517.5 ms，会话 837–874 ms，单次 JS 请求。扣住会话观察 11/11 模型已取，游戏仍未开始，首站无重复图层和模型请求，普通地图没取骑行场景和 GLB。使用 net-e，完整功能合入后再测。
+
+- 2026-12-26 00:19–00:29 北京。T03B 在 [公开入口](public-studios-test.md) 模拟慢会话、503、SSR、切换身份与灯港保护后合入 4f109e8。T08B 合入 9760591，49331 本地主站独立访客 27/27。声音和 MIDI 6、原哼唱 9、公开作品集 8、站内 4。详情 `outputs/v8/exhibit/sound-integrated/CHECK.md`。T09B 合入 2fb68c3，原提交 bcd9860 范围及 13 份 EPUBCheck 等见 [晚灯](evening-book-test.md)。三项均待集成发布。
+- 离线包首样和二样 `node scripts/build-hometown-kiosk.mjs` 各 16 项，解包逐项比对 SHA256SUMS。Chrome 断网 1440/390/320/812 显示真实三维村庄，1280 宽另有两地沙盘模型。`outputs/v8/kiosk-{a,b}-shots` 已复看，二样不再透出村内按键，横屏和 390 署名完整。浏览器功能专项另记。Node 家乡关联 122/122 见 `hometown-kiosk-b.tap`。
+
+- 00:32–00:35，北京。kt-b 最初误在关闭对照页后把 Enter 发给仍聚焦的沙盘按钮，并把纸版状态名读成 flat；kt-c 指定目标按钮、明确纸版为 paper 后，资料按钮有两个导致选择器冲突。kt-d 改用资料入口的完整语义名，复现了建筑文件在本地 blob 下载时没有指定文件名。给两层分别补上 .json 文件名，kt-e 的 KML、路网和两层原件字节、沙盘导出、离线进场和售票分别检查。E2 另复现从 compare.html 的沿路飞览入口到村内，重新开场会因 location.reload 保留 map=route 而跳过开场。离线重开只保留当前本地文件，去掉搜索参数和片段，取消继续原状态。
+
+### 2026-12-26 00:40 北京 · T07B 本地离线分支
+
+- 以 `node scripts/build-hometown-kiosk.mjs` 生成展台，用 `python -X utf8 scripts/verify-hometown-kiosk.py --browser chrome --out outputs/v8/kt-f --cases atlas phone narrow wide short paper motion` 和 Edge 的 atlas phone wide paper 实际解压至含空格中文路径。kiosk-e 版 SHA-256 fcc417aa58ef4affb64c77f5af35fc5fb5cb658e3c627b70c3746d92b875a093 的 Chrome 7 组通过，独立复看发现沙盘进地图、回村确认重开后仍进地图。
+- kiosk-f 版 f8841f45d32a0a4a0f2168ab1b980a6bbb83d5233b4a8ff51ad56e6c1eea704a 补了取消和确认重开的定向复现，Chrome 159.0.8154.113 七组及 Edge 159.0.4402.78 四组通过，见 outputs/v8/kt-f.log，kt-edge.log。宽度 320 / 390 / 812 / 1366 / 1440，含无 WebGL、动效和关动效。记录中的外部请求、页面异常、Web Storage 写入为空，确认后地址没有查询参数。图纸、地图来源、实际导出 GLB 与分享 QR 在相应分组断言。原始独立复核见 outputs/v8/kiosk-fair/CHECK.md。此版使用检出的源文件换行，后续统一为仓库 LF。
+
+### 2026-12-26 00:43 北京 · T07B 直达地址回归
+
+- 同一份 zip 校验脚本增加旧地址和本地文件请求约束后，kiosk-g（3f1f7ab3…）在 phone 组报 20 个多余 link，见 outputs/v8/kt-g-authored.log。在线入口显式调用 primeRide 后重建，kiosk-h（0db06b4a8bc6df1f348b992d097baec185673eaccfffdf98c8b2e879b2b8a10e，5,729,500 B）由 Windows Node 和 Ubuntu 22.04 Node v22.14.0 从同一工作树重建 --check 成功，见 outputs/v8/{kiosk-build-hc,linux-kiosk-h}.log。Chrome 七组均通过，见 kt-h.log，包括 ?map=ride 与只允许本地页面导航、内嵌素材加载的附加检查。
+- `node --experimental-strip-types --test --test-concurrency=3 tests/hometown*.test.mjs tests/xilizhuang*.test.mjs` 由 PowerShell 展开，125/125（outputs/v8/hometown-h.tap）。新增对联网站文件、Blob 字节与缓存、物种列表导入副作用和预取边界的行为断言。
+
+- 同版 Edge 四组通过（outputs/v8/kt-edge-h.log）。在线骑行第一次复跑七组在旧的 a[download] 选择器失败（rideG.log），现在分别核对 .zip 和 .kml 的目标。用 `scripts/verify-hometown-ride.py` 在 49301 八组小屏、横屏、音频挂起恢复与关闭、上下文丢失、无 WebGL 及缺地形等通过，七组完成 600 分，二维码解回本站。49331 的 hub0–hub3 四套主题保留 346 米进度。见 rideH.log、rideHostH.log。 `scripts/verify-hometown-start.py --repeat 2` 挂起、中断和四次冷启动/开声通过，后四次本地 ready 中位 1285 ms，启动最长任务时长中位 242.5 ms（startH.log），与公网速度分开看。
+- 主站工具集成证据在 outputs/v8/tools/integrated/CHECK.md，包含四份 EPUBCheck、四主题的日历纠冲与时刻、知证离线读稿和原件验证、身份交接。该轮发现对照 HTML 被误当成摘录单，另列 T09C，原有下载不改成允许读任意 HTML。八音盒集成证据见 outputs/v8/exhibit/sound-integrated/CHECK.md。
+
+- `scripts/verify-hometown-ride-film.py --cases phone desktop faults loss` 在本地 49301 通过（outputs/v8/rideMovieH.log、movieH/）。Chrome 实录 MP4 手机视口 720×1280，446 帧 18.835 s，桌面 1080×1920，445 帧 18.825 s，H.264 + AAC 48 kHz。尾码均解到公开骑行地址。故障覆盖无录制能力、启动、绘制、挂起、WebM、取消、失焦与音频中断等十条，另有 WebGL 丢失转纸上、pagehide。桌面 Chrome 模拟视口，未接真实手机。
+
+- `scripts/verify-hometown-latency.py http://127.0.0.1:49301 outputs/v8/net-h.json --repeat 4` 冷上下文，Chrome 390×844、140 ms 延迟、下行 2,000,000 B/s。直达骑行到第一个可选站 4477、4420、4419、4426 ms，中位 4423 ms。原版三次中位 5646 ms，少 1223 ms（21.7%）。会话挂起时已有 11 个公共模型，视图和 ready 未提前赋值，放行后模型及四份数据分别只加载一次。普通地图不加载骑行模型。该数字是本地固定网络模拟。 `scripts/verify-hometown-reference.py` 的 320、1360、390、812 四组 Google Maps 对照地址、相机、节点 0/57/126、弹窗隔离、平面图和双 GLB 中心均通过（ref-h.log），与外部服务实际返回分开。

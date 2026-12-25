@@ -1,3 +1,4 @@
+import {asset,takeHome} from '../files.mjs';
 import {icon} from './guide.mjs';
 import {stopNames} from './geo-camera.mjs';
 
@@ -116,10 +117,11 @@ export function mapPanel(){
         <h3>对照村镇布局</h3>
         <nav class="geo-links" aria-label="三维沙盘">
           <a href="./compare.html"${external}>并排看村镇 · 保存三维模型 ↗</a>
+          ${takeHome}
         </nav>
         <p>把路线文件导入 Google Earth 等支持 KML 的地图，照着橘线找村口、街巷和水库。也可以在高德地图查地名。</p>
         <nav class="geo-links" aria-label="地图与路线">
-          <a href="./data/route.kml" download="西李庄村到口头镇-行唐-20261201.kml">${badge('download')}下载路线 KML</a>
+          <a href="${asset('data/route.kml')}" download="西李庄村到口头镇-行唐-20261201.kml">${badge('download')}下载路线 KML</a>
           ${search('西李庄村')}${search('口头镇')}${search('口头水库')}
         </nav>
         <h3>资料与取舍</h3>
@@ -129,10 +131,10 @@ export function mapPanel(){
         <p>道路及水库 © OpenStreetMap contributors · ODbL 1.0。2026 年 12 月 1 日快照，12 月 18 日复核。地名参考 GeoNames。</p>
         <p>建筑来自 Che 等的 3D-GloBFP v4 与 Overture Maps Foundation，含 Shi 等的东亚数据（CC BY 4.0 / ODbL 1.0）。地表为 ESA WorldCover 2021，高程为 Copernicus DEM GLO-30。各图层许可与改编说明见下方。</p>
         <nav class="geo-links">
-          ${['SOURCES','FOOTPRINTS','COVER','TERRAIN'].map((file,i)=>'<a href="./data/'+file+'.txt"'+external+'>'+['道路与地名','建筑','地表','高程'][i]+' ↗</a>').join('')}
-          <a href="./data/roads.json" download="xilizhuang-koutou-roads.json">下载路网</a>
-          <a href="./data/footprints.json" download>下载估高轮廓</a>
-          <a href="./data/footprints-extra.json" download>下载补充轮廓</a>
+          ${['SOURCES','FOOTPRINTS','COVER','TERRAIN'].map((file,i)=>'<a href="'+asset('data/'+file+'.txt')+'"'+external+'>'+['道路与地名','建筑','地表','高程'][i]+' ↗</a>').join('')}
+          <a href="${asset('data/roads.json')}" download="xilizhuang-koutou-roads.json">下载路网</a>
+          <a href="${asset('data/footprints.json')}" download="footprints.json">下载估高轮廓</a>
+          <a href="${asset('data/footprints-extra.json')}" download="footprints-extra.json">下载补充轮廓</a>
         </nav>
       </div>
     </dialog>

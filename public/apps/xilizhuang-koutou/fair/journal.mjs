@@ -1,14 +1,15 @@
+import {asset,offline,shareOrigin,takeHome} from '../files.mjs';
 import {PLACES, hasSeal, stamps} from './rules.mjs';
 import {icon, stories, credits, tool} from './guide.mjs';
 import {encounters} from './encounters.mjs';
 import {postcard} from './prints.mjs';
 
 const stops=Object.keys(PLACES);
-const journey=new URL('/?app=xilizhuang-koutou',location.origin).href;
+const journey=new URL('/?app=xilizhuang-koutou',shareOrigin()).href;
 
 function listen(fair) {
   if(!fair.print || fair.print===65535)return '';
-  return `<a class="fair-song" href="/?space=play&amp;demo=astra&amp;indigo=${fair.print}" target="_blank" rel="noopener">
+  return `<a class="fair-song" href="${offline?shareOrigin():''}/?space=play&amp;demo=astra&amp;indigo=${fair.print}" target="_blank" rel="noopener">
     ${icon('flower')}把这块蓝布变成音乐 ↗</a>`;
 }
 
@@ -58,14 +59,15 @@ function help(saveInfo,flat,loading) {
       ${tool('geo','真实路线','route')}${flat?'':tool('atlas','故事全景','overview')}
       ${tool('road','沿路走','route')}${tool('album','乡集手记','diary')}
       <button data-fair="switch" ${loading?'disabled':''}>${icon('repeat')}${loading?'正在载入三维':flat?'打开三维村镇':'切到轻量画面'}</button>
-      ${tool('sync','存档与同步','save')}
+      ${offline?tool('restart','重新开场','repeat'):tool('sync','存档与同步','save')}
     </div>
     <p class="fair-aside fair-save">${saveInfo}</p>
+    ${takeHome}
     <details><summary>本土资料与素材</summary>
       <p>故事取材于河北省行唐县。在「真实路线」可对照村巷、口头镇和水库。「沿路走」沿公开道路探索，摊位、人物与活动地点是故事创作。</p>
       ${stops.map(id=>`<b>${PLACES[id].title}</b>${credits(stories[id])}`).join('')}
       <p>像素人物为原创。动物、植物和道具选自 Kenney、Quaternius，音乐由浏览器实时演奏。</p>
-      <a target="_blank" rel="noreferrer" href="./fair/models/SOURCES.txt">查看模型来源与授权 ↗</a>
+      <a target="_blank" rel="noreferrer" href="${asset('fair/models/SOURCES.txt')}">查看模型来源与授权 ↗</a>
     </details>`];
 }
 

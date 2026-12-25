@@ -70,3 +70,7 @@ yarn-error.log*
 /public/assets/yunque-sanguo/audio/music/battle.mp3
 /public/assets/yunque-sanguo/audio/music/city.mp3
 /public/assets/zhizheng-research/pdf.worker.min.mjs
+
+# Rebuilt from checked-in game, models and public map files by build-hometown-kiosk.mjs.
+/public/downloads/xingtang.zip
+/public/downloads/xingtang.zip.*.tmp

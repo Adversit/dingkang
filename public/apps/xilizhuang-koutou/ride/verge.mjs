@@ -1,11 +1,10 @@
 import * as T from 'three';
+import {species} from './early.mjs';
 import {clay} from './model.mjs';
 import {loadVillageModels} from '../fair/models.mjs';
 
 // Licensed models are loaded as one set for the street view. Bake the children's
 // rest transforms and colours into one mesh per species, not one draw per tree.
-const species=['CommonTree_3','BirchTree_2','Bush_1','Willow_1','Flower_4','Wheat_4','Corn_4',
-  'Crate','Bag_Open','Cart','MarketStand_2'];
 export const loadProps=()=>loadVillageModels(species);
 
 function modelGroup({mesh,size}) {

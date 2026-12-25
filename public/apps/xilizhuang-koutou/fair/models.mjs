@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {asset} from '../files.mjs';
 import {GLTFLoader} from '../../yourwar-battle-forge/assets/vendor/GLTFLoader.js';
 import {clone} from '../../yourwar-battle-forge/assets/vendor/utils/SkeletonUtils.js';
 
@@ -12,7 +13,7 @@ export async function loadVillageModels(ids=MODELS) {
   const loader=new GLTFLoader();
   const models=new Map();
   await Promise.all(ids.map(async id=>{
-    const {scene,animations}=await loader.loadAsync(new URL('./models/'+id+'.glb',import.meta.url).href);
+    const {scene,animations}=await loader.loadAsync(asset('fair/models/'+id+'.glb'));
     if(['CommonTree_3','Willow_1','PineTree_3','BirchTree_2','Bush_1'].includes(id)) {
       const foliage = {
         CommonTree_3:['#98aa42','#497f46'],BirchTree_2:['#e4b026','#dc730f'],PineTree_3:['#49774d','#345e49'],

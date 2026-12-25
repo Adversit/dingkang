@@ -9,6 +9,7 @@ fi
 
 # Also cover callers that invoke this bounded build directly.
 node "${script_dir}/restore-assets.mjs"
+node "${script_dir}/build-hometown-kiosk.mjs"
 
 command -v timeout || {
   echo "build-verified.sh requires GNU timeout." >&2

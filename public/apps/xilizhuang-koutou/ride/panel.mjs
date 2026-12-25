@@ -1,3 +1,4 @@
+import {asset,takeHome} from '../files.mjs';
 import {badge} from '../fair/geo-panel.mjs';
 
 function control(key,icon,text,hide=false){
@@ -100,8 +101,9 @@ export function dashboard(path) {
       <p>河北省石家庄市行唐县。约 5.32 公里，按公开路网推算。中段约 3.21 公里在路网中标作 S241。道路通行和街巷完整度待当地核实，游戏不能用来导航。人物、门楼、院墙、树木、车速、集市与灯彩为创作。</p>
       <p>建筑来自遥感识别和估高，可能漏识、重叠。游戏把压路轮廓画成地面，浅色屋顶表示缺少高度。小图层、影像和道路的版本或投影可能不同。</p>
       <p>© OpenStreetMap contributors · ODbL 1.0，GeoNames，Che 等 3D-GloBFP v4、Shi 等东亚建筑、Overture Maps、ESA WorldCover 2021、Copernicus DEM GLO-30。部分模型由 Quaternius 与 Kenney 以 CC0 发布。</p>
-      <nav>${[['道路与地名','data/SOURCES.txt'],['建筑','data/FOOTPRINTS.txt'],['地表','data/COVER.txt'],['高程','data/TERRAIN.txt'],['模型','fair/models/SOURCES.txt']].map(([label,url])=>'<a href="./'+url+'" target="_blank" rel="noopener noreferrer">'+label+' ↗</a>').join('')}</nav>
-      <a href="./data/route.kml" download="西李庄村到口头镇.kml">保存 Google Earth 路线</a>
+      <nav>${[['道路与地名','data/SOURCES.txt'],['建筑','data/FOOTPRINTS.txt'],['地表','data/COVER.txt'],['高程','data/TERRAIN.txt'],['模型','fair/models/SOURCES.txt']].map(([label,url])=>'<a href="'+asset(url)+'" target="_blank" rel="noopener noreferrer">'+label+' ↗</a>').join('')}</nav>
+      ${takeHome}
+      <a href="${asset('data/route.kml')}" download="西李庄村到口头镇.kml">保存 Google Earth 路线</a>
       <button class="ride-return" type="button" data-ride="dismiss">知道了</button>
     </dialog>
     <section class="ride-results" hidden>

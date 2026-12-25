@@ -195,7 +195,8 @@ def direct(page,out,label):
     act(frame,'photo',touch)
     act(frame,'info',touch)
     expect(frame.locator('.ride-info')).to_be_visible()
-    assert frame.locator('.ride-info a[download]').get_attribute('href')=='./data/route.kml'
+    assert frame.locator('.ride-info a[download$=".kml"]').get_attribute('href')=='./data/route.kml'
+    assert frame.locator('.ride-info a[download$=".zip"]').get_attribute('href')=='/downloads/xingtang.zip'
     act(frame,'dismiss')
     act(frame,'go',touch)
     for n in range(12):

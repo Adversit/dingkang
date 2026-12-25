@@ -5,7 +5,7 @@ import {paintGood} from './goods.mjs';
 
 const ease=x=>x*x*(3-2*x);
 const clamp=x=>Math.max(0,Math.min(1,x));
-const paper='#fff6d9', jade='#103d38', amber='#ffc461';
+const paper='#fff6d9', amber='#ffc461';
 const titleFont='"STKaiti","Kaiti SC",KaiTi,"Songti SC",SimSun,serif';
 const bodyFont='"Microsoft YaHei","PingFang SC",system-ui,sans-serif';
 

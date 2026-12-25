@@ -20,6 +20,7 @@ import {
   detourKey,
   takeDetour,
 } from './world.mjs';
+import { asset, offline } from './files.mjs';
 import { mapEntry, openMap, loadAtlas, publish } from './fair/geo.mjs';
 import { createFair } from './fair/main.mjs';
 import { createScore } from '../game-score.mjs';
@@ -120,7 +121,7 @@ function syncSave() {
     error: '账号存档不可用',
     loading: '正在读取存档',
   };
-  const text = guest ? '访客试玩 · 本次有效' : labels[status] || '准备存档';
+  const text = offline ? '离线展台 · 本次有效' : guest ? '访客试玩 · 本次有效' : labels[status] || '准备存档';
   setText('save', text);
   fair?.status(status === 'conflict' ? '存档冲突 · 在更多里打开存档与同步' : text,
     !guest && ['conflict', 'error', 'offline'].includes(status));
@@ -752,6 +753,7 @@ document.addEventListener('click', async (e) => {
     } else if (unreadableSave) return;
     else if (a === 'fair') {
       showTown();
+      town.querySelector('.fair-dock [data-fair=road]').focus({ preventScroll: true });
       return;
     } else if (a === 'geography') {
       setPanel(null);
@@ -837,7 +839,7 @@ async function boot() {
       ['下载路网', './data/roads.json'],
     ]) {
       const link = document.createElement('a');
-      link.href = url;
+      link.href = url.startsWith('./') ? asset(url.slice(2)) : url;
       link.textContent = title;
       if (url.endsWith('.json')) link.download = 'xilizhuang-koutou-roads.json';
       else {
@@ -849,12 +851,12 @@ async function boot() {
     (mapPanel.querySelector('.xk-map-body') || mapPanel).append(credit);
   }
   const [data, scene, storage] = await Promise.all([
-    fetch('./data/roads.json').then((response) => {
+    fetch(asset('data/roads.json')).then((response) => {
       if (!response.ok) throw Error('道路地图未能加载。');
       return response.json();
     }),
     import('./scene.mjs'),
-    bridge?.ready.then(() => ({ ok: true })).catch((error) => ({ ok: false, error })) ??
+    offline ? null : bridge?.ready.then(() => ({ ok: true })).catch((error) => ({ ok: false, error })) ??
       Promise.resolve({ ok: false, error: Error('账号存档组件未加载。') }),
   ]);
   world = createWorld(data);
@@ -862,6 +864,16 @@ async function boot() {
   paintMap = scene.paintMap;
   paintExchange = scene.paintExchange;
   drawKeepsake = scene.drawKeepsake;
+  if (offline) {
+    const {openExhibit} = await import('./kiosk.mjs');
+    guest = true;
+    state = newJourney(world);
+    showTown();
+    document.documentElement.dataset.gameReady = 'true';
+    if (mapEntry() === 'route') showGeography();
+    else openExhibit(world, showGeography);
+    return;
+  }
   const from = document.referrer && new URL(document.referrer);
   const sceneUrl = new URL('./diorama/', location.href);
   const fromDiorama = from && from.origin === sceneUrl.origin &&

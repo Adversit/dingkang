@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {asset} from '../files.mjs';
 import { mapsUrl } from '../fair/geo-reference.mjs';
 import { GLTFLoader } from '/apps/yourwar-battle-forge/assets/vendor/GLTFLoader.js';
 const by = (id) => document.getElementById(id),
@@ -114,7 +115,7 @@ for (const b of ctl)
     update();
   };
 async function restore(item) {
-  const source = await fetch('./compare/' + item.key + '.bin');
+  const source = await fetch(asset('compare/' + item.key + '.bin'));
   if (!source.ok) throw Error('Model ' + source.status);
   const glb = await new Response(source.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const scene = (await new GLTFLoader().parseAsync(glb, '')).scene;

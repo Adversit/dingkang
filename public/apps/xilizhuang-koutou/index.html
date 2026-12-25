@@ -10,6 +10,11 @@
   <link rel="stylesheet" href="./fair/geo.css">
   <link rel="stylesheet" href="./ride/ride.css">
   <script type="importmap">{"imports":{"three":"/apps/yourwar-battle-forge/assets/vendor/three.module.js"}}</script>
+  <link rel="preload" href="/hub-storage.js" as="script">
+  <script type="module" async>
+    import {primeRide} from './ride/early.mjs';
+    primeRide();
+  </script>
   <!-- Shared by the story and the atlas and ride links. Keep GLBs and map layers on demand. -->
   <link rel="modulepreload" href="./game.mjs">
   <link rel="modulepreload" href="./world.mjs">
