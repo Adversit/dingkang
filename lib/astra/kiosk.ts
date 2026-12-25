@@ -60,7 +60,9 @@ export function isJpeg(value: string) {
 
 // The only visitor data in the document is inert template text. Escaping
 // HTML delimiters also prevents character references from changing the title.
-export function buildEdition(edition: Edition, bundle: Bundle) {
+export function buildEdition(edition: Edition, bundle: Bundle, linkMusicBox = false) {
+  const showBox = linkMusicBox && edition.art.kind === 'film' &&
+    /^1\.[012]\.\d{1,3}\.\d{1,3}\.\d{2,3}\.[0-7]{8}$/.test(edition.recipe);
   const payload = JSON.stringify(edition).replaceAll('&', '\\u0026').replaceAll('<', '\\u003c').replaceAll('>', '\\u003e');
   const name = '万花琴-' + edition.title.replace(/[<>:"/\\|?*]/g, '·') + '.html';
   const html = `<!doctype html>
@@ -102,7 +104,13 @@ export function buildEdition(edition: Edition, bundle: Bundle) {
     </div>
   </div>
   <p id="guide">在镜面上左右换拍，上下变调。轻敲铜管可逐拍升音。也可以选中镜面，用方向键和回车弹奏。</p>
-  <p id="clock"></p>
+  <p id="clock"></p>${showBox ? `
+  <p><a href="https://dingkang.vercel.app/?space=play&amp;demo=music-box&amp;lens=${edition.recipe}" target="_blank" rel="noopener noreferrer" aria-label="用导出时的八拍打开手摇八音盒，需联网">
+    <svg width="222" height="44" viewBox="0 0 222 44" aria-hidden="true">
+      <rect width="222" height="44" fill="#f8dc9c" rx="7"/>
+      <text x="111" y="28" fill="#173531" text-anchor="middle" font-size="16">联网手摇这份原谱 ↗</text>
+    </svg>
+  </a></p>` : ''}
 </dialog>
 <p id="opening" role="status">正在点亮镜面。若画面未出现，请用支持脚本的现代浏览器打开完整的 HTML 文件。</p>
 <template id="edition">${payload}</template>

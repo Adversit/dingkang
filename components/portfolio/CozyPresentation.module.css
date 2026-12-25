@@ -276,6 +276,43 @@
   text-wrap:balance;
 }
 .actions {gap:12px;margin-top:auto}
+.strip,.ticket {
+  display:flex;align-items:stretch;position:relative;isolation:isolate;align-self:center;
+  background:#ffeab4;
+  border:1px solid #b58a4b;
+  border-radius:3px;
+  box-shadow:inset 0 0 0 3px #fff2d3,1px 3px 3px #5e3a1929;
+  max-width:100%;width:min(100%,410px);
+}
+.album .ticket,.album .strip button {
+  color:#592c16;font:700 17px/1.3 var(--hand);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+}
+.ticket {gap:12px;padding:6px 12px}
+.stamp {
+  width:51px;height:46px;background:url('./rider.png') center 39% / cover;
+  border:2px solid #fffef2;box-shadow:1px 1px 3px #60300985;transform:rotate(-4deg);
+}
+.ticket .distance {display:flex;flex:1;justify-content:center;align-items:center;gap:8px;font:600 16px/1.25 system-ui}
+.ticket strong {padding:10px 0 10px 12px;border-left:2px dashed #a56236;color:#903015}
+.strip {padding:3px 0;background:
+  radial-gradient(circle,#825722 1px,transparent 1.4px) 0 0/10px 100% repeat-x,#ffebb5}
+.strip button {flex:auto;gap:8px;padding:6px 9px;min-height:44px;background:#ffebb5}
+.strip button+button {border-left:2px dashed #b7844b;color:#902e18}
+.album .strip button:hover,.ticket:hover {background:#ffe097}
+.album .strip button:focus-visible,.ticket:focus-visible {outline:3px solid #125878;outline-offset:3px}
+@container album (max-width:890px) {
+  .album .strip button {font-size:16px;gap:4px;padding-inline:4px}
+  .strip [data-enter=box] svg {width:44px}
+  .stamp {width:42px;height:42px}
+  .ticket {gap:6px;padding-inline:6px}
+  .ticket strong {padding-left:7px;font-size:16px}
+}
+@container album (max-width:353px) {
+  .strip [data-enter=box] svg {width:31px}
+  .stamp {width:34px}
+  .ticket .distance {gap:5px}
+}
 .actions button {font-size:16px;min-height:46px;padding-inline:clamp(12px,1.8cqw,28px)}
 .actions button:first-child {
   background:linear-gradient(#3b6751,#2b503c);

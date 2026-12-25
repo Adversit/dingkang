@@ -9,7 +9,13 @@ export function productSheet(work:Work, scenario:string, note:string, url:string
   const kind=work.scenarios.find(value=>value===scenario)??work.scenarios[0];
   const requirement=note.trim();
   const page=new URL(url);
-  if(!['https:','http:'].includes(page.protocol))throw new Error('无法生成公开体验链接。');
+  const style=page.searchParams.get('style')??'';
+  const route=new URLSearchParams({space:'portfolio',view:'show',work:work.id,style});
+  if(!['https:','http:'].includes(page.protocol)||!['classic','night-harbor','kinetic','cozy'].includes(style)||
+      page.href!==page.origin+'/?'+route)throw new Error('无法生成公开体验链接。');
+  const experience='experience' in work
+    ? `<section><h2>直接试玩</h2><p><a href="${escape(work.experience.url)}" rel="noreferrer">${escape(work.experience.label)} ↗</a></p></section>`
+    : '';
   const code=qr && /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(qr)
     ? `<img width="120" height="120" alt="扫码体验${escape(work.name)}" src="${qr}">` : '';
   const block=(title:string,text:string)=>`<section><h2>${escape(title)}</h2><p>${escape(text)}</p></section>`;
@@ -35,6 +41,7 @@ section h2{color:#255c50}footer{display:flex;align-items:center;gap:18px;margin-
 <h1>${escape(work.name)}</h1><p>${escape(work.title)}</p></header>
 ${block('适用场景',work.audience)}
 ${block('现在可以体验',work.deliver)}
+${experience}
 ${block('实现方法',work.method)}
 ${block('验收时检查',work.proof)}
 ${block('需要准备',work.needs)}

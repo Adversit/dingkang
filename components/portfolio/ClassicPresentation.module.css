@@ -51,6 +51,30 @@
 .actions button {min-height:46px}
 .actions .primary {background:var(--action);color:#fff;border-color:var(--action)}
 .actions .primary:hover {background:#113767}
+.caption[data-live] {display:grid;grid-template-columns:1fr auto;gap:8px 12px}
+.caption[data-live] h2 {font-size:clamp(20px,2cqw,27px)}
+.caption[data-live] .actions {grid-row:1/3;grid-column:2}
+.tools {display:flex;align-items:center;gap:6px}
+.desk .tools button {
+  gap:8px;padding:4px 12px 4px 8px;min-height:46px;cursor:pointer;border:1px solid #bfd3eb;
+  border-radius:7px;color:#123e6f;background:#eff6ff;white-space:nowrap;font-size:16px;font-weight:650;
+}
+.tools button:hover {border-color:#3581c5;background:#e1eeff}
+.tools button:focus-visible {outline:3px solid var(--action);outline-offset:2px}
+.tools small {margin-left:5px;color:#415c7a;font-size:14px;font-weight:500}
+.tools .photo {width:44px;height:36px;border-radius:4px;background:#d8ecf7 url('./rider.png') center 39% / cover}
+.tools [data-enter=box] svg {color:#2965aa;width:54px}
+@container plans (max-width:1000px) {
+  .caption[data-live] {grid-template-columns:1fr;gap:10px}
+  .caption[data-live] .actions {grid-area:auto;justify-content:stretch}
+  .caption[data-live] .actions button:first-child,.tools button {flex:1;justify-content:center}
+  .tools button[data-enter=ride] {justify-content:start}
+  .tools button[data-enter=ride] small {margin-left:auto}
+}
+@container plans (max-width:353px) {
+  .desk .tools button {padding-inline:6px;gap:5px}
+  .tools [data-enter=box] svg {width:40px}
+}
 @container plans (max-width:775px) {
   .sheet {grid-template-columns:1fr;gap:16px;padding:15px 0}
   .index {grid-template-rows:auto;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}

@@ -139,7 +139,11 @@ def brief(page, theme, work, prefix):
     expect(doc.locator('main')).to_contain_text(note)
     expect(doc.locator('header')).to_contain_text(chosen)
     assert not doc.locator('script').count()
-    assert doc.locator('a').get_attribute('href') == public(theme,work)
+    assert doc.locator('footer a').get_attribute('href') == public(theme,work)
+    experience={'hometown':'?app=xilizhuang-koutou&map=ride','astra':'?space=play&demo=music-box'}.get(work)
+    if experience:
+        assert doc.locator('section a').get_attribute('href') == 'https://dingkang.vercel.app/'+experience
+    expect(doc.locator('a')).to_have_count(2 if experience else 1)
     if urlsplit(base).hostname in ['127.0.0.1','localhost','dingkang.vercel.app','::1']:
         qr = doc.locator('footer img')
         expect(qr).to_be_visible()

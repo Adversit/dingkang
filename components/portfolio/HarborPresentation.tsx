@@ -1,13 +1,14 @@
 'use client';
 
-import {ArrowUpRight, Check, FileText, Share2} from 'lucide-react';
+import {ArrowUpRight, Check, FileText, Play, Share2} from 'lucide-react';
+import ScoreButtons from './PaperScore';
 import type {KeyboardEvent} from 'react';
 import HarborLights from '../hub-scenes/HarborLights';
 import type {PresentationProps} from './types';
 import s from './HarborPresentation.module.css';
 
 export default function HarborPresentation({
-  work, works, shared, motion, disabled, preview, onSelect, onOpen, onBrief, onShare,
+  work, works, shared, motion, disabled, preview, activity, onSelect, onOpen, onBrief, onShare,
 }: PresentationProps) {
   const selected = works.findIndex(item => item.id === work.id);
 
@@ -40,9 +41,15 @@ export default function HarborPresentation({
 
       <div className={s.projection}>
         <div className={s.description} aria-live="polite" aria-atomic="true">
-          <p className={s.name}>{work.name}</p>
+          {work.id!=='hometown'&&<p className={s.name}>{work.name}</p>}
           <h2>{work.title}</h2>
-          <p className={s.result}>{work.result}</p>
+          {!activity?<p className={s.result}>{work.result}</p>:<div className={s.trailer}>
+            {activity.kind==='ride'
+              ? <button type="button" data-enter="ride" disabled={disabled} onClick={activity.start}>
+                  <span className={s.still}/><Play size={17} fill="currentColor"/>骑车赶集<small>5.32 公里</small>
+                </button>
+              : <ScoreButtons activity={activity} disabled={disabled}/>}
+          </div>}
         </div>
         <div className={s.screen}>
           <div className={s.preview}>{preview}</div>
