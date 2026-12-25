@@ -56,7 +56,7 @@ export async function readStrip(file:File,signal:AbortSignal) {
 
 // A visible strip on a dark mat. Its demo faults are punched into pixels
 // before any detection; re-importing the PNG exercises the very same reader.
-export function specimen(lens:Lens){
+export function specimen(lens:Lens,tag?:string){
   const paper=canvas(strip.length*density,strip.width*density);
   paper.scale(density,density);
   paper.fillStyle='#fffcf1';
@@ -99,7 +99,7 @@ export function specimen(lens:Lens){
   photo.fillStyle='#efc374';
   photo.fillRect(56,46,8,48);
   photo.font='600 32px "Microsoft YaHei",sans-serif';
-  photo.fillText('模拟打孔样张',84,82);
+  photo.fillText('模拟打孔样张'+(tag?'   /   '+tag+' 号':''),84,82);
   photo.font='26px "Microsoft YaHei",sans-serif';
   photo.fillStyle=cream;
   photo.fillText('180 × 41 毫米     /     '+lens.notes.map(n=>tracks[rows[n]]).join('   '),56,678);
@@ -177,7 +177,7 @@ export async function savePng(element:HTMLCanvasElement,name:string){
   link.click();
 }
 
-export function report(beats:Beat[],tempo:number,simulated:boolean,adjusted:boolean){
+export function report(beats:Beat[],tempo:number,simulated:boolean,adjusted:boolean,tag?:string){
   // Only the verdicts and abstract geometry leave the browser.
   const c=canvas(1200,1550);
   function text(value:string,x:number,y:number,size=29,color=ink,bold=false){
@@ -189,7 +189,7 @@ export function report(beats:Beat[],tempo:number,simulated:boolean,adjusted:bool
   c.fillStyle=ink;c.fillRect(0,0,1200,210);
   c.font='bold 56px SimSun,serif';c.fillStyle=cream;
   c.fillText('手摇八音盒 · 孔位校对单',68,94);
-  text(simulated?'模拟打孔样张':'本地图片判读',68,158,31,'#ffdf9e',true);
+  text((tag?tag+' 号 · ':'')+(simulated?'模拟打孔样张':'本地图片判读'),68,158,31,'#ffdf9e',true);
   text('15 音 C 大调    /    '+tempo+' 拍/分    /    180 × 41 毫米',408,158,29,cream);
   const issues=beats.filter(b=>b.state!=='match').length;
   const verdict=recommendation(beats);

@@ -131,6 +131,8 @@
 .proof p{margin-block:12px;font-size:15px}
 .proof .primary,.proof .secondary{width:100%;gap:9px;font-weight:650}
 .proof .secondary{border-color:#43574062}
+.tools{display:flex;gap:8px;margin-top:8px}
+.proof .tools button{padding-inline:5px;gap:5px}
 .proof .primary{color:white;background:var(--ink);box-shadow:none;border-color:transparent}
 .proof .primary:hover{background:#285840}
 .proof a{padding-inline:0;font-size:14px}

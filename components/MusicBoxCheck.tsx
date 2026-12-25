@@ -13,10 +13,11 @@ type Shot={
   photo:Picture;
   corners:Corners;
   simulated:boolean;
+  generated:boolean;
   adjusted:boolean;
   verified:boolean;
 } & ReturnType<typeof inspect>;
-type Props={lens:Lens;close():void;cut():boolean};
+type Props={lens:Lens;tag?:string;close():void;cut():boolean};
 type Mode='原谱'|'孔位';
 const cornersNames=['进纸端高音角','末端高音角','末端低音角','进纸端低音角'];
 
@@ -65,7 +66,7 @@ function Edges({photo,corners,update}:{photo:Picture;corners:Corners;update(poin
   </div>;
 }
 
-export default function MusicBoxCheck({lens,close,cut}:Props) {
+export default function MusicBoxCheck({lens,tag,close,cut}:Props) {
   const dialog=useRef<HTMLDialogElement>(null);
   const file=useRef<HTMLInputElement>(null);
   const canvas=useRef<HTMLCanvasElement>(null);
@@ -123,10 +124,10 @@ export default function MusicBoxCheck({lens,close,cut}:Props) {
     setCorners(undefined);
     setShot(undefined);
     try {
-      const photo=source?await readStrip(source,signal):specimen(lens);
+      const photo=source?await readStrip(source,signal):specimen(lens,tag);
       signal.throwIfAborted();
       const {corners:points,labeled}=orient(photo);
-      choose({photo,corners:points,adjusted:false,verified:labeled,simulated:!source||isSpecimen(photo),
+      choose({photo,corners:points,adjusted:false,verified:labeled,generated:!source,simulated:!source||isSpecimen(photo),
         ...inspect(photo,points,targets)});
     }catch(e){
       if(!signal.aborted)setError(e instanceof Error&&e.name==='Error'?e.message:'无法读取这张照片，请换一张清楚的纸带照片。');
@@ -149,13 +150,15 @@ export default function MusicBoxCheck({lens,close,cut}:Props) {
     if(!shot)return;
     setError('');
     try{
+      const prefix=tag?'八音盒-'+tag+'号-':'八音盒-';
       if(sample){
+        if(!shot.generated)return;
         const raw=document.createElement('canvas');
-        paintImage(raw,specimen(lens));
-        await savePng(raw,'八音盒-模拟打孔样张');
+        paintImage(raw,shot.photo);
+        await savePng(raw,prefix+'模拟打孔样张');
       }else{
-        const page=report(shot.beats,lens.tempo,shot.simulated,shot.adjusted);
-        await savePng(page,shot.simulated?'八音盒-模拟校对单':'八音盒-孔位校对单');
+        const page=report(shot.beats,lens.tempo,shot.simulated,shot.adjusted,tag);
+        await savePng(page,prefix+(shot.simulated?'模拟校对单':'孔位校对单'));
       }
     }catch{
       setError('暂时无法保存，请允许图片下载后重试。');
@@ -196,7 +199,7 @@ export default function MusicBoxCheck({lens,close,cut}:Props) {
   const verdict=shot?recommendation(shot.beats):'';
   return <dialog className={styles.dialog} aria-label="纸带校对" ref={dialog} onCancel={e=>{e.preventDefault();close();}}>
     <header>
-      <h2>纸带校对</h2>
+      <h2>{tag&&tag+' 号 · '}纸带校对</h2>
       {shot&&<span>{shot.simulated?'模拟样张':'本地图片'}</span>}
       <button onClick={close} aria-label="关闭校对"><X size={21}/></button>
     </header>
@@ -209,7 +212,7 @@ export default function MusicBoxCheck({lens,close,cut}:Props) {
     <div className={styles.actions}>
       <button className={styles.main} onClick={()=>file.current?.click()} disabled={busy}>
         <Camera size={19}/>{busy?'正在校对':'选纸带照片'}</button>
-      {!shot?.simulated?<button onClick={()=>open()} disabled={busy}>试模拟样张</button>:
+      {!shot?.generated?<button onClick={()=>open()} disabled={busy}>试模拟样张</button>:
         <button onClick={()=>save(true)}><Download size={18}/>下载样张</button>}
     </div>
     {!shot&&<div className={styles.guide}>
