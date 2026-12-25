@@ -13,11 +13,11 @@ const turns=[
 ];
 
 function embark(voyage) {
-  const heard=[];
+  const heard=[],chimes=[];
   let state;
   const round=game.create({
     voyage,reducedMotion:true,random:()=>.5,
-    chime(){},
+    chime:(...notes)=>chimes.push(notes),
     signal:notes=>heard.push(notes),
     drawHarbor(view){state=structuredClone(view);return false;},
   });
@@ -36,8 +36,59 @@ function embark(voyage) {
     for(const p of points)round.pointer('move',...p);
     round.pointer('up',...last);
   }
-  return {round,heard,frame,drag};
+  return {round,heard,chimes,frame,drag};
 }
+
+test('a tap, slight drift or interrupted grab cannot undock or play a departure chime',()=>{
+  for(let chart=0;chart<4;chart++) {
+    const {round,frame,chimes}=embark(chart);
+    const before=frame(), status=round.status;
+    const x=before.ship.x+18, y=before.ship.y-10;
+    for(const [event,dx,dy] of [['up',0,0],['up',4,5],['cancel',16,4],['move',500,0]]) {
+      round.pointer('down',x,y);
+      assert.equal(frame().held,true);
+      round.pointer('move',x+3,y+4);
+      round.pointer(event,x+dx,y+dy);
+      round.pointer('up',x+80,y);
+      assert.deepEqual(frame(),before);
+      assert.equal(round.status,status);
+      assert.deepEqual(chimes,[]);
+    }
+  }
+});
+
+test('grabbing a lit boat near a reef never pulls it onto the finger before the swipe',()=>{
+  const {round,frame,drag,heard,chimes}=embark(1);
+  drag([60,350],[120,260],[152,238]);
+  const before=frame();
+  assert.equal(before.buoys[0].lit,true);
+  drag([163,227],[163,227]);
+  assert.deepEqual(frame(),before);
+  assert.match(round.status,/船体 3\/3 · 金标已亮/);
+  assert.deepEqual(chimes,[[64,69]]);
+  drag([163,227],[157,233]);
+  assert.deepEqual(frame().ship,{x:146,y:244});
+  assert.deepEqual(heard,[[69]]);
+  assert.match(round.status,/船体 3\/3 · 金标已亮/);
+  round.pointer('down',146,244);
+  round.pointer('move',153,244);
+  assert.deepEqual(frame().ship,{x:153,y:244});
+  round.pointer('up',153.5,244);
+  assert.deepEqual(frame().ship,{x:153.5,y:244});
+  drag([153,244],[300,270],[300,350]);
+  assert.equal(round.score,160);
+});
+
+test('a fast press to release stroke from the edge of the grab ring still crosses a reef once',()=>{
+  const {round,frame,drag}=embark(1);
+  for(let i=1;i<=3;i++) {
+    drag([100,350],[300,350]);
+    assert.match(round.status,new RegExp('船体 '+(3-i)+'/3'));
+    assert.equal(frame().docked,true);
+  }
+  assert.equal(round.result.won,false);
+  assert.doesNotMatch(round.status,/走虚线/);
+});
 
 function distance(a,b,c) {
   const dx=b.x-a.x,dy=b.y-a.y;

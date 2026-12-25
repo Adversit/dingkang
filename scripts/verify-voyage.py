@@ -173,6 +173,32 @@ def run(browser, width, height, mode, theme):
             expect(score).to_have_text('0 分')
         snap(f'open-{index}')
         bounds()
+        if index == 0:
+            box = canvas.bounding_box()
+            swipe([A])
+            swipe([(78, 342), (81, 346)])
+            expect(status).to_contain_text('从邮船起划')
+            assert canvas.bounding_box() == box
+            snap('still-docked')
+        if index == 1:
+            box = canvas.bounding_box()
+            swipe([A, (120, 260), (152, 238)])
+            expect(status).to_contain_text('船体 3/3 · 金标已亮')
+            snap('near-reef')
+            swipe([(163, 227)])
+            expect(status).to_contain_text('船体 3/3 · 金标已亮')
+            snap('tap')
+            swipe([(163, 227), (157, 233)])
+            expect(status).to_contain_text('船体 3/3 · 金标已亮')
+            assert canvas.bounding_box() == box
+            snap('short-stroke')
+            swipe([(146, 244), (300, 270), D])
+            expect(score).to_have_text('160 分')
+            press('暂停游戏')
+            press('重新开始')
+            expect(status).to_contain_text(PORTS[index])
+            expect(score).to_have_text('0 分')
+            result['regrab'] = True
         if index == 1 and mode == 'retry':
             box = canvas.bounding_box()
             swipe([A, (180, 343)])

@@ -68,7 +68,8 @@ function create(host: ShortHost): ShortRound {
   const signals=()=>buoys.filter(b=>b.lit).length;
   let delivered = 0, hull = 3, ship = ports[0];
   const crossings: Point[][] = [];
-  let wake = [ship], held = false, time = 0, heading = 2.1, splash = 0;
+  let wake = [ship], time = 0, heading = 2.1, splash = 0;
+  let grip: {start:Point; origin:Point; sailing:boolean} | undefined;
   let message = index ? course.name : '从邮船起划';
   let struck: Reef | undefined;
 
@@ -93,12 +94,12 @@ function create(host: ShortHost): ShortRound {
       struck = obstacle;
       hull--;
       splash = .7;
-      message = '触礁，走虚线';
+      message = hull ? '触礁，走虚线' : '触礁，需修船';
       ship = ports[delivered];
       host.chime(55,50,43);
       if (!hull) round.result = {won:false,text:`邮船需要修理。已送达 ${delivered} 封，绕开红圈再试一次。`};
       wake=[ship];
-      held=false;
+      grip=undefined;
       return;
     }
     // Only intersections before docking belong to this crossing. A lost
@@ -138,7 +139,7 @@ function create(host: ShortHost): ShortRound {
       return;
     }
     wake = [ship];
-    held = false;
+    grip = undefined;
   }
 
   const round: ShortRound = {
@@ -151,28 +152,38 @@ function create(host: ShortHost): ShortRound {
       return '绕红圈送到亮岛，金标 +30。';
     },
     get status() {
-      return `送信 ${delivered}/3 · 船体 ${hull}/3` + (message ? ' · '+message : '');
+      const hint = message || (grip ? '' : '接着拖邮船');
+      return `送信 ${delivered}/3 · 船体 ${hull}/3` + (hint ? ' · '+hint : '');
     },
     pointer(type,x,y) {
       if (round.result) return;
       if (type === 'cancel' || x < 0 || x >= 360 || y < 0 || y >= 420) {
-        held = false;
+        grip = undefined;
         return;
       }
       if (type === 'down') {
-        held = Math.hypot(x-ship.x,y-ship.y) <= (ship===ports[delivered]?43:32);
-        if (held) {
-          message = '驶向亮灯处';
-          host.chime(64,69);
-        }
+        const radius = ship===ports[delivered] ? 43 : 32;
+        grip = Math.hypot(x-ship.x,y-ship.y) <= radius
+          ? {start:{x,y},origin:ship,sailing:false} : undefined;
         return;
       }
-      if (!held) return;
-      sail(x,y);
-      if (type === 'up') held = false;
+      if (!grip) return;
+      const {start,origin} = grip;
+      const travel = Math.hypot(x-start.x,y-start.y);
+      if (!grip.sailing && travel >= 7) {
+        grip.sailing = true;
+        host.chime(64,69);
+      }
+      if (grip.sailing) {
+        // A short stroke nudges from the hull, even when grabbed by the bow.
+        // Blend to the fingertip for long strokes so ports remain easy to aim at.
+        const offset = Math.max(0, Math.min(1, (64-travel)/48));
+        sail(x+(origin.x-start.x)*offset, y+(origin.y-start.y)*offset);
+      }
+      if (type === 'up') grip = undefined;
     },
     key(key) {
-      if (round.result || held) return;
+      if (round.result || grip) return;
       const step = {ArrowRight:[20,0], ArrowLeft:[-20,0], ArrowUp:[0,-20], ArrowDown:[0,20]}[key];
       if (!step) return;
       sail(ship.x+step[0],ship.y+step[1]);
@@ -189,6 +200,7 @@ function create(host: ShortHost): ShortRound {
       c.lineCap = c.lineJoin = 'round';
       water(c,t,course.sea,index);
       const docked = ship === ports[delivered];
+      const held = Boolean(grip);
       const modeled = host.drawHarbor?.({ ship, ports, reefs, buoys, delivered, heading, held, docked, time: t, reducedMotion: host.reducedMotion },snapshot);
       if(round.result) {
         for (const [i,route] of crossings.entries()) {
@@ -595,7 +607,7 @@ function boat(c: Paint,p: Point,held: boolean,afloat: boolean,t: number) {
 
 export default {
   title:'灯塔邮航',
-  instruction:'拖船绕过红圈，把信送到亮岛。',
+  instruction:'按住船拖动，绕开红圈到亮岛。',
   accent:'#096274', background:'#e3f7f1', bpm:94,
   arrangement:'coast',
   melody:[
