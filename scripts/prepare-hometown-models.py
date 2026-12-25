@@ -27,7 +27,26 @@ PACKS = {
 }
 
 
-def used_clips(data):
+def prepare_animal(doc):
+    """The two pinned animal rigs have Body and leg controllers as sibling subtrees."""
+    nodes = doc["nodes"]
+    skin, = doc["skins"]
+    scene, = doc["scenes"]
+    root, = scene["nodes"]
+    armature, mesh = nodes[root]["children"]
+    if (nodes[armature]["name"] != "AnimalArmature" or nodes[mesh].get("skin") != 0
+            or nodes[root]["translation"] != [0, 0, 0] or nodes[root]["scale"] != [1, 1, 1]
+            or nodes[root]["rotation"] != [0, 0, 0, 1]
+            or any(c["target"]["node"] in (root, mesh) for a in doc["animations"] for c in a["channels"])):
+        raise ValueError("The animal rig changed. Check skinning and animation targets.")
+    skin["skeleton"] = armature
+    nodes[root]["children"].remove(mesh)
+    scene["nodes"].append(mesh)
+    for key in ("translation", "rotation", "scale"):
+        del nodes[mesh][key]
+
+
+def used_clips(data, *, animal):
     """Re-index only the accessors and views referenced by these packs."""
     size, tag = struct.unpack_from("<I4s", data, 12)
     doc = json.loads(data[20:20+size])
@@ -35,6 +54,8 @@ def used_clips(data):
     assert all("uri" not in image for image in doc.get("images", []))
     if not doc.get("animations"):
         return data
+    if animal:
+        prepare_animal(doc)
     binary = data[28+size:]
     doc["animations"] = [a for a in doc["animations"]
                          if a["name"].split("|")[-1].lower() in {"idle", "walk", "emote-yes", "eating"}]
@@ -78,6 +99,7 @@ def main(cache):
     OUT.mkdir(parents=True, exist_ok=True)
     credits = ["3D models · CC0 1.0 Universal", "https://creativecommons.org/publicdomain/zero/1.0/",
                "The original GLB files are used with embedded materials. Unused animation clips are removed.",
+               "Animal rigs use their common armature as skeleton root and scene-level skinned meshes.",
                "Layout, village architecture, hand-printed cloth and activities are original to this project."]
     total = original = 0
     for author, packs in PACKS.items():
@@ -88,7 +110,7 @@ def main(cache):
             for name in names:
                 src = f"{pack}/{name}.glb"
                 data = (base / src).read_bytes()
-                packed = used_clips(data)
+                packed = used_clips(data, animal=pack == "animals_pack")
                 (OUT / (name+".glb")).write_bytes(packed)
                 original += len(data)
                 total += len(packed)

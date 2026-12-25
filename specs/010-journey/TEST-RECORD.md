@@ -229,3 +229,11 @@ GitHub Adversit/dingkang 非强制推送，git ls-remote origin refs/heads/main 
 - 02:15 北京，GitHub main、Vercel production dpl_u5f1Wh8s1ybGHq9f1X2nniASfbb5 为 21a546ee7bf772ebfb221c0dbcfc18f38a0cf155，READY，构建 94.553 秒。Supabase ACTIVE_HEALTHY。见 outputs/v8/release-s.json。
 - 02:15–02:17，匿名 HTTPS 139/139，s-http.json。Chrome 真站检查键盘 6 次回焦、骑行 12 站 600 分、三份文件下载、390 和 1440 双尺度点选，见 focus-production.log、live-ride-s.log 和 pick-public-s.log。10 项工作流首轮 9/10，score 在控件仍 inert 时发键，未改动音高。改为等页面允许交互后操作，再单跑成功，读到改后音高、两份 PDF 与原件同字节。见 visitor-s 和 visitor-s2。
 - 四个 PDF 真站名均被平台默认 inline 文件名覆盖成 student.pdf 或 teacher.pdf。按 [命名规则](online-sheets.md) 在 vercel.json 添加四条路径专属响应头，不变更应用、原件和 API。新回归先失败，修改后 node --experimental-strip-types --test tests/lesson-papers.test.mjs tests/hometown-atlas.test.mjs tests/hometown-earth.test.mjs 15/15，变更用例 ESLint 与 pnpm typecheck 退出 0。见 headers-before.log、headers-after.log、headers-lint.log、type-u.log。四个文件的真实下载名在下一版核对，见 outputs/v8/RELEASE.md。
+
+## T07G · 2026-12-26 02:55–02:58 北京时间
+
+- 在独立工作目录里运行 Khronos glTF Validator 2.0.0-dev.3.10，故事村的两个原件各报骨架公共根错误与两条蒙皮变换警告。新增节点图测试后执行 node --experimental-strip-types --test tests/hometown-fair.test.mjs，初版 8/9，Donkey has joints outside its skeleton。见 outputs/v8/animal-red.log。
+- 按 [骨架方案](animal-skins.md) 对两份副本独立变换，按固定版本原件重新生成 20 件。18 件同字节，另两件与候选件一致。两份动画和几何二进制段不变。实际场景 fair/models.mjs 的 loadVillageModels、actor 和克隆路径采用原版和候选版本 A/B，Chrome 以每步 1/30 秒、每段 61 步比较待机、进食和步行。首轮比较遗漏多材质，第二轮覆盖驴的 8 个网格和柴犬的 6 个网格。共 1,465,830 个世界顶点样本，最大偏差 2.82e-15 以下，三种片段分别存在位移。见 outputs/v8/animals/pose.json。
+- work/v8/gltf-audit/audit.mjs 二次检查，20 个故事村模型、2 块独立沙盘和 1 份本机全程 GLB 全部 0 错误、0 警告。信息项包括未使用对象和固定来源里的空节点。见 outputs/v8/corridor/post-gltf-summary.json。node --experimental-strip-types --test 对 23 个 hometown*.test.mjs 通过 126/126。pnpm typecheck、pnpm exec eslint tests/hometown-fair.test.mjs 均退出 0。见 outputs/v8/animal-tests.log、animal-type.log、animal-lint.log。
+
+- 02:58–02:59，node scripts/build-hometown-kiosk.mjs 和 --check 复核 17 文件，6,188,337 字节，SHA-256 9d92181e6750b3d71fbecd04d36a6c70c309466741a96523c5e7d1e244387768。python -B scripts/verify-hometown-kiosk.py --out outputs/v8/animal-kiosk，Chrome 离线 7/7，含 wide、phone、narrow、short、paper、atlas、motion。每项 evidence.json 均 passed 且无外部请求、错误及存档写入。跑完后 PowerShell 复合命令的日志重定向未生效，因此复读了全部七份独立记录。发布平台与真实下载结果另记 outputs/v8/RELEASE.md。

@@ -139,3 +139,20 @@ test('each shipped GLB has one source, a pinned revision, embedded data and its 
     assert.ok(json.meshes.length);
   }
 });
+
+test('village animal rigs bind all joints under one armature and keep their mesh at scene level', () => {
+  for (const name of ['Donkey','ShibaInu']) {
+    const data=readFileSync(new URL('../public/apps/xilizhuang-koutou/fair/models/'+name+'.glb',import.meta.url));
+    const doc=JSON.parse(data.toString('utf8',20,20+data.readUInt32LE(12)));
+    const skin=doc.skins[0];
+    const subtree=new Set([skin.skeleton]);
+    for (const id of subtree) {
+      for (const child of doc.nodes[id].children??[]) subtree.add(child);
+    }
+    assert.ok(skin.joints.every(id=>subtree.has(id)),name+' has joints outside its skeleton');
+    const mesh=doc.nodes.findIndex(node=>node.skin===0);
+    assert.ok(doc.scenes[doc.scene??0].nodes.includes(mesh),name);
+    for (const key of ['translation','rotation','scale','matrix']) assert.equal(doc.nodes[mesh][key],undefined,name);
+    assert.deepEqual(doc.animations.map(clip=>clip.name.split('|').at(-1).toLowerCase()).sort(),['eating','idle','walk']);
+  }
+});

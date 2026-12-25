@@ -1,6 +1,7 @@
 3D models · CC0 1.0 Universal
 https://creativecommons.org/publicdomain/zero/1.0/
 The original GLB files are used with embedded materials. Unused animation clips are removed.
+Animal rigs use their common armature as skeleton root and scene-level skinned meshes.
 Layout, village architecture, hand-printed cloth and activities are original to this project.
 
 Kenney
@@ -13,8 +14,8 @@ food-kit/steamer.glb  SHA256 03d58be54cedb99c326c9a36f0b46d34b39452d8735b593082e
 
 Quaternius
 https://github.com/trebeljahr/quaternius-showcase/tree/e47a86cdc6a7c57ea8c8e515602953da2e24c50e/public/glb
-animals_pack/ShibaInu.glb  SHA256 e6dc047216643b3d9a6adc68cf4f3366a18f941237cd2737b44926cd919658c4
-animals_pack/Donkey.glb  SHA256 affe76b96862ca11850a96f9ef7221694bb5b932c934f964899c741e9a7353f0
+animals_pack/ShibaInu.glb  SHA256 89d75d54811ae104cf8685732053ad51dda0118807b038e7dd5538bc76d4d892
+animals_pack/Donkey.glb  SHA256 8668b0aa03f3e518fbdb74f732dd14c9b4b36439fc416a07bdd24f613be0e0fb
 crops_pack/Flower_4.glb  SHA256 f12b0abb8a59ae97c8208e1ff0908a32ea009a71ddc13244246c9900d4ed8a49
 crops_pack/Wheat_4.glb  SHA256 55c0b2cd14337034b8607a22783bcb1d13bc07f54519b0509ce50e483134728d
 crops_pack/Corn_4.glb  SHA256 6145ae91839127d4c4158b775bbd50a9e1d1d1f6ee366a336b1f34c4217f544b
