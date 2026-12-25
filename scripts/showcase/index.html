@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' file:; img-src 'self' file: data:; media-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>丁康作品选 · 离线展演</title>
+<link rel="stylesheet" href="show.css">
+</head>
+<body>
+<a class="skip" href="#main">到作品</a>
+<header class="wrap mast">
+  <h1><svg viewBox="0 0 42 46" aria-hidden="true">
+    <path d="M19 1 40 9 29 32 3 21Z" fill="#bd4229"/>
+    <path d="M19 1 29 32 40 9 3 21Z" fill="#fbad4e"/>
+    <path d="M4 21 40 9M19 1 29 32C25 41 13 32 6 44" stroke="#194639" stroke-width="2" fill="none"/>
+    <circle cx="23.5" cy="14.6" r="4" fill="#f7efd9"/>
+  </svg>丁康作品选</h1>
+  <nav aria-label="展演导览">
+    <a href="#collection">互动作品</a>
+    <a href="#workshop">纸带工坊</a>
+    <a href="about.html">使用与署名</a>
+  </nav>
+</header>
+<main id="main" class="wrap">
+  <section class="hero" aria-labelledby="title">
+    <img class="autumn" src="images/road.webp" alt="">
+    <div class="story">
+      <div class="place">河北行唐<span></span>5.32 公里</div>
+      <h2 id="title">骑车赶集</h2>
+      <p>从西李庄骑到口头镇，<br>给乡亲挑一篮礼物。</p>
+      <div class="actions">
+        <a class="button" href="xingtang/index.html">出发赶集<span aria-hidden="true">↗</span></a>
+        <a class="button alt" href="xingtang/compare.html">村镇沙盘</a>
+      </div>
+    </div>
+    <figure class="film">
+      <video controls playsinline preload="metadata" poster="images/film.jpg" src="ride.mp4" aria-label="骑车赶集游戏实录，约十九秒">
+        <a href="ride.mp4">看骑行实录</a>
+      </video>
+      <a class="clip" href="ride.mp4" aria-label="看十九秒游戏实录"><img src="images/film.jpg" alt=""><span>▶ 19 秒</span></a>
+      <figcaption><span>19 秒游戏实录</span><a href="ride.mp4">播放原片 ↗</a></figcaption>
+    </figure>
+    <a class="credit" href="about.html#town">© OpenStreetMap contributors · <span>路网推算，非导航</span></a>
+  </section>
+  <section class="collection" id="collection" aria-label="互动作品与样书">
+    <a class="piece box" href="music/index.html">
+      <div class="art"><img src="images/music.jpg" alt=""></div>
+      <div class="name"><h2>手摇八音盒</h2><span>演奏 ↗</span></div>
+      <p>把八个音变成能打孔的纸带。</p>
+    </a>
+    <a class="piece animals" href="islands/index.html">
+      <div class="art"><img src="images/islands.png" alt=""></div>
+      <div class="name"><h2>星屿大营救</h2><span>玩一局 ↗</span></div>
+      <p>点相邻的小动物，救援顺序会写成岛歌。</p>
+    </a>
+    <a class="piece book" href="read.html">
+      <div class="art"><img src="images/book.jpg" alt=""></div>
+      <div class="name"><h2>一叶知秋</h2><span>读样书 ↗</span></div>
+      <p>三篇秋日记，带走一本书。</p>
+    </a>
+  </section>
+  <section class="workshop" id="workshop" aria-labelledby="workshop-title">
+    <div>
+      <h2 id="workshop-title">纸带工坊</h2>
+      <p>在<a href="music/index.html">八音盒</a>里点「哼成纸谱」，试试合成示例。<br>把第四拍调低一音，听听这份纸谱。</p>
+      <div class="downloads" aria-label="样谱">
+        <a href="music/试制纸谱.pdf">A4 打样</a>
+        <a href="@SVGDATA@" download="切割图.svg">切割图 SVG ↓</a>
+        <a href="music/八音盒-97bpm.mid" download>乐谱 MIDI ↓</a>
+      </div>
+      <details>
+        <summary>带一堂五人纸带课</summary>
+        <p>在「做纸带」里选「工坊拼版」，试排五条。按原尺寸打印，先量 50 × 20 毫米校准线。实际纸厚、进纸方向与连响需试机。</p>
+        <div class="downloads">
+          <a href="music/工坊拼版-五条示范.pdf">五条拼版</a>
+          <a href="music/03号-单条重印.pdf">03 号重印</a>
+          <a href="music/工坊说明.txt">教师用法</a>
+        </div>
+        <p>在 03 号旁点「校对」。从 music 文件夹选择两张模拟图，分辨漏孔、错轨和多孔。</p>
+        <div class="downloads">
+          <a href="music/03号-模拟打孔正确.jpg">看正确样张</a>
+          <a href="music/03号-模拟打孔失误.png">看错误样张</a>
+          <a href="music/03号-模拟校对单.png">查看校对单</a>
+        </div>
+      </details>
+    </div>
+    <figure class="strip">
+      <img src="music/03号-模拟打孔正确.jpg" alt="课堂拼版中编号 03 的纸带，模拟打孔样张">
+      <figcaption>03 号纸带 · 模拟样张</figcaption>
+    </figure>
+  </section>
+  <section class="route" aria-label="在手机上骑行">
+    <svg viewBox="0 0 176 51" aria-hidden="true">
+      <defs><marker id="dot" markerWidth="6" markerHeight="6" refX="3" refY="3"><circle cx="3" cy="3" r="2" fill="#b23f25"/></marker></defs>
+      <polyline fill="none" stroke="#18483b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" points="@ROUTE@" marker-start="url(#dot)" marker-end="url(#dot)"/>
+    </svg>
+    <div>
+      <h2>在手机上骑一程</h2>
+      <p>联网后扫码或<a href="@RIDE@" target="_blank" rel="noopener noreferrer">打开网页版</a>，从西李庄村重新出发。</p>
+    </div>
+    <img src="images/ride-qr.png" alt="扫码打开骑车赶集网页版">
+  </section>
+</main>
+<footer class="wrap"><span>丁康 · 个人项目样品</span><a href="about.html">离线使用与作品署名 ↗</a></footer>
+</body>
+</html>
