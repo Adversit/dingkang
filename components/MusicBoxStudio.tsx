@@ -1,12 +1,13 @@
 'use client';
 
 import {useEffect, useRef, useState, type CSSProperties} from 'react';
-import {ArrowLeft, ArrowUpRight, AudioLines, Download, FileDown, Pause, Play, RotateCcw, RotateCw, ScanLine, Scissors, Share2, Shuffle, Volume2, VolumeX, X} from 'lucide-react';
+import {ArrowLeft, ArrowUpRight, AudioLines, Download, FileDown, Layers, Pause, Play, RotateCcw, RotateCw, ScanLine, Scissors, Share2, Shuffle, Volume2, VolumeX, X} from 'lucide-react';
 import MusicBoxHum from './MusicBoxHum';
 import {presets, type Lens} from '@/lib/astra/instrument';
 import {musicBoxPath, readMusicBox} from '@/lib/astra/music-box-link';
 import {makePlayer, silence} from '@/lib/astra/music-box-player';
 import {cuttingSvg, tones} from '@/lib/astra/music-box-score';
+import type {StripOrder} from '@/lib/astra/music-box-workshop';
 import {useHydrated} from './use-hydrated';
 import styles from './MusicBoxStudio.module.css';
 
@@ -21,24 +22,34 @@ function download(blob:Blob,name:string) {
   link.click();
 }
 
-function Proof({lens,close}:{lens:Lens;close():void}) {
+type ProofProps={lens:Lens;close():void;batch:StripOrder[];update(batch:StripOrder[]):void};
+function Proof({lens,close,batch,update}:ProofProps) {
   const dialog=useRef<HTMLDialogElement>(null);
   const preview=useRef<HTMLDivElement>(null);
   const [job,setJob]=useState<{pdf:Blob;qr:boolean}>();
   const [error,setError]=useState('');
   const [attempt,setAttempt]=useState(0);
-  const [Checker,setChecker]=useState<typeof import('./MusicBoxCheck').default>();
-  const [loading,setLoading]=useState(false);
-  async function verify(){
-    if(job)setError('');
-    setLoading(true);
+  const [check,setCheck]=useState<{View:typeof import('./MusicBoxCheck').default;target:Lens;tag?:string}>();
+  const [Workshop,setWorkshop]=useState<typeof import('./MusicBoxWorkshop').default>();
+  const [loading,setLoading]=useState<'check'|'workshop'>();
+  const [loadError,setLoadError]=useState('');
+  const pending=useRef<AbortController|null>(null);
+  async function openTool(target?:Lens,tag?:string){
+    const {signal}=pending.current=new AbortController();
+    setLoadError('');
+    setLoading(target?'check':'workshop');
     try{
-      const {default:View}=await import('./MusicBoxCheck');
-      setChecker(()=>View);
+      if(target){
+        const {default:View}=await import('./MusicBoxCheck');
+        if(!signal.aborted)setCheck({View,target,tag});
+      }else{
+        const {default:View}=await import('./MusicBoxWorkshop');
+        if(!signal.aborted)setWorkshop(()=>View);
+      }
     }catch{
-      setError('校对工具加载失败，请重新打开。');
+      if(!signal.aborted)setLoadError('工具加载失败，请重试。');
     }finally{
-      setLoading(false);
+      if(!signal.aborted)setLoading(undefined);
     }
   }
   useEffect(()=>{
@@ -55,21 +66,24 @@ function Proof({lens,close}:{lens:Lens;close():void}) {
     }).catch(()=>{if(active)setError('纸谱生成失败，可重试或单独下载切割图。');});
     return ()=>{
       active=false;
+      pending.current?.abort();
       holder.replaceChildren();
       sheet.close();
     };
   },[lens,attempt]);
+  const selected=check?.target??lens;
   function save(blob:Blob,format:string) {
     try {
-      download(blob,`八音盒-${lens.notes.map(n=>tones[n]).join('-')}.${format}`);
+      const number=check?.tag?check.tag+'号-':'';
+      download(blob,`八音盒-${number}${selected.notes.map(n=>tones[n]).join('-')}.${format}`);
       return true;
     } catch {
-      if(!Checker)setError('无法下载，请允许浏览器下载文件后重试。');
+      if(!check)setError('无法下载，请允许浏览器下载文件后重试。');
       return false;
     }
   }
   function cut(){
-    return save(new Blob([cuttingSvg(lens.notes)],{type:'image/svg+xml'}),'svg');
+    return save(new Blob([cuttingSvg(selected.notes)],{type:'image/svg+xml'}),'svg');
   }
   return <><dialog ref={dialog} className={styles.proof} aria-label="纸带打样" onCancel={e=>{e.preventDefault();close();}}>
     <div ref={preview} className={styles.preview} aria-label="打样页预览"/>
@@ -85,8 +99,13 @@ function Proof({lens,close}:{lens:Lens;close():void}) {
       <button className={styles.secondary} onClick={cut}>
         <Download size={18}/>下载 SVG 切割图</button>
       <p>180 × 41 毫米，黑线打孔、红线裁边。机芯适配需实物验证。</p>
-      <button className={styles.secondary} onClick={verify} disabled={loading}>
-        <ScanLine size={19}/>{loading?'正在打开':'校对孔位'}</button>
+      <div className={styles.tools}>
+        <button className={styles.secondary} onClick={()=>openTool(lens)} disabled={!!loading}>
+          <ScanLine size={18}/>{loading==='check'?'正在打开':'校对孔位'}</button>
+        <button className={styles.secondary} onClick={()=>openTool()} disabled={!!loading}>
+          <Layers size={18}/>{loading==='workshop'?'正在打开':'工坊拼版'}</button>
+      </div>
+      {loadError&&!Workshop&&<div role="alert">{loadError}</div>}
       {error&&<div role="alert">{error}
         {!job&&<button onClick={()=>{setError('');setAttempt(n=>n+1);}}>重试</button>}
       </div>}
@@ -95,7 +114,11 @@ function Proof({lens,close}:{lens:Lens;close():void}) {
       </a>
     </section>
   </dialog>
-    {Checker&&<Checker lens={lens} cut={cut} close={()=>setChecker(undefined)}/>}
+    {Workshop&&<Workshop lens={lens} batch={batch} update={update} inspect={openTool} download={download}
+      loading={!!loading} loadError={loadError} close={()=>{
+        pending.current?.abort();setLoading(undefined);setLoadError('');setWorkshop(undefined);
+      }}/>}
+    {check&&<check.View lens={selected} tag={check.tag} cut={cut} close={()=>setCheck(undefined)}/>}
   </>;
 }
 
@@ -105,6 +128,7 @@ export default function MusicBoxStudio({entrySearch,motion,onBack,onEdit}:Props)
   const [lens,setLens]=useState(original.lens);
   const [current,setCurrent]=useState(silence);
   const [print,setPrint]=useState(false);
+  const [batch,updateBatch]=useState<StripOrder[]>([]);
   const [listen,setListen]=useState(false);
   const [notice,setNotice]=useState(original.issue?'旋律链接有误，已装入示例纸带。':'');
   const [link,setLink]=useState('');
@@ -217,7 +241,7 @@ export default function MusicBoxStudio({entrySearch,motion,onBack,onEdit}:Props)
       <span>{notice}</span><button onClick={dismiss} aria-label="关闭提示"><X size={18}/></button>
       {link&&<input readOnly aria-label="旋律链接" value={link} onFocus={e=>e.target.select()}/>}
     </aside>}
-    {print&&<Proof lens={lens} close={()=>setPrint(false)}/>}
+    {print&&<Proof lens={lens} batch={batch} update={updateBatch} close={()=>setPrint(false)}/>}
     {listen&&<MusicBoxHum onClose={()=>setListen(false)} onApply={(notes,tempo)=>{
       edit({...lens,notes,tempo});
       player.current?.reset();

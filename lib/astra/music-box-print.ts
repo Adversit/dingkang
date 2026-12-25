@@ -4,10 +4,10 @@ import {holes, strip, tones, tracks, trackY} from './music-box-score';
 import {drawShareQr} from '../hub/share-qr';
 
 const ink='#163930', brass='#986637', red='#a33122', paper='#fffbef';
-const pixels=12; // Per millimetre on the 210 × 297 sheet.
+export const pixels=12; // Per millimetre on the 210 × 297 sheet.
 type Context=CanvasRenderingContext2D;
 
-function line(c:Context,x:number,y:number,endX:number,endY:number,color=ink,weight=.2) {
+export function line(c:Context,x:number,y:number,endX:number,endY:number,color=ink,weight=.2) {
   c.lineWidth=weight;
   c.strokeStyle=color;
   c.beginPath();
@@ -15,13 +15,13 @@ function line(c:Context,x:number,y:number,endX:number,endY:number,color=ink,weig
   c.lineTo(endX,endY);
   c.stroke();
 }
-function label(c:Context,value:string,x:number,y:number,size:number,color=ink,bold=false,center=false) {
+export function label(c:Context,value:string,x:number,y:number,size:number,color=ink,bold=false,center=false) {
   c.font=`${bold?'bold ':''}${size}px "Microsoft YaHei","PingFang SC",sans-serif`;
   c.textAlign=center?'center':'left';
   c.fillStyle=color;
   c.fillText(value,x,y);
 }
-function heading(c:Context,value:string,x:number,y:number,size:number,color=ink) {
+export function heading(c:Context,value:string,x:number,y:number,size:number,color=ink) {
   c.font=`bold ${size}px "Songti SC",SimSun,serif`;
   c.textAlign='left';
   c.fillStyle=color;
@@ -55,6 +55,14 @@ export function printStrip(c:Context,top:number,marks:{x:number;y:number}[]) {
   c.restore();
 }
 
+export function calibration(c:Context) {
+  line(c,142,14,192,14);
+  line(c,192,14,192,34);
+  for(let i=0;i<=50;i++) line(c,142+i,14,142+i,14+(i%10 ? 1 : 2.5));
+  for(let i=1;i<=20;i++) line(c,192,14+i,192-(i%10 ? 1 : 2.5),14+i);
+  label(c,'校准   50 × 20 毫米',142,24,3.8,ink,true);
+}
+
 export function proofSheet(lens:Lens) {
   const sheet=document.createElement('canvas');
   sheet.width=210*pixels; sheet.height=297*pixels;
@@ -66,11 +74,7 @@ export function proofSheet(lens:Lens) {
   heading(c,'手摇八音盒',15,24,9.4);
   label(c,'15 音 · C 大调   /   纸带打样',15,33,3.8,brass,true);
   // Both axes can be verified even when the print dialog silently scales one.
-  line(c,142,14,192,14);
-  line(c,192,14,192,34);
-  for(let i=0;i<=50;i++) line(c,142+i,14,142+i,14+(i%10 ? 1 : 2.5));
-  for(let i=1;i<=20;i++) line(c,192,14+i,192-(i%10 ? 1 : 2.5),14+i);
-  label(c,'校准   50 × 20 毫米',142,24,3.8,ink,true);
+  calibration(c);
   label(c,'A4 纸按 100% 打印',142,31,3.6);
   line(c,15,40,195,40,brass,.32);
   heading(c,'一   试音条',15,51,5);
@@ -120,12 +124,13 @@ export function proofSheet(lens:Lens) {
   return {sheet,qr};
 }
 
-// A single A4 image XObject. Setting the media box in points avoids browser headers,
-// printer margins and font substitution changing the dimensions of the artwork.
-export async function sheetPdf(sheet: HTMLCanvasElement) {
-  const jpeg=await new Promise<Blob>((resolve,reject)=>{
-    sheet.toBlob(value=>value?.type==='image/jpeg' ? resolve(value) : reject(Error('图片编码失败，请重试。')),'image/jpeg',.985);
-  });
+export function sheetPdf(sheet: HTMLCanvasElement) {
+  return sheetsPdf(1,()=>sheet);
+}
+
+// One A4 image XObject per sheet. Encode successively so an entire class
+// uses a single drawing buffer. The media box is in physical points.
+export async function sheetsPdf(count:number,drawPage:(index:number)=>HTMLCanvasElement,signal?:AbortSignal) {
   const pieces:BlobPart[]=[];
   const offsets:number[]=[];
   let length=0;
@@ -141,15 +146,27 @@ export async function sheetPdf(sheet: HTMLCanvasElement) {
   const draw='q\n595.27559 0 0 841.88976 0 0 cm\n/Sheet Do\nQ\n';
   add('%PDF-1.4\n');
   begin(1);add('<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /PrintScaling /None >> >>\nendobj\n');
-  begin(2);add('<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
-  begin(3);add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${page}] /Resources << /XObject << /Sheet 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`);
-  begin(4);add(`<< /Type /XObject /Subtype /Image /Width ${sheet.width} /Height ${sheet.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.size} >>\nstream\n`);
-  add(jpeg);
-  add('\nendstream\nendobj\n');
-  begin(5);add(`<< /Length ${draw.length} >>\nstream\n${draw}endstream\nendobj\n`);
+  const kids=Array.from({length:count},(_,i)=>(3+i*2)+' 0 R').join(' ');
+  const contents=3+2*count;
+  begin(2);add(`<< /Type /Pages /Kids [${kids}] /Count ${count} >>\nendobj\n`);
+  for(let i=0;i<count;i++){
+    signal?.throwIfAborted();
+    const sheet=drawPage(i);
+    const jpeg=await new Promise<Blob>((resolve,reject)=>{
+      sheet.toBlob(value=>value?.type==='image/jpeg'?resolve(value):reject(Error('图片编码失败，请重试。')),'image/jpeg',.985);
+    });
+    signal?.throwIfAborted();
+    const n=3+2*i;
+    begin(n);add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${page}] /Resources << /XObject << /Sheet ${n+1} 0 R >> >> /Contents ${contents} 0 R >>\nendobj\n`);
+    begin(n+1);add(`<< /Type /XObject /Subtype /Image /Width ${sheet.width} /Height ${sheet.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.size} >>\nstream\n`);
+    add(jpeg);
+    add('\nendstream\nendobj\n');
+  }
+  begin(contents);add(`<< /Length ${draw.length} >>\nstream\n${draw}endstream\nendobj\n`);
   const xref=length;
-  add('xref\n0 6\n0000000000 65535 f \n');
+  const size=offsets.length+1;
+  add(`xref\n0 ${size}\n0000000000 65535 f \n`);
   for (const offset of offsets) add(String(offset).padStart(10,'0')+' 00000 n \n');
-  add(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  add(`trailer\n<< /Size ${size} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
   return new Blob(pieces,{type:'application/pdf'});
 }
