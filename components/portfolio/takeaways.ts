@@ -42,7 +42,7 @@ function page(title:string,style:string,content:string) {
 <style>${baseCSS}${style}</style></head><body><main>${content}</main></body></html>`};
 }
 
-async function asset(path:string,mime:string,signal:AbortSignal,hash?:string) {
+async function readAsset(path:string,signal:AbortSignal,hash?:string) {
   const response=await fetch(path,{signal,credentials:'omit',redirect:'error'});
   if (!response.ok) throw new Error('Missing public asset');
   const bytes=await response.arrayBuffer();
@@ -52,7 +52,10 @@ async function asset(path:string,mime:string,signal:AbortSignal,hash?:string) {
     if (Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('')!==hash)
       throw new Error('Source changed');
   }
-  const raw=new Uint8Array(bytes);
+  return new Uint8Array(bytes);
+}
+
+function inline(raw:Uint8Array,mime:string) {
   let binary='';
   for (let from=0;from<raw.length;from+=8192) binary+=String.fromCharCode(...raw.subarray(from,from+8192));
   if ((mime==='image/webp'&&!binary.startsWith('WEBP',8))||
@@ -62,42 +65,44 @@ async function asset(path:string,mime:string,signal:AbortSignal,hash?:string) {
   return 'data:'+mime+';base64,'+btoa(binary);
 }
 
+async function asset(path:string,mime:string,signal:AbortSignal,hash?:string) {
+  return inline(await readAsset(path,signal,hash),mime);
+}
+
+async function printedRoute() {
+  if (typeof document==='undefined') return '';
+  const {QrCode,Ecc}=await import('@/lib/hub/vendor/qrcodegen');
+  const qr=QrCode.encodeText('https://dingkang.vercel.app/?app=xilizhuang-koutou&map=route',Ecc.MEDIUM);
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=(qr.size+8)*8;
+  const ctx=canvas.getContext('2d');
+  if (!ctx) return '';
+  ctx.fillStyle='white';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='black';
+  for (let y=0;y<qr.size;y++) for (let x=0;x<qr.size;x++) {
+    if(qr.getModule(x,y)) ctx.fillRect((x+4)*8,(y+4)*8,8,8);
+  }
+  return canvas.toDataURL();
+}
+
 async function journey(night:boolean,signal:AbortSignal) {
-  const [day,dusk,map,kml]=await Promise.all([
+  const data='/apps/xilizhuang-koutou/data/';
+  const [day,dusk,map,kml,atlas,{routeBook},qr]=await Promise.all([
     asset('/assets/portfolio/hometown-day.webp','image/webp',signal),
     asset('/assets/portfolio/hometown-night.webp','image/webp',signal),
     asset('/assets/portfolio/hometown-route.svg','image/svg+xml',signal),
-    asset('/apps/xilizhuang-koutou/data/route.kml','application/vnd.google-earth.kml+xml',signal),
+    asset(data+'route.kml','application/vnd.google-earth.kml+xml',signal,
+      'd05da5bd33f8f4e57df8f34521a6b8801a9511e0e8fd781f5e7f67083d203598'),
+    // Only unzip our exact public layer. The original KML works independently.
+    readAsset(data+'atlas.kmz',signal,'cbd0a55f43d8f8b2895d66daf8fa4e1116a06428dc4d32f30fde3decced2917a')
+      .catch(()=>null),
+    import('./route-book.mjs'),printedRoute(),
   ]);
-  return page('行唐路书 · '+(night?'夜游':'日游'),`
-body{--ink:#4c321f;--back:#ede7d6;--paper:#fffcf3}
-body:has(:checked){--ink:#ffeabf;--back:#0a1a2b;--paper:#142d40}
-main{border-top:6px solid #b44e2d}
-h1,h2{font-family:"Songti SC",SimSun,serif}
-header{color:inherit}
-figure{position:relative}
-figure img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;object-position:43% 50%}
-figure img+img{position:absolute;inset:0;opacity:0}
-#night:checked~figure img+img{opacity:1}
-#night:checked~label .dark,#night:not(:checked)~label .light{display:none}
-main>label{display:flex;width:fit-content;margin:0 0 15px auto}
-section{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:20px;margin-top:24px}
-section img{width:100%;border-radius:5px}
-section p{margin-block:10px 16px}
-.line{justify-content:flex-start}
-@media(prefers-reduced-motion:no-preference){figure img+img{transition:opacity .8s}}
-@media(max-width:600px){section{grid-template-columns:1fr}}
-`,`<header><h1>西李庄村到口头镇</h1><span>河北 · 行唐</span></header>
-<input type="checkbox" id="night"${night?' checked':''}><label for="night"><span class="dark">点亮村里的灯</span><span class="light">回到白天</span></label>
-<figure><img src="${day}" alt="西李庄村门楼日景"><img src="${dusk}" alt="西李庄村门楼夜景"></figure>
-<section><img src="${map}" alt="西李庄村至口头镇的公开路网推算路线">
-<div><h2>沿乡路 5.32 公里</h2>
-<p>用 Google Earth 或 QGIS 打开路线文件，对照两地与口头水库的位置。联网后可沿候选路线骑车赶集，或打开双沙盘，同一比例看街巷。</p>
-<div class="line"><a download="西李庄村至口头镇.kml" href="${kml}">保存 KML 路线</a>
-<a href="https://dingkang.vercel.app/?app=xilizhuang-koutou&amp;map=ride" target="_blank" rel="noopener noreferrer">骑车赶集 ↗</a>
-<a href="https://dingkang.vercel.app/apps/xilizhuang-koutou/compare.html" target="_blank" rel="noopener noreferrer">村镇沙盘 ↗</a></div></div></section>
-<footer>村景为游戏中的艺术演绎。候选路线按 2026-12-01 公开路网推算，通行情况待实地确认，不可用于导航。
-<small>© OpenStreetMap contributors · ODbL 1.0 · openstreetmap.org/copyright<br>地名核对来自 GeoNames，CC BY 4.0。KML 内附原始来源与许可。</small></footer>`);
+  signal.throwIfAborted();
+  const {style,content}=routeBook({night,day,dusk,map,kml,atlas,qr,
+    kmz:atlas&&inline(atlas,'application/vnd.google-earth.kmz')});
+  return page('行唐路书 · '+(night?'夜游':'日游'),style,content);
 }
 
 async function dossier({record,notes}:Extract<Result,{id:'research'}>,signal:AbortSignal) {
