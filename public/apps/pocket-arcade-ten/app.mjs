@@ -1,6 +1,6 @@
 import {BOOK_KEY,loadBook,previousGames} from './collection.mjs';
 import {Relay,chartNames,relayRecord} from './relay.mjs';
-import {bellScore} from './score.mjs';
+import {bellScore,bellWave,performanceAudio} from './score.mjs';
 import {ArcadeSound} from './sound.mjs';
 import {colors,marks,margin,stageHeight} from './art.mjs';
 import {reducedMotion} from './core.mjs';
@@ -120,7 +120,10 @@ function lobby() {
 
 function start(practice) {
   stop();
-  run=new Relay({practice,sound:(id,v)=>sound.effect(id,v),toast});
+  run=new Relay({practice,toast,
+    sound:(...args)=>sound.effect(...args),
+    cue:(hits,target)=>sound.cue(hits,target),
+  });
   if(!practice) {
     const record=relayRecord(book.trilogy);
     record.attempts++;
@@ -145,7 +148,7 @@ function enter(message='') {
     b.textContent=text;
     b.dataset.action=key;
     b.onclick=()=>{
-      if(mode!=='play')return;
+      if(mode!=='play'||!syncBells())return;
       run.game.action(key);
       canvas.focus({preventScroll:true});
       refresh();
@@ -163,14 +166,14 @@ function enter(message='') {
 function play() {
   mode='play';
   sound.unlock();
-  sound.playMusic(run.index===1?'battle':'garden',run.chapter.id);
+  sound.playMusic(run.index===1?'battle':'garden',run.chapter.id,run.game);
   canvas.focus({preventScroll:true});
-  lastFrame=0;
+  lastFrame=performance.now();
   cancelAnimationFrame(frame);
   frame=requestAnimationFrame(animate);
 }
 
-function show(title,text,actions,{score='',phrase=[]}={}) {
+function show(title,text,actions,{score='',phrase=[],accents=[]}={}) {
   mode='dialog';
   cancelAnimationFrame(frame);
   release();
@@ -182,36 +185,47 @@ function show(title,text,actions,{score='',phrase=[]}={}) {
   const song=$('#song');
   song.hidden=!phrase.length;
   song.replaceChildren();
-  for(const note of phrase) {
+  for(const [i,note] of phrase.entries()) {
     const marker=document.createElement('span');
     marker.textContent=marks[note];
     marker.style.color=colors[note];
     marker.dataset.note=String(note);
+    if(accents[i])marker.className='accent';
     song.append(marker);
   }
   const buttons=overlay.querySelector('.actions');
   buttons.replaceChildren();
+  if(phrase.length) {
+    const audio=bellWave(performanceAudio(phrase,accents));
+    const url=URL.createObjectURL(new Blob([audio],{type:'audio/wav'}));
+    overlay.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true});
+    if(book.sfx) {
+      const replay=document.createElement('button');
+      replay.className='listen primary';
+      replay.textContent='听我的铃谱';
+      replay.onclick=()=>sound.replay(url,index=>{
+        for(const [i,node] of [...song.children].entries())node.classList.toggle('playing',i===index);
+      });
+      buttons.append(replay);
+    }
+    const recording=document.createElement('a');
+    recording.setAttribute('aria-label','保存音乐 · WAV');
+    recording.append('保存音乐',Object.assign(document.createElement('span'),{textContent:'WAV'}));
+    recording.download='星海三章-我的风铃曲.wav';
+    recording.href=url;
+    const scoreLink=document.createElement('a');
+    scoreLink.setAttribute('aria-label','保存铃谱 · MIDI');
+    scoreLink.append('保存铃谱',Object.assign(document.createElement('span'),{textContent:'MIDI'}));
+    scoreLink.download='星海三章-我的风铃曲.mid';
+    scoreLink.href='data:audio/midi;base64,'+btoa(String.fromCharCode(...bellScore(phrase)));
+    buttons.append(recording,scoreLink);
+  }
   for (const [i,[name,action]] of actions.entries()) {
     const b=document.createElement('button');
     b.textContent=name;
-    if(!i)b.className='primary';
+    if(!i&&!phrase.length)b.className='primary';
     b.onclick=()=>{overlay.close();action();};
     buttons.append(b);
-  }
-  if(phrase.length&&book.sfx) {
-    const replay=document.createElement('button');
-    replay.textContent='听我的铃谱';
-    replay.onclick=()=>sound.replay(phrase,index=>{
-      for(const [i,node] of [...song.children].entries())node.classList.toggle('playing',i===index);
-    });
-    buttons.append(replay);
-  }
-  if(phrase.length) {
-    const scoreLink=document.createElement('a');
-    scoreLink.textContent='保存铃谱 · MIDI';
-    scoreLink.download='星海三章-我的风铃曲.mid';
-    scoreLink.href='data:audio/midi;base64,'+btoa(String.fromCharCode(...bellScore(phrase)));
-    buttons.append(scoreLink);
   }
   overlay.showModal();
 }
@@ -246,11 +260,13 @@ function updateResult() {
       book.trilogy=run.settle(book.trilogy);
       save();
     }
+    const harmony=run.index===2?' · 合拍 '+run.game.accents.filter(Boolean).length+' 次':'';
     const text=run.practice?run.message:'三座岛，十二颗星。你用 '+run.elapsed.toFixed(1)+' 秒奏完了这首曲子。';
     show(run.practice?'练习完成':'星海三章 · 全通',text,[
       [run.practice?'再练一次':'再玩一次',()=>start(run.practice?run.chapter.id:undefined)],
       ['返回大厅',lobby],
-    ],{score:'本局 '+run.score+' 分'+(run.practice?'':' · 最佳 '+book.trilogy.best+' 分'),
+    ],{score:'本局 '+run.score+' 分'+harmony+(run.practice?'':' · 最佳 '+book.trilogy.best+' 分'),
+      accents:run.game.accents,
       phrase:run.index===2?run.game.played:[]});
   }
 }
@@ -315,15 +331,31 @@ function resize() {
   paint();
 }
 
-function animate(now) {
+// A press can land between two frames. Advance to its real timestamp before
+// judging the note, and restart from that same instant for the next cue.
+function syncBells(now=performance.now()) {
+  if(run.index!==2)return true;
+  if(run.game.started)run.tick((now-lastFrame)/1000);
+  lastFrame=now;
+  if(run.state==='play')return true;
+  refresh();
+  return false;
+}
+
+function animate() {
   if(mode!=='play'||document.hidden)return;
+  const now=performance.now();
   if(lastFrame&&now-lastFrame<(run.started?15:42)) {
     frame=requestAnimationFrame(animate);
     return;
   }
-  const dt=lastFrame?Math.min((now-lastFrame)/1000,.1):0;
-  lastFrame=now;
-  run.tick(dt);
+  if(run.index===2) {
+    if(!syncBells(now))return;
+  } else {
+    const dt=Math.min((now-lastFrame)/1000,.1);
+    lastFrame=now;
+    run.tick(dt);
+  }
   if(run.state!=='play') {
     refresh();
     return;
@@ -338,6 +370,7 @@ function point(event) {
 }
 canvas.addEventListener('pointerdown',event=>{
   if(mode!=='play'||event.button!==0||!event.isPrimary||pointer!==null)return;
+  if(!syncBells())return;
   pointer=event.pointerId;
   canvas.setPointerCapture(pointer);
   canvas.focus({preventScroll:true});
@@ -378,7 +411,7 @@ canvas.addEventListener('keydown',event=>{
     if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ','a','s','d','w'].includes(key))return;
     g.keys[key]=true;
   } else {
-    if (!/^[1-3]$/.test(key)||event.repeat)return;
+    if (!/^[1-3]$/.test(key)||event.repeat||!syncBells())return;
     g.action(String(+key-1));
   }
   event.preventDefault();

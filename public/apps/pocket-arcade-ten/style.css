@@ -127,10 +127,24 @@ dialog button{width:100%}
 #settings label{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;margin:16px 0}
 #settings input{grid-column:1/-1;min-height:32px;width:100%;margin:0;accent-color:var(--gold)}
 #result-score{color:var(--gold);font-size:18px;font-weight:800}
-#song{display:flex;justify-content:center;gap:6px;background:#0f1b39;padding:10px 8px;border-radius:16px;font-size:17px;line-height:1}
+#song{display:flex;align-items:center;justify-content:center;gap:clamp(1px,.8vw,7px);background:#0f1b39;padding:13px 4px 17px;border-radius:16px;font-size:clamp(14px,4.5vw,18px);line-height:1}
+#song span{position:relative;flex:1;text-align:center}
+#song .accent::after{position:absolute;bottom:-9px;left:50%;content:"";width:6px;height:6px;background:#ffdb78;transform:translateX(-50%) rotate(45deg)}
+#song:not([hidden])+.actions{grid-template-columns:1fr 1fr;gap:10px}
+.actions .listen{grid-column:1/-1}
+#overlay:has(#song:not([hidden])){padding:clamp(14px,4.4vw,25px)}
+#overlay .actions a{padding:6px 4px;touch-action:manipulation;text-align:center;line-height:1.3}
+#overlay .actions a span{font-size:14px;letter-spacing:.06em;color:#a5e4df}
+@media (min-aspect-ratio:6/5) and (max-height:450px){
+  #overlay:has(#song:not([hidden])){width:min(665px,95%);padding:12px 16px}
+  #overlay:has(#song:not([hidden])) h2{margin-bottom:5px}
+  #overlay:has(#song:not([hidden])) p{margin-bottom:5px}
+  #song:not([hidden])+.actions{grid-template-columns:repeat(4,1fr);gap:7px;margin-top:10px}
+  #song:not([hidden])+.actions button{padding:6px 4px}
+}
 .actions a{display:grid;place-items:center;text-decoration:none;min-height:44px;border:1px solid var(--edge);border-radius:16px;background:#183354;font-weight:700;color:var(--ink)}
 #song span.playing{outline:2px solid #ffe8a5;outline-offset:1px;border-radius:4px;background:#405379}
-#song span:nth-child(4n+1):not(:first-child){margin-left:8px}
+#song span:nth-child(4n+1):not(:first-child){margin-left:6px}
 #history{list-style:none;padding-left:0}
 #history li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--edge);padding-bottom:9px}
 #history span{color:#a3eee2}

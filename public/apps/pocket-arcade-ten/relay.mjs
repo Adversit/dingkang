@@ -6,7 +6,7 @@ import {Archery} from './games/archery.mjs';
 export const chapters = [
   {id:'conquest',name:'数字群岛',seconds:20,hint:'点三座岛，让它们加起来等于目标数。'},
   {id:'night',name:'追星海湾',seconds:45,hint:'点金星收音符，黑影靠近时点冻结。'},
-  {id:'archery',name:'林间风铃',seconds:25,hint:'敲亮铃，光圈合拢时多得 80 分。'},
+  {id:'archery',name:'林间风铃',seconds:25,hint:'敲亮铃，星进金区时敲出和声。'},
 ];
 export {chartNames} from './art.mjs';
 
@@ -32,12 +32,13 @@ export function relayRecord(saved) {
 }
 
 export class Relay {
-  constructor({practice,seed=Math.floor(Math.random()*18),sound,toast}={}) {
+  constructor({practice,seed=Math.floor(Math.random()*18),sound,toast,cue}={}) {
     this.index=practice?chapters.findIndex(c=>c.id===practice):0;
     if (this.index<0) throw Error('没有这个练习章节');
     this.practice=Boolean(practice);
     this.chart=chartFor(seed);
     this.sound=sound;
+    this.cue=cue;
     this.toast=toast;
     this.completedScore=0;
     this.elapsed=0;
@@ -57,7 +58,7 @@ export class Relay {
     const ui={sound:this.sound,toast:this.toast,finish:result=>this.finish(result)};
     if (this.index===0) this.game=new Conquest({...ui,chart:this.chart});
     if (this.index===1) this.game=new Night({...ui,order:this.order});
-    if (this.index===2) this.game=new Archery({...ui,phrase:this.phrase});
+    if (this.index===2) this.game=new Archery({...ui,phrase:this.phrase,cue:this.cue});
   }
 
   tick(dt) {
