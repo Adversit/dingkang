@@ -1,24 +1,55 @@
-import {ArrowUpRight, Play} from 'lucide-react';
+import {useState} from 'react';
+import {ArrowUpRight, AudioLines, InfinityIcon, Play} from 'lucide-react';
 import {films, type Action} from '@/lib/astra/instrument';
 import AstraDialog from './AstraDialog';
 import styles from './AstraStudio.module.css';
 
-const works = [
-  {
-    date: '12 月 13 日', title: '让光照进泳池', author: 'OpenAI · Thomas Ricouard',
-    href: 'https://developers.openai.com/blog/building-afterlight-with-astra',
-    text: 'Astra 把光的反弹写成代码。你沿着泳池走，积水里的窗影也跟着动。转动珐琅镜，看看同一束光能照亮哪些花纹。',
-  },
-  {
-    date: '12 月 14 日', title: '把一首歌写成代码', author: 'Hacker News · jameswlepage',
-    href: 'https://news.ycombinator.com/item?id=50884859',
-    text: '128 的作者让 Astra 用代码作曲。拧动放大器旋钮，代码和声音一起变。点第三个琴键，听听旋律哪里变了。',
-  },
-  {
-    date: '12 月 17 日', title: '拨动黑洞旁的光', author: 'Reddit · u/therewasgirl',
-    href: 'https://www.reddit.com/r/vibecoding/comments/1yn9gr4/built_astra_xi_with_gpt63_interactive_webgl_2/',
-    text: 'Astra XI 作者做了 11 版，移动视角能看到远处的星体变成弧线。在百鸟镜上划过，寻找一朵藏起来的花。',
-  },
+type Work = {
+  date:string; title:string; author:string; href:string; text:string;
+  action:'paper'|'arrange'|0|1|2;
+};
+
+const issues:{period:string; works:Work[]}[] = [
+  {period:'12 月 19–23 日',works:[
+    {
+      date:'12 月 19 日', title:'给吉他录像配上乐谱', author:'OpenAI 开发者社区',
+      href:'https://community.openai.com/t/gpt-6-3-astra-for-developers-four-demos-with-romain-huet/1442266',
+      text:'Romain Huet 的演示在 6 分 09 秒把谱子叠在演奏画面上。去八音盒点「哼成纸谱」，用本机音高分析试做八拍。',
+      action:'paper',
+    },
+    {
+      date:'12 月 21 日', title:'给黑洞写一段声景', author:'Reddit · u/therewasgirl',
+      href:'https://www.reddit.com/r/OpenAI/comments/1yqehxf/i_burned_2_weekly_20_plus_limits_89_hours_of/',
+      text:'作者把 ASTRA XI 做到第 20 版，用浏览器实时合成环境音。试听百鸟镜的慢曲，滑过镜面，听音高随指尖变化。',
+      action:2,
+    },
+    {
+      date:'12 月 23 日', title:'让智能体试玩街头篮球', author:'Sulat · JP Caparas',
+      href:'https://news.sulat.com/2026/12/23/kanto-hoops-agent-team/',
+      text:'作者用 Persistent 让 Astra 分工、试玩和返修。试试本站的编排模拟，写到第三拍时改成快曲，看前几拍怎么跟着变。',
+      action:'arrange',
+    },
+  ]},
+  {period:'12 月 13–17 日',works:[
+    {
+      date: '12 月 13 日', title: '让光照进泳池', author: 'OpenAI · Thomas Ricouard',
+      href: 'https://developers.openai.com/blog/building-afterlight-with-astra',
+      text: 'Afterlight 展示了用代码计算间接光的效果。转动珐琅镜，看看同一束光能照亮哪些花纹。',
+      action:0,
+    },
+    {
+      date: '12 月 14 日', title: '把一首歌写成代码', author: 'Hacker News · jameswlepage',
+      href: 'https://news.ycombinator.com/item?id=50884859',
+      text: '128 的作者让 Astra 用代码作曲。拧动放大器旋钮，代码和声音一起变。点第三个琴键，听听旋律哪里变了。',
+      action:1,
+    },
+    {
+      date: '12 月 17 日', title: '拨动黑洞旁的光', author: 'Reddit · u/therewasgirl',
+      href: 'https://www.reddit.com/r/vibecoding/comments/1yn9gr4/built_astra_xi_with_gpt63_interactive_webgl_2/',
+      text: 'Astra XI 作者做了 11 版，移动视角能看到远处的星体变成弧线。在百鸟镜上划过，寻找一朵藏起来的花。',
+      action:2,
+    },
+  ]},
 ];
 
 const lessons = {
@@ -49,12 +80,13 @@ const lessons = {
 } as const;
 
 export type Exhibition = 'works' | keyof typeof lessons;
-type Props = {view: Exhibition; onClose(): void; onTry(action: Action): void};
+type Props = {view: Exhibition; paper:string; onClose(): void; onTry(action: Action): void};
 
-export default function AstraWorks({view, onClose, onTry}: Props) {
+export default function AstraWorks({view, paper, onClose, onTry}: Props) {
+  const [issue,setIssue]=useState(0);
   const lesson = view === 'works' ? null : lessons[view];
-  return <AstraDialog title={lesson?.title ?? 'GPT-6.3 Astra 本周作品'}
-    closeLabel={lesson ? '关闭原理说明' : '关闭本周作品'} onClose={onClose}>
+  return <AstraDialog title={lesson?.title ?? 'GPT-6.3 Astra 案例精选'}
+    closeLabel={lesson ? '关闭原理说明' : '关闭案例精选'} onClose={onClose}>
       {lesson ? <>
         <ol className={styles.steps}>{lesson.steps.map(([heading, body]) =>
           <li key={heading}><h3>{heading}</h3><p>{body}</p></li>)}
@@ -68,8 +100,12 @@ export default function AstraWorks({view, onClose, onTry}: Props) {
           </button>
         </div>
       </> : <>
-      <p>2026 年 12 月 13 至 19 日 · 点作者看原作，点试听载入本站旋律。</p>
-      {works.map(({date, title, author, href, text}, i) =>
+      <div className={styles.issues} role="group" aria-label="2026 年案例日期">
+        {issues.map(({period},i)=><button key={period} type="button" aria-pressed={issue===i}
+          onClick={()=>setIssue(i)}>{period}</button>)}
+      </div>
+      <p>2026 年 · 点作者看原作，右侧试本站功能。</p>
+      {issues[issue].works.map(({date, title, author, href, text, action}) =>
         <article key={href}>
           <div>
             <h3>{title}</h3>
@@ -78,9 +114,17 @@ export default function AstraWorks({view, onClose, onTry}: Props) {
               <a href={href} target="_blank" rel="noopener noreferrer">{author}<ArrowUpRight size={15}/></a>
             </div>
           </div>
-          <button type="button" onClick={() => onTry({type: 'preset', index: i})} aria-label={'试听' + films[i].name}>
-            <i className={styles.sample} data-sample={i}/><Play size={14} fill="currentColor"/>试听
-          </button>
+          {action==='paper' ?
+            <a className={styles.tryCase} href={paper} target="_blank" rel="noopener noreferrer"
+              title="只带入镜片和八拍，不带图片">
+              <AudioLines size={30}/>八音盒
+            </a> : action==='arrange' ?
+            <button className={styles.tryCase} type="button" onClick={()=>onTry({type:'arrange',mood:'slow'})}>
+              <InfinityIcon size={30}/>试编排
+            </button> :
+            <button type="button" onClick={() => onTry({type: 'preset', index: action})} aria-label={'试听' + films[action].name}>
+              <i className={styles.sample} data-sample={action}/><Play size={14} fill="currentColor"/>试听
+            </button>}
         </article>)}
       <footer>镜片原图来自
         <a href="https://www.clevelandart.org/open-access" target="_blank" rel="noopener noreferrer">克利夫兰美术馆</a>（CC0）

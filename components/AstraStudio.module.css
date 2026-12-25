@@ -420,6 +420,11 @@
 .pages article p { margin-bottom: 6px; color: #d9e4dc }
 .pages article button { flex-wrap: wrap; width: 62px; color: var(--gold) }
 .pages article .sample { width: 58px }
+.issues { display: flex; gap: 6px; margin: 12px 0 8px }
+.issues button { min-width: 0; flex: 1; padding-inline: 5px; border: 1px solid #f1c17d40; border-radius: 8px; color: var(--muted); font: inherit }
+.issues button[aria-pressed="true"] { color: #112224; background: var(--gold); font-weight: 700 }
+.pages article .tryCase { width: 62px; padding-block: 8px; flex-direction: column; gap: 5px; text-decoration: none; color: var(--gold); font-size: 15px; white-space: nowrap; border-radius: 9px; background: #efd3a011 }
+.pages article .tryCase:hover { background: #efd3a022 }
 .steps { padding-left: 22px; list-style-type: decimal }
 .steps li { margin-block: 18px; padding-inline-start: 7px }
 .steps li::marker { color: var(--gold); font: italic 19px/1 Georgia, serif }
@@ -622,6 +627,8 @@
   .pages article { gap: 13px }
   .pages h2 { font-size: 21px }
   .pages article button { width: 56px }
+  .pages article .tryCase { width: 56px }
+  .issues button { font-size: 14px }
   .pages article .sample { width: 48px }
 }
 @media (max-width: 376px) {

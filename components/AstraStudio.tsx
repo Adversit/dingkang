@@ -329,8 +329,8 @@ export default function AstraStudio({entrySearch, onClose, motion = true}: Props
         {expanded ? <button type="button" title="隐藏控件并循环演奏" onClick={show}>
           <MonitorPlay size={19}/><span>循环展陈</span>
         </button> :
-          <button type="button" aria-label="本周作品" title="2026 年 12 月 13 至 19 日的 GPT-6.3 Astra 案例" onClick={() => exhibit('works')}>
-            <BookOpen size={19}/><span>本周作品</span>
+          <button type="button" aria-label="案例精选" title="按日期查看 GPT-6.3 Astra 作品和原作者记录" onClick={() => exhibit('works')}>
+            <BookOpen size={19}/><span>案例精选</span>
           </button>}
         <button type="button" aria-label="保存图片" title="保存图片" onClick={save}>
           <Download size={19}/><span>存图</span>
@@ -455,9 +455,10 @@ export default function AstraStudio({entrySearch, onClose, motion = true}: Props
           </div>
         </div>
       </AstraDialog> :
-      catalog && <AstraWorks view={catalog} onClose={() => setCatalog(null)}
+      catalog && <AstraWorks view={catalog} paper={musicBoxPath(lens)} onClose={() => setCatalog(null)}
         onTry={action => {
           setCatalog(null);
+          if(action.type==='arrange'&&mode!=='persistent')dispatch({type:'mode',mode:'persistent'});
           act(action);
         }}/>}
   </section>;
