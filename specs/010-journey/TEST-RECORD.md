@@ -195,3 +195,22 @@ GitHub Adversit/dingkang 非强制推送，git ls-remote origin refs/heads/main 
 - 01:51–01:52，离线包 Q 使用修订版八音盒 pickup 单页（SHA-256 37015c91a8a9469ecddfd420a609435a8b58a5fc1461f3b54e04319c275ce72d）与同版许可，重跑 T08E 构建与双浏览器命令，版号改为 20261226-q。Chrome 和 Edge 各四种尺寸通过。47 文件、72 链接，与 P 相同的两份路书和两部已核样片。outputs/v8/showcase/20261226-q/Dingkang-Showcase.zip 为当前交付，39,857,354 字节，SHA-256 3e16def909baac041e0acd2bff8ac99471f97530a1afaca6d0428e8b469d8add，证据在同目录 evidence。
 
 - 01:53 北京。pnpm build:vercel 和 pnpm build 均退出 0。两次构建前置的行唐站点包与 17 文件 6,188,333 字节的批准摘要一致。vinext 对部分动态路由给出静态分类提醒。日志 outputs/v8/vercel-p.log、vinext-p.log。后续提交仅涉及本机复现工具、离线展包清单及核验报告。T07E/F 的本地功能、布局、离线和 Google 对照已记，生产验收随 T10C 在发布后单列。
+
+### a404c38 · 生产托管
+
+GitHub Adversit/dingkang 非强制推送，git ls-remote origin refs/heads/main 确认 a404c38fb2e9be6a8c7c9cef2a7ab5669c239037，本地 main 与 origin/main 相同。Vercel 管理接口 2026-12-25 17:56:07 UTC，dpl_8qidBjssB4JhQB5FgvQJtMdPgCPx 生产 READY，Git SHA 匹配，别名 dingkang.vercel.app，构建 102.263 秒。Supabase 管理接口 2026-12-25 17:56:08 UTC，dingkang-workspace 状态 ACTIVE_HEALTHY。托管状态回执 outputs/v8/release-p.json。无数据库迁移、身份供应商配置或账户操作。实际网页和用户验收另记。
+
+### a404c38 · 正式站实玩和取件
+
+- 2026-12-26 01:56–01:57 北京时间。work/v8/live.py https://dingkang.vercel.app p a404c38fb2e9be6a8c7c9cef2a7ab5669c239037 未带登录信息，135/135 预期响应，含公开页面、登录入口、私有请求应拒绝、静态资源逐字节比对。见 outputs/v8/p-http.json。登录为站主模式。
+- work/v8/production-ride.py p，Chrome 159 390×844 模拟触摸、减少动态。首个可操作逐站状态 7.743 秒。12 站走完 5,322 米、600 分，解码车票回到公开骑行页。KMZ、KML、ZIP 分别为 225,289、57,410、6,188,333 字节，均与本地核准原件一致。回到游戏中心切页时浏览器取消了 geo-print 和 explore 两项预取，页面未报错。另以 first-visit.py tcp-p --disable-quic --no-proxy-server 测得一次首访 3.25 秒见可交互元素，4.593 秒见 H1。记录 live-ride-p.log、first-tcp-p.log。
+- work/v8/live-products.py p film voyage route proposal walk music evidence book，不注入登录模拟或响应替身。8/8 通过，未发出写请求或出现页面异常。线上八音盒按 92 BPM 下载 720×1280 H.264 / AAC 9.0568 秒，确认非静音和片尾八拍链接。触控邮航连续完成 390、480 分，回放和纪念卡 1080×1440。下到行唐夜游路书含原 KML 和 KMZ，断网重开可点灯。研学活动方案含自填文字，离线勾选，码回工作页。步行实选首站、调音、知证报告与晚灯样书均按流程复验。文件、JSON 和截图见 outputs/v8/visitor-p，另见 visitor-p.log。
+- scripts/verify-hometown-pick.py 正式站 390、320 减动态均过，外部链接在浏览器测试中拦截读取，复核目标 URL 及精度。实际 Google Maps 卫星视图见 01:38 用户侧浏览器记录。
+
+- 01:57–01:58，scripts/verify-hometown-compare.py https://dingkang.vercel.app entry 390。实站 390 双侧倾斜、手势、返回镇区和未提前加载模型通过。见 outputs/v8/compare-live-p.log，未做手机实机。
+
+### T08F、T09F、T10D · 两份独立课包
+
+- 2026-12-26 02:00–02:03 北京时间。行唐课堂按 127 个候选点复算 5,322.36 米，端点投影直距 4,039.51 米。以地名点为中心同尺寸图窗中，村镇各 5 / 9 个三岔及以上路口，纸上只算完整落入窗内的轮廓 302 / 789。3D 沙盘标记 302 / 802，口径分开。八音盒按演奏样片原谱 97 BPM，教师页示例第 4 拍由 A4 上移到 C5。HTML、A4 打印预览、两套工坊实操和图例复算见 outputs/v8/field-class 与 score-class 各自的 CHECK.md。印刷、机芯和实际试教待验。
+- Windows 组装初稿目录 rename 遇到 WinError 5。与作品展流程一致，改为复制到新的空目录，最后写清单。初稿浏览器跑通后按两份纸本重新统一首页引导，增加两份 HTML。最终 python -B -X utf8 scripts/showcase/classroom.py，见 outputs/v8/lessons/manifest.json。field.zip 共 29 文件，28,897,330 B，SHA-256 46026010f8271d9cd4b036407f2cd41afaf76383d742a54a611f14743745ec47。score.zip 共 22 文件，13,555,533 B，SHA-256 f6a58521468fa9f3d09b659bfdbe1d7e918ebf247acb47b0b68f7f7102b22271。
+- python -B -X utf8 scripts/showcase/verify_classroom.py --browser chrome 及 msedge，12/12。两个压缩包各从中文目录解压。宽 1366、390 与 320，21/16 个链接校对路径和目标高度，实际打开师生电子页、本地播放器、选择第一件货或把转谱示例第四拍 C5 调至 A4。检验各 PDF 单页 A4、清单及字节一致，未捕获网络访问与 JS 异常。见 outputs/v8/lessons/evidence 与 lessons-{chrome,msedge}.log。
