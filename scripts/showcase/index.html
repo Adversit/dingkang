@@ -19,7 +19,8 @@
   <nav aria-label="展演导览">
     <a href="#collection">互动作品</a>
     <a href="#workshop">纸带工坊</a>
-    <a href="about.html">使用与署名</a>
+    <a href="#guide">村镇导览</a>
+    <a href="about.html"><span>使用与</span>署名</a>
   </nav>
 </header>
 <main id="main" class="wrap">
@@ -90,16 +91,26 @@
       <figcaption>03 号纸带 · 模拟样张</figcaption>
     </figure>
   </section>
-  <section class="route" aria-label="在手机上骑行">
+  <section class="route" id="guide" aria-label="村镇导览和手机骑行">
     <svg viewBox="0 0 176 51" aria-hidden="true">
       <defs><marker id="dot" markerWidth="6" markerHeight="6" refX="3" refY="3"><circle cx="3" cy="3" r="2" fill="#b23f25"/></marker></defs>
       <polyline fill="none" stroke="#18483b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" points="@ROUTE@" marker-start="url(#dot)" marker-end="url(#dot)"/>
     </svg>
     <div>
-      <h2>在手机上骑一程</h2>
-      <p>联网后扫码或<a href="@RIDE@" target="_blank" rel="noopener noreferrer">打开网页版</a>，从西李庄村重新出发。</p>
+      <h2>沿乡路飞到口头镇</h2>
+      <p>在电脑上用 Google Earth Pro 打开 atlas.kmz，双击「随乡路到口头镇」。底图需联网。</p>
+      <div class="downloads">
+        <a href="xingtang/data/atlas.kmz" download>村镇导览 KMZ ↓</a>
+        <a href="@KMLDATA@" download="route.kml">路线 KML ↓</a>
+      </div>
     </div>
-    <img src="images/ride-qr.png" alt="扫码打开骑车赶集网页版">
+    <div class="phone">
+      <div>
+        <h2>在手机上骑一程</h2>
+        <p>联网后扫码或<a href="@RIDE@" target="_blank" rel="noopener noreferrer">打开网页版</a>，从西李庄村重新出发。</p>
+      </div>
+      <img src="images/ride-qr.png" alt="扫码打开骑车赶集网页版">
+    </div>
   </section>
 </main>
 <footer class="wrap"><span>丁康 · 个人项目样品</span><a href="about.html">离线使用与作品署名 ↗</a></footer>

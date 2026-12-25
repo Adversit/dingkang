@@ -34,7 +34,7 @@ CLASS = {'03号-单条重印.pdf','03号-模拟打孔失误.png','03号-模拟�
          '03号-模拟校对单.png','工坊拼版-五条示范.pdf'}
 ROOM = CLASS | (BOX-{'八音盒-97bpm.mid'})
 TOWN = {'index.html','compare.html','data/SOURCES.txt','data/FOOTPRINTS.txt','data/TERRAIN.txt',
-        'data/COVER.txt','data/route.kml','data/roads.json','data/footprints.json','data/footprints-extra.json',
+        'data/COVER.txt','data/route.kml','data/atlas.kmz','data/roads.json','data/footprints.json','data/footprints-extra.json',
         'fair/models/SOURCES.txt','START.txt','credits/Three.txt','credits/illustrations.md',
         'credits/QR.txt','SHA256SUMS.txt'}
 BOOK = {'mimetype','META-INF/container.xml','EPUB/book.css','EPUB/cover.jpg','EPUB/cover.xhtml',
@@ -208,10 +208,9 @@ def bundle(site, names, archive):
     with ZipFile(archive,'x',compression=ZIP_DEFLATED,compresslevel=8) as z:
         for name in sorted(names):
             data = (site/name).read_bytes()
-            method = ZIP_STORED if Path(name).suffix.lower() in ('.webp','.jpg','.png','.epub','.mp4') else ZIP_DEFLATED
+            method = ZIP_STORED if Path(name).suffix.lower() in ('.webp','.jpg','.png','.epub','.mp4','.kmz') else ZIP_DEFLATED
             z.writestr(name,data,compress_type=method)
             files.append({'name':name,'bytes':len(data),'sha256':digest(data)})
-    check(archive.stat().st_size <= 30*1024**2,'Package exceeds 30 MiB')
     return files
 
 

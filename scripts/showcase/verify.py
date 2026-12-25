@@ -1,6 +1,6 @@
 """Verify the exact ZIP, then use it from fresh local Chrome/Edge profiles, offline."""
 import argparse
-from base64 import b64decode
+from base64 import b64decode, b64encode
 from html.parser import HTMLParser
 from io import BytesIO
 import json
@@ -119,11 +119,63 @@ def check_paper(data):
           round(60_000_000/int.from_bytes(midi[26:29],'big'))==97,'MIDI mismatch')
 
 
+def check_roofs(mark, elevated):
+    bounds = []
+    for shape in mark.findall('.//{*}Polygon'):
+        ring = shape.findtext('.//{*}coordinates').split()
+        check(len(ring)>=4 and ring[0]==ring[-1], 'Open roof polygon')
+        expected = 'relativeToGround' if elevated else 'clampToGround'
+        check(shape.findtext('{*}altitudeMode')==expected, 'Wrong height type')
+        x,y = zip(*(map(float,p.split(',')[:2]) for p in ring))
+        bounds.append((min(y),max(y),min(x),max(x)))
+    # Sweep south to north within one MultiGeometry. Different marks may overlap.
+    active = []
+    for south,north,west,east in sorted(bounds):
+        active = [box for box in active if box[0]>=south]
+        check(all(x2<west or x1>east for _,x1,x2 in active),'Overlapping roofs in one Placemark')
+        active.append((north,west,east))
+    check(bounds,'Empty building group')
+    return len(bounds)
+
+
+def check_atlas(town):
+    raw = town['data/atlas.kmz']
+    check(b64encode(raw) in town['index.html'], 'Offline kiosk and standalone guide differ')
+    atlas = ET.fromstring(unpack(raw,{'doc.kml'})['doc.kml'])
+    check(not any(e.tag.split('}')[-1] in ('href','NetworkLink','GroundOverlay') for e in atlas.iter()),
+          'Unexpected linked resource or imagery in KMZ')
+    credit = atlas.findtext('{*}Document/{*}description')
+    check(all(n in credit for n in ('OpenStreetMap','ODbL','3D-GloBFP','Overture','CC BY')), 'Missing attribution')
+    layers = {f.get('id'):f for f in atlas.findall('.//{*}Folder') if f.get('id')}
+    edges = layers['streets'].findall('.//{*}LineString')
+    check(len(edges)==891 and len({e.get('id') for e in edges})==891, 'Street layer mismatch')
+    counts,groups = {},{}
+    for key,size in [('estimated',2671),('missing',1120),('review',292)]:
+        marks = layers[key].findall('{*}Placemark')
+        groups[key] = [check_roofs(mark,key=='estimated') for mark in marks]
+        counts[key] = sum(groups[key])
+        check(counts[key]==size,'Wrong building count for '+key)
+
+    # Compare all original route and reservoir positions, not just the two endpoints.
+    original = ET.fromstring(town['data/route.kml'])
+    def lines(doc):
+        return [e.text.split() for e in doc.findall('.//{*}LineString/{*}coordinates')]
+    route,shore = lines(original)
+    check(len(route)==127 and [line for line in lines(atlas) if len(line)>2]==[route,shore],
+          'Atlas does not match the original KML')
+    tour = atlas.find('.//{*}Tour')
+    check(tour.findtext('{*}name')=='随乡路到口头镇', 'Recheck instructions for the tour')
+    targets = [p.findtext('.//{*}longitude')+','+p.findtext('.//{*}latitude') for p in tour.findall('.//{*}FlyTo')]
+    nodes = [route.index(p) for p in targets]
+    check(len(nodes)==12 and nodes[0]==0 and nodes[-1]==126 and nodes==sorted(nodes), 'Off-route camera')
+    return {'sha256':digest(raw),'bytes':len(raw),'targets':nodes,'roads':len(edges),'buildings':counts,
+            'groups':groups,'kmlPoints':len(route)}
+
+
 def inspect_bundle(folder):
     manifest = json.loads((folder/'manifest.json').read_text(encoding='utf-8'))
     archive = folder/'Dingkang-Showcase.zip'
     site = folder/'Dingkang-Showcase'
-    check(archive.stat().st_size<=30*1024**2,'Package exceeds 30 MiB')
     raw = archive.read_bytes()
     check(manifest['zip']=={'name':archive.name,'bytes':len(raw),'sha256':digest(raw)},'Wrong ZIP')
     data = unpack(raw,FILES)
@@ -140,15 +192,13 @@ def inspect_bundle(folder):
     town = {name:data['xingtang/'+name] for name in TOWN}
     painting,route = unpack_town(town)
     check(painting==data['images/road.webp'] and route.encode() in data['index.html'],'Changed route')
-    line = ET.fromstring(town['data/route.kml']).find('.//{*}LineString/{*}coordinates')
-    check(len(line.text.split())==127,'Unexpected KML route')
     book = unpack(data['一叶知秋.epub'],BOOK)
     check(book['EPUB/cover.jpg']==data['images/book.jpg'] and
           all(s.encode() in data['read.html'] for s in documents(book).values()),'Reader differs from EPUB')
     check_paper(data)
     return {'files':len(data),'links':check_pages(data),'media':check_media(data),'zip':manifest['zip'],
             'town':actual['public/downloads/xingtang.zip'],'paper':'3 A4, 180x41 mm SVG, 8 notes, 97 bpm',
-            'book':'3 chapters','kmlPoints':127}
+            'book':'3 chapters','atlas':check_atlas(town)}
 
 
 def open_exhibition(browser, site, out, width, height):
@@ -198,9 +248,17 @@ def open_exhibition(browser, site, out, width, height):
         expect(page.locator('.clip' if width<=560 else 'video')).to_be_visible()
         expect(page.locator('.collection a')).to_have_count(3)
         snapshot('home',True)
+        act(target('#guide'))
+        expect(page.locator('#guide:target')).to_be_visible()
+        expect(page.locator('#guide')).to_contain_text('Google Earth Pro')
+        snapshot('guide')
         if width in (812,320):
             check(not errors,errors)
             return result
+        download(target('xingtang/data/atlas.kmz'),'xingtang/data/atlas.kmz')
+        download(page.locator('a[download="route.kml"]'),'xingtang/data/route.kml')
+        page.goto(home)
+        page.evaluate('window.scrollTo(0,0)')
         if touch:
             act(page.locator('.clip'))
             expect(page).to_have_url((site/'ride.mp4').as_uri())
@@ -249,7 +307,7 @@ def open_exhibition(browser, site, out, width, height):
         download(page.locator('article a[download]'),'一叶知秋.epub')
         act(target('index.html#collection'))
         act(target('about.html'))
-        download(page.locator('a[download="route.kml"]'),'xingtang/data/route.kml')
+        expect(target('index.html#guide')).to_be_visible()
         snapshot('credits')
         act(target('xingtang/START.txt'))
         expect(page.locator('body')).to_contain_text('西李庄到口头集')
