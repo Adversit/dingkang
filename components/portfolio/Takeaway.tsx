@@ -7,7 +7,7 @@ import styles from './WorkPreview.module.css';
 
 const labels={
   astra:['下载乐器','八拍万花琴，离线可演奏'],
-  hometown:['下载路书','昼夜图与可提取的行唐路线'],
+  hometown:['下载路书','同尺度村镇图、路线 KML 和地球图层 KMZ'],
   research:['下载引文','两段批注和两份原文 PDF'],
   agent:['下载复盘','跨月任务的漏写与修复对照'],
 } as const;

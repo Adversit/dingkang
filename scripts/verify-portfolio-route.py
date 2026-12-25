@@ -278,10 +278,13 @@ def offline(browser, page, theme, size, label):
         for term in ('5.32 公里','2026-12-01','不可用于导航','OpenStreetMap','ODbL 1.0','GeoNames','CC BY 4.0'):
             expect(local.locator('body')).to_contain_text(term)
         links=local.locator('a[href^="https"]').evaluate_all('items=>items.map(el=>el.href)')
-        assert links==[ride_link,'https://dingkang.vercel.app/apps/'+MODULE+'/compare.html'],links
-        with local.expect_download() as kml:
-            click(local.locator('a[download]'),size)
-        assert kml.value.path().read_bytes()==Path('public/apps/'+MODULE+'/data/route.kml').read_bytes()
+        assert links==[ride_link,'https://dingkang.vercel.app/apps/'+MODULE+'/compare.html',
+                      'https://dingkang.vercel.app/downloads/xingtang.zip'],links
+        expect(local.locator('a[download]')).to_have_count(2)
+        for name in ('route.kml','atlas.kmz'):
+            with local.expect_download() as receipt:
+                click(local.locator('a[download$="'+Path(name).suffix+'"]'),size)
+            assert receipt.value.path().read_bytes()==Path('public/apps/'+MODULE+'/data/'+name).read_bytes()
         shot(local,label+'-offline-map')
         for work,href in [('astra',instrument),('hometown',ride_link)]:
             local.goto(files[work+'-brief'])
