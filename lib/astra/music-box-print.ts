@@ -28,7 +28,7 @@ function heading(c:Context,value:string,x:number,y:number,size:number,color=ink)
   c.fillText(value,x,y);
 }
 
-function printStrip(c:Context,top:number,marks:{x:number;y:number}[]) {
+export function printStrip(c:Context,top:number,marks:{x:number;y:number}[]) {
   c.save();
   c.translate(15,top);
   c.lineWidth=.16;

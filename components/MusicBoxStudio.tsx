@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useRef, useState, type CSSProperties} from 'react';
-import {ArrowLeft, ArrowUpRight, AudioLines, Download, FileDown, Pause, Play, RotateCcw, RotateCw, Scissors, Share2, Shuffle, Volume2, VolumeX, X} from 'lucide-react';
+import {ArrowLeft, ArrowUpRight, AudioLines, Download, FileDown, Pause, Play, RotateCcw, RotateCw, ScanLine, Scissors, Share2, Shuffle, Volume2, VolumeX, X} from 'lucide-react';
 import MusicBoxHum from './MusicBoxHum';
 import {presets, type Lens} from '@/lib/astra/instrument';
 import {musicBoxPath, readMusicBox} from '@/lib/astra/music-box-link';
@@ -27,6 +27,20 @@ function Proof({lens,close}:{lens:Lens;close():void}) {
   const [job,setJob]=useState<{pdf:Blob;qr:boolean}>();
   const [error,setError]=useState('');
   const [attempt,setAttempt]=useState(0);
+  const [Checker,setChecker]=useState<typeof import('./MusicBoxCheck').default>();
+  const [loading,setLoading]=useState(false);
+  async function verify(){
+    if(job)setError('');
+    setLoading(true);
+    try{
+      const {default:View}=await import('./MusicBoxCheck');
+      setChecker(()=>View);
+    }catch{
+      setError('校对工具加载失败，请重新打开。');
+    }finally{
+      setLoading(false);
+    }
+  }
   useEffect(()=>{
     const sheet=dialog.current!;
     sheet.showModal();
@@ -48,11 +62,16 @@ function Proof({lens,close}:{lens:Lens;close():void}) {
   function save(blob:Blob,format:string) {
     try {
       download(blob,`八音盒-${lens.notes.map(n=>tones[n]).join('-')}.${format}`);
+      return true;
     } catch {
-      setError('无法下载，请允许浏览器下载文件后重试。');
+      if(!Checker)setError('无法下载，请允许浏览器下载文件后重试。');
+      return false;
     }
   }
-  return <dialog ref={dialog} className={styles.proof} aria-label="纸带打样" onCancel={e=>{e.preventDefault();close();}}>
+  function cut(){
+    return save(new Blob([cuttingSvg(lens.notes)],{type:'image/svg+xml'}),'svg');
+  }
+  return <><dialog ref={dialog} className={styles.proof} aria-label="纸带打样" onCancel={e=>{e.preventDefault();close();}}>
     <div ref={preview} className={styles.preview} aria-label="打样页预览"/>
     <section>
       <div className={styles.line}>
@@ -63,9 +82,11 @@ function Proof({lens,close}:{lens:Lens;close():void}) {
       <button className={styles.primary} disabled={!job} onClick={()=>job&&save(job.pdf,'pdf')}>
         <FileDown size={20}/>{job?'下载 A4 纸谱':'正在排版'}</button>
       <p>按 100% 打印，量好校准尺。先打试音条，再打八拍旋律。{job?.qr?'剪下纪念卡，扫码可回听。':'可剪下纪念卡。'}</p>
-      <button className={styles.secondary} onClick={()=>save(new Blob([cuttingSvg(lens.notes)],{type:'image/svg+xml'}),'svg')}>
+      <button className={styles.secondary} onClick={cut}>
         <Download size={18}/>下载 SVG 切割图</button>
       <p>180 × 41 毫米，黑线打孔、红线裁边。机芯适配需实物验证。</p>
+      <button className={styles.secondary} onClick={verify} disabled={loading}>
+        <ScanLine size={19}/>{loading?'正在打开':'校对孔位'}</button>
       {error&&<div role="alert">{error}
         {!job&&<button onClick={()=>{setError('');setAttempt(n=>n+1);}}>重试</button>}
       </div>}
@@ -73,7 +94,9 @@ function Proof({lens,close}:{lens:Lens;close():void}) {
         纸带尺寸依据<ArrowUpRight size={16}/>
       </a>
     </section>
-  </dialog>;
+  </dialog>
+    {Checker&&<Checker lens={lens} cut={cut} close={()=>setChecker(undefined)}/>}
+  </>;
 }
 
 export default function MusicBoxStudio({entrySearch,motion,onBack,onEdit}:Props) {
