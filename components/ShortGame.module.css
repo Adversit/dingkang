@@ -82,6 +82,15 @@
 .shade>div{width:88%;max-height:94%;overflow-y:auto;padding:22px 16px;text-align:center;background:#fffef5;border-radius:24px}
 .shade button,.shade button:hover{background:var(--accent);color:white;padding:10px 22px;border:0;border-radius:26px;margin-top:14px;font-size:16px;font-weight:bold}
 .shade .reset,.shade .reset:hover{display:flex;margin:6px auto 0;background:transparent;color:var(--accent);font-size:16px;border:1px solid #19565536}
+.shade .voyage{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding:18px 12px}
+.voyage :is(h2,p,.next){grid-column:1/-1}
+.voyage h2,.voyage p,.shade .voyage button{margin:0}
+.voyage p{line-height:1.4;text-wrap:balance}
+.shade .voyage button{padding:6px 1px;gap:4px}
+.voyage button svg{width:18px;height:18px;flex-shrink:0}
+@container (max-width:340px) {
+  .shade .voyage{width:94%;padding:14px 8px}
+}
 @container (max-height:590px) {
   .shade>div{padding:12px}
   .shade button,.shade button:hover{margin-top:5px;padding:6px 18px}

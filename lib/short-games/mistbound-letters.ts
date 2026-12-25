@@ -2,7 +2,51 @@ import type {ShortDefinition, ShortHost, ShortRound} from './types';
 
 type Point = {x: number; y: number};
 type Reef = Point & {radius: number};
-const ports = [{x:60,y:350}, {x:300,y:70}, {x:60,y:70}, {x:300,y:350}];
+type Course = {
+  name: string;
+  order: number[];
+  reefs: [number,number,number][];
+  routes: [number,number][][];
+  signals: [number,number,number][];
+  sea: [string,string,string,string];
+};
+type Buoy = Point & {pitch:number;lit:boolean};
+const islands = [{x:60,y:350}, {x:300,y:70}, {x:60,y:70}, {x:300,y:350}];
+
+// Routes list safe intermediate turns after a grounding. The three optional
+// signals sit off the suggested lines, one per letter.
+const courses: Course[] = [
+  {
+    name:'晴帆港', order:[0,1,2,3],
+    reefs:[[180,70,30],[60,210,32],[180,210,40],[300,210,32],[180,350,30]],
+    routes:[[[120,350],[120,130],[300,130]],[[300,130],[60,130]],[[120,70],[120,290],[300,290]]],
+    signals:[],
+    sea:['#93e1cb','#38b3b4','#167e94','#155971'],
+  },
+  {
+    name:'暮潮湾', order:[0,3,1,2],
+    reefs:[[180,343,32],[286,206,29],[180,210,35],[60,210,30],[132,70,28]],
+    routes:[[[60,270],[300,270]],[[240,350],[240,70]],[[300,130],[60,130]]],
+    signals:[[120,240,69],[185,110,73],[235,170,76]],
+    sea:['#ffcc97','#ce807a','#81557f','#443f6d'],
+  },
+  {
+    name:'星夜峡', order:[2,3,0,1],
+    reefs:[[146,134,31],[218,244,32],[68,262,30],[288,170,29],[184,344,27]],
+    routes:[[[60,190],[140,190],[140,290],[300,290]],[[300,299],[60,299]],
+      [[120,350],[120,190],[220,190],[220,70]]],
+    signals:[[184,186,76],[134,242,71],[251,112,73]],
+    sea:['#457aaa','#285182','#163459','#101d41'],
+  },
+  {
+    name:'薄雾岛', order:[3,2,1,0],
+    reefs:[[170,70,34],[276,226,31],[82,183,33],[178,282,35],[182,171,24]],
+    routes:[[[228,350],[228,120],[60,120]],[[60,120],[300,120]],
+      [[228,70],[228,230],[122,230],[122,350]]],
+    signals:[[142,220,73],[250,164,76],[66,272,81]],
+    sea:['#98ddd4','#5894a0','#2b7e8b','#055557'],
+  },
+];
 const tau = Math.PI * 2;
 
 // Project the circle onto the leg and return the first contact, in chart pixels.
@@ -15,12 +59,17 @@ function contact(start: Point, ux: number, uy: number, center: Point, radius: nu
 }
 
 function create(host: ShortHost): ShortRound {
-  const reefs: Reef[] = [[180,70,30],[60,210,32],[180,210,40],[300,210,32],[180,350,30]]
-    .map(([x,y,radius]) => ({x:x+host.random()*20-10, y:y+host.random()*20-10, radius}));
+  const index=host.voyage??0;
+  const course=courses[index], next=(index+1)%courses.length;
+  const ports=course.order.map(i=>islands[i]);
+  const offset=()=>index?0:host.random()*20-10;
+  const reefs: Reef[]=course.reefs.map(([x,y,radius])=>({x:x+offset(), y:y+offset(),radius}));
+  const buoys: Buoy[]=course.signals.map(([x,y,pitch])=>({x,y,pitch,lit:false}));
+  const signals=()=>buoys.filter(b=>b.lit).length;
   let delivered = 0, hull = 3, ship = ports[0];
   const crossings: Point[][] = [];
   let wake = [ship], held = false, time = 0, heading = 2.1, splash = 0;
-  let message = '从邮船起划';
+  let message = index ? course.name : '从邮船起划';
   let struck: Reef | undefined;
 
   function sail(x: number, y: number) {
@@ -38,31 +87,48 @@ function create(host: ShortHost): ShortRound {
       const hit = contact(ship,ux,uy,reef,reef.radius);
       if (hit < nearest) { nearest = hit; obstacle = reef; }
     }
-    if (obstacle && nearest <= distance && nearest <= arrival) {
+    const buoy=buoys[delivered];
+    if(obstacle && nearest<=distance && nearest<=arrival) {
+      if(buoy)buoy.lit=false;
       struck = obstacle;
       hull--;
       splash = .7;
-      message = '触礁，沿虚线重试';
+      message = '触礁，走虚线';
       ship = ports[delivered];
       host.chime(55,50,43);
       if (!hull) round.result = {won:false,text:`邮船需要修理。已送达 ${delivered} 封，绕开红圈再试一次。`};
-    } else if (arrival <= distance) {
+      wake=[ship];
+      held=false;
+      return;
+    }
+    // Only intersections before docking belong to this crossing. A lost
+    // crossing above never awards a signal, even on a single long swipe.
+    if(buoy && !buoy.lit && contact(ship,ux,uy,buoy,24)<=Math.min(distance,arrival)) {
+      buoy.lit=true;
+      host.signal?.([buoy.pitch]);
+    }
+    if(arrival<=distance) {
       ship = target;
+      struck=undefined;
       crossings.push([...wake,ship]);
       delivered++;
       splash = .9;
       heading = delivered === 1 ? -1.15 : 1.16;
-      round.score += 100 + hull*10;
+      round.score += 100 + hull*10 + (buoy?.lit ? 30 : 0);
       if (delivered === 3) {
         message = '送信完成';
-        round.result = {won:true,text:hull === 3 ? '三封信全部送达，邮船完好无损！' : '三座灯塔都收到了信！'};
-        host.chime(69,73,76,81,85);
+        const first=hull===3?'三封信全部送达，邮船完好无损！':'三座灯塔都收到了信！';
+        const lights=signals();
+        const report=lights===3?'三盏灯都亮了，船号奏齐！':`点亮 ${lights} 盏金标，三封信已送达。`;
+        round.result={won:true,text:index?report:first,nextVoyage:{index:next,name:courses[next].name}};
+        if(lights)host.signal?.([...buoys.map(b=>b.lit?b.pitch:0),76,81]);
+        else host.chime(69,73,76,81,85);
       } else {
-        message = '已送达，再起划';
+        message = buoy?.lit?'金标 +30':'已送达，再起划';
         host.chime(69,76,81);
       }
     } else {
-      message = '';
+      message = buoy?.lit?'金标已亮':'';
       ship = {x,y};
       const last = wake[wake.length-1];
       if (Math.hypot(last.x-x,last.y-y) >= 4) {
@@ -78,6 +144,12 @@ function create(host: ShortHost): ShortRound {
   const round: ShortRound = {
     score: 0,
     get progress() { return delivered / 3; },
+    get instruction() {
+      if(!index)return;
+      if(round.result)return course.name+' · 金标 '+signals()+'/3';
+      if(buoys[delivered].lit)return '驶向亮岛，送达多得 30 分。';
+      return '绕红圈送到亮岛，金标 +30。';
+    },
     get status() {
       return `送信 ${delivered}/3 · 船体 ${hull}/3` + (message ? ' · '+message : '');
     },
@@ -90,7 +162,6 @@ function create(host: ShortHost): ShortRound {
       if (type === 'down') {
         held = Math.hypot(x-ship.x,y-ship.y) <= (ship===ports[delivered]?43:32);
         if (held) {
-          struck = undefined;
           message = '驶向亮灯处';
           host.chime(64,69);
         }
@@ -104,7 +175,6 @@ function create(host: ShortHost): ShortRound {
       if (round.result || held) return;
       const step = {ArrowRight:[20,0], ArrowLeft:[-20,0], ArrowUp:[0,-20], ArrowDown:[0,20]}[key];
       if (!step) return;
-      struck = undefined;
       sail(ship.x+step[0],ship.y+step[1]);
     },
     tick(dt) {
@@ -117,9 +187,9 @@ function create(host: ShortHost): ShortRound {
       const t = host.reducedMotion ? 0 : time;
       c.save();
       c.lineCap = c.lineJoin = 'round';
-      water(c,t);
+      water(c,t,course.sea,index);
       const docked = ship === ports[delivered];
-      const modeled = host.drawHarbor?.({ ship, ports, reefs, delivered, heading, held, docked, time: t, reducedMotion: host.reducedMotion },snapshot);
+      const modeled = host.drawHarbor?.({ ship, ports, reefs, buoys, delivered, heading, held, docked, time: t, reducedMotion: host.reducedMotion },snapshot);
       if(round.result) {
         for (const [i,route] of crossings.entries()) {
           c.beginPath();
@@ -145,13 +215,9 @@ function create(host: ShortHost): ShortRound {
           stroke(c,'#d9fff1c4',1.5);
         }
       }
-      if (struck && docked && hull) {
-        const route = [
-          [[120,350],[120,130],[300,130]],
-          [[300,130],[60,130]],
-          [[120,70],[120,290],[300,290]],
-        ][delivered];
-        c.beginPath();c.moveTo(ship.x,ship.y);
+      if(struck && hull) {
+        const route=course.routes[delivered];
+        c.beginPath();c.moveTo(ports[delivered].x,ports[delivered].y);
         for (const [x,y] of route) c.lineTo(x,y);
         c.lineTo(ports[delivered+1].x,ports[delivered+1].y);
         c.setLineDash([4,7]);stroke(c,'#fff4ae',3.2);c.setLineDash([]);
@@ -164,7 +230,11 @@ function create(host: ShortHost): ShortRound {
       c.setLineDash([3,6]);
       stroke(c,'#fffedd',3);
       c.setLineDash([]);
-      if (!docked && !host.reducedMotion) foam(c,wake,t);
+      if(!docked&&!host.reducedMotion)foam(c,wake,t);
+      for(const [i,buoy] of buoys.entries()) {
+        if(i===delivered || buoy.lit)drawBuoy(c,buoy,modeled===true,t);
+      }
+      if(snapshot)postmark(c,course.name,delivered,buoys);
       if (!modeled) boat(c,ship,held,!docked,t);
       else {
         const r = docked ? 39 : 23;
@@ -190,7 +260,7 @@ function create(host: ShortHost): ShortRound {
 
 type Paint = CanvasRenderingContext2D;
 
-function stroke(c: Paint, color: string, width: number) {
+function stroke(c: Paint, color: string | CanvasGradient, width: number) {
   c.strokeStyle = color;
   c.lineWidth = width;
   c.stroke();
@@ -211,12 +281,62 @@ function shape(c: Paint, color: string, ...coords: number[]) {
   c.fill();
 }
 
-function water(c: Paint,t: number) {
+// Reflections stay behind the navigable layer. Soft flecks of light change
+// per crossing without introducing new silhouettes to steer around.
+function weather(c:Paint,t:number,index:number) {
+  if(index===3) {
+    for(let i=0;i<4;i++) {
+      const y=52+i*116+Math.sin(t*.34+i)*8;
+      const fog=c.createLinearGradient(0,y-50,0,y+50);
+      fog.addColorStop(0,'#ecffe100');
+      fog.addColorStop(.53,'#efffea42');
+      fog.addColorStop(1,'#eaffff00');
+      c.beginPath();
+      c.moveTo(-20,y);
+      c.bezierCurveTo(120,y+38,238,y-43,380,y-4);
+      stroke(c,fog,65);
+      stroke(c,'#edfff539',2);
+    }
+    for(const [x,y,k] of [[250,370,1],[74,248,-1],[183,110,1]]) {
+      c.save();
+      c.translate(x+k*Math.sin(.34*t)*10,y);
+      c.scale(k,1);
+      c.rotate(-.41);
+      for(const [a,b,size] of [[-12,-5,4],[0,5,5],[12,-4,3]]) {
+        const tail=b+Math.cos(t*4+a)*1.6;
+        oval(c,a,b,size,size*.44,'#d1ffff89');
+        shape(c,'#d1ffff89',a-size+1,b,a-size*1.9,tail-3,a-size*1.9,tail+3);
+      }
+      c.restore();
+    }
+    return;
+  }
+  const night=index===2;
+  const x=night?246:92;
+  const light=c.createRadialGradient(x,0,2,x,5,204);
+  light.addColorStop(0,night?'#c0fff1b3':'#fff9a4b2');
+  light.addColorStop(1,'#fcffe500');
+  c.fillStyle=light;
+  c.fillRect(0,0,360,215);
+  for(let i=0;i<42;i++) {
+    const y=(i/42)**1.6*350+18;
+    const u=x+Math.cos(i*9.71)*(.24*y+9)+Math.sin(i+1.4*t)*6;
+    const length=(1+Math.sin(.83*i+t))*5+2;
+    oval(c,u,y,length,i%3===0?1.6:.8,night?'#cefff767':'#fff1a876');
+  }
+  if(night) {
+    for(let i=0;i<72;i++) {
+      oval(c,(i*109)%360,(i*97)%420,1.2+Math.sin(t*2+i)*.5,1.2,i%3?'#b9ffef62':'#bfe3ffb0');
+    }
+  }
+}
+
+function water(c: Paint,t: number,colors:Course['sea'],index:number) {
   const sea = c.createLinearGradient(52,0,290,420);
-  sea.addColorStop(0,'#93e1cb');
-  sea.addColorStop(.38,'#38b3b4');
-  sea.addColorStop(.76,'#167e94');
-  sea.addColorStop(1,'#155971');
+  sea.addColorStop(0,colors[0]);
+  sea.addColorStop(.38,colors[1]);
+  sea.addColorStop(.76,colors[2]);
+  sea.addColorStop(1,colors[3]);
   c.fillStyle = sea;
   c.fillRect(0,0,360,420);
   for (let i=0; i<11; i++) {
@@ -227,6 +347,7 @@ function water(c: Paint,t: number) {
     stroke(c,'#e7fcec0d',19);
     stroke(c,'#dcfff433',1);
   }
+  if(index)weather(c,t,index);
   for (let i=0; i<91; i++) {
     const x = (i*137)%360 + Math.sin(i+t*.8)*4, y = (i*53)%420;
     const w = 3 + (i%8);
@@ -236,7 +357,7 @@ function water(c: Paint,t: number) {
     c.quadraticCurveTo(x+w/2,y+3,x+w,y);
     stroke(c,i%3 ? '#dcfff440' : '#06687938',1.5);
   }
-  for (const [x,y,w] of [[104,29,10],[122,20,6],[113,42,5]]) {
+  if(index<2)for (const [x,y,w] of [[104,29,10],[122,20,6],[113,42,5]]) {
     c.beginPath();
     c.moveTo(x-w,y);
     c.quadraticCurveTo(x-3,y-2,x,y+4);
@@ -257,6 +378,76 @@ function water(c: Paint,t: number) {
     shape(c,'#fff2bdba',0,-20,-4,0,0,0);
     shape(c,'#104f62ba',0,-20,4,0,0,0);
     c.rotate(Math.PI/2);
+  }
+  c.restore();
+}
+
+function drawBuoy(c:Paint,{x,y,lit}:Buoy,modeled:boolean,t:number) {
+  c.save();
+  c.translate(x,y);
+  const radius=lit?16:24;
+  const halo=c.createRadialGradient(0,-8,1,0,-8,radius*1.7);
+  halo.addColorStop(0,lit?'#baffdd':'#fff8ad');
+  halo.addColorStop(1,'#ffe88100');
+  c.fillStyle=halo;
+  c.fillRect(-48,-56,96,96);
+  oval(c,0,0,radius,radius,lit?'#2abca3ac':'#fcaf1b6b');
+  stroke(c,lit?'#acffd7':'#fff9bd',2.5);
+  if(!lit) {
+    const ripple=28+Math.sin(t*3)*2;
+    oval(c,0,0,ripple,ripple,'transparent');
+    stroke(c,'#fffabb98',1.5);
+  }
+  if(!modeled) {
+    c.translate(0,Math.sin(t*2.6));
+    if(lit)c.scale(.78,.78);
+    oval(c,0,2,14,8,'#114653');
+    oval(c,0,0,13,7,'#ffb321');
+    oval(c,0,-3,11,5,'#fff1a9');
+    oval(c,0,-13,10,10,'#763f2d');
+    stroke(c,'#ffdc41',2);
+    shape(c,'#ffbe18',0,-23,7,-13,0,-4,-7,-13);
+    shape(c,'#ffffba',0,-23,0,-4,-7,-13);
+  }
+  for(const side of [-1,1]) {
+    const dx=side*radius*.87;
+    shape(c,'#fff9c6',dx,-18,dx+1,-12,dx+5,-11,dx+1,-10,dx,-4,dx-1,-10,dx-5,-11,dx-1,-12);
+  }
+  c.restore();
+}
+
+function postmark(c:Paint,name:string,letters:number,buoys:Buoy[]) {
+  c.save();
+  c.translate(180,19);
+  for(const side of [-1,1]) {
+    for(const y of [-7,0,7]) {
+      c.beginPath();
+      c.moveTo(side*66,y);
+      c.bezierCurveTo(side*82,y+6,side*91,y-4,side*100,y);
+      stroke(c,'#fff8cac4',1.5);
+    }
+  }
+  c.beginPath();
+  c.roundRect(-69,-14,138,28,14);
+  c.fillStyle='#123849';
+  c.fill();
+  stroke(c,'#fff3b8',1.5);
+  c.font='bold 16px "Microsoft YaHei",sans-serif';
+  c.textAlign='left';
+  c.textBaseline='middle';
+  c.fillStyle='#fff4c8';
+  c.fillText(name,-57,1);
+  for(let i=0;i<3;i++) {
+    const x=11+20*i;
+    if(buoys.length) {
+      shape(c,buoys[i].lit?'#ffd544':'#345164',x,-8,x+6,0,x,8,x-6,0);
+      stroke(c,'#fff1a6',1.2);
+    } else {
+      c.fillStyle=i<letters?'#fff2bf':'#719197';
+      c.fillRect(x-7,-5,14,10);
+      c.beginPath();c.moveTo(x-7,-5);c.lineTo(x,1);c.lineTo(x+7,-5);
+      stroke(c,'#935046',1.4);
+    }
   }
   c.restore();
 }
@@ -404,7 +595,7 @@ function boat(c: Paint,p: Point,held: boolean,afloat: boolean,t: number) {
 
 export default {
   title:'灯塔邮航',
-  instruction:'拖动邮船，绕过红圈，把信送到亮灯的岛。',
+  instruction:'拖船绕过红圈，把信送到亮岛。',
   accent:'#096274', background:'#e3f7f1', bpm:94,
   arrangement:'coast',
   melody:[

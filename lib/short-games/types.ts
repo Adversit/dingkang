@@ -7,6 +7,7 @@ export type VoyageView = {
   ports: readonly SeaPoint[];
   reefs: readonly (SeaPoint & { radius: number })[];
   delivered: number;
+  buoys: readonly (SeaPoint & { lit: boolean })[];
   time: number;
   reducedMotion: boolean;
 };
@@ -33,6 +34,8 @@ export type IslandView = {
 
 export type ShortHost = {
   random: () => number;
+  readonly voyage?: number;
+  signal?(notes: readonly number[]): void;
   chime: (...notes: number[]) => void;
   readonly reducedMotion: boolean;
   drawIsland?(ctx: CanvasRenderingContext2D, view: IslandView): void;
@@ -42,9 +45,10 @@ export type ShortHost = {
 export type ShortRound = {
   score: number;
   status: string;
+  readonly instruction?: string;
   readonly home?: RescueHome;
   readonly progress?: number;
-  result?: {won: boolean; text: string};
+  result?: {won: boolean; text: string; nextVoyage?: {index: number; name: string}};
   draw(ctx: CanvasRenderingContext2D, snapshot?: boolean): void;
   tick(dt: number): void;
   pointer(type: 'down' | 'move' | 'up' | 'cancel', x: number, y: number): void;

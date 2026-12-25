@@ -136,6 +136,18 @@ export function soundtrack(game:ShortDefinition, unavailable:()=>void) {
         beat++;
       }
     },
+    signal(notes:readonly number[]) {
+      if(!ctx || !enabled)return;
+      const start=ctx.currentTime, step=30/game.bpm;
+      notes.forEach((key,i)=>{
+        if(!key)return;
+        const t=start+step*i;
+        // A pair of gently detuned pipes above the hull's lower resonance.
+        tone(key-12,t,.065,step*2.5,'triangle');
+        tone(key,t+.026,.105,step*2.2,'sine');
+        tone(key,t+.054,.044,step*1.9,'sine',1.006);
+      });
+    },
     chime(...notes:number[]) {
       if(!ctx || !enabled)return;
       const start=ctx.currentTime;

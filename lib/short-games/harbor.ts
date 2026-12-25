@@ -64,6 +64,20 @@ function lighthouse() {
   });
 }
 
+function signalPost() {
+  return sculpture(add=>{
+    const band=(top:number,base:number,height:number,y:number,color:number)=>
+      add(new T.CylinderGeometry(top,base,height,12),color,0,y,0);
+    band(12,9,4,1,0x134153);
+    band(10,12,3,4,0xffb21b);
+    band(6,10,2.5,6.5,0xffed99);
+    band(1.8,2.5,8,10,0x873121);
+    add(new T.TorusGeometry(10,1.25,6,22).rotateX(-.69),0xffae10,0,19,0);
+    add(new T.OctahedronGeometry(1).scale(7,11,6),0xffd022,0,19,0);
+    add(new T.OctahedronGeometry(1).scale(3.2,6,2),0xfff9bb,0,22,4.2);
+  });
+}
+
 function rocks() {
   return sculpture(add => {
     for (const [i, [x,y,z,s]] of [[-6,6,0,16],[7,3,6,10],[12,2,-8,7],[-14,1,10,5],[1,1,16,4]].entries()) {
@@ -115,7 +129,9 @@ export async function createHarbor(canvas: HTMLCanvasElement, signal: AbortSigna
   const towers = [tower, tower.clone(), tower.clone(), tower.clone()];
   const reefs = [rock, rock.clone(), rock.clone(), rock.clone(), rock.clone()];
   const lamp = new T.Mesh(new T.SphereGeometry(5.4, 10, 7), new T.MeshBasicMaterial({ color: 0xfff481 }));
-  scene.add(...towers, ...reefs, lamp);
+  const buoy=signalPost();
+  const signals=[buoy,buoy.clone(),buoy.clone()];
+  scene.add(...towers,...reefs,...signals,lamp);
   let bearing = 0;
   let last = -1;
   return {
@@ -137,6 +153,15 @@ export async function createHarbor(canvas: HTMLCanvasElement, signal: AbortSigna
         place(r, view.reefs[i]);
         r.rotation.y = .6 + .4 * i;
         r.scale.setScalar(view.reefs[i].radius / 32);
+      });
+      signals.forEach((signal,i)=>{
+        const mark=view.buoys[i];
+        signal.visible=!!mark && (i===delivered||mark.lit) && Math.hypot(mark.x-pos.x,mark.y-pos.y)>25;
+        if(!signal.visible)return;
+        const drift=reducedMotion||snapshot?0:Math.sin(time*2.6+i);
+        place(signal,mark,drift*.95);
+        signal.rotation.z=drift*.08;
+        signal.scale.setScalar(mark.lit?.78:1);
       });
       const delta = heading - bearing;
       if (reducedMotion || last < 0 || time < last) bearing = heading;
