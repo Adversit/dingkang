@@ -1,4 +1,4 @@
-import { STOPS, KEEPSAKES, regionAt } from './world.mjs';
+import { STOPS, KEEPSAKES, regionAt, forkLeg } from './world.mjs';
 import { drawLandmark, drawWalker } from './art.mjs';
 
 const Y = 0.72,
@@ -482,6 +482,137 @@ export function createScene(canvas, world) {
     const aboveWalker = Math.abs(cx - x) < 94 && y >= cy && y - cy < 80 * zoom;
     return { x, y: (aboveWalker ? cy : y) - 56 * zoom };
   };
+}
+
+// Easting and southing are in metres. A place point is not the road's last vertex.
+export function forkView(world, width, height) {
+  const { nodes, place } = forkLeg(world);
+  const extent = [place, ...nodes];
+  const xs = extent.map(p => p.x), ys = extent.map(p => p.y);
+  const left = Math.min(...xs), right = Math.max(...xs);
+  const top = Math.min(...ys), bottom = Math.max(...ys);
+  const scale = Math.min((width - 58) / (right - left), (height - 57) / (bottom - top));
+  const project = point => [
+    width / 2 + (point.x - (left + right) / 2) * scale,
+    (height - 11) / 2 + (point.y - (top + bottom) / 2) * scale,
+  ];
+  return { project, start: project(nodes[0]), town: project(place), nodes };
+}
+
+function forkMap(ctx, width, height, world) {
+  const { project, start, town, nodes } = forkView(world, width, height);
+  ctx.fillStyle = '#f5ebd1';
+  ctx.fillRect(0, 0, width, height);
+  const grid = new Path2D();
+  for (let x = 0; x < width; x += 20) grid.rect(x, 0, 0, height);
+  for (let y = 0; y < height; y += 20) grid.rect(0, y, width, 0);
+  stroke(ctx, grid, '#eadfbe', 0.5);
+  const streets = new Path2D();
+  for (const edge of world.edges) {
+    streets.moveTo(...project(edge.a));
+    streets.lineTo(...project(edge.b));
+  }
+  stroke(ctx, streets, '#c6b898', 1.5);
+  const route = new Path2D();
+  for (const node of nodes) route.lineTo(...project(node));
+  ctx.lineJoin = 'round';
+  stroke(ctx, route, '#fffbed', 7);
+  stroke(ctx, route, '#197870', 3.5);
+  const bearing = new Path2D();
+  bearing.moveTo(...start);
+  bearing.lineTo(...town);
+  stroke(ctx, bearing, '#94432b', 1.5, [4, 4]);
+  ctx.font = 'bold 16px sans-serif';
+  ctx.textBaseline = 'middle';
+  for (const [[x, y], label, ink, offset] of [
+    [start, '岔路', '#164e60', 14],
+    [town, '口头镇', '#ad3825', -14],
+  ]) {
+    ctx.beginPath();
+    ctx.arc(x, y, 7, 0, 2 * Math.PI);
+    ctx.fillStyle = ink;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#fff7e5';
+    ctx.stroke();
+    ctx.textAlign = offset < 0 ? 'right' : 'left';
+    ctx.lineWidth = 6;
+    const ty = offset > 0 ? y + 14 : y - 4;
+    ctx.strokeText(label, x + offset, ty);
+    ctx.fillText(label, x + offset, ty);
+  }
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#213e47';
+  ctx.strokeText('北', 20, 17);
+  ctx.fillText('北', 20, 17);
+  fillPoly(ctx, [[20, 28], [29, 49], [20, 43]], '#a43124');
+  fillPoly(ctx, [[20, 28], [11, 49], [20, 43]], '#213e47');
+  ctx.fillStyle = '#fff8eaed';
+  ctx.fillRect(0, height - 22, width, 22);
+  ctx.fillStyle = '#4e5549';
+  ctx.font = '14px sans-serif';
+  ctx.fillText(world.data.credit, width / 2, height - 10);
+}
+
+// A painted opening shot, built from the same gate, trees and villagers as the walk.
+function morning(ctx, width, height, place) {
+  const sky = ctx.createLinearGradient(0, 0, 0, height);
+  sky.addColorStop(0, '#91c2c1');
+  sky.addColorStop(.32, '#ffe3af');
+  sky.addColorStop(.7, '#f9b75e');
+  sky.addColorStop(1, '#e99e4c');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = '#fff9cf';
+  ctx.beginPath();
+  ctx.arc(width * .39, height * .23, height * .125, 0, Math.PI * 2);
+  ctx.fill();
+  for (const [layer, color] of ['#96b2a8','#738c80','#557467'].entries()) {
+    const ridge = [[0, height]];
+    for (let k = 0; k <= 20; k++) {
+      const y = .3 + .09 * layer + .12 * Math.sin(k * .43 + layer * .48 - 2) + .09 * random(k, layer);
+      ridge.push([width * k / 20, height * y]);
+    }
+    fillPoly(ctx, [...ridge, [width, height]], color);
+  }
+  ctx.fillStyle = '#e4bb63';
+  ctx.fillRect(0, .58 * height, width, .42 * height);
+  fillPoly(ctx, [[.33*width,.58*height],[.41*width,.58*height],[width,height],[0,height]], '#f2d7a2');
+  const unit = Math.min(height / 114, width / 184);
+  const prop = (kind, x, y, size, variant = 0) =>
+    drawLandmark(ctx, { kind, x: x * width, y: y * height, scale: unit * size, variant, reducedMotion: true });
+  for (let k = 0; k < 14; k++) {
+    prop(k % 3 === 0 ? 'tree' : 'house', k / 13, .6, .39 + .21 * random(k, 7), random(k, 8));
+  }
+  prop('tree', .1, .76, 1.53);
+  prop('tree', .95, .73, 1.12, .4);
+  prop(place === 'market' ? 'stall' : 'house', .7, .76, 1.23);
+  if (place === 'road') prop('sign', .32, .79, 1.1);
+  drawWalker(ctx, { x: width * .45, y: height * .9, scale: unit * 1.12, facing: 'NE', reducedMotion: true });
+  for (let i = 0; i < 36; i++) {
+    ctx.fillStyle = i % 3 ? '#9a3d25ac' : '#fff3a5';
+    ctx.beginPath();
+    ctx.ellipse(random(i, 3) * width, (.7 + .3 * random(i, 9)) * height,
+      2 * unit, .8 * unit, random(i, 1), 0, 2 * Math.PI);
+    ctx.fill();
+  }
+  sunshine(ctx, width, height, 0, 'village', true);
+}
+
+export function paintPlate(canvas, world, image) {
+  const { ctx, width, height } = canvasSize(canvas);
+  const place = canvas.dataset.place;
+  ctx.save();
+  if (place === 'map') {
+    forkMap(ctx, width, height, world);
+  } else if (image.complete && image.naturalWidth) {
+    const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
+    const w = scale * image.naturalWidth, h = scale * image.naturalHeight;
+    ctx.drawImage(image, (width - w) / 2, (height - h) * .42, w, h);
+  } else {
+    morning(ctx, width, height, place);
+  }
+  ctx.restore();
 }
 
 export function paintMap(canvas, world, state) {

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { forkView } from '../public/apps/xilizhuang-koutou/scene.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
@@ -9,6 +10,7 @@ import {
   atNode,
   walk,
   guidePath,
+  forkLeg,
   followPath,
   nearbyStop,
   recordStop,
@@ -62,6 +64,36 @@ test('the editable Tiled review reconstructs every source edge, footprint, water
     Object.values(raw.places).map((place) => [String(place.osm),String(place.geonames),place.xy]));
 });
 
+test('on foot the compass shows the place point, not the last road node, north up with equal scale', () => {
+  const fork = world.nodes.get(STOPS.find(stop => stop.id === 'road').node);
+  const [east, south] = raw.places.town.xy;
+  const leg = forkLeg(world);
+  assert.equal(leg.nodes.length, 67);
+  assert.equal(leg.nodes[0], fork);
+  assert.equal(leg.nodes.at(-1).id, STOPS.at(-1).node);
+  assert.equal(Math.round(leg.direct), 1660);
+  assert.equal(Math.round(leg.along), 2662);
+  assert.equal(direction(east - fork.x, south - fork.y), 'NE');
+  assert.deepEqual([east - fork.x, Math.round((south - fork.y) * 10) / 10], [1458.1, -792.9]);
+  for (const [width, height] of [[236, 148], [316, 205], [474, 124], [504, 216]]) {
+    const { project, start, town } = forkView(world, width, height);
+    assert.deepEqual(project(fork), start);
+    assert.deepEqual(project({ x: east, y: south }), town);
+    assert.notDeepEqual(town, project(world.route.at(-1)));
+    assert.ok(town[0] > start[0] && town[1] < start[1]);
+    for (const node of leg.nodes) {
+      const [x, y] = project(node);
+      assert.ok(x > 5 && x < width - 5 && y > 5 && y < height - 25);
+    }
+    const scaleX = (town[0] - start[0]) / (east - fork.x);
+    const scaleY = (town[1] - start[1]) / (south - fork.y);
+    assert.ok(Math.abs(scaleX - scaleY) < 1e-10);
+    for (const [x, y] of [start, town]) {
+      assert.ok(x >= 23 && x <= width - 23 && y >= 20 && y <= height - 20);
+    }
+  }
+});
+
 test('a direct diorama return consumes only the current visitor or temporary account journey', () => {
   class TabStorage {
     getItem(key) { return this[key] ?? null; }
@@ -88,7 +120,7 @@ test('each modal and story command has one DOM destination so a second backdrop 
   const html = readFileSync(new URL('../public/apps/xilizhuang-koutou/index.html', import.meta.url), 'utf8');
   const panels = [...html.matchAll(/data-panel="([^"\s]+)"/g)].map(match => match[1]);
   assert.deepEqual(panels.sort(), ['album', 'map', 'pause', 'story']);
-  for (const target of ['story-art', 'story-text', 'story-title', 'choices', 'story-action']) {
+  for (const target of ['story-art', 'story-plate', 'story-text', 'story-title', 'choices', 'story-action']) {
     assert.equal(html.split(`data-game="${target}"`).length - 1, 1, target);
   }
 });

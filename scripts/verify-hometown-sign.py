@@ -31,6 +31,7 @@ def run(browser, args, case):
     result = {'chrome': browser.version, 'steps': {}, 'unexpected': [], 'errors': []}
     host = urlsplit(args.base).netloc
     held_art = []
+    art = result['requests'] = []
 
     def protect(route):
         req = route.request
@@ -38,7 +39,9 @@ def run(browser, args, case):
         if url.scheme in ('blob', 'data', 'file'):
             return route.continue_()
         if not kiosk and url.netloc == host and req.method == 'GET':
-            if case in ('route', 'desktop') and url.path == '/assets/xilizhuang-koutou/village.webp' and not held_art:
+            if url.path.endswith(('/village.webp', '/road.webp', '/market.webp')):
+                art.append(url.path.rsplit('/', 1)[1])
+            if case in ('route', 'desktop', 'legacy') and url.path == '/assets/xilizhuang-koutou/village.webp' and not held_art:
                 held_art.append(route)
                 if case == 'desktop':
                     return route.fulfill(status=503, body='')
@@ -86,6 +89,25 @@ def run(browser, args, case):
         hint = loc('[data-game=hint]')
         choices = loc('[data-game=choices]')
         activate = lambda x: x.tap() if touch else x.click()
+        plate = loc('[data-game=story-plate]')
+
+        def check_plate(place):
+            expect(plate).to_be_visible()
+            expect(plate).to_have_attribute('data-place', place)
+            info = plate.evaluate("""el => {
+                const w = el.width, h = el.height;
+                const bytes = new Uint32Array(el.getContext('2d').getImageData(0,0,w,h).data.buffer);
+                const rect = el.getBoundingClientRect();
+                const frame = el.closest('figure').getBoundingClientRect();
+                return { whole:rect.bottom<=frame.bottom+.5 && rect.top>=frame.top-.5,
+                    colors:new Set(bytes).size, width:w, height:h, fits:rect.left>=0 && rect.right<=innerWidth,
+                    scaleX:w / el.clientWidth, scaleY:h / el.clientHeight, label:el.getAttribute('aria-label') };
+            }""")
+            assert info['fits'] and info['whole'] and info['colors'] > 120 and info['label'], info
+            assert abs(info['scaleX'] - info['scaleY']) < .02, info
+            result.setdefault('plates', []).append(info)
+
+        assert not art, art
         activate(road)
         expect(canvas).to_be_visible()
         if legacy:
@@ -94,13 +116,36 @@ def run(browser, args, case):
             expect(sign).to_contain_text('辨认路标')
             sign.tap()
             expect(loc('[data-game=story-title]')).to_have_text('辨认进镇方向')
+            check_plate('map')
+            assert not art, art
             shot('second')
+            page.keyboard.press('Escape')
+            loc('.xk-toolbar [data-action=album]').tap()
+            loc('[data-chapter=village]').tap()
+            check_plate('village')
+            page.keyboard.press('Escape')
+            sign.tap()
+            check_plate('map')
+            assert held_art and art == ['village.webp'], art
+            pixels = plate.evaluate('el=>el.toDataURL()')
+            held_art[0].continue_()
+            loc('[data-game=story-art]').evaluate('img => img.decode()')
+            plate.evaluate('()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
+            assert pixels == plate.evaluate('el=>el.toDataURL()')
+            result['late_art'] = True
+            for size in [(568, 320), (844, 390)]:
+                page.set_viewport_size(dict(zip(('width', 'height'), size)))
+                page.wait_for_timeout(180)
+                check_plate('map')
+                shot('old-' + str(size[0]))
             assert not result['errors'] and not result['unexpected'], result
             result.update(progress=progress.inner_text(), restored='road', passed=True)
             print(case, result['progress'], 'ok', flush=True)
             return
         expect(distance).to_have_text('直线 56 米')
         shot('first')
+        if case in ('route', 'desktop'):
+            assert art == ['village.webp'], art
         expect(sign).to_be_visible()
         expect(sign).to_contain_text('取一帧村巷')
         if touch:
@@ -175,25 +220,32 @@ def run(browser, args, case):
         expect(progress).to_have_text('0 / 3')
         expect(choices.locator('button').first).to_be_focused()
         if case == 'route':
+            check_plate('village')
             shot('loading')
             image = loc('[data-game=story-art]')
             assert held_art and not image.evaluate('img => img.complete')
             choice = choices.locator('[data-value=light]')
             choice.tap(trial=True)
             before = choice.bounding_box()
+            pending_art = plate.evaluate('el=>el.toDataURL()')
             held_art[0].continue_()
             image.evaluate('img => img.decode()')
+            plate.evaluate('()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
+            assert pending_art != plate.evaluate('el=>el.toDataURL()')
             after = choice.bounding_box()
             result['image'] = {'pending': before, 'ready': after}
             assert all(abs(before[k] - after[k]) < 1 for k in before), result['image']
         if case == 'desktop':
             retry = story.locator('[data-action=retry-art]')
             expect(retry).to_be_visible()
+            check_plate('village')
             shot('retry')
             retry.click()
             loc('[data-game=story-art]').evaluate('img => img.decode()')
             expect(retry).to_have_count(0)
+            assert art == ['village.webp', 'village.webp'], art
             result['image_retry'] = True
+        check_plate('village')
         shot('story')
         page.keyboard.press('Escape')
         expect(story).to_be_hidden()
@@ -233,13 +285,36 @@ def run(browser, args, case):
                 shot('station-' + str(n))
                 sign.tap()
                 if n == 2:
+                    assert art == ['village.webp'], art
+                    check_plate('map')
+                    for w, h in [(320, 568), (844, 390), (390, 844)]:
+                        page.set_viewport_size({'width': w, 'height': h})
+                        page.wait_for_timeout(200)
+                        check_plate('map')
+                        shot('map-' + str(w))
                     choices.locator('[data-value=southwest]').tap()
                     expect(progress).to_have_text('1 / 3')
                     expect(loc('[data-game=story-text]')).to_contain_text('再辨认一次')
+                    check_plate('map')
+                else:
+                    assert art == ['village.webp', 'market.webp'], art
+                    check_plate('market')
+                    shot('market')
                 choices.locator(f'[data-value={answer}]').tap()
                 expect(progress).to_have_text(f'{n} / 3')
+                if n == 2:
+                    for distance_text in ['1.66 公里', '2.66 公里']:
+                        expect(loc('[data-game=story-text]')).to_contain_text(distance_text)
+                    shot('distances')
             expect(loc('[data-game=story-title]')).to_have_text('三枚印章齐了')
             shot('won')
+            choices.locator('[data-action=album]').tap()
+            loc('[data-chapter=road]').tap()
+            check_plate('road')
+            loc('[data-game=story-art]').evaluate('img => img.decode()')
+            expect(loc('[data-game=story-title]')).to_have_text('岔路手记')
+            shot('album-road')
+            assert art == ['village.webp', 'market.webp', 'road.webp'], art
         page.keyboard.press('Escape')
         expect(sign).to_be_hidden()
         expect(canvas).to_be_focused()

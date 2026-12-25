@@ -40,7 +40,7 @@ export const STOPS = [
     card: '岔路手记',
     art: 'road',
     source: 'OSM 候选路网 · 路标与认路委托为原创',
-    text: '翻开北朝上的路线图，从这里到口头镇，镇上的地名点大致位于哪个方向？',
+    text: '地图上方是北。从岔路看，口头镇的地名点在哪个方向？',
     choices: [
       ['northeast', '东北方向'],
       ['southwest', '西南方向'],
@@ -243,6 +243,14 @@ export function followPath(state, path, budget) {
     if (step === leg) path.shift();
   }
   return moved;
+}
+// The direction question uses a place point. Walking ends at the market's road node.
+export function forkLeg(world) {
+  const fork = world.nodes.get(STOPS.find(stop => stop.id === 'road').node);
+  const nodes = world.route.slice(world.route.indexOf(fork));
+  const [x, y] = world.data.places.town.xy;
+  const place = { x, y };
+  return { nodes, place, direct: distance(fork, place), along: pathLength(fork, nodes) };
 }
 export function pathLength(position, path) {
   let sum = 0,

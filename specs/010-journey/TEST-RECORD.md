@@ -158,3 +158,11 @@ GitHub Adversit/dingkang 非强制推送，git ls-remote origin refs/heads/main 
 - work/v8/live-products.py 无会话替身的访客实站操作。390 像素下村路首站从 56 m 到 0 m 点路牌完成 1/3，八音盒修改第四音、听修正前后，导出的 edited.mid 核验新音符。晚灯导出三章样书并检查正文和封面。知证复开只读报告首次因两处 alert 选择器冲突中断，缩窄至只读报告提示后重跑通过。见 outputs/v8/visitor-k.log、visitor-k2.log和 visitor-k、visitor-k2。四项均无脚本异常及非 GET/HEAD 请求。walk-story.png 记录到路牌弹出时网络插画尚未就绪，纳入下一批。生产复骑 k2 在首次导航发生 ERR_TIMED_OUT，独立记录，与已取得的原始文件分开。
 
 - 2026-12-26 01:14 北京时间，work/v8/production-ride.py k3 在 Chrome 390×844 匿名实站完成。主站进入骑行，11.854 s 页面可玩，KMZ、KML、ZIP 三个浏览器下载均逐字节相同，ZIP 下载完成时刻为 67.674 s。关闭面板、继续赶集，逐站点选并核对 12 次计数，600 分 5,322 m，行票解码返回原分享地址。退出至夜航大厅，零页面异常与写请求，离开时已卸载 iframe 的 explore.mjs 和 geo-print.mjs 请求被取消。输出 live-ride-k3.log、live-ride-k3/。减动态逐站模式，手机尺寸模拟。
+
+### T07E · 步行认路和首站
+
+- 2026-12-26 01:17–01:25 北京时间。修改前 路标测试进入步行后未请求首幅图（sign-red.log 的 requests 为空，原生产 walk-story.png 为浅棕空框），Node 新测试缺 forkView，plates-red.log。第一次本地 route 进行中开发服务器刷新了页面，单独重跑。第一版登录旧档及步行到站截图复核发现路线南弯出框、横屏有裁切，新增父容器包含断言在 568×320 重现 whole=false，见 sign-plates-clip-red.log。
+- 修正后 scripts/verify-hometown-sign.py --case legacy 和 --case route，以本地 Chrome 打开。outputs/v8/sign-plates4-old、sign-plates4 录有 568×320、844×390、320×568、390×844 的实页。网络图片受控延后时能看到院门、树、人物。图到达前后选项 x=31, y=574.015625, 328×48 CSS px，位置差 0 px。从旧档在岔路打开相册，旧村巷图片延迟到达时，地图画布前后像素一致。答错仍为 1/3，重选到 2/3，图上可见地名点连线及街道路段，显示 1.66 公里和 2.66 公里，第三站 3/3。选路途相册重看原插画。浏览器身份和网络为合成环境。
+- 01:25 完成最后一处文字换行调整，Node --experimental-strip-types --test --test-concurrency=3 tests/hometown*.test.mjs tests/xilizhuang*.test.mjs 共 133/133，含 67 个路点、地名点、投影轴向及长度。pnpm exec eslint 覆盖三份业务 mjs 和 tests/xilizhuang-koutou.test.mjs，无诊断。node scripts/build-hometown-kiosk.mjs 生成 17 项 6,186,108 字节，Windows 和 Ubuntu Node 22.14 的 --check 字节一致，解压原件逐项核验，SHA-256 14dc4ed5b71c60b247411fc4617a0c5565ef23617d995cb25241eae70533a1f9。见 outputs/v8/hometown-plates.tap、plates-final-lint.log、kiosk-build-m.log、kiosk-build-mc.log、linux-kiosk-m.log、kiosk-m。
+
+- 01:26 北京时间，python -X utf8 scripts/verify-hometown-sign.py --out outputs/v8/sign-m --kiosk outputs/v8/kiosk-m。Chrome mobile / desktop / legacy / route / kiosk 五组全过，含 503 后重试两请求、旧图晚到不覆盖、首帧与正式图像素发生变化且选择无位移、重温、0 到 3 站、无网。脚本 verify-hometown-kiosk.py 跑 Chrome atlas phone narrow wide short paper motion 7/7、Edge atlas phone wide paper 4/4，未外联、写入或报告异常。见 outputs/v8/{sign-m,kt-m,kt-edge-m}.log 及各自截图目录。

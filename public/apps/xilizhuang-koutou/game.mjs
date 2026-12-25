@@ -12,6 +12,7 @@ import {
   walk,
   direction,
   guidePath,
+  forkLeg,
   followPath,
   pathLength,
   STOPS,
@@ -65,6 +66,8 @@ const keys = new Set(),
   motion = matchMedia('(prefers-reduced-motion: reduce)');
 const bridge = window.HubStorage;
 const exchange = field('story-action');
+const plate = field('story-plate');
+const externalArt = field('story-art');
 let world,
   state,
   paint,
@@ -76,7 +79,7 @@ let world,
   opened = null,
   previousFocus = null,
   story = null,
-  externalArt = null,
+  paintPlate,
   temporaryReturn = null;
 let guest = false,
   persisted = '',
@@ -199,22 +202,37 @@ function closePanel() {
   story = null;
   setPanel(null);
 }
-function showArtwork(key) {
-  if (!externalArt) return;
-  externalArt.closest('figure').querySelector('[data-action="retry-art"]')?.remove();
+function prepareArt(key) {
   const src = externalArt.dataset[key];
-  externalArt.hidden = !src;
-  if (src) {
-    externalArt.src = src;
-    externalArt.alt = { village: '村巷取景插画', road: '进镇路途插画', market: '集市纸包插画' }[key];
-  }
+  if (externalArt.getAttribute('src') !== src) externalArt.src = src;
 }
+function refreshPlate() {
+  if (opened !== 'story' || plate.hidden) return;
+  const frame = plate.closest('figure');
+  const retry = frame.querySelector('[data-action="retry-art"]');
+  const failed = plate.dataset.place !== 'map' && externalArt.complete && !externalArt.naturalWidth;
+  if (failed && !retry) frame.append(button('插图未加载 · 重试', 'retry-art'));
+  if (!failed) retry?.remove();
+  paintPlate(plate, world, externalArt);
+}
+externalArt.addEventListener('load', refreshPlate);
+new ResizeObserver(refreshPlate).observe(plate);
+
 function showStory(stop, review = false) {
   exchange.hidden = true;
   const page = state.pages.find((p) => p.id === stop.id);
   story = { stop, review: review || Boolean(page) };
   setText('story-title', story.review ? stop.card : stop.title);
-  showArtwork(stop.art);
+  const place = stop.id === 'road' && !story.review ? 'map' : stop.art;
+  if (place !== 'map') prepareArt(place);
+  plate.dataset.place = place;
+  plate.setAttribute('aria-label', {
+    village: '村巷取景插画',
+    map: '上北下南，口头镇的地名点在岔路的右上方。底图来自 OpenStreetMap 贡献者。',
+    road: '进镇路途插画',
+    market: '集市纸包插画',
+  }[place]);
+  plate.hidden = false;
   const choices = field('choices');
   choices.replaceChildren();
   if (story.review) {
@@ -226,6 +244,7 @@ function showStory(stop, review = false) {
     for (const [id, label] of stop.choices) choices.append(button(label, 'choose', id));
   }
   setPanel('story');
+  refreshPlate();
 }
 function renderAlbum() {
   const album = field('album');
@@ -350,12 +369,14 @@ function choose(value) {
   actionEnd = t + (reduced() ? 0.25 : marketAction ? 1.2 : 0.52);
   story = null;
   setText('story-title', marketAction ? '三枚印章齐了' : `${stop.card} · 已落印`);
-  setText(
-    'story-text',
-    marketAction
+  if (stop.id === 'road') {
+    const { direct, along } = forkLeg(world);
+    setText('story-text', `东北方向。红虚线到镇名点约 ${formatDistance(direct)}，沿绿色候选路到集市约 ${formatDistance(along)}。`);
+  } else {
+    setText('story-text', marketAction
       ? '纸包已装进挎包。翻到结页看看这一路，或者回到地图继续走。'
-      : `${result.message}。下一站，${STOPS[state.pages.length].title}。`,
-  );
+      : `${result.message}。下一站，${STOPS[state.pages.length].title}。`);
+  }
   const picks = field('choices');
   picks.replaceChildren(
     button(marketAction ? '翻开纪念册结页' : '继续赶路', marketAction ? 'album' : 'guide'),
@@ -432,6 +453,7 @@ function renderHUD(force = false) {
   if (next) {
     const p = world.nodes.get(next.node);
     d = Math.round(Math.hypot(state.position.x - p.x, state.position.y - p.y));
+    if (!offline && !road.hidden && !opened && d <= 230 && next.id !== 'road') prepareArt(next.art);
   }
   setText(
     'distance',
@@ -780,7 +802,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'retry-art') {
     const img = el.closest('figure').querySelector('img');
     el.remove();
-    img.hidden = false;
+    if (img !== externalArt) img.hidden = false;
     img.src = img.src;
     return;
   }
@@ -883,7 +905,6 @@ document.addEventListener('click', async (e) => {
 
 async function boot() {
   if (!canvas) throw Error('页面缺少游戏画布。');
-  externalArt = field('story-art');
   mapPanel = findPanel('map');
   if (mapPanel && !mapPanel.querySelector('[data-route-credit]')) {
     const credit = document.createElement('p');
@@ -921,6 +942,7 @@ async function boot() {
   paint = scene.createScene(canvas, world);
   paintMap = scene.paintMap;
   paintExchange = scene.paintExchange;
+  paintPlate = scene.paintPlate;
   drawKeepsake = scene.drawKeepsake;
   if (offline) {
     const {openExhibit} = await import('./kiosk.mjs');
@@ -995,6 +1017,7 @@ document.addEventListener(
   (e) => {
     const img = e.target;
     if (!(img instanceof HTMLImageElement) || !img.closest('figure')) return;
+    if (img === externalArt) return refreshPlate();
     const figure = img.closest('figure');
     img.hidden = true;
     if (!figure.querySelector('[data-action="retry-art"]'))
