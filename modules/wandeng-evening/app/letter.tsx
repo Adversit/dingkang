@@ -6,6 +6,8 @@ import {ArrowLeft, ArrowRight, Cloud, CloudRain, Download, FileDown, FolderOpen,
 import {moduleSignInPath} from '@/lib/hub/auth-path';
 import {downloadText, useToolExport} from '@/components/tool-draft';
 import {compose, paintLake, paintSheet} from './letter-art';
+import {BookButton} from './book-app';
+import type {EveningState} from './evening-state';
 import {feelings, localDay, manuscript, maxBody, printBook, readLetter, validDay, type Entry} from './letter-paper';
 
 const moods = [
@@ -158,12 +160,13 @@ export function PaperButton({entry, title, disabled}: {entry: Entry; title?: str
 
 type LetterProps = {
   draft: ReturnType<typeof useLetter>;
+  saved?: EveningState['pages'];
   onSave?: () => void;
   historyEnabled?: boolean;
   saving?: boolean;
 };
 
-export function Letter({draft, onSave, historyEnabled, saving}: LetterProps) {
+export function Letter({draft, onSave, historyEnabled, saving, saved}: LetterProps) {
   const [index, setIndex] = useState(0);
   const [lit, setLit] = useState(true);
   const [reading, setReading] = useState(false);
@@ -206,6 +209,8 @@ export function Letter({draft, onSave, historyEnabled, saving}: LetterProps) {
     <section className="wd-letter" aria-label="今天的手账">
       <div className="wd-picture">
         <Lake date={date} mood={mood}/>
+        <BookButton key={online?'account':'local'} saved={online?saved:undefined} entry={draft.entry}
+          disabled={!!busy} onError={setIssue}/>
         <button type="button" className="wd-lamp" aria-pressed={lit} onClick={() => setLit(!lit)}>
           <LampDesk size={17}/>{lit ? '调暗灯光' : '调亮灯光'}
         </button>
