@@ -14,12 +14,13 @@ parser.add_argument('url', nargs='?', default='http://127.0.0.1:5175')
 parser.add_argument('--case', choices=('desktop', 'touch', 'fallback', 'exhibit', 'clip', 'themes', 'all'), default='all',
                     help='themes requires the integrated workbench and runs separately from all')
 parser.add_argument('--cover', action='store_true')
+parser.add_argument('--out', type=Path, help='Write browser evidence to an isolated output directory')
 parser.add_argument('--external-check', action='store_true', help='Check decoded downloads with PyAV as well as Chrome')
 args = parser.parse_args()
 base = args.url.rstrip('/')
 url = base + '/?space=play&demo=astra'
 host = urlsplit(base)
-out = Path('outputs/v7/astra') / (host.hostname if host.port in (None, 5175) else f'{host.hostname}-{host.port}')
+out = args.out or Path('outputs/v7/astra') / (host.hostname if host.port in (None, 5175) else f'{host.hostname}-{host.port}')
 out.mkdir(parents=True, exist_ok=True)
 
 
@@ -35,6 +36,17 @@ def launch(browser, width, height, *, reduced=False, failures=False, stamp=None)
     page = context.new_page()
     page.set_default_timeout(20000)
     errors = []
+    if host.hostname in ('localhost','127.0.0.1','::1'):
+        def guest(route):
+            request=route.request
+            destination=urlsplit(request.url)
+            if request.method!='GET' or (destination.scheme in ('http','https') and destination.netloc!=host.netloc):
+                errors.append('unexpected '+request.method+' '+destination.path[:70])
+                return route.abort()
+            if destination.path=='/api/hub/session':
+                return route.fulfill(json={'authenticated':False,'userId':None})
+            route.continue_()
+        context.route('**/*',guest)
     page.on('pageerror', lambda exc: errors.append(str(exc)[:150]))
     # Observe actual samples on the output bus without recording the microphone
     # or writing any audio. Reject unexpected requests for real media access.
@@ -173,8 +185,41 @@ def desktop(browser):
     copied.close()
     page.bring_to_front()
     button(studio, '重置').click()
-    button(studio, '本周作品').click()
-    works = page.get_by_role('dialog', name='GPT-6.3 Astra 本周作品')
+    button(studio, '案例精选').click()
+    works = page.get_by_role('dialog', name='GPT-6.3 Astra 案例精选')
+    expect(works.locator('article')).to_have_count(3)
+    expect(button(works,'12 月 19–23 日')).to_have_attribute('aria-pressed','true')
+    for i,(day,source) in enumerate([(19,'community.openai.com'),(21,'www.reddit.com'),(23,'news.sulat.com')]):
+        article=works.locator('article').nth(i)
+        expect(article).to_contain_text('12 月 ' + str(day) + ' 日')
+        link=article.locator('a[href^="https://"]')
+        assert urlsplit(link.get_attribute('href')).hostname==source
+        expect(link).to_have_attribute('rel','noopener noreferrer')
+    paper=works.get_by_role('link',name='八音盒')
+    assert paper.get_attribute('href')=='/?space=play&demo=music-box&lens=1.0.57.43.92.02354213'
+    expect(paper).to_have_attribute('rel','noopener noreferrer')
+    page.screenshot(path=out/'season.png')
+    with page.context.expect_page() as opened:
+        paper.click()
+    box_page=opened.value
+    expect(box_page.get_by_role('region',name='手摇八音盒')).to_be_visible(timeout=20000)
+    expect(button(box_page,'哼成纸谱')).to_be_visible()
+    assert box_page.evaluate('!window.opener && !document.referrer')
+    box_page.close()
+    page.bring_to_front()
+    button(works,'试编排').click()
+    expect(studio).to_have_attribute('data-mode','persistent')
+    expect(studio).to_have_attribute('data-run','arrange')
+    button(studio,'改成快曲').click()
+    button(studio,'停止').click()
+    button(studio,'案例精选').click()
+    button(works,'试听百鸟').click()
+    expect(studio).to_have_attribute('data-film','2')
+    expect(studio).to_have_attribute('data-run','loop')
+    button(studio,'停止').click()
+    button(studio,'案例精选').click()
+    button(works,'12 月 13–17 日').click()
+    expect(button(works,'12 月 13–17 日')).to_have_attribute('aria-pressed','true')
     expect(works.locator('article')).to_have_count(3)
     for day in [13, 14, 17]:
         expect(works).to_contain_text('12 月 ' + str(day) + ' 日')
@@ -306,9 +351,16 @@ def touch(browser):
                   (document.querySelector('.hub-topbar')?.getBoundingClientRect().bottom || 0)""")
         page.screenshot(path=out/f'touch-{width}-cue.png')
         button(studio, '取消口令').tap()
-        button(studio, '本周作品').tap()
+        button(studio, '案例精选').tap()
+        cases=page.get_by_role('dialog', name='GPT-6.3 Astra 案例精选')
+        assert cases.evaluate('d=>d.scrollWidth<=d.clientWidth+1')
+        page.screenshot(path=out/f'touch-{width}-season.png')
+        button(cases,'12 月 13–17 日').tap()
+        expect(button(cases,'试听云纹')).to_be_visible()
         page.screenshot(path=out/f'touch-{width}-works.png')
-        button(page, '关闭本周作品').tap()
+        button(cases,'12 月 19–23 日').tap()
+        expect(button(cases,'试编排')).to_be_visible()
+        button(page, '关闭案例精选').tap()
         button(studio, '放大镜面').tap()
         expect(studio).to_have_attribute('data-expanded', 'true')
         button(studio, '静音').tap()

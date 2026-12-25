@@ -28,3 +28,7 @@
 ## 23:00 · 分享复核
 
 增加分享实测，Chrome 在 49325 的 --case score、--case input 中以隔离的剪贴板函数接收数据。1366 与 390 进入合成示例修音、缺音 WAV 补音两条路径，四次读回的 URL 与当前源及 space=play、demo=music-box、规范 lens 逐字符一致，无文件名。对应记录在 outputs/v8/exhibit/hum-share。
+
+## 23:02 · 主工作台入口
+
+主控合入 f3a6c0f 后，49331 Chrome 使用脚本拦截成临时访客，执行 scripts/verify-music-box-hum.py 的 all 和 scripts/verify-music-box-hub.py。九组转谱与屏幕场景和桌面、390 两次完整交接均通过，无网页报错或账号写入。演奏、原速拨弦、改谱、私人图手工导入、音乐瓷编辑和清理已实测。试音与设备均为内存合成。证据在 outputs/v8/exhibit/hum-integrated 和 with-hum-integrated。
