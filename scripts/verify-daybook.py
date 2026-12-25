@@ -9,7 +9,7 @@ from playwright.sync_api import expect, sync_playwright
 
 
 BASE = 'http://127.0.0.1:5173'
-OUT = Path('outputs/v7/daybook')
+OUT = Path('outputs/v8/tools/daybook')
 THEMES = ['classic', 'night-harbor', 'kinetic', 'cozy']
 SIZES = {320:680, 375:812, 390:844, 812:375, 1280:844}
 LOCAL_DAY = datetime.now(timezone(timedelta(hours=8))).date()
@@ -31,7 +31,7 @@ def initial():
 
 
 class Calendar:
-    """Exercise the browser against an owner-scoped, single-operation revision contract."""
+    """Exercise the browser against the owner-scoped calendar contract."""
 
     def __init__(self, browser, theme='classic', width=390, signed=True, empty=False,
                  faults=(), read_error=False, disconnected=False, login=None):
@@ -49,7 +49,7 @@ class Calendar:
         self.width = width
         self.label = ('member' if signed else 'guest')+'-'+theme+'-'+str(width)
         self.context = browser.new_context(viewport={'width':width,'height':SIZES[width]}, locale='zh-CN',
-            has_touch=width<900, reduced_motion='reduce', service_workers='block', accept_downloads=True)
+            has_touch=width<900, is_mobile=width<900, reduced_motion='reduce', service_workers='block', accept_downloads=True)
         self.context.route('**/*', self.request)
         self.page = self.context.new_page()
         self.page.on('pageerror', lambda error:self.errors.append(str(error)[:200]))
@@ -123,8 +123,21 @@ class Calendar:
         if mode=='offline':
             route.fulfill(status=503,json={'error':'连接暂时中断'})
             return
+        if mode=='switched':
+            route.fulfill(status=401,json={'error':'登录状态已变更'})
+            return
+        if mode=='incomplete':
+            route.fulfill(json={**self.state(),'revision':self.revision+1})
+            return
         op=request['operation']
-        if op['type'].startswith('delete-'):
+        if op['type']=='create-plans':
+            entries=op['input']
+            assert 2<=len(entries)<=12 and len({row['id'] for row in entries})==len(entries)
+            assert all(set(row)=={'id','title','date'} and row['title'].strip() for row in entries)
+            assert not ({it['id'] for it in self.items} & {row['id'] for row in entries})
+            self.items.extend(dict(createdAt=STAMP,updatedAt=STAMP,status='todo',note='',**row) for row in entries)
+            self.revision+=1
+        elif op['type'].startswith('delete-'):
             self.items=[item for item in self.items if item['id']!=op['id']]
             self.revision+=1
         else:
@@ -185,7 +198,9 @@ def layout(browser, theme, width, signed):
     cal.evaluate('el=>el.scrollIntoView({block:"start"})')
     s.capture('-preview')
     button(cal,'修改第2项').click()
-    assert entry.evaluate('e=>e.value.slice(e.selectionStart,e.selectionEnd)')=='下午写周报'
+    button(cal,'查看原文').click()
+    assert entry.evaluate('e=>e.value.slice(e.selectionStart,e.selectionEnd)')==('下午写周报' if signed else '09:40–10:10 拍摄')
+    button(cal,'收起').click()
     cal.get_by_label('选择第2项').uncheck()
     expect(cal).to_contain_text('已选 2 / 3 项')
     with p.expect_download() as download:
@@ -193,9 +208,13 @@ def layout(browser, theme, width, signed):
     file=download.value
     text=file.path().read_bytes().decode('utf8')
     assert file.suggested_filename.endswith('.ics')
-    assert text.count('BEGIN:VEVENT\r\n')==2 and '下午写周报' not in text
-    assert '上午开会' in text and '跑步' in text
-    assert 'DTSTART;VALUE=DATE:'+(LOCAL_DAY+timedelta(days=1)).strftime('%Y%m%d') in text
+    assert text.count('BEGIN:VEVENT\r\n')==2 and '下午写周报' not in text and '拍摄' not in text
+    if signed:
+        assert '上午开会' in text and '跑步' in text
+        assert 'DTSTART;VALUE=DATE:'+(LOCAL_DAY+timedelta(days=1)).strftime('%Y%m%d') in text
+    else:
+        assert '产品评审' in text and '交稿' in text
+        assert 'DTSTART:'+(LOCAL_DAY+timedelta(days=1)).strftime('%Y%m%d')+'T010000Z' in text
     assert 'DTSTART;VALUE=DATE:'+(LOCAL_DAY+timedelta(days=2)).strftime('%Y%m%d') in text
     assert not any(sensitive in text for sensitive in ['reader-A',TITLE,'VALARM'])
     assert s.guard()==signed
@@ -248,8 +267,8 @@ def flow(browser):
     button(cal,'确认添加 3 项').click()
     expect(cal).to_contain_text('已保存 3 项计划')
     expect(entry).to_have_value('')
-    assert s.revisions()==[3,4,5]
-    assert len(set(r['operation']['input']['id'] for r in s.patches))==3
+    assert s.revisions()==[3] and s.revision==4
+    assert len(set(r['id'] for r in s.patches[0]['operation']['input']))==3
     assert [(r['date'],r['title']) for r in s.items[1:]]==[
         ('2026-12-31','确认版式'),('2027-01-01','下午校稿'),('2027-01-02','发给编辑')]
     assert not s.guard()
@@ -280,7 +299,7 @@ def flow(browser):
     assert updated['note']=='带上上周的采访问题'
     p.once('dialog',lambda dialog:dialog.dismiss())
     button(cal,'删除 '+TITLE).click()
-    assert len(s.patches)==5
+    assert len(s.patches)==3
     p.once('dialog',lambda dialog:dialog.accept())
     button(cal,'删除 '+TITLE).click()
     expect(button(cal,'删除 '+TITLE)).to_have_count(0)
@@ -306,10 +325,10 @@ def flow(browser):
     assert (op['date'],op['note'],op['status'])==('2027-03-02','补齐署名','in_progress')
     entry.fill('开会')
     entry.evaluate("""e=>e.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,isComposing:true}))""")
-    assert len(s.patches)==8
+    assert len(s.patches)==6
     entry.press('Enter')
     expect(entry).to_have_value('')
-    assert s.revisions()==list(range(3,12)),s.revisions()
+    assert s.revisions()==list(range(3,10)),s.revisions()
     button(cal,'历史总览').click()
     button(cal,'工作记录').click()
     cal.get_by_label('搜索日历').fill('private-note')
@@ -319,8 +338,8 @@ def flow(browser):
     cal.get_by_role('textbox',name='标题',exact=True).fill('口述采访')
     button(cal,'保存').click()
     expect(cal.locator('h3 time[datetime="2027-09-15"]')).to_be_visible()
-    assert s.revisions()==list(range(3,13))
-    assert s.patches[6]['operation']['input']['id']==s.patches[-1]['operation']['input']['id']
+    assert s.revisions()==list(range(3,11))
+    assert s.patches[4]['operation']['input']['id']==s.patches[-1]['operation']['input']['id']
     assert s.patches[-1]['operation']['input']['note']=='private-note'
     assert len([x for x in s.items if 'status' not in x])==1
     s.close()
@@ -328,88 +347,111 @@ def flow(browser):
 
 
 def interruptions(browser):
-    for fault in ['offline','conflict','lost']:
-        s=Calendar(browser,'classic',390,True,empty=True,faults=['ok',fault])
-        p,cal,entry=s.page,s.cal,s.entry
+    for fault in ['offline','conflict','lost','incomplete']:
+        s=Calendar(browser,'classic',390,True,empty=True,faults=[fault])
+        cal,entry=s.cal,s.entry
         entry.fill(BATCH)
         button(cal,'确认添加 3 项').click()
-        expect(cal).to_contain_text('已保存 1 / 3 项')
-        assert s.guard() and s.revisions()==[3,4]
+        expect(cal).to_contain_text('待核对 3 项计划')
+        assert s.guard() and s.revisions()==[3]
+        assert len(s.items)==(3 if fault=='lost' else 0)
         s.capture('-'+fault)
         if fault=='conflict':
             button(cal,'在最新版上重新应用本次修改').click()
         else:
+            if fault=='incomplete':
+                expect(cal).to_contain_text('回执与本次安排不一致')
             button(cal,'重试').click()
-            if fault=='lost':
-                button(cal,'在最新版上重新应用本次修改').click()
         expect(cal).to_contain_text('已保存 3 项计划')
-        expected={'offline':[3,4,4,5], 'conflict':[3,4,6,7], 'lost':[3,4,4,5,5]}
-        assert s.revisions()==expected[fault],s.revisions()
-        assert all(q['operation']==s.patches[1]['operation'] for q in s.patches[2:-1])
+        assert s.revisions()==([3,5] if fault=='conflict' else [3,3]),s.revisions()
+        assert s.patches[0]['operation']==s.patches[1]['operation']
+        assert s.revision==(6 if fault=='conflict' else 4)
         assert len(s.items)==3 and not s.guard()
         s.close()
-        print('PASS',fault,flush=True)
+        print('PASS whole-batch',fault,flush=True)
 
-    s=Calendar(browser,'night-harbor',320,True,empty=True,faults=['ok','conflict'])
+    s=Calendar(browser,'night-harbor',320,True,empty=True,faults=['conflict'])
     s.entry.fill(BATCH)
+    button(s.cal,'修改第2项').click()
+    s.cal.get_by_label('事项',exact=True).fill('校稿修订')
     button(s.cal,'确认添加 3 项').click()
-    button(s.cal,'载入云端，重新核对剩余项').click()
-    expect(s.cal).to_contain_text('已选 2 / 2 项')
-    assert '确认版式' not in s.entry.input_value()
+    button(s.cal,'载入云端，重新核对清单').click()
+    expect(s.cal).to_contain_text('已选 3 / 3 项')
+    expect(s.cal).to_contain_text('校稿修订')
+    assert BATCH==s.entry.input_value()
+    s.cal.get_by_label('选择第1项').uncheck()
     button(s.cal,'确认添加 2 项').click()
     expect(s.entry).to_have_value('')
-    assert len(s.items)==3 and s.revisions()==[3,4,6,7]
+    assert len(s.items)==2 and s.revisions()==[3,5]
+    assert s.items[0]['title']=='校稿修订'
+    assert s.patches[0]['operation']['input'][0]['id']!=s.items[0]['id']
     s.close()
-    print('PASS reload conflicting calendar and review unsent items',flush=True)
+    print('PASS review conflict and change selection without losing edited rows',flush=True)
 
-    s=Calendar(browser,'classic',390,True,empty=True,faults=['ok','lost'])
+    s=Calendar(browser,'classic',390,True,empty=True,faults=['lost'])
     s.entry.fill(BATCH)
     button(s.cal,'确认添加 3 项').click()
-    button(s.cal,'核对后修改剩余项').click()
-    expect(s.cal).to_contain_text('已选 1 / 2 项')
-    expect(s.cal).to_contain_text('当天已有此计划')
-    button(s.cal,'确认添加 1 项').click()
+    button(s.cal,'核对云端与清单').click()
+    expect(s.cal).to_contain_text('已保存 3 项计划')
     expect(s.entry).to_have_value('')
-    assert s.revisions()==[3,4,5] and len(s.items)==3
-    assert s.patches[-1]['operation']['input']['id']!=s.patches[1]['operation']['input']['id']
+    assert s.revisions()==[3] and not s.guard()
     assert [item['title'] for item in s.items]==['确认版式','下午校稿','发给编辑']
     s.close()
-    print('PASS reconcile an unacknowledged write before changing the remaining selection',flush=True)
+    print('PASS reconcile all committed IDs before editing a batch with a lost reply',flush=True)
 
-    s=Calendar(browser,'cozy',375,True,empty=True,faults=['ok','offline'])
+    s=Calendar(browser,'kinetic',390,True,empty=True,faults=['lost'])
+    s.entry.fill(BATCH)
+    button(s.cal,'确认添加 3 项').click()
+    expect(button(s.cal,'重试')).to_be_visible()
+    assert len(s.items)==3
+    s.items[1]['date']='2027-01-12'
+    s.revision+=1
+    button(s.cal,'重试').click()
+    expect(s.cal).to_contain_text('部分计划已在别处改动')
+    expect(button(s.cal,'在最新版上重新应用本次修改')).to_have_count(0)
+    button(s.cal,'载入云端，重新核对清单').click()
+    expect(s.cal).to_contain_text('已选 0 / 3 项')
+    expect(s.entry).to_have_value(BATCH)
+    assert s.guard() and s.revisions()==[3,3] and len(s.items)==3
+    assert s.items[1]['date']=='2027-01-12'
+    button(s.cal,'取消').click()
+    s.close()
+    print('PASS refuse to overwrite a plan moved after an unacknowledged batch',flush=True)
+
+    s=Calendar(browser,'cozy',375,True,empty=True,faults=['offline'])
     s.entry.fill(BATCH)
     button(s.cal,'确认添加 3 项').click()
     expect(button(s.cal,'重试')).to_be_visible()
     s.read_error=True
-    button(s.cal,'核对后修改剩余项').click()
+    button(s.cal,'核对云端与清单').click()
     expect(s.cal).to_contain_text('暂时无法读取日历')
-    assert s.revisions()==[3,4] and s.guard()
+    assert s.revisions()==[3] and s.guard()
     s.read_error=False
     button(s.cal,'重新读取日历').click()
     expect(button(s.cal,'重试')).to_be_enabled()
     button(s.cal,'重试').click()
     expect(s.entry).to_have_value('')
-    assert s.revisions()==[3,4,4,5] and len(s.items)==3
-    assert s.patches[1]==s.patches[2]
+    assert s.revisions()==[3,3] and len(s.items)==3
+    assert s.patches[0]==s.patches[1]
     s.close()
-    print('PASS resume original operation after both write and read fail',flush=True)
+    print('PASS resume original batch after both write and read fail',flush=True)
 
-    s=Calendar(browser,'classic',320,True,empty=True,faults=['ok','offline'])
+    s=Calendar(browser,'classic',320,True,empty=True,faults=['offline'])
     s.entry.fill(BATCH)
     button(s.cal,'确认添加 3 项').click()
     expect(button(s.cal,'重试')).to_be_visible()
     s.read_error=True
-    button(s.cal,'核对后修改剩余项').click()
+    button(s.cal,'核对云端与清单').click()
     expect(s.cal).to_contain_text('暂时无法读取日历')
     stop=button(s.cal,'停止排期')
     expect(stop).to_be_enabled()
     with s.page.expect_download() as download:
-        button(s.cal,'下载未保存项').click()
+        button(s.cal,'下载本次清单').click()
     file=download.value.path().read_text('utf8')
-    assert file.count('BEGIN:VEVENT')==2 and '确认版式' not in file
+    assert file.count('BEGIN:VEVENT')==3 and '确认版式' in file
     s.page.once('dialog',lambda dialog:dialog.dismiss())
     stop.click()
-    assert s.guard() and s.revisions()==[3,4]
+    assert s.guard() and s.revisions()==[3]
     s.page.once('dialog',lambda dialog:dialog.accept())
     stop.click()
     expect(s.entry).to_have_value('')
@@ -420,10 +462,20 @@ def interruptions(browser):
     button(s.cal,'取消').click()
     s.read_error=False
     button(s.cal,'重新读取日历').click()
-    expect(s.cal).to_contain_text('确认版式')
-    assert s.revisions()==[3,4] and len(s.items)==1
+    expect(s.cal).to_contain_text('当天没有安排')
+    assert s.revisions()==[3] and not s.items
     s.close()
-    print('PASS decline or stop a paused batch without removing the accepted item',flush=True)
+    print('PASS export, decline or stop a failed batch without sending a delete',flush=True)
+
+    s=Calendar(browser,'classic',390,True,faults=['switched'])
+    s.entry.fill(BATCH)
+    button(s.cal,'确认添加 3 项').click()
+    expect(s.cal).to_contain_text('登录状态已变更')
+    expect(s.entry).to_have_value('')
+    assert all(term not in s.cal.inner_text() for term in [TITLE,'确认版式','下午校稿'])
+    assert not s.guard() and s.revisions()==[3]
+    s.close()
+    print('PASS clear prior account data and draft after 401',flush=True)
 
     s=Calendar(browser,'kinetic',375,True,empty=True,faults=['offline','conflict'])
     s.entry.fill('备课')
@@ -438,6 +490,17 @@ def interruptions(browser):
     assert s.items[0]['title']=='新备课内容'
     s.close()
     print('PASS stale retry guard',flush=True)
+
+    s=Calendar(browser,'cozy',390,True,empty=True,faults=['incomplete'])
+    s.entry.fill('试排回执校验')
+    s.entry.press('Enter')
+    expect(s.cal).to_contain_text('回执与本次安排不一致')
+    expect(s.entry).to_have_value('试排回执校验')
+    button(s.cal,'重试').click()
+    expect(s.entry).to_have_value('')
+    assert s.patches[0]==s.patches[1] and len(s.items)==1
+    s.close()
+    print('PASS invalid single-item receipt cannot silently discard a draft',flush=True)
 
 
 def boundaries(browser):
@@ -507,7 +570,7 @@ def boundaries(browser):
     expect(reapply).to_be_enabled()
     reapply.click()
     expect(s.entry).to_have_value('')
-    assert s.revisions()==[3,9,10,11] and len(s.items)==3
+    assert s.revisions()==[3,9] and len(s.items)==3
     assert not s.guard()
     s.close()
     print('PASS preserve conflict choice on reconnect and update its revision',flush=True)
@@ -539,15 +602,104 @@ def boundaries(browser):
     print('PASS account switch while a write is outstanding',flush=True)
 
 
+def notice(browser,theme,width,signed):
+    raw=('【会议通知】2027年1月4日（周一）议程：\n1、09:00–10:00 评审\n'
+         '小林：09:40–10:10 拍摄\n地点：南门\n2027年1月5日下午三点半 交稿')
+    s=Calendar(browser,theme,width,signed)
+    cal,entry=s.cal,s.entry
+    entry.fill(raw)
+    lines=cal.locator('[data-line]')
+    expect(lines).to_have_count(4)
+    expect(cal).to_contain_text('已选 3 / 4 项')
+    expect(cal).to_contain_text('2 项时间重叠')
+    expect(lines.nth(2).get_by_role('checkbox')).not_to_be_checked()
+    expect(lines.nth(3)).to_contain_text('15:30')
+    second=lines.nth(1)
+    touch=lambda el:el.tap() if width<900 else el.click()
+    second.scroll_into_view_if_needed()
+    s.capture('-conflict')
+    touch(button(second,'顺延至 10:00–10:30'))
+    expect(cal).not_to_contain_text('重叠')
+    expect(second).to_contain_text('10:00–10:30')
+    touch(button(second,'修改第2项'))
+    touch(button(second,'查看原文'))
+    assert entry.evaluate('el=>el.value.slice(el.selectionStart,el.selectionEnd)')=='小林：09:40–10:10 拍摄'
+    second.get_by_label('事项',exact=True).fill('现场拍摄')
+    second.get_by_label('结束',exact=True).fill('09:30')
+    expect(second).to_contain_text('请核对时间')
+    expect(button(cal,'下载日历')).to_have_count(0)
+    second.get_by_label('结束',exact=True).fill('10:40')
+    second.get_by_label('开始',exact=True).fill('10:10')
+    second.get_by_label('日期',exact=True).fill('2027-01-05')
+    expect(second).to_contain_text('10:10–10:40')
+    expect(second).to_contain_text('现场拍摄')
+    expect(entry).to_have_value(raw)
+    second.locator('fieldset').evaluate('el=>el.scrollIntoView({block:"center"})')
+    assert second.locator('fieldset').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+    s.capture('-edit')
+    touch(button(second,'收起'))
+    assert not s.patches and s.guard()
+    assert not s.page.evaluate('JSON.stringify([localStorage,sessionStorage]).includes("现场拍摄")')
+    with s.page.expect_download() as download:
+        touch(button(cal,'下载日历'))
+    data=download.value.path().read_bytes()
+    assert data.count(b'BEGIN:VEVENT\r\n')==3 and data.count(b'DTEND:')==2
+    text=data.decode('utf8')
+    assert 'DTSTART:20270104T010000Z\r\nDTEND:20270104T020000Z\r\nSUMMARY:评审' in text
+    assert 'DTSTART:20270105T021000Z\r\nDTEND:20270105T024000Z\r\nSUMMARY:现场拍摄' in text
+    assert 'DTSTART:20270105T073000Z\r\nSUMMARY:交稿' in text
+    assert not any(item in text for item in ['会议通知','小林','南门','reader-A','VALARM','采访问题'])
+    download.value.save_as(OUT/(s.label+'.ics'))
+    assert not s.patches
+    cal.locator('#calendar-preview').evaluate('el=>el.scrollIntoView({block:"start"})')
+    s.capture('-result')
+    if signed:
+        touch(button(cal,'确认添加 3 项'))
+        expect(cal).to_contain_text('已保存 3 项计划')
+        assert s.revisions()==[3] and s.revision==4
+        assert s.patches[0]['operation']['type']=='create-plans'
+        assert [r['title'] for r in s.patches[0]['operation']['input']]==['09:00–10:00 评审','10:10–10:40 现场拍摄','下午三点半 交稿']
+        assert '小林' not in json.dumps(s.patches,ensure_ascii=False)
+        with s.page.expect_download() as download:
+            touch(button(cal,'下载当天计划'))
+        day=download.value.path().read_bytes()
+        assert b'DTSTART:20270104T010000Z' in day and day.count(b'BEGIN:VEVENT')==1
+        entry.fill('2027-01-04 09:10–09:40 复核；2027-01-05 15:30 交稿')
+        expect(cal).to_contain_text('当天已有此计划')
+        expect(cal).to_contain_text('已选 1 / 2 项')
+        expect(lines.first).to_contain_text('与已有「09:00–10:00 评审」重叠')
+        touch(button(lines.first,'顺延至 10:00–10:30'))
+        expect(cal).not_to_contain_text('重叠')
+        assert len(s.patches)==1
+        button(cal,'取消').click()
+    else:
+        assert ('GET',STATE) not in s.calls and all(m=='GET' for m,_ in s.calls)
+        expect(button(cal,'确认添加 3 项')).to_have_count(0)
+        button(cal,'取消').click()
+    entry.fill('会议主题：跨组评审\n会议时间：2027年1月4日（周一）上午9:30–14:00\n入会密码：样本不可外发\n会议 ID：888')
+    expect(cal).to_contain_text('已选 1 / 3 项')
+    with s.page.expect_download() as download:
+        touch(button(cal,'下载日历'))
+    split=download.value.path().read_bytes().decode('utf8')
+    assert 'DTSTART:20270104T013000Z\r\nDTEND:20270104T060000Z\r\nSUMMARY:跨组评审' in split
+    assert '密码' not in split and '不可外发' not in split and '会议 ID' not in split
+    button(cal,'取消').click()
+    assert not s.guard()
+    s.close()
+    print('PASS notice',s.label,len(data),'bytes',flush=True)
+
+
 def main():
-    global BASE
+    global BASE, OUT
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('url',nargs='?',default=BASE)
-    parser.add_argument('--area',choices=['all','layout','flow','interruptions','boundaries'],default='all')
+    parser.add_argument('--out',type=Path,default=OUT)
+    parser.add_argument('--area',choices=['all','layout','flow','interruptions','boundaries','notice'],default='all')
     parser.add_argument('--width',type=int,choices=list(SIZES))
     parser.add_argument('--theme',choices=THEMES)
     args=parser.parse_args()
     BASE=args.url.rstrip('/')
+    OUT=args.out
     if urlsplit(BASE).hostname not in ['localhost','127.0.0.1']:
         parser.error('Run only against a local development site.')
     OUT.mkdir(exist_ok=True,parents=True)
@@ -564,6 +716,11 @@ def main():
             interruptions(browser)
         if args.area in ['all','boundaries']:
             boundaries(browser)
+        if args.area in ['all','notice']:
+            for theme in [args.theme] if args.theme else THEMES:
+                for width in [args.width] if args.width else [320,390,1280]:
+                    for signed in [False,True]:
+                        notice(browser,theme,width,signed)
         browser.close()
 
 

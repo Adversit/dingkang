@@ -138,13 +138,50 @@
 .preview strong,.sending li strong,.entryBody strong {font-weight:600;line-height:1.55}
 .preview button[aria-label^="修改"] {color:var(--muted)}
 .preview li[data-chosen=false] strong {color:var(--muted);text-decoration:line-through}
-.sending li[data-received=true] small {color:var(--accent);font-weight:700}
 .preview small {color:var(--accent);font-weight:600}
 .preview .actions {margin-top:8px}
 .preview .actions+.tip {margin-top:8px}
 .sending li {min-height:48px;flex-wrap:wrap}
 .sending li strong {flex:1;min-width:85px}
-.sending li small {text-align:right}
+.preview {container:agenda / inline-size;--clash:#97430d;--wash:#fff3da}
+:global(.theme-night-harbor) .preview {--clash:#ffcf88;--wash:#382c1f}
+:global(.theme-cozy) .preview {--clash:#883507;--wash:#ffe9bd}
+:global(.theme-kinetic) .preview {--clash:#933855;--wash:#fff0f5}
+.preview li {flex-wrap:wrap;padding-block:7px}
+.preview .clock {font-variant-numeric:tabular-nums;font-weight:700;font-size:14px;color:var(--accent)}
+.preview .conflicts,.preview [data-invalid=true] small {color:var(--clash)}
+.preview .collision {
+  display:flex;align-items:center;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;
+  flex:0 0 100%;padding:6px 10px;min-height:36px;background:var(--wash);color:var(--clash);
+  border-radius:7px;font-size:14px
+}
+.collision span {display:flex;align-items:center;gap:6px;min-width:0}
+.collision svg {flex:none}
+.preview .collision button {min-height:36px;padding:5px 8px;border:1px solid currentcolor}
+.preview .lineEditor {
+  display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:8px;flex:0 0 100%;padding:12px;
+  border-radius:var(--radius);background:var(--raised)
+}
+.lineEditor legend {font-weight:600;padding:2px 8px;background:var(--paper);border-radius:5px;font-size:14px}
+.preview .lineEditor label {display:grid;gap:4px;font-size:14px}
+.lineEditor label:first-of-type,.lineEditor .actions {grid-column:1/-1}
+.preview .lineEditor .actions {margin:0;gap:6px}
+.preview .lineEditor .actions button {padding-inline:8px}
+.preview .lineEditor .actions button:last-child {margin-left:auto}
+@container agenda (max-width:485px) {
+  .preview .lineEditor {grid-template-columns:repeat(2,minmax(0,1fr));padding:10px}
+  .lineEditor label:nth-of-type(2) {grid-column:1/-1}
+  .preview .lineEditor input:not([type=checkbox]) {padding-inline:7px}
+  .preview .lineEditor .actions button {padding-inline:4px}
+  .preview label span {display:grid;grid-template-columns:auto 1fr;gap:2px 7px}
+  .preview label :is(strong,small) {grid-column:1/-1}
+  .preview .collision {padding:8px 10px}
+}
+@container agenda (max-width:285px) {
+  .preview label span {grid-template-columns:1fr}
+  .preview .lineEditor {padding:7px;gap:6px}
+  .preview .lineEditor label:has(input[type=time]) {grid-column:1/-1}
+}
 .fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .fields label,.edit label {display:grid;gap:5px;font-size:14px}
 .fields .wide {grid-column:1/-1}
@@ -380,7 +417,7 @@
   .workspace .preview .actions button {min-height:44px}
   .workspace .preview li {gap:3px}
   .preview label {gap:6px}
-  .preview label span {display:grid;gap:1px}
+  .preview label span {gap:2px 6px}
   .workspace .alert .actions {display:grid}
   .workspace .history .tabs {width:100%;justify-content:space-between}
   .workspace .days {gap:2px}

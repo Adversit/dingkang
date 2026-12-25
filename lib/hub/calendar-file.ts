@@ -1,4 +1,4 @@
-type CalendarFileEntry = {date: string; title: string};
+type CalendarFileEntry = {date:string; title:string; slot?:{start:string;end:string}};
 
 function text(value: string) {
   return value.replace(/[\r\n]+/g, '\n').replace(/([\\,;])/g, '\\$1').replace(/\n/g, '\\n');
@@ -21,13 +21,21 @@ function fold(value: string) {
   return line;
 }
 
-/** Our calendar stores days. A clock phrase remains in the title, never a guessed alarm. */
+function instant(date:string,time:string) {
+  return new Date(date+'T'+time+':00+08:00').toISOString().slice(0,19).replace(/[-:]/g,'')+'Z';
+}
+
+/** Local calendar days stay all-day. Explicit Beijing times travel as UTC instants. */
 export function calendarFile(items: readonly CalendarFileEntry[], localId: string, now = new Date()) {
   const stamp = now.toISOString().slice(0, 19).replace(/[-:]/g, '') + 'Z';
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dingkang//Daybook//ZH'];
   for (const [index, item] of items.entries()) {
-    lines.push('BEGIN:VEVENT', 'UID:' + localId + '-' + index, 'DTSTAMP:' + stamp,
-      'DTSTART;VALUE=DATE:' + item.date.replaceAll('-', ''), 'SUMMARY:' + text(item.title), 'END:VEVENT');
+    lines.push('BEGIN:VEVENT', 'UID:' + text(localId) + '-' + index, 'DTSTAMP:' + stamp);
+    if (item.slot) {
+      lines.push('DTSTART:'+instant(item.date,item.slot.start));
+      if (item.slot.end) lines.push('DTEND:'+instant(item.date,item.slot.end));
+    } else lines.push('DTSTART;VALUE=DATE:' + item.date.replaceAll('-', ''));
+    lines.push('SUMMARY:' + text(item.title), 'END:VEVENT');
   }
   lines.push('END:VCALENDAR', '');
   return lines.map(fold).join('\r\n');

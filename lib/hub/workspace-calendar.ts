@@ -27,7 +27,9 @@ export type WorkPlan = {
 };
 
 type CalendarEntryInput = { id: string; date: string; title: string; note: string };
+export type NewCalendarPlan = Pick<CalendarEntryInput,'id'|'date'|'title'>;
 export type CalendarOperation =
+  | { type: 'create-plans'; input: NewCalendarPlan[] }
   | { type: 'upsert-record'; input: CalendarEntryInput }
   | { type: 'upsert-plan'; input: CalendarEntryInput & { sourceDate?: string; status: PlanStatus } }
   | { type: 'delete-record' | 'delete-plan'; id: string; date: string };
@@ -312,6 +314,52 @@ export function upsertWorkPlan(
 export function deleteWorkPlan(months: CalendarStateMap, _date: string, id: string) {
   const removed = originalEntry(months, bucket => bucket.plans, id) ?? null;
   return { ...storeCalendarEntry(months, 'plans', id, null), removed };
+}
+
+/** A lost response is safe to acknowledge only if every original ID and its content match. */
+export function batchStatus(months: CalendarStateMap, input: readonly NewCalendarPlan[]) {
+  const expected = new Map(input.map(item=>[item.id,item]));
+  const matched = new Set<string>();
+  for (const [month,bucket] of Object.entries(months)) {
+    for (const plan of bucket.plans) {
+      const wanted = expected.get(plan.id);
+      if (!wanted) continue;
+      if (matched.has(plan.id) || month!==monthKeyOf(wanted.date) || plan.date!==wanted.date ||
+          plan.title!==wanted.title || plan.note || plan.status!=='todo') return 'collision';
+      matched.add(plan.id);
+    }
+  }
+  return !matched.size ? 'new' : matched.size===input.length ? 'saved' : 'collision';
+}
+
+export function createCalendarPlans(months: CalendarStateMap, input: readonly NewCalendarPlan[]) {
+  const state = batchStatus(months,input);
+  if (state==='saved') return {months,touched:[]};
+  if (state==='collision') throw new CalendarDataError('这组计划有项目已被修改或移动，请重新核对日历。');
+  const now = new Date().toISOString();
+  const next = {...months};
+  const touched = new Set<string>();
+  for (const item of input) {
+    const month = monthKeyOf(item.date);
+    if (!touched.has(month)) {
+      const before = months[month]??{plans:[],records:[]};
+      next[month] = {...before,plans:[...before.plans]};
+      touched.add(month);
+    }
+    next[month].plans.unshift({...item,status:'todo',note:'',createdAt:now,updatedAt:now});
+  }
+  return {months:next,touched:[...touched]};
+}
+
+export function matchesCalendarChange(months: CalendarStateMap, operation: CalendarOperation) {
+  if (operation.type==='create-plans') return batchStatus(months,operation.input)==='saved';
+  const plan=operation.type==='upsert-plan'||operation.type==='delete-plan';
+  const id='input' in operation?operation.input.id:operation.id;
+  const entry=originalEntry(months,bucket=>plan?bucket.plans:bucket.records,id);
+  if (!('input' in operation)) return !entry;
+  return !!entry && entry.date===operation.input.date && entry.title===operation.input.title.trim() &&
+    entry.note===operation.input.note.trim() &&
+    (operation.type==='upsert-record'||('status' in entry&&entry.status===operation.input.status));
 }
 
 export function getDayItems(months: CalendarStateMap, date: string): { records: WorkRecord[]; plans: WorkPlan[] } {
