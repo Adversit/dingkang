@@ -207,7 +207,7 @@
   .board .resident:hover{background:#fff8be24;box-shadow:inset 0 0 0 2px #fff3b3}
 }
 [data-island] .board .resident{height:20%;border-radius:50%}
-.game[data-short-game='starfall-creature-isles'] .summary p[aria-live]{min-height:3em}
+.game[data-short-game='starfall-creature-isles'] .summary p[aria-live]{min-height:3em;text-wrap:balance}
 .game .album p{margin:7px 0 12px;min-height:3em}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .summary .actions button{border-radius:14px;line-height:1.2}
@@ -233,4 +233,15 @@
 @container (max-height:430px) and (min-aspect-ratio:6/5) {
   .game .album p{margin:3px 0 6px}
   .actions{gap:4px}
+}
+.game .friend{padding-inline:12px;margin-right:8px;border-radius:22px;background:#ffdf93;color:#253942;box-shadow:0 3px 12px #153c4930}
+:global(.theme-classic) .game .friend{border-radius:8px}
+:global(.theme-cozy) .game .friend{border-radius:9px 9px 4px 4px}
+:global(.theme-kinetic) .game .friend{background:#bef86a}
+.game[data-short-game='starfall-creature-isles'] canvas{touch-action:none;-webkit-touch-callout:none}
+.quiet{font-size:14px;line-height:1.3;text-wrap:balance;text-align:center}
+@container (max-height:640px) and (max-aspect-ratio:6/5) {
+  .layout[data-island]{width:min(100%,340px);grid-template-columns:minmax(0,1fr);gap:5px;padding-block:2px}
+  .layout[data-island] .board{width:min(100%,max(204px,calc((100cqh - 284px)*.857)));justify-self:center}
+  .game .album p{min-height:2.6em;line-height:1.3;margin:2px 0 4px}
 }

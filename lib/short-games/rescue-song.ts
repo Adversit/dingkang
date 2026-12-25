@@ -29,7 +29,7 @@ export function islandSong(turns:readonly RescueTurn[]) {
     }
   }
   voice(0,67,.25,-.3,1.1,true);
-  for(const [index,{kind,total,loop}] of turns.entries()) {
+  for(const [index,{kind,total,loop,companion}] of turns.entries()) {
     const t=1+index*4;
     const [bass,fifth,guide]=chords[index%chords.length];
     const side=[-.53,.44,-.25,.6][kind];
@@ -40,6 +40,12 @@ export function islandSong(turns:readonly RescueTurn[]) {
     voice(t,note,.39+total*.006,side,1.08,true);
     voice(t+1.5,bells[(kind+total)%4],.24,-side,.65,true);
     if(total>=6)voice(t+2,note+12,.16,side,.73,true);
+    if(companion) {
+      const response=bells[companion.kind];
+      voice(t+.75,response,.31,-side,.81,true);
+      voice(t+2.75,response+12,.18,-side,.74,true);
+      voice(t+3.25,bells[(kind+companion.total)%4],.16,side,.67,true);
+    }
     if(loop) {
       voice(t+2.5,88,.22,-.6,.84,true);
       voice(t+3,91,.22,.6,.84,true);

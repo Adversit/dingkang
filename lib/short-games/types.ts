@@ -12,9 +12,11 @@ export type VoyageView = {
   reducedMotion: boolean;
 };
 
-export type RescueTurn = { kind: number; total: number; loop: boolean };
+// total counts everyone rescued in the move, including the companion group.
+export type RescueTurn = { kind: number; total: number; loop: boolean; companion?: {kind: number; total: number} };
 export type RescueResident = SeaPoint & { name: string; count: number; remaining: number };
 export type RescueHome = {
+  readonly rival?: number;
   readonly residents: readonly RescueResident[];
   readonly turns: readonly RescueTurn[];
   readonly assisted: boolean;
@@ -53,6 +55,7 @@ export type ShortRound = {
   tick(dt: number): void;
   pointer(type: 'down' | 'move' | 'up' | 'cancel', x: number, y: number): void;
   key?(key: string): void;
+  rematch?(): ShortRound;
 };
 
 export type ShortDefinition = {

@@ -128,6 +128,16 @@ export function soundtrack(game:ShortDefinition, unavailable:()=>void) {
           if(coast)tone(note,next+.018,.017,step*2.75,'triangle',1.004);
           if(mallet)tone(note,next,.024,step*.56,'sine',2.74);
         }
+        if(mallet) {
+          // The second phrase adds a quiet plucked answer between the marimba notes.
+          const third=bar%4===1?3:4;
+          if(beat%8===0)tone(bass+7,next+.012,.023,step*5,'sine');
+          if(beat%8===3||beat%8===6){
+            const reply=bass+12+(beat%8===3?third:7);
+            tone(reply,next+step*.42,.027,step*2.1,'triangle');
+            if(bar>=4)tone(reply+12,next+step*.78,.016,step*2.4,'sine');
+          }
+        }
         if(beat%4===0)tone(bass,next,.051,step*3.75,'triangle');
         if(score>0 && beat%4===2)tone(bass+7,next,.044,step*2.5,'sine');
         if(score>=200 && beat%2===1)tone(bass+12,next,.036,step*1.6,'triangle');

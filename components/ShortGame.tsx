@@ -14,12 +14,14 @@ type Props={moduleId:string;onClassic:()=>void;paused:boolean;reducedMotion:bool
 type Display=Pick<ShortRound,'score'|'status'|'instruction'|'result'|'progress'|'home'>;
 type Controls={
   pause:(value:boolean)=>void;
-  restart:(next?:boolean)=>void;
+  restart:(mode?:'next'|'friend')=>void;
   saveCard:()=>void;
   sound:(value:boolean)=>void;
   visit:(index:number)=>void;
   song:(action:'play'|'stop'|'save')=>void;
 };
+
+const soundUnavailable='声音暂不可用，可静音游玩。';
 
 export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Props) {
   const game=shortGames[moduleId];
@@ -32,6 +34,7 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
   const [message,setMessage]=useState('');
   const [playing,setPlaying]=useState(false);
   const atHome=!!(hud.result&&hud.home);
+  const quiet=!!hud.home&&message===soundUnavailable;
 
   useEffect(()=>{reduced.current=reducedMotion;},[reducedMotion]);
   useEffect(()=>{
@@ -42,7 +45,7 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
     const music=soundtrack(game,()=>{
       setMuted(true);
       setPlaying(false);
-      setMessage('声音暂不可用，可静音游玩。');
+      setMessage(soundUnavailable);
     });
     let recording:IslandSong|undefined;
     const layer=harborCanvas.current;
@@ -85,7 +88,7 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
         return;
       }
       if((started||!host.reducedMotion)&&(!round.result||homeScene)) {
-        round.tick(last?Math.min(.05,(now-last)/1000):0);
+        round.tick(last?Math.min(round.home ? .1 : .05,(now-last)/1000):0);
         if(started&&!round.result)music.tick(round.score);
       }
       last=now;
@@ -202,7 +205,7 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
     const events=['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'] as const;
     for (const name of events)node.addEventListener(name,pointer);
     // A finishing touch can synthesize a click on the newly mounted replay button.
-    const suppressCanvasClick=(event:TouchEvent)=>event.preventDefault();
+    const suppressCanvasClick=(event:TouchEvent)=>{if(event.cancelable)event.preventDefault();};
     node.addEventListener('touchstart',suppressCanvasClick,{passive:false});
     node.addEventListener('keydown',key);
     window.addEventListener('blur',blur);
@@ -242,10 +245,10 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
       } catch {
         setMessage('无法生成纪念卡，请重试。');
       }
-    },restart(next=false){
+    },restart(mode){
       cancel();
-      if(next&&round.result?.nextVoyage)host.voyage=round.result.nextVoyage.index;
-      round=game.create(host);
+      if(mode==='next'&&round.result?.nextVoyage)host.voyage=round.result.nextVoyage.index;
+      round=mode==='friend'&&round.rematch ? round.rematch() : game.create(host);
       started=false;
       stopped=false;
       music.dispose();
@@ -287,10 +290,11 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
         <div className={s.row}>
           {atHome?<h2>{hud.result?.won?'挑战成功':'本局结束'}</h2>:<h1>{game.title}</h1>}
           <b className={s.score}>{hud.score} 分</b>
+          {quiet&&<span role="status" className={s.quiet}>声音暂不可用</span>}
           <button type="button" disabled={!hud.status} aria-label={muted?'开启声音':'静音'} title={muted?'开启声音':'静音'} onClick={()=>{setMessage('');setMuted(!muted);control.current?.sound(muted);}}>{muted?<VolumeX/>:<Volume2/>}</button>
           {!atHome&&<button type="button" aria-label={frozen?'继续游戏':'暂停游戏'} title={frozen?'继续游戏':'暂停游戏'} disabled={!hud.status||!!hud.result} onClick={()=>setFrozen(!frozen)}>{frozen?<Play/>:<Pause/>}</button>}
         </div>
-        {!atHome&&<p aria-live="polite">{hud.home?.message??hud.instruction??game.instruction}</p>}
+        {!atHome&&<p aria-live="polite">{hud.instruction??hud.home?.message??game.instruction}</p>}
         <div className={s.stats} role="status"><strong>{hud.status}</strong></div>
         {moduleId==='mistbound-letters'&&<div className={s.meter} aria-hidden="true"><i style={{width:(hud.progress??0)*100+'%'}}/></div>}
         {atHome&&<div role="status" className={s.album}>
@@ -304,10 +308,10 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
             <button type="button" onClick={()=>control.current?.saveCard()}><Download/>保存纪念卡</button>
           </div>
         </div>}
-        {message&&<p role="status">{message}</p>}
+        {message&&!quiet&&<p role="status">{message}</p>}
       </header>
       <div className={s.board}>
-        <canvas ref={canvas} width={360} height={420} tabIndex={0} aria-label={game.title+'，'+(hud.home?.message??hud.instruction??game.instruction)}/>
+        <canvas ref={canvas} width={360} height={420} tabIndex={0} aria-label={game.title+'，'+(hud.instruction??hud.home?.message??game.instruction)}/>
         {moduleId==='mistbound-letters'&&<canvas ref={harborCanvas} className={s.harbor} aria-hidden="true"/>}
         {!frozen&&hud.home?.residents.map(({name,count,remaining,x,y},i)=><button
           key={name} type="button" className={s.resident} data-resident={i}
@@ -320,19 +324,20 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
           <div role="status" className={hud.result?.nextVoyage?s.voyage:undefined}>
             <h2>{hud.result?(hud.result.won?'挑战成功':'本局结束'):'已暂停'}</h2>
             {hud.result&&<p>{hud.result.text}</p>}
-            {hud.result?.nextVoyage&&<button type="button" className={s.next} onClick={()=>control.current?.restart(true)}>
+            {hud.result?.nextVoyage&&<button type="button" className={s.next} onClick={()=>control.current?.restart('next')}>
               下一航 · {hud.result.nextVoyage.name}<ArrowUpRight/>
             </button>}
             <button type="button" className={hud.result?.nextVoyage?s.reset:undefined} onClick={()=>{if(hud.result)control.current?.restart();setFrozen(false);}}>
               {hud.result?<><RotateCcw/>再玩一次</>:<><Play/>继续游戏</>}
             </button>
             {hud.result&&<button type="button" className={s.reset} onClick={()=>control.current?.saveCard()}><Download/>保存纪念卡</button>}
-            {frozen&&!hud.result&&<button type="button" className={s.reset} onClick={()=>{control.current?.restart();setFrozen(false);}}><RotateCcw/>重新开始</button>}
+            {frozen&&!hud.result&&<button type="button" className={s.reset} onClick={()=>{control.current?.restart(hud.home?.rival!==undefined?'friend':undefined);setFrozen(false);}}><RotateCcw/>重新开始</button>}
           </div>
         </div>}
       </div>
       <footer className={s.footer}>
-        <span className={s.keyboard}>{moduleId==='mistbound-letters'?'方向键也能驾驶邮船':atHome?'按 1 至 4 拜访岛上伙伴':'方向键选伙伴，回车营救，按 1 至 4 聚圈'}</span>
+        <span className={s.keyboard}>{moduleId==='mistbound-letters'?'方向键也能驾驶邮船':atHome?'按 1 至 4 拜访岛上伙伴':'方向键选伙伴，回车营救，空格合救，按 1 至 4 聚圈'}</span>
+        {atHome&&<button type="button" className={s.friend} title="换人挑战相同棋盘与补给顺序" onClick={()=>control.current?.restart('friend')}>好友同盘</button>}
         <button type="button" className={s.classic} disabled={!hud.status&&!message} onClick={onClassic}>原作与存档<ArrowUpRight/></button>
       </footer>
     </div>

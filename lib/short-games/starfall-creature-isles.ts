@@ -3,7 +3,8 @@ import type {RescueHome, ShortDefinition, ShortHost, ShortRound} from './types';
 const side = 6, size = 54, target = 40;
 const colors = ['#3d986a','#d56635','#277fb8','#9166c4'];
 const faces = ['森','焰','潮','霜'];
-const instruction = '先点金框。相连 3 只就能救，划一圈能救出所有同类。';
+const instruction = '先点金框，连着 3 只就能救。长按再带一队。';
+const charge = .52;
 const neighbors = [
   {name:'苔芽狸', x:82, y:161, island:'叶铃岛', reply:'苔芽狸挑了一片心形叶，送给你当书签。', call:[76,79,84,79]},
   {name:'焰团獾', x:261, y:172, island:'暖石湾', reply:'焰团獾抱来温石，点亮了回家的路。', call:[60,67,72,76]},
@@ -24,6 +25,20 @@ function cluster(board:number[], start:number) {
     }
   }
   return group;
+}
+
+// A bordering group can include a stranded pair or a lone companion.
+// Resolve ties in reading order so every tile in the first team gives the same preview.
+function neighborTeam(board:number[], team:number[]) {
+  const seen=new Set(team);
+  let best:number[]=[];
+  for(let i=0;i<board.length;i++){
+    if(seen.has(i)||!team.some(index=>near(i,index)))continue;
+    const members=cluster(board,i);
+    for(const index of members)seen.add(index);
+    if(members.length>best.length)best=members;
+  }
+  return best;
 }
 
 // Minimise exchanges so a player planning the next group can still recognise it.
@@ -65,13 +80,19 @@ class Rescue implements ShortRound {
   private sparks: {x:number;y:number;angle:number;age:number}[] = [];
   private feedback = '';
   private offset = 0;
+  private charged = true;
+  private press?: {team:number[]; support:number[]; age:number};
+  private flights: {x:number;y:number;kind:number;age:number}[]=[];
+  private supplies: number[];
+  private cursor = 0;
 
-  constructor(host: ShortHost) {
+  constructor(host: ShortHost, supplies:number[]=[], rival?:number) {
     this.host = host;
+    this.supplies = supplies;
     this.board = Array.from({length:36},()=>this.pick());
     for (const i of this.suggested) this.board[i]=0;
     this.home={
-      turns:[], assisted:false, ring:[], visiting:-1, name:'', message:instruction,
+      rival, turns:[], assisted:false, ring:[], visiting:-1, name:'', message:instruction,
       residents:neighbors.map(({name},i)=>({
         name, count:0, remaining:this.board.filter(v=>v===i).length, x:54+i*84, y:34,
       })),
@@ -82,13 +103,40 @@ class Rescue implements ShortRound {
     }
   }
 
-  private pick() {return Math.floor(this.host.random()*4);}
+  // Record only the draw order. Unused supplies are drawn lazily in the next game.
+  private pick() {
+    if(this.cursor===this.supplies.length)this.supplies.push(Math.floor(this.host.random()*4));
+    return this.supplies[this.cursor++];
+  }
+
+  rematch():Rescue {
+    return new Rescue(this.host,this.supplies.slice(),this.result?this.score:this.home.rival);
+  }
+
+  get instruction() {
+    if(!this.press)return undefined;
+    const {team,support,age}=this.press;
+    if(this.home.ring.includes(this.path[0]))return this.home.message;
+    if(team.length<3)return '这几只还凑不成一队，找找金框。';
+    if(!support.length)return `松手救出 ${team.length} 只，沿同类划一圈能全救。`;
+    return age>=charge?
+      `双星同行！松手救 ${team.length+support.length} 只，移开取消。`:
+      `松手救 ${team.length} 只，按住蓄力多救 ${support.length} 只。`;
+  }
+
   get status() {
     const goal = `营救 ${this.rescued}/${target} · 剩 ${this.moves} 步`;
+    const rival=this.home.rival;
+    if(this.result&&rival!==undefined){
+      const lead=this.score-rival;
+      const comparison=lead===0?'同分':(lead>0?'领先 ':'落后 ')+Math.abs(lead)+' 分';
+      return `营救 ${this.rescued}/${target} · 好友 ${rival} 分 · ${comparison}`;
+    }
     if (this.result) return goal+` · 围圈 ${this.home.turns.filter(turn=>turn.loop).length} 次`;
     if (this.loop) return goal+' · 围圈成功！';
     if (this.path.length>1) return goal+` · ${this.path.length} 连`;
-    return this.feedback && this.idle<1.45 ? goal+' · '+this.feedback : goal;
+    if(this.feedback&&this.idle<1.45)return goal+' · '+this.feedback;
+    return rival===undefined?goal:goal+' · 好友 '+rival+' 分';
   }
 
   private visit(kind:number) {
@@ -116,6 +164,7 @@ class Rescue implements ShortRound {
     this.suggested=ring;
     this.keyboard=ring[0];
     this.offset=0;
+    this.flights=[];
     this.feedback='';
     this.host.chime(...neighbors[kind].call);
   }
@@ -152,14 +201,18 @@ class Rescue implements ShortRound {
     this.offset=this.host.reducedMotion?0:1;
   }
 
+  private cancel() {
+    this.path=[];this.loop=false;this.press=undefined;
+  }
+
   private release() {
-    const {path,board,home}=this;
+    const {path,board,home,press}=this;
     const loop=this.loop||(path.length===1&&home.ring.includes(path[0]));
-    this.path=[];
-    this.loop=false;
+    this.cancel();
     if(!path.length) return;
+    const support=press&&press.age>=charge?press.support:[];
     const group = loop ? board.flatMap((v,i)=>v===board[path[0]]?[i]:[]) :
-      path.length===1 ? cluster(board,path[0]) : path;
+      press ? press.team.concat(support) : path.length===1 ? cluster(board,path[0]) : path;
     this.idle=0;
     if (group.length<3) {
       this.feedback='至少相连 3 只';
@@ -168,52 +221,76 @@ class Rescue implements ShortRound {
     }
     const n=group.length;
     const kind=board[group[0]];
+    const companion=support.length?{kind:board[support[0]],total:support.length}:undefined;
+    if(companion)this.charged=false;
+    if(loop)this.charged=true;
     this.moves--;
     this.rescued+=n;
     this.score+=n*10+Math.max(0,n-3)*5+(loop?60:0);
-    this.feedback=loop?`围圈救出 ${n} 只`:`救出 ${n} 只`;
+    this.feedback=loop?`围圈救出 ${n} 只`:companion?`同行救出 ${n} 只`:`救出 ${n} 只`;
+    this.flights=[];
     if(!this.host.reducedMotion) for(const i of group) {
+      this.flights.push({x:X(i),y:Y(i),kind:board[i],age:0});
       for(let j=0;j<3;j++) this.sparks.push({x:X(i),y:Y(i),angle:i+j*2.094,age:0});
     }
     this.refill(group);
     const won=this.rescued>=target;
     const finished=won||!this.moves;
-    const turns=[...home.turns,{kind,total:n,loop}];
+    const turn={kind,total:n,loop};
+    const turns=[...home.turns,companion?{...turn,companion}:turn];
     const residents=home.residents.map((r,i)=>({
-      name:r.name, count:r.count+(i===kind?n:0),
+      name:r.name, count:r.count+(i===kind?n-support.length:i===companion?.kind?support.length:0),
       remaining:board.filter(v=>v===i).length,
       x:finished?neighbors[i].x:r.x, y:finished?neighbors[i].y:r.y,
     }));
     const leader=residents.reduce((a,r,i)=>r.count>residents[a].count?i:a,0);
     const ready=!home.assisted&&residents.some(r=>r.count&&r.remaining>=4);
     const message=finished?'点岛上的伙伴，看看他们带回了什么。':
-      ready?'点上方发光的伙伴，帮你聚成金圈。每局一次。':
-      '点相连的 3 只以上同伴。划一圈能救出所有同类。';
+      ready?(this.charged?'点发光的伙伴，帮你聚成金圈。每局一次。':'点发光的伙伴聚圈，围圈可补回合救。'):
+      this.charged?'点相连的 3 只，或长按合救。划一圈能救出所有同类。':
+      '沿同类划一圈，救出全部同类并补回合救。';
     this.home={...home,ring:[],residents,turns,message,name:neighbors[leader].island};
     if(finished) {
       this.offset=0;
-      this.sparks=[];
-      this.result={won,text:`${turns.length} 步救回 ${this.rescued} 只伙伴，围圈 ${turns.filter(t=>t.loop).length} 次。`};
+      this.sparks=[];this.flights=[];
+      const pairs=turns.filter(t=>'companion' in t).length;
+      const story=pairs?`双星同行 ${pairs} 次`:`围圈 ${turns.filter(t=>t.loop).length} 次`;
+      this.result={won,text:`${turns.length} 步救回 ${this.rescued} 只伙伴，${story}。`};
       this.host.chime(...(won?[72,76,79,84,88,91]:[69,64,60]));
+    } else if(companion){
+      const a=neighbors[kind].call,b=neighbors[companion.kind].call;
+      this.host.chime(a[0],b[0],a[1],b[1],a[2],b[2]);
     } else this.host.chime(...(loop?[72,79,84,88,91]:neighbors[kind].call.slice(0,3)));
   }
 
   pointer(type:'down'|'move'|'up'|'cancel',x:number,y:number) {
     if(this.result) return;
+    if(type==='cancel'){this.cancel();return;}
     this.keyboard=-1;
-    if(type==='cancel'){this.path=[];this.loop=false;return;}
+    const outside=x<18||x>=342||y<81||y>=405;
+    const i=outside?-1:Math.floor((y-81)/size)*side+Math.floor((x-18)/size);
+    if(this.press?.support.length&&i!==this.path[0]&&(
+      this.press.age>=charge||outside||!this.press.team.includes(i)||!near(this.path[0],i)
+    )){
+      this.cancel();this.feedback='已取消合救';this.idle=0;
+      return;
+    }
     if(type==='up'){this.release();return;}
-    if(x<18 || x>=342 || y<81 || y>=405) return;
-    const i=Math.floor((y-81)/size)*side+Math.floor((x-18)/size);
+    if(outside)return;
     if(type==='down') {
+      this.flights=[];
       this.path=[i];
       this.loop=false;
       this.offset=0;
+      const team=cluster(this.board,i);
+      const support=this.charged&&!this.home.ring.length&&team.length>=3?neighborTeam(this.board,team):[];
+      this.press={team,support,age:0};
       this.host.chime(notes[0]);
       return;
     }
     const p=this.path, last=p[p.length-1];
     if(this.loop || !p.length || i===last || !near(i,last) || this.board[last]!==this.board[i]) return;
+    this.press=undefined;
     if(i===p[p.length-2]) { p.pop(); return; }
     if(i===p[0] && p.length>=4) this.loop=true;
     else if(!p.includes(i)) p.push(i);
@@ -230,6 +307,7 @@ class Rescue implements ShortRound {
     if(key==='Enter' || key===' '){
       const before=this.moves;
       this.pointer('down',X(i),Y(i));
+      if(key===' '&&this.press)this.press.age=charge;
       this.release();
       if(this.moves!==before)i=this.suggested[0];
     }
@@ -239,7 +317,12 @@ class Rescue implements ShortRound {
   tick(dt:number) {
     this.idle+=dt;
     this.visitTime+=dt;
-    if(this.host.reducedMotion){this.offset=0;this.sparks=[];return;}
+    if(this.press?.support.length&&this.press.age<charge) {
+      this.press.age+=dt;
+      if(this.press.age>=charge)this.host.chime(76,84);
+    }
+    if(this.host.reducedMotion){this.offset=0;this.sparks=[];this.flights=[];return;}
+    this.flights=this.flights.filter(f=>(f.age+=dt)<.57);
     this.time+=dt;
     this.offset=Math.max(0,this.offset-dt*3.5);
     this.sparks=this.sparks.filter(s=>(s.age+=dt)<.5);
@@ -251,6 +334,14 @@ class Rescue implements ShortRound {
     };
     const circle=(x:number,y:number,r:number,color:string)=>{
       c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+    };
+    const star=(x:number,y:number,r:number,fill:string)=>{
+      c.beginPath();
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4, radius=i%2?r*.35:r;
+        c.lineTo(x+Math.sin(a)*radius,y+Math.cos(a)*radius);
+      }
+      c.closePath();c.fillStyle=fill;c.fill();
     };
     const portrait=(t:number,x:number,y:number,w:number)=>{
       if(this.atlas?.complete && this.atlas.naturalWidth){
@@ -281,11 +372,14 @@ class Rescue implements ShortRound {
       circle(x-16,78,18,'#389d9f');circle(x,76,14,'#61b893');
     }
     for(let i=0;i<46;i++) box((i*103+3*this.time)%360,81+(i*37)%330,16,2,1,'#ffffff6b');
-    const recent=home.turns.at(-1)?.kind;
+    const recent=home.turns.at(-1);
+    const {press}=this;
+    const progress=press?.support.length?Math.min(press.age/charge,1):0;
     for(const [i,r] of home.residents.entries()) {
       const ready=!home.assisted&&r.count>0&&r.remaining>=4;
       const glow=home.ring.length?this.board[home.ring[0]]===i:ready;
-      const bounce=!this.host.reducedMotion&&recent===i&&this.idle<.32?Math.sin(this.idle/.32*Math.PI):0;
+      const landed=recent?.kind===i||recent?.companion?.kind===i;
+      const bounce=!this.host.reducedMotion&&landed&&this.idle<.5?Math.sin(this.idle/.5*Math.PI):0;
       const {x,y}=r;
       const lift=glow?Math.sin(this.time*3+i)*1.6:0;
       box(x-39,y-23,78,52,17,'#12606b82');
@@ -297,26 +391,42 @@ class Rescue implements ShortRound {
       c.font='900 17px system-ui,sans-serif';
       c.fillText(String(r.count),x+21,y+6);
       if(glow) {
-        const k=lift+1;
-        c.beginPath();
-        c.moveTo(x+7,y-17+k);c.lineTo(x+10,y-11+k);c.lineTo(x+15,y-8+k);
-        c.lineTo(x+10,y-5+k);c.lineTo(x+7,y+1+k);c.lineTo(x+4,y-5+k);
-        c.lineTo(x-1,y-8+k);c.lineTo(x+4,y-11+k);c.closePath();
-        c.fillStyle='#feaf26';c.fill();
+        star(x+7,y-11+lift,8,'#feaf26');
       }
     }
-    box(16,64,328,6,3,'#18636d');
-    box(16,64,328*Math.min(1,this.rescued/target),6,3,'#ffe267');
-    box(9,78,342,339,22,'#075669');
-    box(9,73,342,339,22,'#248987');
+    box(8,68,344,350,23,'#0b415a');
+    box(8,66,344,347,23,'#f8e49f');
+    box(10,68,340,343,21,'#197181');
+    box(13,74,334,334,18,'#114761');
+    box(15,76,330,330,16,'#256776');
+    box(18,63,324,10,5,'#11465b');
+    const progressX=320*Math.min(1,this.rescued/target);
+    if(progressX)box(20,65,progressX,6,3,'#ffd660');
+    for(let i=0;i<5;i++){
+      const x=20+i*80;
+      circle(x,68,5.8,'#11465b');
+      star(x,68,5.4,x<=20+progressX?'#ffe27c':'#82c2bf');
+    }
     c.save();c.beginPath();c.roundRect(12,78,336,330,18);c.clip();
     for(let i=0;i<36;i++){
       const x=X(i),y=Y(i);
-      const marked=this.path.includes(i) || (this.loop && this.board[i]===this.board[this.path[0]]);
-      const hint=(home.ring.length>0||this.idle>4) && !this.path.length && this.suggested.includes(i);
-      box(x-25,y-22,50,50,14,'#115e66');
-      box(x-25,y-25,50,50,14,marked?'#ffce47':hint?'#fff098':'#e8ffef');
-      box(x-23,y-23,46,46,12,marked?'#fff2ae':['#c7efac','#ffdbc2','#b4efff','#e3d8ff'][this.board[i]]);
+      const marked=press?.team.includes(i)||this.path.includes(i)||(this.loop&&this.board[i]===this.board[this.path[0]]);
+      const support=press?.support.includes(i);
+      const hint=(home.ring.length>0||this.idle>4||!this.rescued||this.feedback==='至少相连 3 只')
+        &&!this.path.length&&this.suggested.includes(i);
+      const rim=marked||hint?'#ffaf25':support?'#6532c0':'#f2fff6';
+      box(x-25,y-22,50,50,15,'#0c4559');
+      box(x-25,y-24,50,50,14,marked||hint?'#ad6221':support?'#481a99':'#78b6bd');
+      box(x-25,y-25,50,48,14,rim);
+      box(x-23,y-23,46,44,12,marked?'#fff2ae':['#c7efac','#ffdbc2','#b4efff','#e3d8ff'][this.board[i]]);
+      box(x-16,y-22,23,2,1,'#ffffffa9');
+      if(support||marked){
+        c.lineWidth=3;
+        c.strokeStyle=support?'#7deeff':'#fff59d';
+        if(support&&progress<1)c.setLineDash([4,6]);
+        c.beginPath();c.roundRect(x-23,y-23,46,44,12);c.stroke();
+        c.setLineDash([]);
+      }
       if(hint || this.keyboard===i){
         c.lineWidth=3;c.strokeStyle=this.keyboard===i?'#023143':'#ffc445';
         c.beginPath();c.roundRect(x-24,y-24,48,48,13);c.stroke();
@@ -328,7 +438,34 @@ class Rescue implements ShortRound {
     }
     for(let i=0;i<36;i++) {
       const y=Y(i)-size*this.fall[i]*this.offset**2;
-      portrait(this.board[i],X(i),y,this.path.includes(i)?50:45);
+      portrait(this.board[i],X(i),y-1,this.path.includes(i)?51:45);
+      if(press?.support.includes(i)) {
+        circle(X(i)+15,y-16,7,'#573298');
+        star(X(i)+15,y-16,6,'#b5fbff');
+      }
+    }
+    if(press?.support.length){
+      const start=this.path[0],end=press.support[0];
+      const x=X(start),y=Y(start),tx=X(end),ty=Y(end);
+      c.lineCap='round';
+      // Charge wraps the selection. When the stars meet, release confirms both teams.
+      c.beginPath();c.arc(x,y,24,-Math.PI/2,Math.PI*(2*progress-.5));
+      c.lineWidth=6;c.strokeStyle='#9f561e';c.stroke();
+      c.lineWidth=3.5;c.strokeStyle='#ffe662';c.stroke();
+      if(progress===1){
+        const arc=y<150&&ty<150?40:-40;
+        const midX=(x+tx)/2,midY=(y+ty)/2;
+        c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(midX,midY+arc,tx,ty);
+        c.lineWidth=7;c.strokeStyle='#513589ad';c.stroke();
+        c.lineWidth=4;c.strokeStyle='#72f7ff';c.stroke();
+        c.lineWidth=2;c.strokeStyle='#fffddd';c.stroke();
+        const t=this.host.reducedMotion ? .5 : (this.time*1.5)%1;
+        star(x+(tx-x)*t,y+(ty-y)*t+2*t*(1-t)*arc,9,'#fff8b2');
+        for(const i of [start,end]){
+          circle(X(i),Y(i),9,i===start?'#bb7215':'#5d29b6');
+          star(X(i),Y(i),8.3,i===start?'#ffefa0':'#9ffaff');
+        }
+      }
     }
     if(home.ring.length&&!this.path.length) {
       const x=X(home.ring[0])-26,y=Y(home.ring[0])-26;
@@ -339,7 +476,7 @@ class Rescue implements ShortRound {
       c.strokeStyle='#fffcdc';c.lineWidth=3;c.stroke();
       c.setLineDash([]);
     }
-    if(this.path.length){
+    if(this.path.length>1){
       c.beginPath();
       for(const i of this.path)c.lineTo(X(i),Y(i));
       if(this.loop)c.closePath();
@@ -355,6 +492,20 @@ class Rescue implements ShortRound {
       circle(x,y,a,'#ffca40');circle(x,y,a*.63,'#fffede');
     }
     c.restore();
+    for(const f of this.flights){
+      const to=home.residents[f.kind],t=f.age/.57;
+      const hue=recent?.companion?.kind===f.kind?'#85faff':'#ffe66c';
+      for(let i=3;i>=0;i--){
+        const u=Math.max(0,t-.035*i),v=1-u;
+        const x=f.x*v+(to.x-13)*u+(f.x<180?1:-1)*60*u*v;
+        const y=f.y*v*v+to.y*(1-v*v);
+        if(i)circle(x,y,4-i,hue);
+        else {
+          star(x,y,9+3*Math.sin(t*Math.PI),hue);
+          star(x,y,5.5,'#fffcec');
+        }
+      }
+    }
   }
 }
 
@@ -364,8 +515,10 @@ export default {
   accent:'#145d55',background:'#e7f8ec',bpm:108,
   arrangement:'grove',
   melody:[
-    72,76,79,0,81,79,76,0, 74,77,81,84,79,76,74,0,
-    77,81,84,0,88,84,81,0, 79,83,86,0,84,79,72,0,
+    72,0,79,76,0,79,81,0, 77,74,0,72,74,77,81,0,
+    81,0,84,81,0,79,77,0, 74,0,71,67,0,71,72,0,
+    72,76,79,0,84,0,81,79, 77,0,81,84,0,81,77,74,
+    72,0,77,79,81,84,0,81, 79,0,74,0,71,74,72,0,
   ],
   create(host:ShortHost){return new Rescue(host);},
 } satisfies ShortDefinition;

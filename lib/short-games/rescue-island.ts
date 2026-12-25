@@ -10,6 +10,7 @@ export function drawIsland(c:CanvasRenderingContext2D, view:IslandView,songPosit
   const selected=snapshot?-1:home.visiting;
   const beat=Math.floor(songPosition);
   const chime=beat<0?0:1-(songPosition-beat);
+  const duet=home.turns[beat]?.companion ? home.turns[beat] : home.turns.find(turn=>turn.companion);
   const pulse=visitTime<1.4?Math.sin(Math.PI*visitTime/1.4):0;
   const [leaves,stones,shells,pears]=home.residents.map(r=>r.count);
   const loops=home.turns.filter(turn=>turn.loop).length;
@@ -86,6 +87,26 @@ export function drawIsland(c:CanvasRenderingContext2D, view:IslandView,songPosit
   cloud(17+6*Math.sin(t*.17),69,.8);
   cloud(329+4*Math.cos(t*.23),79,.84);
   cloud(223+6*Math.sin(t*.28),68,.36);
+  if(duet?.companion) {
+    const left=accents[duet.kind],right=accents[duet.companion.kind];
+    // The first duet colours the print. During playback each duet lights its own arch.
+    const arc='M57 118 Q180 7 303 118';
+    line(arc,'#ffffdaa0',14);
+    line('M57 116 Q180 5 303 116',left,3.5);
+    line('M57 121 Q180 10 303 121',right,3.5);
+    line(arc,'#fff8bd',2);
+    for(let i=0;i<12;i++) {
+      const u=((t*.07+i/12)%1)*.9+.05;
+      const x=57+246*u,y=118-222*u*(1-u);
+      star(x,y,2.7+1.3*Math.cos(i+t*3));
+    }
+    for(const side of [-1,1]){
+      const x=180+side*35,y=67+side*Math.sin(t*2)*3;
+      halo(x,y,19,'#fffbca');
+      star(x,y,12,side===-1?left:right);
+      star(x,y,7);
+    }
+  }
   path('M0 100 L0 71 Q12 43 29 65 L52 90 Q62 69 77 76 Q91 82 104 99 L150 111 L0 119Z','#6aa4a5');
   path('M254 114 Q269 82 287 87 Q305 62 319 80 Q339 47 360 57 V122Z','#679caa');
   path('M0 122 V85 Q25 67 47 92 Q66 77 87 101 L133 116 L246 109 Q276 83 313 99 Q348 72 360 82 V127Z','#448c81');
@@ -208,7 +229,7 @@ export function drawIsland(c:CanvasRenderingContext2D, view:IslandView,songPosit
       oval(x-5,y-2,8,4,'#4eac61',.52);oval(x+5,y-4,8,4,'#327d5a',-.63);
       continue;
     }
-    const singing=home.turns[beat]?.kind===i;
+    const singing=home.turns[beat]?.kind===i||home.turns[beat]?.companion?.kind===i;
     const bob=Math.sin(t*2.6+i*2.4)*1.75-(active?pulse*9:0)-(singing?chime*8:0);
     oval(x,y+22,29,8,'#12463460');
     if(active||singing)halo(x,y,52,'#fffcb2');
@@ -244,7 +265,7 @@ export function drawIsland(c:CanvasRenderingContext2D, view:IslandView,songPosit
   c.beginPath();
   for(const [i,turn] of home.turns.entries())c.lineTo(first+i*spacing,385-turn.kind*5);
   c.strokeStyle='#fce2a6';c.lineWidth=2.5;c.stroke();
-  for(const [i,{kind,loop,total}] of home.turns.entries()){
+  for(const [i,{kind,loop,total,companion}] of home.turns.entries()){
     const x=first+i*spacing,y=385-kind*5;
     const size=6+Math.min(4,Math.floor(total/3));
     if(i===beat){
@@ -255,6 +276,12 @@ export function drawIsland(c:CanvasRenderingContext2D, view:IslandView,songPosit
     oval(x,y+1,size+1.5,size+2,'#093b52');
     oval(x,y,size+1.5,size+1.5,'#fff5cc');oval(x,y,size,size,accents[kind]);
     oval(x-2,y-2,2,2,'#faffdcc9');
+    if(companion) {
+      const r=4+Math.min(2,companion.total/3);
+      oval(x+8,y+8,r+1.6,r+1.6,'#fff5cc');
+      oval(x+8,y+8,r,r,accents[companion.kind]);
+      star(x+7,y+7,3);
+    }
   }
   c.font='900 29px "STKaiti","Microsoft YaHei",system-ui,sans-serif';
   c.lineWidth=5;c.strokeStyle='#fff5ce';c.strokeText(home.name,180,46);
