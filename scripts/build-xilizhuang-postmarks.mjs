@@ -19,7 +19,7 @@ const places = ['route', 'village', 'town', 'lake'];
 if (Object.keys(stopNames).length !== places.length || !places.every(p => Object.hasOwn(stopNames, p))) {
   throw new Error('Check public postmark destinations against geo-camera.mjs');
 }
-const tables = places.map(place => {
+const tables = [...places, 'ride'].map(place => {
   const target = 'https://dingkang.vercel.app/?app=xilizhuang-koutou&map=' + place;
   const code = QrCode.encodeText(target, Ecc.MEDIUM);
   const rows = Array.from({length: code.size}, (_, y) =>

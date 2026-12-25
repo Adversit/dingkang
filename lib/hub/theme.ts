@@ -87,7 +87,7 @@ export function appearanceForRoute(saved:HubAppearance,urlTheme:HubThemeId|null)
 }
 export const hometownId = 'xilizhuang-koutou';
 export function parseMapPlace(value:unknown) {
-  return value==='route'||value==='village'||value==='town'||value==='lake' ? value : null;
+  return value==='route'||value==='village'||value==='town'||value==='lake'||value==='ride' ? value : null;
 }
 export type MapPlace = ReturnType<typeof parseMapPlace>;
 

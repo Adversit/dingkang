@@ -47,10 +47,10 @@ test('postmark data regenerate offline from licensed vendor and existing public 
   assert.ok(generated.includes(vendor.QrCode.license.replaceAll('\r\n', '\n')));
   assert.deepEqual(stopNames, places);
   assert.doesNotMatch(generated, /\b(?:fetch|XMLHttpRequest|sendBeacon|localStorage|sessionStorage|location|document|navigator|import)\b/);
-  assert.equal(generated.match(/https:\/\/dingkang\.vercel\.app\//g).length, 4);
+  assert.equal(generated.match(/https:\/\/dingkang\.vercel\.app\//g).length, 5);
 });
 
-for (const place of Object.keys(places)) {
+for (const place of [...Object.keys(places), 'ride']) {
   test(place + ' points exactly at the public stop, with clean native cells and four quiet modules', () => {
     const qr = vendor.QrCode.encodeText(base + place, vendor.Ecc.MEDIUM);
     for (const side of [300, 287, 164]) {

@@ -115,6 +115,7 @@ test('use visitor language to open a local output or a specific geographical vie
     ['导出带插画的信笺','wandeng-evening'],['制作离线选编','zhiliu-radar'],
     ['我想给原文加批注','zhizheng-research'],['摘录一份资料','zhizheng-research'],
     ['看西里庄村子的布局','xilizhuang-koutou'],['下载 KML','xilizhuang-koutou'],
+    ['骑车赶集','xilizhuang-koutou'],['Google Maps','xilizhuang-koutou'],
   ])assert.deepEqual(launchpadEntries(modules,'all',request,[]).entries.map(item=>item.id),[id]);
 });
 
@@ -123,7 +124,7 @@ test('route requests have a bounded map destination and ordinary play keeps its 
     ['我要看西里庄村子的布局','village'], ['西李庄村街巷','village'],
     ['我想看口头镇的地图','town'], ['口头真的布局','town'], ['口头水库航拍','lake'],
     ['从西李庄到口头镇的路线','route'], ['西里庄到口头镇','route'], ['下载 KML','route'],
-    ['Google Earth','route'], ['我想去赶集',null], ['西李庄到口头集',null], ['口头镇',null], ['', null],
+    ['Google Maps','route'],['骑车赶集','ride'],['骑行从西里庄到口头镇','ride'],['Google Earth','route'], ['我想去赶集',null], ['西李庄到口头集',null], ['口头镇',null], ['', null],
   ])assert.equal(requestedMapPlace(q),dest);
 });
 

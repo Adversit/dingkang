@@ -17,3 +17,7 @@
 2026-12-25 22:22–22:23 北京时间 · 同一参考图脚本 `--out outputs/v8/ref3` 调整后四组 4/4，含地名点、模型平移后的实际中心。`pnpm exec eslint` 覆盖 geo-compare、geo-reference、geo-panel、geo、compare/view、build-hometown-earth、hometown-reference，退出 0。`node --experimental-strip-types --test` 运行全部 `tests/hometown*.test.mjs` 102/102，通过记录 outputs/v8/ref-{eslint,tests}.log。Google Maps 公开网页 22:07 提示异常流量，未通过人机核验。
 
 2026-12-25 22:25 北京时间 · 工作台已合入八音盒组件 616f659、知证与风铃。接入页面、搜索和分享后 `pnpm typecheck` 退出 0，`node --experimental-strip-types --test tests/hub-*.test.mjs tests/games-api.test.mjs tests/lantern-share-qr.test.mjs tests/music-box.test.mjs` 69/69。证据 outputs/v8/{type-integration,box-host}.log。
+
+2026-12-25 22:29–22:31 北京时间 · `tests/hometown-ride.test.mjs` 初次缺少 journey 模块，加入后 5/5。新增 map=ride、搜索和离线印票码后重跑 `node --experimental-strip-types --test tests/hometown-ride.test.mjs tests/hometown-postmarks.test.mjs tests/hub-theme.test.mjs tests/hub-spaces-v5.test.mjs tests/lantern-share-qr.test.mjs`，55/55。含 48 个种子全部三步选择可解、路线转向、停靠、暂停、踏步、重新出发和二维码矩阵核对。证据 outputs/v8/ride-engine.log。
+
+2026-12-25 22:36 北京时间 · 首轮 `python -X utf8 work/v8/ride-study.py study1 1120x672 ...` 在 Chrome 实际 RTX 4070 Laptop (ANGLE D3D11)，同一场景 21 个指定位置、含 6 个大弯和反向观察，证据 outputs/v8/ride-study1。首屏有路网起点的接缝，角色过低，树冠与空地需要补细节。该样片未含输入与 HUD。

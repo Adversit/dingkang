@@ -43,7 +43,7 @@ export const modules:HubModule[] = [
   {id:'agent-architecture-journey',name:'Agent 架构实验室',subtitle:'推演智能体架构与运行轨迹',description:'可视化拆解 Spec、Memory、Plan、MCP 工具与反思闭环',space:'portfolio',category:'research',path:'/apps/agent-architecture-journey/index.html',icon:'code',color:'#7C3AED'},
   {id:'wandeng-evening',name:'晚灯',subtitle:'晚间对话与日常复盘',description:'聊聊今天，留下一页手账，做成插画信笺',space:'personal',category:'life',path:'/m/wandeng-evening',icon:'lamp',color:'#EA580C'},
   {id:'jlu-campus',name:'吉大校园漫游',subtitle:'前卫校园 · 像素世界',description:'南北校区地图、多人同行与建设计划',space:'play',category:'games',path:'/apps/jlu-campus/index.html',icon:'home',color:'#527e6b'},
-  {id:'xilizhuang-koutou',name:'西李庄到口头集',subtitle:'河北行唐 · 家乡漫游',description:'逛口头集，沿乡路飞览村镇，带走家乡明信片或配乐短片',space:'play',category:'games',path:'/apps/xilizhuang-koutou/index.html',icon:'map',color:'#aa6541'},
+  {id:'xilizhuang-koutou',name:'西李庄到口头集',subtitle:'河北行唐 · 家乡漫游',description:'骑车赶集、飞览村镇，带走一张赶集票或配乐短片',space:'play',category:'games',path:'/apps/xilizhuang-koutou/index.html',icon:'map',color:'#aa6541'},
   {id:'cloudrush-runner',name:'逐风奇旅',subtitle:'云端跑酷',description:'跑者、坐骑与浮空岛',space:'play',category:'games',path:'/apps/cloudrush-runner/index.html',icon:'wind',color:'#517a9b',archived:true,archiveNote:'保留旧版存档与原链接'},
   {id:'starfall-creature-isles',name:'星屿大营救',subtitle:'连线救援',description:'连起相同的伙伴或画圈，救回小动物',space:'play',category:'games',path:'/apps/starfall-creature-isles/index.html',icon:'sparkles',color:'#6a8a6b'},
   {id:'pocket-arcade-ten',name:'星海三章',subtitle:'三段接力',description:'选航线、收星星、奏风铃，一场指尖接力',space:'play',category:'games',path:'/apps/pocket-arcade-ten/index.html',icon:'game',color:'#8a6f99'},

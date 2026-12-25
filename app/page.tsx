@@ -47,7 +47,7 @@ async function result<T=Stored>(response:Response):Promise<T>{
 type RouteParams=Record<string,string|string[]|undefined>;
 const firstRouteValue=(value:RouteParams[string])=>Array.isArray(value)?value[0]:value;
 
-const mapWelcome={route:'村镇全程',village:'西李庄村',town:'口头镇',lake:'口头水库'};
+const mapWelcome={route:'村镇全程',village:'西李庄村',town:'口头镇',lake:'口头水库',ride:'骑车赶集'};
 
 function FrameLoading({module,place}:{module:HubModule;place:MapPlace}){
   const hometown=module.id===hometownId;

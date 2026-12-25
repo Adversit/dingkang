@@ -239,7 +239,7 @@ test('a shared presentation changes style while disconnected and never saves per
 
 test('home map parameters are valid only as a single public destination of the hometown game', () => {
   const id='xilizhuang-koutou';
-  for(const {id:style} of hubThemes)for(const place of ['route','village','town','lake']){
+  for(const {id:style} of hubThemes)for(const place of ['route','village','town','lake','ride']){
     const search='?from=bookmark&app='+id+'&map='+place;
     const url=new URL(buildHubUrl(id,style,search),'https://hub.test');
     assert.deepEqual(Object.fromEntries(url.searchParams),{from:'bookmark',style,app:id,map:place});

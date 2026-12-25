@@ -69,7 +69,7 @@ test('QR works only for specific public product URLs and a finite set of fields'
   const {draw,links}=painter();
   for(const route of [
     '/?app=xilizhuang-koutou','/?space=play&app=xilizhuang-koutou&style=cozy',
-    ...['route','village','town','lake'].map(place=>'/?app=xilizhuang-koutou&map='+place),
+    ...['route','village','town','lake','ride'].map(place=>'/?app=xilizhuang-koutou&map='+place),
     '/?space=play&style=night-harbor&app=xilizhuang-koutou&map=lake',
     '/?space=play&demo=astra&indigo=1','/?space=play&demo=astra&indigo=65534',
     '/?space=play&demo=porcelain&lens=1.0.57.43.92.02354213&shape=pear&glaze=snow',
