@@ -63,6 +63,13 @@ export function calibration(c:Context) {
   label(c,'校准   50 × 20 毫米',142,24,3.8,ink,true);
 }
 
+export function musicBoxQr(c:Context,lens:Lens,x:number,y:number,size:number) {
+  if (location.protocol==='file:') return false;
+  const code=new URL(musicBoxPath(lens),location.origin);
+  const qr=drawShareQr(c,code,x,y,size);
+  return qr;
+}
+
 export function proofSheet(lens:Lens) {
   const sheet=document.createElement('canvas');
   sheet.width=210*pixels; sheet.height=297*pixels;
@@ -109,8 +116,7 @@ export function proofSheet(lens:Lens) {
   label(c,'手摇八音盒   /   '+lens.tempo+' 拍/分',21,255,3,accent);
   label(c,'赠',21,262,3,paper);
   line(c,26,262.5,59,262.5,accent,.15);
-  const code=new URL(musicBoxPath(lens),location.origin);
-  const qr=drawShareQr(c,code,65,219,37);
+  const qr=musicBoxQr(c,lens,65,219,37);
   if (!qr) label(c,'手摇八音盒',71,241,4,ink,true);
   label(c,qr?'扫码回听与改作':'按左侧八拍重填',83.5,262,3.25,ink,true,true);
   heading(c,'给制作者',115,220,5);

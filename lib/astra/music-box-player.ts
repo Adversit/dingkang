@@ -8,11 +8,11 @@ export const silence: NowPlaying = {beat:-1, playing:false, muted:false, unavail
 
 // A short mechanical attack and an inharmonic metal decay. Schedule on the audio
 // clock so that a slow WebGL frame cannot stretch a note or lose a beat.
-export function pluck(context: AudioContext, pitch: number, at: number) {
-  return pluckAt(context,frequencies[pitch],at);
+export function pluck(context: AudioContext, pitch: number, at: number, output:AudioNode=context.destination) {
+  return pluckAt(context,frequencies[pitch],at,output);
 }
 
-export function pluckAt(context:AudioContext,f:number,at:number) {
+export function pluckAt(context:AudioContext,f:number,at:number,output:AudioNode=context.destination) {
   const notes = new Map<OscillatorNode,AudioParam>();
   for (const [ratio, volume, duration] of [[1,.177,1.74],[2.003,.048,.94],[5.31,.021,.27],[3.08,.04,.042]]) {
     const source=context.createOscillator();
@@ -22,7 +22,7 @@ export function pluckAt(context:AudioContext,f:number,at:number) {
     amp.gain.setValueAtTime(0,at);
     amp.gain.linearRampToValueAtTime(volume,at+.004);
     amp.gain.exponentialRampToValueAtTime(.00001,at+duration);
-    source.connect(amp).connect(context.destination);
+    source.connect(amp).connect(output);
     source.start(at);
     source.stop(at+duration+.01);
     notes.set(source,amp.gain);
