@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import {useHydrated} from '../use-hydrated';
 import {Chimes} from '@/lib/astra/music';
+import {musicBoxPath} from '@/lib/astra/music-box-link';
 import {glazeNames, glazes, nextTune, pitches, porcelainPath, readRecipe, shapeNames, shapes, tune,
   type Recipe} from '@/lib/porcelain/recipe';
 import {openStage, type Light, type Stage} from '@/lib/porcelain/stage';
@@ -273,7 +274,10 @@ export default function PorcelainStudio({entrySearch,motion,backLabel,onBack,onE
             <span/><b>{pitches[n]}</b>
           </button>)}
         </div>
-        <p className={styles.hint}><Music2 size={16}/>点一拍换音，器身跟着起伏</p>
+        <p className={styles.hint}><Music2 size={16}/>点一拍换音，器身跟着起伏
+          <a href={musicBoxPath(lens)} target="_blank" rel="noopener noreferrer"
+            title="将八拍做成打孔纸带，不带器型" onClick={hush}>手摇八音盒<ArrowUpRight size={16}/></a>
+        </p>
         <div className={styles.choice} role="group" aria-label="选择器形">
           {shapes.map(s=><button key={s} onClick={()=>edit({...recipe,shape:s})} aria-pressed={shape===s}>
             <svg viewBox="0 0 48 48" aria-hidden="true"><path d={silhouettes[s]}/></svg>
