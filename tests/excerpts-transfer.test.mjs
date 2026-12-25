@@ -37,6 +37,22 @@ test('one script-free report restores the exact selected line, annotation and ti
   assert.throws(()=>restoreExcerpts(changed,packet),/原件/);
 });
 
+test('read-only evidence HTML and unrelated HTML direct editors to a real sheet without guessing its age', async () => {
+  const report=renderReport({
+    design:'evidence',label:'知证 · 文献摘录',title:'证据对照',context:'知证原创设计说明',
+    facts:['2 条摘录'],rows:[{heading:'复核原文',body:'引文',reference:'PDF 第 2 页',note:'复核批注'}],
+  });
+  for (const html of [report, '<html><script>alert(1)</script></html>']) {
+    await assert.rejects(readArchive(fileOf(html)),error=>{
+      assert.match(error.message,/复核数据/);
+      assert.match(error.message,/下载摘录单/);
+      assert.match(error.message,/原件/);
+      assert.doesNotMatch(error.message,/新版|旧版|alert/);
+      return true;
+    });
+  }
+});
+
 test('physical PDF page, section, verbatim text and offsets are all necessary', async () => {
   const pages=['每周一次。','','每周一次。后续多访谈。'];
   const source={kind:'pdf',file:new File(['test'],'访谈.pdf'),hash:'4'.repeat(64),pages,passages:extracts(pages)};

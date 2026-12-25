@@ -210,7 +210,7 @@ export async function readArchive(file:File):Promise<ExcerptArchive> {
   try { raw=new TextDecoder('utf-8',{fatal:true}).decode(bytes); }
   catch { throw new Error('无法读取摘录单，请选择 UTF-8 格式的 HTML 原文件。'); }
   const at=raw.indexOf(marker);
-  if (at<0) throw new Error('未找到复核数据。旧版摘录单可以直接阅读或打印。请选择新版知证下载的 HTML。');
+  if (at<0) throw new Error('这份 HTML 不含复核数据。重开请选「下载摘录单」生成的 HTML 和原件。只读报告可直接阅读或打印。');
   const stamp=/<!--sha256:([a-f0-9]{64})-->$/.exec(raw);
   const html=raw.slice(0,stamp?.index);
   if (!stamp||!html.endsWith(trailer)||raw.lastIndexOf(marker)!==at||await checksum(html)!==stamp[1])
