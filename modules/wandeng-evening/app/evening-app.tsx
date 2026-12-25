@@ -320,7 +320,7 @@ export default function EveningApp() {
  <main className={tab==='today'?'wd-main':tab==='chat'?'room-main':'paper-main'}>
   <div className={tab==='today'?'wd-content':tab==='chat'?'room-content':'paper-content'}>
   {error&&!modal&&<div className="alert" role="alert"><CircleHelp size={17}/><span>{error}</span><button className="text-button" onClick={()=>void refresh()}>重试</button><button className="icon-button" aria-label="关闭提示" onClick={()=>setError('')}><X size={16}/></button></div>}
-  {tab==='today' && <Letter draft={letter} saving={saving || loading}
+  {tab==='today' && <Letter draft={letter} saving={saving || loading} saved={state.pages}
     historyEnabled={!!state.preferences.history} onSave={auth ? saveLetter : undefined}/>}
   {tab==='chat'&&<div className={'room-layout '+(quiet?'quiet-layout':'')}>
    <AvatarStage busy={busy} partial={!!lastAssistant?.partial&&!!lastAssistant.content} typing={!!text} mode={mode} reply={sample?sampleAnswers[mode]:lastAssistant?.content||''} quiet={quiet} onQuiet={()=>setQuiet(v=>!v)}/>
