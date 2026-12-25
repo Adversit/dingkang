@@ -5,6 +5,7 @@ import {ArrowUpRight,ChevronLeft,CloudCheck,CloudOff,LoaderCircle,RefreshCw,Uplo
 import {initialArtworkSearch, isShowcase, porcelainReturn, routeSection, sectionSearch, spaceFor} from '@/lib/hub/space-navigation';
 import {requestedMapPlace} from '@/lib/hub/launchpad';
 import {portfolioPath,workFor,type WorkId} from '@/lib/hub/portfolio';
+import PreviewSession from '@/components/portfolio/PreviewSession';
 import {hubSpaces,moduleById,type HubModule,type ModuleCategory} from '@/lib/hub/catalog';
 import {hubThemes,defaultAppearance,parseAppearance,themeById,themeVariables,parseThemeId,appearanceForRoute,buildHubUrl,hometownId,hometownPlace,parseMapPlace,type MapPlace,type HubThemeId,type HubAppearance} from '@/lib/hub/theme';
 import {GAME_IMPORT_METADATA} from '@/lib/hub/legacy-import';
@@ -505,7 +506,8 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   );
   const sceneProps={motion:moving,recentModules,onLaunch:launch,onExplore:exploreCatalog,onSelectCategory:selectSection,onOpenData:()=>selectSection('data'),disabled:controlsDisabled};
 
-  return <div ref={shellRef} data-exhibition={inExhibition||undefined} className={'hub-shell theme-'+theme.id+(open?' module-open':'')+(open?.id==='novel-studio'&&!legacyNovelPage?' module-native-navigation':'')+(cozyHome?' cozy-space-open':'')+(cozyHome&&cozyDirectoryOpen?' cozy-directory-open':'')} style={themeVariables(theme) as CSSProperties} data-theme={theme.id} data-motion={moving?'on':'off'}>
+  return <PreviewSession owner={session?.authenticated?session.userId:undefined}>
+  <div ref={shellRef} data-exhibition={inExhibition||undefined} className={'hub-shell theme-'+theme.id+(open?' module-open':'')+(open?.id==='novel-studio'&&!legacyNovelPage?' module-native-navigation':'')+(cozyHome?' cozy-space-open':'')+(cozyHome&&cozyDirectoryOpen?' cozy-directory-open':'')} style={themeVariables(theme) as CSSProperties} data-theme={theme.id} data-motion={moving?'on':'off'}>
     <a className="hub-skip" href="#hub-main">跳到主要内容</a>
     {theme.id==='kinetic'&&!open&&<KineticMotion motion={moving} viewKey={section+'|'+search+'|'+favorites.join(',')}/>}
     {inExhibition&&<header className="works-mast">
@@ -636,5 +638,6 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     <dialog ref={backupDialogRef} className="hub-dialog hub-import-dialog" aria-labelledby="backup-title" onCancel={event=>{if(importing)event.preventDefault();else setBackup(null);}}>
       {backup&&<><div className="hub-dialog-heading"><h2 id="backup-title">确认这份存档</h2><button className="hub-icon-button" disabled={importing} onClick={()=>setBackup(null)} aria-label="关闭"><X size={22}/></button></div><p>包含 {backup.length} 项应用数据。同名记录使用备份内容，其他记录会保留。</p><div className="hub-import-list">{backup.map(item=><div key={item.moduleId}><span>{item.moduleId==='hub-preferences'?'工作空间偏好':item.moduleId==='hub-workspace-calendar'?'工作台日历':moduleById(item.moduleId)?.name}</span><small>{Object.keys(item.values).length} 项记录</small></div>)}</div>{backupWarnings.map((warning,index)=><p className="hub-import-warning" key={index}>{warning}</p>)}{error&&<p className="hub-import-warning" role="alert">{error}</p>}<p className="hub-import-note">建议先导出当前存档。预览后若存档更新，对应应用会停止导入；此前已成功导入的应用会保留。</p><div className="hub-dialog-actions"><button className="hub-button" disabled={importing} onClick={()=>setBackup(null)}>取消</button><button className="hub-button primary" disabled={importing} onClick={()=>void importBackup()}>{importing&&<LoaderCircle size={18} className="hub-spin"/>}{importing?'正在导入':'确认导入'}</button></div></>}
     </dialog>
-  </div>;
+  </div>
+  </PreviewSession>;
 }

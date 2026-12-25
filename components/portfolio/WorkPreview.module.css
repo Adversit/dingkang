@@ -181,3 +181,60 @@
 @container sample (height<210px) {
   .preview .openWork {top:5px;right:5px;font-size:14px}
 }
+
+/* Actions stay on the thing being handled, separate from launching the full product. */
+.preview .take,.preview .compare {
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;
+  padding:0 12px;color:var(--handle-color,#153b48);background:var(--handle,#f0fff9);
+  border:1px solid var(--rim,#bddaca);font-size:15px;font-weight:700;letter-spacing:0;
+  line-height:1.25;white-space:nowrap;border-radius:var(--corner,7px);box-shadow:var(--edge,0 2px 8px #08232b26)
+}
+[data-theme=classic] .preview {--handle:#f2f8ff;--handle-color:#184677;--rim:#adc6db;--corner:5px}
+[data-theme=night-harbor] .preview {--handle:#152630;--handle-color:#ffdb92;--rim:#b18345;--corner:23px;--edge:0 2px 12px #06121940}
+[data-theme=kinetic] .preview {--handle:#d5fa4c;--handle-color:#111d19;--rim:#15382e;--corner:22px;--edge:1px 2px 0 #0b211a}
+[data-theme=cozy] .preview {--handle:#9a432b;--handle-color:#fff9dc;--rim:#71301e;--corner:6px;--edge:inset 0 0 0 3px #9a432b,inset 0 0 0 4px #ffdc9966,0 2px 6px #481b0a29}
+.preview .take:not(:disabled):hover,.preview .compare:hover {filter:brightness(1.09);text-decoration:underline;text-underline-offset:4px}
+.preview .take:disabled {cursor:wait;opacity:.82}
+.preview .take:is([data-take=astra],[data-take=hometown]),.preview .compare {position:absolute;z-index:2;top:12px;left:12px}
+.preview .compare {top:auto;bottom:12px;color:#fff6df;background:#082530e6;border-color:#fff3cd85;box-shadow:none}
+.village .prompt {left:auto;right:12px;transform:none;bottom:12px;min-height:44px}
+.traceActions {display:flex;align-items:center;gap:10px}
+.preview .traceActions .take {background:var(--handle);color:var(--handle-color);border-radius:var(--corner);padding-inline:12px}
+.preview .takeError {
+  position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;
+  max-width:95%;pointer-events:none;border:1px solid #d79363;padding:9px 14px;
+  color:#62280b;background:#fff5db;border-radius:7px;font-size:14px;box-shadow:0 2px 8px #38200644
+}
+@container sample (width<420px) {
+  .preview .take,.preview .compare,.preview .openWork,.preview .traceActions .take {font-size:14px;padding-inline:9px;gap:4px}
+  .preview .reference .take {padding-inline:6px;min-height:38px}
+  .reference :is(a,button) svg {display:none}
+  .traceActions {gap:6px}
+  .preview .traceActions button {padding-inline:12px}
+}
+@container sample (width<310px) {
+  .preview .take:is([data-take=astra],[data-take=hometown]) {left:6px;top:6px}
+  .preview .openWork {right:6px;top:6px}
+  .preview .compare {left:6px;bottom:6px}
+  .village .prompt {right:6px;bottom:6px;padding-inline:9px;gap:4px}
+  .preview .traceActions button {padding-inline:8px}
+  .reference {gap:4px}
+  .preview .reference .take {padding-inline:5px}
+}
+@container sample (width<265px) {
+  .preview .compare svg,.preview .openWork svg,.preview .take svg {display:none}
+  .preview .traceActions button {font-size:14px}
+}
+
+/* The orbit becomes a circular aperture on larger screens. Keep its controls inside the chord. */
+@media (min-width:911px) and (min-height:600px) {
+  [data-theme=kinetic] .preview .lens .take[data-take] {top:12%;left:auto;right:calc(50% + 4px)}
+  [data-theme=kinetic] .preview .lens :is(.openWork,.retry) {top:12%;right:auto;left:calc(50% + 4px)}
+  [data-theme=kinetic] .preview .lens .retry {left:50%;transform:translateX(-50%)}
+  [data-theme=kinetic] .lens .prompt {bottom:10%}
+  @container sample (width<360px) {
+    [data-theme=kinetic] .preview .lens :is(.openWork,.retry,.take[data-take]) {top:14%}
+    [data-theme=kinetic] .preview .lens svg {display:none}
+    [data-theme=kinetic] .lens .prompt {bottom:14%;padding-inline:7px}
+  }
+}

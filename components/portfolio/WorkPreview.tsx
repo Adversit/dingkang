@@ -2,17 +2,20 @@
 
 import {useEffect, useRef, useState, type PointerEvent} from 'react';
 import {ArrowRight, ArrowUpRight, Check, CircleAlert, Moon, Music2, RefreshCw, Repeat2, Sun, VolumeX} from 'lucide-react';
-import {encodeLens, films, type Lens} from '@/lib/astra/instrument';
+import {encodeLens, films, presets, type Lens} from '@/lib/astra/instrument';
 import {Chimes} from '@/lib/astra/music';
 import {illuminate, paintLens} from '@/lib/astra/optics';
 import {getDayItems, upsertWorkPlan} from '@/lib/hub/workspace-calendar';
 import notes from '@/modules/zhizheng-research/lib/reading-notes.json';
 import type {Work} from '@/lib/hub/portfolio';
 import type {HubThemeId} from '@/lib/hub/theme';
+import type {Trial} from './PreviewSession';
+import {Takeaway} from './Takeaway';
 import styles from './WorkPreview.module.css';
 
 type Origin = {theme:HubThemeId; shared:boolean};
 type SampleProps = Origin & {lens:Lens; motion:boolean; onTune:(lens:Lens)=>void};
+type Choices = {trial:Trial;update:(patch:Partial<Trial>)=>void};
 type PadEvent = PointerEvent<HTMLButtonElement>;
 type Finger = {id:number; x:number; y:number; start:number; playing:boolean};
 
@@ -27,7 +30,7 @@ function Instrument({lens,motion,onTune,theme,shared}:SampleProps) {
   const [offline,setOffline]=useState(false);
   const [attempt,setAttempt]=useState(0);
   const [quiet,setQuiet]=useState(false);
-  const [pulse,setPulse]=useState(-1);
+  const pulse=lens===presets[0]?-1:Math.min(7,Math.floor(lens.x*.08));
   const finger=useRef<Finger|null>(null);
   const first=useRef(true);
   const previous=useRef({x:0,y:95});
@@ -88,7 +91,6 @@ function Instrument({lens,motion,onTune,theme,shared}:SampleProps) {
     const pitch=Math.round(7-y*.07);
     const notes=lens.notes.map((v,i)=>i===beat?pitch:v);
     onTune({...lens,x,y,notes});
-    setPulse(beat);
     try {
       const chimes=music.current??=new Chimes();
       if(chimes.context.state==='suspended')void chimes.context.resume().catch(()=>setQuiet(true));
@@ -159,6 +161,7 @@ function Instrument({lens,motion,onTune,theme,shared}:SampleProps) {
       <span className={styles.prompt}>{quiet?<VolumeX size={16}/>:<Music2 size={16}/>}
         {offline?'镜面暂未载入，仍可试音':quiet?'声音不可用，轻触重试':pulse<0?padHint:`第 ${pulse+1} 拍 · ${['C','D','E','G','A','C⁺','D⁺','E⁺'][lens.notes[pulse]]}`}</span>
     </button>
+    {!offline&&<Takeaway result={{id:'astra',lens,source}}/>}
     {!offline&&<a className={styles.openWork} target="_blank" rel="noopener noreferrer"
       href={'/?'+new URLSearchParams({space:'play',demo:'porcelain',lens:encodeLens(lens),style:theme,via:shared?'show':'portfolio'})} aria-label="用这段旋律做音乐瓷，在新窗口打开">
       做音乐瓷<ArrowUpRight size={17}/>
@@ -171,14 +174,16 @@ function Instrument({lens,motion,onTune,theme,shared}:SampleProps) {
   </div>;
 }
 
-function Village({theme,shared}:Origin){
-  const [night,setNight]=useState(false);
+function Village({theme,shared,trial:{night},update}:Origin&Choices){
   return <>
-    <button className={styles.village} onClick={()=>setNight(!night)} type="button" aria-label="村庄夜景" aria-pressed={night}>
+    <button className={styles.village} onClick={()=>update({night:!night})} type="button" aria-label="村庄夜景" aria-pressed={night}>
       <img src="/assets/portfolio/hometown-day.webp" alt="蓝印花作坊前的西李庄村门楼"/>
       <img src="/assets/portfolio/hometown-night.webp" alt="" aria-hidden="true" style={{opacity:night?1:0}}/>
       <span className={styles.prompt}>{night?<Sun size={17}/>:<Moon size={17}/>}{night?'回到白天':'点亮村里的灯'}</span>
     </button>
+    <Takeaway result={{id:'hometown',night}}/>
+    <a className={styles.compare} href="/apps/xilizhuang-koutou/compare.html" target="_blank"
+      rel="noopener noreferrer" aria-label="对照村镇沙盘，在新窗口打开">村镇沙盘<ArrowUpRight size={16}/></a>
     <a className={styles.openWork} target="_blank" rel="noopener noreferrer"
       href={'/?'+new URLSearchParams({app:'xilizhuang-koutou',map:'route',space:'portfolio',work:'hometown',style:theme,...(shared?{view:'show'}:{})})} aria-label="飞览西李庄村到口头镇，在新窗口打开">
       飞览 5.32 公里<ArrowUpRight size={17}/>
@@ -186,8 +191,7 @@ function Village({theme,shared}:Origin){
   </>;
 }
 
-function Evidence(){
-  const [record,setRecord]=useState(0);
+function Evidence({trial:{record},update}:Choices){
   const item=notes[record];
   const [start,end]=item.quote.split(item.selector);
   return <div className={styles.evidence}>
@@ -196,7 +200,8 @@ function Evidence(){
       <blockquote>{start}<mark>{item.selector}</mark>{end}</blockquote>
       <div className={styles.reference}>
         <a rel="noreferrer" target="_blank" href={'/assets/zhizheng-research/'+item.file+'#page=2'}>原文第 2 页<ArrowUpRight size={16}/></a>
-        <button onClick={()=>setRecord((record+1)%notes.length)}><Repeat2 size={17}/>换一段</button>
+        <button onClick={()=>update({record:(record+1)%notes.length})}><Repeat2 size={17}/>换一段</button>
+        <Takeaway result={{id:'research',record,notes}}/>
       </div>
     </div>
   </div>;
@@ -206,11 +211,14 @@ const plan={id:'sample',title:'展品试音',note:'',status:'todo' as const,date
 const sample=upsertWorkPlan({},plan,'2026-12-19T00:00:00Z');
 const moved=upsertWorkPlan(sample.months,{...plan,sourceDate:plan.date,date:'2027-01-01'},'2026-12-19T00:01:00Z');
 
-function Trace(){
-  const [complete,setComplete]=useState(false);
-  const visible=complete?moved.months:{...moved.months,'2027-01':{plans:[],records:[]}};
-  const before=getDayItems(visible,plan.date).plans.length;
-  const after=getDayItems(visible,moved.plan.date).plans.length;
+function counts(months:typeof moved.months) {
+  return [getDayItems(months,plan.date).plans.length,getDayItems(months,moved.plan.date).plans.length] as const;
+}
+const trace={title:plan.title,from:plan.date,to:moved.plan.date,start:counts(sample.months),
+  missed:counts({...moved.months,'2027-01':{plans:[],records:[]}}),fixed:counts(moved.months)};
+
+function Trace({trial:{complete},update}:Choices){
+  const [before,after]=complete?trace.fixed:trace.missed;
   return <div className={styles.trace} data-complete={Boolean(after)}>
     <h3>把「{plan.title}」挪到明天</h3>
     <div className={styles.steps}>
@@ -219,12 +227,18 @@ function Trace(){
       <div>1 月 1 日<strong>{after} 项</strong></div>
     </div>
     <p role="status">{after?<Check size={18}/>:<CircleAlert size={18}/>}{after?'两个列表已同步，找到 1 项':'漏掉一月的写入，日程消失了'}</p>
-    <button onClick={()=>setComplete(!complete)}>{complete?'模拟漏写':'补上目标月份'}</button>
+    <div className={styles.traceActions}>
+      <button onClick={()=>update({complete:!complete})}>{complete?'模拟漏写':'补上目标月份'}</button>
+      <Takeaway result={{id:'agent',complete,trace}}/>
+    </div>
   </div>;
 }
 
-export default function WorkPreview({work,...instrument}:SampleProps&{work:Work}) {
+export default function WorkPreview({work,trial,update,...instrument}:SampleProps&Choices&{work:Work}) {
   return <div className={styles.preview} data-work-preview={work.id}>
-    {work.id==='astra'?<Instrument {...instrument}/>:work.id==='hometown'?<Village theme={instrument.theme} shared={instrument.shared}/>:work.id==='research'?<Evidence/>:<Trace/>}
+    {work.id==='astra'?<Instrument {...instrument}/>
+      :work.id==='hometown'?<Village trial={trial} update={update} theme={instrument.theme} shared={instrument.shared}/>
+      :work.id==='research'?<Evidence trial={trial} update={update}/>
+      :<Trace trial={trial} update={update}/>}
   </div>;
 }

@@ -140,7 +140,7 @@ button,a,input,select{-webkit-tap-highlight-color:transparent}
 .hub-import-warning{padding:12px 15px;border:1px solid #95734566;background:#57432544;color:#f0d5a9!important;font-size:14px!important;border-radius:5px;margin:12px 0!important;overflow-wrap:anywhere}
 :is(.theme-classic,.theme-cozy) .hub-import-warning{color:#755023!important;background:#eee3ce;border-color:#d1b98a}
 .hub-dialog .hub-import-note{font-size:14px}
-.hub-toast{position:fixed;bottom:27px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:11px;padding:15px 22px;max-width:calc(100vw - 32px);width:max-content;background:var(--hub-text);color:var(--hub-bg);border-radius:7px;box-shadow:0 12px 45px #0004;font-size:16px;z-index:120}
+.hub-toast{position:fixed;pointer-events:none;bottom:27px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:11px;padding:15px 22px;max-width:calc(100vw - 32px);width:max-content;background:var(--hub-text);color:var(--hub-bg);border-radius:7px;box-shadow:0 12px 45px #0004;font-size:16px;z-index:120}
 .hub-spin{animation:hub-spin 1s linear infinite}
 @keyframes hub-spin{to{transform:rotate(360deg)}}
 @media(max-width:1180px){.hub-connection span{display:none}
