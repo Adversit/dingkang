@@ -13,6 +13,8 @@ import {readArchive, restoreExcerpts, textLimits, type Desk, type ExcerptArchive
 
 type Change = (review:Desk|null)=>void;
 const isArchive=(file:File)=>/\.html?$/i.test(file.name)||file.type==='text/html';
+const archiveTypes='.html,.htm,text/html';
+const excerptTypes='.pdf,.txt,.md,application/pdf,text/plain,text/markdown,'+archiveTypes;
 export const deskDirty=(desk:Desk)=>'source' in desk ? desk.edited : reviewDirty(desk);
 
 /** Separate input from the library attachment picker. This path never opens a server project. */
@@ -93,28 +95,31 @@ export function LocalPicker({onReview,current,onBusy,children,singleOnly=false}:
     }
   }
 
+  const sourceAction=current?'更换资料':first?'摘录这一份':pending?'选择原件':'制作摘录单';
   return <div className={styles.filePicker} data-compact={!!current} data-reopening={!!pending}>
     {(!current||singleOnly)&&<>
-      <input ref={single} type="file" multiple accept=".pdf,.txt,.md,.html,.htm,application/pdf,text/plain,text/markdown,text/html" hidden
+      <input ref={single} type="file" multiple accept={excerptTypes} hidden
         aria-label="本机摘录文件" data-local-single
         onChange={e=>{const files=Array.from(e.target.files??[]);e.target.value='';void choose(files,true);}}/>
       <button type="button" ref={chooseOriginal} className={styles.pickFiles+' '+styles.single} title={limitsText+textLimits}
         onClick={()=>{if(first) void choose([first],true);else single.current?.click();}}
-        disabled={!!progress} aria-label={current?'更换资料':first?'摘录这一份':pending?'选择原件':'单份摘录'}>
-        <BookOpen size={20}/><span>{current?'更换资料':first?'摘录这一份':pending?'选择原件':'单份摘录'}
+        disabled={!!progress} aria-label={sourceAction}>
+        <BookOpen size={20}/><span>{sourceAction}
           {!current&&!first&&!pending&&<small>PDF · TXT · MD</small>}</span>
       </button>
-      {current&&<input ref={archive} type="file" accept=".html,.htm,text/html" hidden
-        aria-label="当前原件的 HTML 摘录单" data-local-archive
+      <input ref={archive} type="file" multiple={!current} accept={current?archiveTypes:excerptTypes} hidden
+        aria-label={current?'当前原件的 HTML 摘录单':'HTML 摘录单及原件'} data-local-archive
         onChange={e=>{
-          const file=e.target.files?.[0];e.target.value='';
-          if (!file) return;
-          if (isArchive(file)) void choose([file],true);
-          else setError('请选择与当前原件配套的 HTML 摘录单。');
-        }}/>}
+          const files=Array.from(e.target.files??[]);e.target.value='';
+          if (!files.length) return;
+          if (files.some(isArchive)) void choose(files,true);
+          else setError(current?'请选择与当前原件配套的 HTML 摘录单。':
+            '重开需要「下载摘录单」生成的 HTML。只有原件时，点「制作摘录单」开始摘录。');
+        }}/>
       {!first&&!pending&&<button type="button" className={styles.pickFiles+' '+styles.reopen}
-        onClick={()=>(current?archive:single).current?.click()} disabled={!!progress} aria-label="重开摘录单">
-        <FolderOpen size={20}/><span>重开摘录单{!current&&<small>HTML + 原件</small>}</span>
+        onClick={()=>archive.current?.click()} disabled={!!progress} aria-label="重开摘录单"
+        title={current?'选择「下载摘录单」生成的 HTML':'选择「下载摘录单」生成的 HTML，可同时选原件'}>
+        <FolderOpen size={20}/><span>重开摘录单{!current&&<small>HTML 和原件</small>}</span>
       </button>}
     </>}
     {!singleOnly&&!pending&&<>

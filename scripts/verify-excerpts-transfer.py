@@ -38,10 +38,46 @@ def save(s, kind):
     return dest
 
 
+def handoff_entry(browser, width, path):
+    with E.desk(browser, width) as s:
+        make = button(s.f, '制作摘录单')
+        reopen = button(s.f, '重开摘录单')
+        read_only = button(s.f, '只读报告')
+        for entry in [make, reopen]:
+            box = entry.bounding_box()
+            assert box['y'] + box['height'] <= min(E.SIZES[width], read_only.bounding_box()['y'])
+        field = s.f.locator('.zz-sheets textarea').first
+        field.fill('请核对第二次统计的原文。')
+        with s.page.expect_download() as result:
+            read_only.click()
+        report = result.value
+        assert '对照报告' in report.suggested_filename
+        file = E.OUT / f'{s.name}-readonly.html'
+        report.save_as(file)
+        raw = file.read_text('utf8')
+        assert all(mark in raw for mark in ['只读', '请核对第二次统计的原文。', 'PDF 第 2 页'])
+        assert 'id="zhizheng-excerpts"' not in raw
+        s.ctx.set_offline(True)
+        pick(s, '重开摘录单', file)
+        alert = s.f.get_by_role('alert')
+        expect(alert).to_contain_text('下载摘录单')
+        expect(alert).to_contain_text('原件')
+        expect(alert).not_to_contain_text('新版')
+        expect(field).to_have_value('请核对第二次统计的原文。')
+        s.capture('readonly')
+        pick(s, '重开摘录单', ORIGINAL)
+        expect(alert).to_contain_text('制作摘录单')
+        expect(field).to_have_value('请核对第二次统计的原文。')
+        pick(s, '重开摘录单', [ORIGINAL, item(path.name, path.read_bytes(), 'text/html')])
+        expect(s.f.get_by_label('第 1 条摘录批注')).to_have_value(NOTE)
+        expect(alert).to_have_count(0)
+        s.capture('recovered')
+
+
 def export(browser, width):
     with E.desk(browser, width) as s:
         s.capture('entry')
-        pick(s, '单份摘录', ORIGINAL)
+        pick(s, '制作摘录单', ORIGINAL)
         field = s.f.get_by_label('查找原文')
         field.fill('同一句')
         s.f.get_by_role('checkbox').last.check()
@@ -121,7 +157,7 @@ def resume(browser, width, path):
         expect(note).to_have_value('乙方已复核')
         assert not s.leave_guard()
         button(sheet, '退出摘录').click()
-        pick(s, '单份摘录', [ORIGINAL, item(revised.name, revised.read_bytes(), 'text/html')])
+        pick(s, '制作摘录单', [ORIGINAL, item(revised.name, revised.read_bytes(), 'text/html')])
         expect(note).to_have_value('乙方已复核')
         assert button(sheet, '重开摘录单').locator('span').evaluate(
             'b=>b.offsetHeight<1.6*parseFloat(getComputedStyle(b).lineHeight)')
@@ -154,7 +190,7 @@ def resume(browser, width, path):
 def pdf(browser, width):
     with E.desk(browser, width) as s:
         original = E.material()[0]
-        pick(s, '单份摘录', original)
+        pick(s, '制作摘录单', original)
         sheet = s.f.get_by_role('region', name='本机单份摘录')
         sheet.get_by_label('查找原文').fill('履约率')
         sheet.get_by_role('checkbox').check()
@@ -192,6 +228,7 @@ if __name__ == '__main__':
         try:
             for w in ([args.width] if args.width else [1280, 390, 320]):
                 result = export(chrome, w)
+                handoff_entry(chrome, w, result)
                 read_offline(chrome, result, w)
                 resume(chrome, w, result)
                 pdf(chrome, w)

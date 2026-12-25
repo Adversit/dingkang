@@ -263,9 +263,9 @@ def guest(browser, i, width, *, synthetic_research=False):
         elif i == 3:
             button(f, '复制引用').first.click()
             expect(f.locator('.zz-toast')).to_contain_text('已复制')
-            doc = download(p, button(f, '下载摘录'))
+            doc = download(p, button(f, '摘录文本'))
             assert 'PDF 第 2 页' in doc and '复核物理页与版本' in doc and '多人编辑的冲突处理' in doc and 'v1.0' in doc
-            report(p,button(f,'对照报告'),label,['知证原创设计说明','复核物理页与版本','PDF 第 2 页','原件 SHA-256'])
+            report(p,button(f,'只读报告'),label,['知证原创设计说明','复核物理页与版本','PDF 第 2 页','原件 SHA-256'])
             for index,stem in enumerate(['offline','collaboration']):
                 expected=f.locator('blockquote').nth(index).inner_text()
                 button(f, '查看原页').nth(index).click()
@@ -284,7 +284,7 @@ def guest(browser, i, width, *, synthetic_research=False):
                 f.get_by_label('摘录原文').fill(text)
                 button(f,'加入对照').click()
             field.fill('待复核的 <img src=x onerror=alert(1)> 片段')
-            report(p,button(f,'对照报告'),label+'-pasted',
+            report(p,button(f,'只读报告'),label+'-pasted',
                    ['第一段原始资料','第二段原始资料','手稿乙','<img src=x onerror=alert(1)>'],
                    ['示例工作区','PDF 第 2 页','复核物理页与版本'])
             assert f.locator('body').evaluate('body=>body.ownerDocument.defaultView.HubBeforeLeave()')
@@ -559,9 +559,9 @@ def account(browser,i,width,role):
         elif i==3:
             p.get_by_role('tab',name='证据对照').click()
             p.get_by_label('选择第1段证据').select_option('e3')
-            doc=download(p,button(p,'下载摘录'))
+            doc=download(p,button(p,'摘录文本'))
             assert '批注3' in doc and '批注2' in doc and '批注1' not in doc
-            report(p,button(p,'对照报告'),label,['批注3','批注2','摘要','阅读与记忆'],['批注1','PDF 第 1 页'])
+            report(p,button(p,'只读报告'),label,['批注3','批注2','摘要','阅读与记忆'],['批注1','PDF 第 1 页'])
             capture(p,p,label+'-compare')
             button(p,'查看摘要').first.click()
             expect(p.locator('.zz-reading-workspace')).to_be_visible()

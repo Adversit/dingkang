@@ -414,7 +414,7 @@ def delivery(browser,width):
         assert not s.leave_guard()
         button(region,'退出对读').click()
         expect(button(s.f,'对读两份 PDF')).to_be_visible()
-        expect(button(s.f,'对照报告')).to_be_enabled()
+        expect(button(s.f,'只读报告')).to_be_enabled()
 
 
 def errors(browser):
@@ -437,7 +437,7 @@ def errors(browser):
             alert=s.f.locator('[data-local-pdf] ~ [role=alert]')
             expect(alert).to_contain_text(message,timeout=15000)
             expect(s.region).to_have_count(0)
-            expect(button(s.f,'对照报告')).to_be_enabled()
+            expect(button(s.f,'只读报告')).to_be_enabled()
             if label in ['扫描','页数']:
                 s.capture('limit-'+('image' if label=='扫描' else 'pages'))
             button(alert,'关闭').click()
@@ -532,7 +532,7 @@ def identity(browser,role):
         s.page.once('dialog',lambda d:d.accept())
         button(s.region,'退出对读').click()
         assert not s.leave_guard()
-        expect(button(s.f,'对照报告')).to_be_visible()
+        expect(button(s.f,'只读报告')).to_be_visible()
         if role=='owner':
             expect(s.f.locator('.zz-status-pill')).to_contain_text('已同步')
         else:

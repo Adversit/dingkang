@@ -52,7 +52,7 @@ def item(name, body, mime='text/plain'):
 def open_sheet(s, file):
     # Use the visible control so keyboard focus follows the same path as a person selecting a file.
     with s.page.expect_file_chooser() as picker:
-        button(s.f, '单份摘录').press('Enter')
+        button(s.f, '制作摘录单').press('Enter')
     picker.value.set_files(file)
     region = s.f.get_by_role('region', name='本机单份摘录')
     expect(region).to_be_visible(timeout=25000)
@@ -260,7 +260,7 @@ def file_errors(browser):
             assert not s.leave_guard()
         picker.set_input_files(E.document('慢读.pdf',[[E.OLD]]*120))
         button(s.f.get_by_role('status').filter(has_text='正在'),'取消').click()
-        expect(button(s.f,'单份摘录')).to_be_enabled()
+        expect(button(s.f,'制作摘录单')).to_be_enabled()
         region = open_sheet(s,E.document('混合文件.pdf',[[],[E.OLD]]))
         expect(region).to_contain_text('有 1 页无文字层')
         expect(region.get_by_role('button',name=re.compile('查看.*第 2 页原文'))).to_be_visible()
@@ -271,7 +271,7 @@ def file_errors(browser):
         button(s.f,'加入对照').click()
         button(s.f,'打开精读').click()
         expect(button(s.f,'上传 PDF')).to_have_count(0)
-        expect(button(s.f,'单份摘录')).to_be_visible()
+        expect(button(s.f,'制作摘录单')).to_be_visible()
         open_sheet(s,item('现场笔记.txt','本机材料')).get_by_role('checkbox').check()
         assert s.leave_guard()
 

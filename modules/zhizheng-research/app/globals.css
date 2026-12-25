@@ -1225,14 +1225,16 @@ textarea {
 .zz-btn,.zz-tab {min-height:42px}
 .zz-status-pill {background:none}
 .zz-alert.is-demo {display:flex;gap:8px;padding:10px 0;background:none;color:#3c5850;margin:0;border:0;flex-wrap:wrap}
-.zz-alert.is-demo span {font-size:14px}
+.zz-alert.is-demo span {font-size:14px;text-wrap:balance}
 .zz-alert.is-demo .zz-btn {min-height:36px;border:none;border-bottom:1px solid currentColor;
   border-radius:0;padding:3px 0;background:none;color:#244c45;font-size:14px;margin-left:auto}
 .zz-spread {margin-top:12px}
-.zz-spread>header {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 24px}
+.zz-spread>header {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px}
 .zz-spread>header h2 {font:700 clamp(25px,3vw,38px)/1.3 "STSong","SimSun",serif;margin-right:auto}
 .zz-spread>header span {font-size:14px;color:#344d47}
 .zz-spread>header span:empty {display:none}
+.zz-spread>header .zz-btn {color:#194c42;background:#fbfdf7;border-color:#c3d4c5;font-size:16px}
+.zz-spread>header small {font-size:14px;color:#54685e;font-weight:500}
 .zz-sheets {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:24px}
 .zz-sheets>article {
   --stamp:#895417;--highlight:#fae6ab;--paper:#faf4e2;
@@ -1282,8 +1284,8 @@ textarea {
   .zz-tab>svg,.zz-count,.zz-alert.is-demo>svg,.zz-alert.is-demo a svg {display:none}
   .zz-alert.is-demo .zz-btn {min-height:36px;margin-left:0}
   .zz-spread {margin-top:4px}
-  .zz-spread>header {margin-bottom:16px;gap:8px}
-  .zz-spread>header .zz-btn {padding:8px 11px}
+  .zz-spread>header {margin-bottom:10px;gap:8px}
+  .zz-spread>header .zz-btn {padding:8px 5px;gap:5px}
   .zz-sheets>article {gap:14px;padding:18px 16px}
   .zz-sheets>article:before {right:22px;width:19px;height:38px}
   .zz-sheets footer {gap:6px}
@@ -1353,4 +1355,7 @@ textarea {
   .zz-spread>header .zz-btn {justify-content:center;flex:1}
   .zz-paper-grid .zz-paper-card {padding:14px 10px}
   .zz-paper-grid .zz-paper-card h4 {font-size:19px}
+}
+@media(max-width:359px) {
+  .zz-spread>header .zz-btn svg {display:none}
 }

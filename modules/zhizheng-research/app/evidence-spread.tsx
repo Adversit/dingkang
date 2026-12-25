@@ -33,12 +33,12 @@ export function EvidenceSpread({state, files, demo, onRead, onAnnotate, onCopy,
   const pair = [a,b].filter(row=>row !== undefined);
   const findPaper = (ev:Evidence) => papers.find(p=>p.id === ev.paperId);
   const text = pair.map(ev=>citeEvidence(ev,findPaper(ev),files,demo)).join('\n\n---\n\n');
-  const {download,report,message} = useToolExport('知证摘录.md', text, false, ()=>onDelivered(pair));
+  const {download,report,message} = useToolExport('知证对照报告.md', text, false, ()=>onDelivered(pair));
   function compareReport() {
     const pages = pair.filter(ev=>ev.fileId && locationOf(ev,findPaper(ev),files).readable);
     const originals = demo && pair.every(ev=>originalNote(findPaper(ev)));
     report(renderReport({
-      design:'evidence', label:'知证 · 文献摘录', title:demo ? '证据对照' : state.title,
+      design:'evidence', label:'知证 · 只读对照报告', title:demo ? '证据对照' : state.title,
       context:originals ? '知证原创设计说明 · v1.0' :
         demo ? '手动粘贴的摘录，请核对原始出处。' : state.topic,
       facts:[pair.length+' 条摘录',pages.length+' 条可定位至 PDF',
@@ -64,15 +64,9 @@ export function EvidenceSpread({state, files, demo, onRead, onAnnotate, onCopy,
   </section>;
 
   return <section className="zz-spread" aria-label="证据对照">
-    <header>
-      <h2>{pair.length>1 ? '对照两段原文' : '核对原文'}</h2>
-      <span role="status">{message}</span>
-      <button type="button" className="zz-btn" onClick={download} title="Markdown 格式"><Download size={17}/>下载摘录</button>
-      <button type="button" className="zz-btn is-primary" onClick={compareReport} title="下载可打印的对照页"><FileText size={17}/>对照报告</button>
-    </header>
     <LocalPicker onReview={onReview}>
     {demo && <details className="zz-paste">
-      <summary>粘贴自己的摘录</summary>
+      <summary>粘贴摘录</summary>
       <form onSubmit={event=>{
         event.preventDefault();
         const entry=onPaste();
@@ -87,6 +81,16 @@ export function EvidenceSpread({state, files, demo, onRead, onAnnotate, onCopy,
       </form>
     </details>}
     </LocalPicker>
+    <header>
+      <h2>{pair.length>1 ? '对照两段原文' : '核对原文'}</h2>
+      <span role="status">{message}</span>
+      <button type="button" className="zz-btn" onClick={download} aria-label="摘录文本" title="下载 Markdown 原文、出处和批注">
+        <Download size={17}/>摘录文本 <small>MD</small>
+      </button>
+      <button type="button" className="zz-btn" onClick={compareReport} aria-label="只读报告" title="下载供阅读和打印的 HTML 对照报告">
+        <FileText size={17}/>只读报告 <small>HTML</small>
+      </button>
+    </header>
     <div className="zz-sheets">
       {pair.map((ev,i)=>{
         const paper = findPaper(ev);
