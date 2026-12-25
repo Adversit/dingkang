@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src blob:; connect-src 'none'; base-uri 'none'">
+<title>星屿大营救 · 双星同行</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#092c43;color:#fff4cf;font:16px system-ui,sans-serif}
+main{position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-touch-callout:none}
+dialog{width:min(420px,95vw);max-height:95dvh;border:0;border-radius:22px;padding:12px 14px 16px;background:#113c50;color:inherit}
+dialog::backdrop{background:#06192eee}
+form,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+a,button{background:#ffe495;color:#37260d;border-radius:15px;min-height:46px;line-height:46px;font-weight:700;text-align:center;font-size:17px;text-decoration:none;border:0}
+a{flex:1}button{padding:0 14px;background:#27596e;color:white}
+img{display:block;max-width:100%;max-height:calc(95dvh - 210px);margin:8px auto;border-radius:14px}
+audio{display:block;width:100%;height:42px;margin:12px 0}
+p{font-size:14px;text-align:center;margin:10px 0 0}
+</style>
+</head>
+<body>
+<main><canvas aria-label="星屿大营救。点相邻同类，长按合救，围圈全救。方向键选格，回车救援，空格合救，数字一到四拜访。"></canvas></main>
+<dialog aria-label="带走你的海岛">
+<form method="dialog"><strong>我的星屿与岛歌</strong><button>回到岛上</button></form>
+<img alt="本局海岛纪念图">
+<audio controls preload="metadata"></audio>
+<nav><a id="picture" download="星屿大营救.png">保存海岛卡</a><a id="music" download="本局岛歌.wav">下载岛歌</a></nav>
+<p>也可长按保存图片。作品由本机生成。</p>
+</dialog>
+<script>/*BUNDLE*/</script>
+</body></html>

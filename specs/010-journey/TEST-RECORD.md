@@ -82,3 +82,21 @@
 - Chrome 隔离访客。第一次 `scripts/verify-studio-entry.py` 在 390 宽首排空位失败，第二次在命令进入八音盒后触发按钮取走焦点失败。第三次在直链的服务端页面尚未解除 inert 时就按键，脚本加上等待可操作状态，以及首拍为 0 的前置检查，保留按键、焦点和真实网址全部断言。证据 `outputs/v8/studios-{red,b,c}.log`。
 - `python scripts/verify-studio-entry.py http://127.0.0.1:49331 --out outputs/v8/studios-d` 16 组通过。四主题各 320、390、812、1366，28 次作品进出。夜航 1366 和 390 覆盖六作品键盘或点按、返回或浏览器后退、搜索、Ctrl+K、Esc、工作台切主题时保留首拍变化。16 次大厅进入未创建音频和 WebGL 上下文，截图和焦点坐标在同名目录。模拟触控与缩减动态，独立于实机验收。
 - `python scripts/verify-music-box-workshop.py http://127.0.0.1:49331 --case core --out outputs/v8/box-b` 原版脚本 1366、390 通过。无隐式 style，03 号重印、40 孔与同机连续收稿均通过。见 `outputs/v8/box-b.log`。
+
+### 集成候选 df4c803 · 2026-12-26 00:03–00:05 北京
+
+- 合入四作品集新入口时，八音盒标题冲突保留 backLabel 与就绪时标题聚焦。重测 Edge `python scripts/verify-studio-entry.py http://127.0.0.1:49331 --out outputs/v8/studios-e --browser msedge` 16 组、28 次作品进出及两组命令和纸谱通过。见 `outputs/v8/studios-e.log`。作品集独立操作见 [入口实测](portfolio-route-test.md)。
+- `pnpm typecheck` 通过。`node --experimental-strip-types --test --test-concurrency=3` 执行 `outputs/v8/node-files-b.txt` 中 177 份已跟踪的 Node 测试。Windows 1296/1298，剩余两个计数来自同一组用例的子项和父项，Windows 在 external.b64 创建文件符号链接阶段 EPERM。Ubuntu 22.04 WSL 的 Node 22.14.0 对同清单 1298/1298，跳过 0。WSL 使用本地 Linux 版 workerd，personal-storage 在独立临时根用逐字节比对过的同一测试，避免临时产物跨系统冲突。证据 `outputs/v8/{type-b.log,windows-b.tap,linux-b.log}` 和 `work/v8/linux-gmo71dSa/full.tap`。
+- `git diff --check 62b0625 HEAD` 清洁。144 个变更 JS/TS 文件的 ESLint 0 错误，6 个 img 建议，1 个未用颜色，见 `outputs/v8/lint-b.json`。
+
+- 同一 df4c803，00:04–00:06，`pnpm build:vercel` 及 `pnpm build` 均退出 0，`outputs/v8/{vercel,vinext}-b.log`。vinext 静态分析对部分动态路由分类显示问号，运行时验证另记。GitHub main 复查 62b0625，候选共 40 个提交，范围为项目源码、公共展品与必要素材、规格和验证。
+
+### df4c803 · 生产托管
+
+GitHub Adversit/dingkang 非强制推送，git ls-remote origin refs/heads/main 确认 df4c803800ccbf677abc706d49ccad819ed24807，本地 main 与 origin/main 相同。Vercel 管理接口 2026-12-25 16:09:48 UTC，dpl_CnAjbUXkpDh1sP7EMtKKVMsutKM7 生产 READY，Git SHA 匹配，别名 dingkang.vercel.app，构建 148.93 秒。Supabase 管理接口 2026-12-25 16:10:01 UTC，dingkang-workspace 状态 ACTIVE_HEALTHY。托管状态回执 outputs/v8/release-b.json。无数据库迁移、身份供应商配置或账户操作。实际网页和用户验收另记。
+
+- 00:10–00:12 北京，生产域名原始 `verify-studio-entry.py` 首次 Chrome 载入失败 `net::ERR_TIMED_OUT`，见 `outputs/v8/studios-live-b.log`。用无 Cookie Chrome 手机视口，直接访问 `/?space=play&style=night-harbor`，未替换任何请求。两次均能点入手摇八音盒并聚焦 H1。默认连接首文档 26.281s，六个封面可用 31.219s，作品 33.203s。关 QUIC 后一次采样分别 1.610、12.078、14.844s，GET /api/hub/session 在 11.766s 返回 200。四地址并发网络采样 7/8 成功，直连会话曾有连接错误，另一访问 991ms。仅为本机实站观察，主因待用本地延迟夹具分开确认。日志/截图 `outputs/v8/{first-default,first-tcp}.{log,png}` 和 `sample-latency.log`。
+
+- 00:13 北京，实站 Chrome 390×844、减少动态、触控模拟，新匿名上下文 GET 真实会话、资源、地图，无请求替换，`work/v8/production-ride.py b` 使用 `verify-hometown-ride.py` 的布局、十二站、出票与双区域扫码断言。第 23.006 秒三维首站可操作，逐站选择拿到 600 分、5322 米，已下载的票可解码为正式域名的 map=ride，回到游戏大厅。脚本主动关闭 iframe 时三笔尚在准备的短片和村落模块请求被取消；配置不发写请求，未记录页面异常。证据 `outputs/v8/live-ride-b.log` 和 `outputs/v8/live-ride-b/`。本次为按站快速走通，正常速度另见本地 road4。
+
+- 00:09–00:14 北京，`python work/v8/live.py https://dingkang.vercel.app b df4c803` 未带会话、禁止跟随重定向，只读 120/120。78 个公开资源逐字节等于对应提交内容，5 个作品入口的分享卡元数据正确，8 次私有端点读取均返回 401。目录为三个空间、18 个模块记录、6 个展品、5 个在列游戏与 4 个归档游戏。公开会话为 no-store 匿名响应，登录开关为 owner，两个旧/新登录地址仍给出站主入口。未启用访客 ChatGPT 身份，未读取个人记录。日志 `outputs/v8/production-b.log` 和 `outputs/v8/b-http.json`。
