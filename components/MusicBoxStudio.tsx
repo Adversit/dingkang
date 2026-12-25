@@ -1,7 +1,8 @@
 'use client';
 
 import {useEffect, useRef, useState, type CSSProperties} from 'react';
-import {ArrowLeft, ArrowUpRight, Download, FileDown, Pause, Play, RotateCcw, RotateCw, Scissors, Share2, Shuffle, Volume2, VolumeX, X} from 'lucide-react';
+import {ArrowLeft, ArrowUpRight, AudioLines, Download, FileDown, Pause, Play, RotateCcw, RotateCw, Scissors, Share2, Shuffle, Volume2, VolumeX, X} from 'lucide-react';
+import MusicBoxHum from './MusicBoxHum';
 import {presets, type Lens} from '@/lib/astra/instrument';
 import {musicBoxPath, readMusicBox} from '@/lib/astra/music-box-link';
 import {makePlayer, silence} from '@/lib/astra/music-box-player';
@@ -81,6 +82,7 @@ export default function MusicBoxStudio({entrySearch,motion,onBack,onEdit}:Props)
   const [lens,setLens]=useState(original.lens);
   const [current,setCurrent]=useState(silence);
   const [print,setPrint]=useState(false);
+  const [listen,setListen]=useState(false);
   const [notice,setNotice]=useState(original.issue?'旋律链接有误，已装入示例纸带。':'');
   const [link,setLink]=useState('');
   const mount=useRef<HTMLDivElement>(null);
@@ -160,6 +162,8 @@ export default function MusicBoxStudio({entrySearch,motion,onBack,onEdit}:Props)
       <div className={styles.score}>
         <div className={styles.line}>
           <h2>八拍纸谱</h2>
+          <button className={styles.hum} onClick={()=>{dismiss();player.current?.halt();setListen(true);}}>
+            <AudioLines size={18}/>哼成纸谱</button>
           <button onClick={another}><Shuffle size={17}/>换一曲</button>
         </div>
         <div className={styles.notes} role="group" aria-label="八拍旋律">
@@ -191,5 +195,10 @@ export default function MusicBoxStudio({entrySearch,motion,onBack,onEdit}:Props)
       {link&&<input readOnly aria-label="旋律链接" value={link} onFocus={e=>e.target.select()}/>}
     </aside>}
     {print&&<Proof lens={lens} close={()=>setPrint(false)}/>}
+    {listen&&<MusicBoxHum onClose={()=>setListen(false)} onApply={(notes,tempo)=>{
+      edit({...lens,notes,tempo});
+      player.current?.reset();
+      setListen(false);
+    }}/>}
   </section>;
 }

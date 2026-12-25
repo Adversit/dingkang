@@ -8,7 +8,7 @@ export const silence: NowPlaying = {beat:-1, playing:false, muted:false, unavail
 
 // A short mechanical attack and an inharmonic metal decay. Schedule on the audio
 // clock so that a slow WebGL frame cannot stretch a note or lose a beat.
-function pluck(context: AudioContext, pitch: number, at: number) {
+export function pluck(context: AudioContext, pitch: number, at: number) {
   const f = frequencies[pitch];
   const notes = new Map<OscillatorNode,AudioParam>();
   for (const [ratio, volume, duration] of [[1,.177,1.74],[2.003,.048,.94],[5.31,.021,.27],[3.08,.04,.042]]) {

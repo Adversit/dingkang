@@ -52,7 +52,7 @@ def run(browser,w,h):
             problems.append('private filename')
         call.continue_()
     context.route('**/*',anonymous)
-    context.on('weberror',lambda e:problems.append(str(e.error)[:110]))
+    context.on('weberror',lambda e:problems.append((e.page.url if e.page else '',str(e.error)[:300])))
     page=context.new_page()
     page.set_default_timeout(12000)
     page.add_init_script("""
@@ -102,6 +102,7 @@ def run(browser,w,h):
             page.goto(base+'/?space=play&demo='+demo+params)
             root=page.get_by_role('region',name=name)
             expect(root).to_be_visible(timeout=18000)
+            expect(root).to_have_js_property('inert',False)
             if demo=='astra':
                 expect(root.locator('canvas[role=button]')).to_have_attribute('data-state','ready')
                 press(button(root,'我的展品'))
@@ -111,7 +112,10 @@ def run(browser,w,h):
                 expect(root).to_have_attribute('data-source','photo')
                 root.locator('canvas[role="button"]').press('Enter')
             else:
-                root.get_by_role('group',name='八拍旋律').locator('button').first.press('ArrowUp')
+                first=root.get_by_role('group',name='八拍旋律').locator('button').first
+                expect(first).to_have_attribute('data-note','0')
+                first.press('ArrowUp')
+                expect(first).to_have_attribute('data-note','1')
                 expect(root).to_have_attribute('data-shape','bowl')
             target=root.get_by_role('link',name='手摇八音盒')
             expect(target).to_be_visible()

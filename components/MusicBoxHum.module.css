@@ -1,0 +1,93 @@
+.modal {
+  background:linear-gradient(155deg,#fff8e6,#fae9c8);
+  color:var(--ink);
+  color-scheme:light;
+  width:min(564px,96vw);
+  max-width:none;
+  max-height:93dvh;
+  margin:auto;
+  border:0;
+  padding:14px clamp(14px,3vw,26px) 22px;
+  border-radius:20px;
+  box-shadow:0 28px 70px #0f050499;
+  overscroll-behavior:contain;
+  overflow:auto;
+}
+.modal::backdrop{background:#130a04bd;backdrop-filter:blur(7px)}
+.modal header,.legend,.line,.actions,.edit,.plays{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.modal header{margin-bottom:12px}
+.modal h2{font-size:26px}
+.modal button{border-color:#644d2547;min-height:44px;gap:6px;padding:6px 12px}
+.modal button:hover{background:#c9974628}
+.modal button:focus-visible{outline-color:var(--red)}
+.modal button:disabled{opacity:.45;cursor:default}
+.modal header button{border:0;margin-right:-8px}
+.modal button.main{background:var(--ink);color:white;flex:1;font-weight:600}
+.modal button.main:hover{background:#104f45}
+.panel,.intro{
+  background:radial-gradient(ellipse at 50% 65%,#205445,#042d2d);
+  color:#ffecca;
+  border-radius:13px;
+  padding:14px;
+  box-shadow:inset 0 2px 5px #0d060838;
+}
+.intro{padding:26px 4px 30px;text-align:center;margin-bottom:18px}
+.intro svg{color:#efbf74}
+.intro h3{font:700 24px/1.5 var(--serif);margin:6px 0 8px}
+.modal .limits{margin:15px auto 2px;text-align:center;color:#72563e;font-size:15px}
+.modal .sample{display:flex;margin:auto;border:0;text-decoration:underline;text-underline-offset:4px}
+.busy{display:grid;justify-items:center;gap:19px;padding:24px 0 32px}
+.busy progress{width:80%;accent-color:var(--red)}
+.modal [role=alert]{margin-top:10px;color:var(--red);text-align:center}
+.trace{display:block;width:100%;height:clamp(74px,13svh,132px);margin:6px 0}
+.key{display:flex;justify-content:center;gap:16px;font-size:14px;color:#fde7c5;margin:2px 0 12px}
+.key span{display:flex;align-items:center;gap:5px}
+.key span::before{content:'';width:18px;height:3px;background:#ffc869}
+.key span+span::before{width:8px;height:8px;border-radius:50%;background:#fffcdd}
+.plays button{color:#fff4e1;border-color:#e8c68955;flex:1;padding:4px}
+.plays button[aria-pressed=true]{color:var(--ink);background:var(--gold)}
+.line{margin:15px 0 8px}
+.line strong{font:700 19px/1.6 var(--serif)}
+.keys{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+.modal .keys button{position:relative;flex-direction:column;gap:3px;min-width:0;line-height:1.25;padding:8px 0 13px;background:#fffdf4a3;border-radius:8px}
+.keys button span{font-size:14px}
+.modal .keys button[aria-pressed=true]{color:#fff7e0;background:var(--ink)}
+.keys button[data-warn=true]::after{content:'';position:absolute;bottom:4px;background:#ec7a30;width:6px;height:6px;border-radius:50%}
+.modal .keys button[data-playing=true]{color:#281c0c;background:#ffbf5d}
+.edit{margin:12px auto}
+.edit button{border-radius:50%;background:#fffaf0b5}
+.edit b{color:var(--red)}
+.modal .detail{font-size:15px;color:#6e4d2b;margin-bottom:14px}
+.actions button{min-height:48px;flex:1}
+@media(max-width:440px){
+  .modal{padding:8px 12px 16px}
+  .modal header{margin-bottom:6px}
+  .modal h2{font-size:22px}
+  .panel{padding:12px 8px 9px}
+  .legend,.plays button,.intro p{font-size:15px}
+  .line{margin:9px 0}
+  .keys{gap:2px}
+  .intro{padding:24px 5px}
+  .plays{gap:4px}
+}
+@media(max-width:355px){
+  .plays button,.legend{font-size:14px}
+  .plays button{gap:3px;padding:4px 0}
+  .keys button{font-size:15px}
+  .edit{gap:1px}
+}
+@media(max-height:540px){
+  .modal{max-height:98dvh}
+  .intro{padding:8px 0}
+  .intro svg{display:none}
+  .line,.edit{margin-block:6px}
+}
+@media(max-height:540px) and (min-width:725px){
+  .modal[data-review=true][open]{display:grid;grid-template-columns:1fr 1.1fr;gap:6px 16px;width:min(96vw,920px);padding:4px 16px 10px}
+  .modal header{grid-column:1/-1;margin-bottom:0}
+  .modal .panel{grid-row:2/7;align-self:stretch;display:flex;flex-direction:column;padding:10px}
+  .trace{flex:1}
+  .line,.edit{margin:0}
+  .modal .detail{margin:0}
+  .modal .plays button{font-size:15px}
+}
