@@ -14,7 +14,7 @@ const issues:{period:string; works:Work[]}[] = [
     {
       date:'12 月 19 日', title:'给吉他录像配上乐谱', author:'OpenAI 开发者社区',
       href:'https://community.openai.com/t/gpt-6-3-astra-for-developers-four-demos-with-romain-huet/1442266',
-      text:'Romain Huet 的演示在 6 分 09 秒把谱子叠在演奏画面上。去八音盒点「哼成纸谱」，用本机音高分析试做八拍。',
+      text:'Romain Huet 在 6 分 09 秒演示给吉他演奏配谱。去八音盒点「哼成纸谱」，试试合成示例，听本机算法怎样把第四拍调到音孔上。',
       action:'paper',
     },
     {
@@ -68,7 +68,7 @@ const lessons = {
   skydive: {
     title: 'Skydive 怎么听懂口令？',
     steps: [
-      ['边听边看', '电脑把连续的屏幕画面送给模型。你说话时，声音也会切成一小段一小段，同时送进去。'],
+      ['边听边看', '在 ChatGPT 桌面端，你可以说话或打字。它把连续的屏幕画面送给模型，说话时也把声音切成小段同步送入。'],
       ['边做边观察', '它可以一边听你说，一边找到目标并操作。屏幕上的变化会告诉它，下一步该做什么。'],
       ['随时接手', '点下方按钮，看它找到调速杆。拖动滑块接管，或者点“改第三拍”让它改做另一件事。'],
     ],

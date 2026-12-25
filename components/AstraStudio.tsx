@@ -42,7 +42,7 @@ function Guide({mode, open}: {mode: Mode; open(view: Exhibition): void}) {
   if (mode === 'skydive') return <p>
     <button type="button" aria-label="了解 Skydive 原理" onClick={() => open(mode)}>
       Skydive<CircleHelp size={16}/>
-    </button> 边听语音边看屏幕操作。点选口令模拟，不录音、不读屏。
+    </button> 让 ChatGPT 桌面端边看边操作。本站点选模拟，不录音、不读屏。
   </p>;
   return <p>拖动镜面，左右换拍，上下变调。<span>点琴键逐拍换音。</span></p>;
 }

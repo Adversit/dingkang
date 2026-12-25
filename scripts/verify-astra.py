@@ -277,6 +277,8 @@ def desktop(browser):
     studio.get_by_role('button', name=re.compile('口令控制')).click()
     button(studio, '了解 Skydive 原理').click()
     expect(lesson).to_contain_text('边听边看')
+    expect(lesson).to_contain_text('ChatGPT 桌面端')
+    expect(lesson).to_contain_text('不录音、不获取桌面画面')
     expect(lesson.get_by_role('link', name='官方说明')).to_have_attribute('href', 'https://openai.com/index/meet-skydive/')
     page.screenshot(path=out/'learn-skydive.png')
     button(lesson, '试着调节速度').click()

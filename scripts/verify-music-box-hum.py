@@ -140,6 +140,9 @@ def main(browser,w,h,case):
             assert score()==start
             snap('notes')
             if case=='score':
+                # The sample performs a three-note A/B first, with four partials per note.
+                page.wait_for_function("takeLog.times.length===24")
+                page.evaluate("takeLog.times=[]")
                 press(button(dialog,'原声'))
                 page.wait_for_function("takeLog.originals.includes(80000)")
                 press(button(dialog,'原速拨弦'))
