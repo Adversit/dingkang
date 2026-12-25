@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {sequence,frameAt,recordingTypes} from '../lib/astra/music-box-film-time.ts';
+import {sequence,frameAt,recordingTypes,tapePosition} from '../lib/astra/music-box-film-time.ts';
 import {release,strikesAt} from '../lib/astra/music-box-score.ts';
 
 test('all supported tempi open on a still, strike exactly eight holes, then hold the card',()=>{
@@ -24,6 +24,23 @@ test('all supported tempi open on a still, strike exactly eight holes, then hold
     const tail=frameAt(plan,plan.duration+.1,true);
     assert.equal(tail.beat,7);
     assert.ok(tail.age>2.8);
+  }
+});
+
+test('a cold encoder can miss the first second while the tape reaches its playing speed smoothly',()=>{
+  for(let tempo=60;tempo<=144;tempo++){
+    const plan=sequence(tempo);
+    const at=(time)=>tapePosition(frameAt(plan,time,true).elapsed,release);
+    const first=plan.attacks[0];
+    assert.equal(first,1.2);
+    assert.equal(frameAt(plan,1.05,true).beat,-1);
+    assert.equal(at(0),0);
+    assert.equal(at(first),release);
+    assert.ok(at(first-plan.beat*release)>0);
+    const left=(at(first)-at(first-.00001))/.00001;
+    const right=(at(first+.00001)-at(first))/.00001;
+    assert.ok(Math.abs(left-right)<.0001);
+    assert.equal(at(plan.duration),8);
   }
 });
 
