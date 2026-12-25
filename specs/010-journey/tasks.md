@@ -36,7 +36,7 @@
 - [x] T07C [沿路走的手机路标触控、键盘与到站提示](walk-sign.md)。
 - [ ] T07D [村镇图层与 Google Earth 导览](earth-exhibit.md)。
 - [x] T08B [八音盒在同一段声音上比较修正前后，带走可编辑的旋律](music-box-sound-test.md)。
-- [ ] T08C 多件离线作品统一展示和分发，检查本地路径、无网络、二维码和文件来源。
+- [x] T08C [多件离线作品统一展示和分发，检查本地路径、无网络、二维码和文件来源](showcase-test.md)。
 - [x] T09B [晚灯精选手账成书，跨身份清理](evening-book-test.md)。
 - [x] T09C [知证区分只读报告和可重开的摘录单，核查四个主题](return-entry-test.md)。
 - [ ] T10B 合并后复查生产和移交包。

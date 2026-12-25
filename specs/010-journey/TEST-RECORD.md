@@ -139,3 +139,11 @@ GitHub Adversit/dingkang 非强制推送，git ls-remote origin refs/heads/main 
 - K 版展台包含 17 项。Windows `node scripts/build-hometown-kiosk.mjs --check`、WSL Linux 同参数重建均与本机 SHA-256 9f3d43824ed0ab242bbbd79a3496727ac8692079feed5bee40b7a04e94bb8f49 一致（6,184,162 字节，outputs/v8/kiosk-build-kc.log、linux-kiosk-k.log）。本次 132/132 项家乡 Node 测试通过（hometown-k.tap）。
 
 - `scripts/verify-hometown-atlas.py --direct` 本地 14 组，含桌面、手机、窄竖屏、横屏、交接、平面、慢网、数据损坏与恢复、图形丢失、选点。新附件与原 KML 下载核对通过。新版 `verify-hometown-ride.py` 8 组与主站四主题交接 4 组通过，classic 案例在同一局切换了四个主题。正式包 `verify-hometown-kiosk.py` Chrome 7 组及 Edge 4 组通过，`verify-hometown-sign.py --case kiosk` 通过。日志 outputs/v8/atlas-k.log、rideK.log、rideHostK.log、kt-k.log、kt-edge-k.log、sign-k.log。未借用账户。
+
+### 2026-12-26 01:03 北京 · 第二批集成 k
+
+- 10f1c9a 的所有 183 个已跟踪 .test.mjs 文件，以 `node --experimental-strip-types --test --test-concurrency=3` 运行。Linux Ubuntu 22.04 + Node 22.14.0，独立临时目录，1,325/1,325，含符号链接拒绝与路标、KMZ。Windows 1,323/1,325，asset-pack 的 part file 创建符号链接 EPERM 及其父测试各记 1 次失败。未修改主机权限。见 outputs/v8/node-files-k.txt、windows-k.tap、linux-k.log 和 work/v8/linux-RU3NMkIU/full.tap。
+- `pnpm typecheck` 成功。62b0625 至 10f1c9a 改动的 176 个 JS/TS 文件 ESLint 零错误，6 条 @next/next/no-img-element 警告（outputs/v8/type-k.log、lint-k.json）。42d057f 另合入展演的 Python、HTML、CSS 和记录，未改变产品构建或 Node 测试脚本。主树校验后另记。
+- 展演 K 版由 86d1d34 生成，outputs/v8/showcase/20261226-k/Dingkang-Showcase.zip 共 43 个文件，31,411,806 字节，SHA-256 de06223d0a69e8a3070ced1b4c4a3c249bcd0b5949a861f2728d9b1c398e912d。手摇八音盒、星屿大营救、行唐乡集和晚灯样书的 Chrome/Edge 断网操作见 [专项](showcase-test.md) 和同层 CHECK.md。
+
+- `pnpm build:vercel`（Next.js 16.3.4）与 `pnpm build`（vinext）成功。两份构建日志 outputs/v8/{vercel-k,vinext-k}.log 均重新生成并输出同一 K 版摘要。vinext 的静态分析对部分路径显示 ?，以实际请求另验。核对从 df4c803 至 42d057f 的 105 项变动，不含凭据、用户记录、本机证据或构建包，`git diff --check` 通过。
