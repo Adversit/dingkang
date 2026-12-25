@@ -3,7 +3,7 @@ import {ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Copy, Download, F
   Highlighter, ListChecks, PencilLine, Search, Trash2} from 'lucide-react';
 import {downloadText} from '@/components/tool-draft';
 import {renderReport} from '@/components/tool-report';
-import {excerptDocument, excerptLimit, marked, matchingIds, positionLabel, selection, sourceQuote,
+import {excerptArchive, excerptDocument, excerptLimit, marked, matchingIds, positionLabel, selection, sourceQuote,
   type Excerpts, type TextSource} from '../lib/local-excerpts';
 import {Dialog, OriginalPage} from './local-reader';
 import styles from './local-review.module.css';
@@ -31,20 +31,21 @@ type Props = {
 const step=8;
 export function ExcerptDesk({sheet,busy,onChange,children}:Props) {
   const {source,notes}=sheet;
+  const ids=Array.from(notes.keys()).sort((a,b)=>a-b);
   const [query,setQuery]=useState('');
   const [numbers,setNumbers]=useState(false);
-  const [first,setFirst]=useState(0);
-  const [selected,setSelected]=useState(false);
+  const [first,setFirst]=useState(()=>Math.floor((ids[0]??0)/step)*step);
+  const [selected,setSelected]=useState(()=>ids.length>0);
   const [original,setOriginal]=useState<number|null>(null);
-  const [notice,setNotice]=useState('');
+  const [notice,setNotice]=useState(()=>ids.length?'已定位 '+ids.length+' 段摘录。点'+(source.kind==='pdf'?'页码':'行号')+'可核对原文。':'');
   const search=useRef<HTMLInputElement>(null);
+  const announcement=useRef<HTMLParagraphElement>(null);
   const copy=useRef<Excerpts|null>(null);
   useEffect(()=>{
-    if (document.activeElement?.getAttribute('role')!=='tab') search.current?.focus({preventScroll:true});
+    if (document.activeElement?.getAttribute('role')!=='tab') (announcement.current||search.current)?.focus({preventScroll:true});
     return ()=>{copy.current=null;};
   },[source]);
   const results=useMemo(()=>matchingIds(source,query,numbers),[source,query,numbers]);
-  const ids=Array.from(notes.keys()).sort((a,b)=>a-b);
   const limit=notes.size>=excerptLimit;
   const emptyPages=source.kind==='pdf'?source.pages.filter(p=>!p.trim()).length:0;
   const count=source.kind==='pdf'?source.pages.length+' 页':source.lines+' 行';
@@ -73,10 +74,16 @@ export function ExcerptDesk({sheet,busy,onChange,children}:Props) {
       if (copy.current===sheet) setNotice('无法使用剪贴板，请下载摘录单。');
     }
   }
-  function save() {
-    const {report}=excerptDocument(sheet);
-    downloadText(report.title.slice(0,64)+'.html',renderReport(report),'text/html;charset=utf-8');
-    delivered('已请求下载 '+notes.size+' 段原文，可离线打开和打印。');
+  async function save() {
+    copy.current=sheet;
+    try {
+      const html=await excerptArchive(sheet,renderReport);
+      if (copy.current!==sheet) return;
+      downloadText((sheet.title.trim()||'资料摘录').slice(0,64)+'.html',html,'text/html;charset=utf-8');
+      delivered('已请求下载 '+notes.size+' 段。可离线打印，或用「重开摘录单」配合原件继续批注。');
+    } catch {
+      if (copy.current===sheet) setNotice('生成摘录单失败。草稿仍在，请重试或复制引用。');
+    }
   }
   function exit() {
     if (!sheet.edited||confirm('还有摘录或批注只留在本页，确定退出吗？')) onChange(null);
@@ -108,7 +115,7 @@ export function ExcerptDesk({sheet,busy,onChange,children}:Props) {
         <span>{count} · 本机读取</span>
       </div>
       {emptyPages>0&&<p className={styles.caution} role="status">有 {emptyPages} 页无文字层。扫描内容请先在本地做 OCR 文字识别。</p>}
-      {notice&&<p role="status" className={styles.notice}>{notice}</p>}
+      {notice&&<p role="status" ref={announcement} tabIndex={-1} className={styles.notice}>{notice}</p>}
       <div className={styles.sheetTabs}>
         <button type="button" aria-pressed={!selected} onClick={()=>setSelected(false)}><BookOpen size={17}/>原文</button>
         <button type="button" aria-pressed={selected} onClick={()=>setSelected(true)}><ListChecks size={17}/>已选 {ids.length}</button>

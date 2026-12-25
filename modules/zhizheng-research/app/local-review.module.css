@@ -15,7 +15,7 @@
 .pickFiles svg {flex:none}
 .filePicker :global(.zz-paste[open]) {display:block;flex-basis:100%;font-weight:400}
 .filePicker[data-compact=true] {margin:0;max-width:100%}
-.filePicker[data-compact=true] .pickFiles {background:none;border:0;padding:4px;min-height:36px;justify-content:flex-end}
+.filePicker[data-compact=true] .pickFiles {background:none;border:0;padding:4px;min-height:36px;justify-content:flex-end;white-space:nowrap}
 .filePicker .load {
   flex-basis:100%;background:#f6f9f4;padding:10px 12px 10px 16px;
   font-size:16px;overflow-wrap:anywhere;border-left:3px solid var(--zz-primary);
@@ -244,6 +244,17 @@
 
 /* Single-source desk. Separate the running text from the clipped, annotated slips. */
 .filePicker .pickFiles.single {background:#174e45;color:#fffdf3;border-color:#174e45}
+.filePicker .pickFiles.reopen {background:#fbf5e7;border-color:#d7c19c;color:#764629}
+.filePicker[data-compact=true] .reopen {background:transparent;color:#764629}
+.filePicker[data-reopening=true] :global(.zz-paste) {display:none}
+.excerpts .notice:focus-visible {outline:2px solid #1c654e;outline-offset:2px}
+@media(max-width:850px) {
+  .filePicker:not([data-compact=true]) :is(.pickFiles,:global(.zz-paste)) {flex-basis:calc(50% - 6px)}
+  .filePicker:not([data-compact=true]) .pickFiles span {display:grid;gap:0}
+  .excerpts .travel {gap:4px}
+  .excerpts .travel .filePicker {gap:6px}
+  .excerpts .travel .filePicker .pickFiles {font-size:14px}
+}
 .filePicker .single small {color:#e3f1df}
 .filePicker .single:hover {background:#28665c}
 .filePicker[data-compact=true] .pickFiles.single {background:none;color:#1f5348;border:0}

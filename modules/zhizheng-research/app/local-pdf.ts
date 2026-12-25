@@ -1,7 +1,7 @@
 import {extracts, layerText, limitsText, matchPassages, pdfLimits, validateFile,
   type LocalSource, type Review} from '../lib/local-pairing';
 import {getPDF} from './pdf-reader';
-import {excerptsFrom, fileKind, textSource} from '../lib/local-excerpts';
+import {excerptsFrom, fileKind, fingerprint, textSource} from '../lib/local-excerpts';
 
 type Progress = (text:string)=>void;
 const nextStep='请在本地进行 OCR 文字识别并导出可选文字的 PDF，或粘贴自己的摘录。';
@@ -12,12 +12,6 @@ function hasBody(text:string,index:number) {
   const compact=text.normalize('NFKC').replace(/\s+/gu,'');
   const page=/^[-–—]?(?:page|p\.?|第)?(\d{1,3})(?:(?:of|\/)\d{1,3})?页?[-–—]?$/iu.exec(compact);
   return !page || Number(page[1])!==index+1;
-}
-
-async function fingerprint(buffer:ArrayBuffer) {
-  if (!globalThis.crypto?.subtle) throw new InputError('此页面无法核验文件指纹。请使用 HTTPS 打开工作台。');
-  const digest=await crypto.subtle.digest('SHA-256',buffer);
-  return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
 }
 
 export async function readExcerpts(file:File,progress:Progress,signal:AbortSignal) {

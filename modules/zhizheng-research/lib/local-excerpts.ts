@@ -1,3 +1,4 @@
+import {z} from 'zod';
 import type {LocalSource, Passage, Review} from './local-pairing';
 
 type TextPassage = Omit<Passage,'page'> & {line:number};
@@ -15,6 +16,12 @@ export type Excerpts = {
 export type Desk = Review | Excerpts;
 export const excerptLimit = 100;
 export const textLimits = 'TXT、MD 请用 UTF-8，每份最多 2 MiB、30 万字符。';
+
+export async function fingerprint(buffer:ArrayBuffer) {
+  if (!globalThis.crypto?.subtle) throw new Error('此页面无法核验文件指纹。请使用 HTTPS 打开工作台。');
+  const digest=await crypto.subtle.digest('SHA-256',buffer);
+  return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+}
 
 export function fileKind(file:File) {
   if (!file.size) throw new Error('文件为空，请重选。');
@@ -128,6 +135,11 @@ export function sourceQuote(source:ExcerptSource,index:number) {
   return source.pages[p.page-1].slice(p.start,p.end);
 }
 
+function locationKey(source:ExcerptSource) {
+  const basis=source.kind==='pdf'?'PDF 物理页，按文字层读取顺序定位':'按原件行号定位，空行计入行数';
+  return basis+'。位置按 UTF-16 从 0 计，含起点、不含终点。';
+}
+
 export function excerptDocument({source,notes,title}:Excerpts) {
   const rows=Array.from(notes.keys()).sort((a,b)=>a-b).map(index=>{
     const p=source.passages[index];
@@ -139,10 +151,9 @@ export function excerptDocument({source,notes,title}:Excerpts) {
     };
   });
   const count=source.kind==='pdf'?source.pages.length+' 页':source.lines+' 行';
-  const basis=source.kind==='pdf'?'PDF 物理页，按文字层读取顺序定位':'原始行号，保留换行';
   const report={
     design:'evidence' as const, label:'原文摘录单', title:title.trim()||'资料摘录',
-    context:source.file.name+'\n'+basis+'。位置按 UTF-16 从 0 计，含起点、不含终点。\nSHA-256　'+source.hash,
+    context:source.file.name+'\n'+locationKey(source)+'\nSHA-256　'+source.hash,
     facts:[rows.length+' 段摘录',rows.filter(row=>row.note).length+' 条批注','原件 '+count],
     rows,
   };
@@ -150,4 +161,82 @@ export function excerptDocument({source,notes,title}:Excerpts) {
     '['+(i+1)+'] '+r.heading+' · '+r.reference,r.body,r.note,
   ].filter(Boolean).join('\n'))].join('\n\n');
   return {report,plain};
+}
+
+const archiveSchema=z.object({
+  version:z.literal(1),
+  kind:z.enum(['pdf','text']),
+  filename:z.string().min(1).max(1024),
+  hash:z.string().regex(/^[a-f0-9]{64}$/),
+  title:z.string().max(120),
+  entries:z.array(z.object({
+    index:z.number().int().nonnegative(), position:z.number().int().positive(),
+    start:z.number().int().nonnegative(), end:z.number().int().positive(),
+    quote:z.string().min(1).max(500), note:z.string().max(3000),
+  }).strict()).min(1).max(excerptLimit),
+}).strict();
+export type ExcerptArchive=z.infer<typeof archiveSchema>;
+const marker='<template id="zhizheng-excerpts">';
+const trailer='</template></body></html>';
+const checksum=(text:string)=>fingerprint(new TextEncoder().encode(text).buffer);
+
+/** The visible report and its inert handoff data travel together. No source bytes or unselected passages. */
+export async function excerptArchive(sheet:Excerpts, render:typeof import('@/components/tool-report').renderReport) {
+  const {source,notes,title}=sheet;
+  const packet:ExcerptArchive={
+    version:1, kind:source.kind, filename:source.file.name, hash:source.hash, title,
+    entries:Array.from(notes.keys()).sort((a,b)=>a-b).map(index=>{
+      const p=source.passages[index];
+      return {index,position:'page' in p?p.page:p.line,start:p.start,end:p.end,
+        quote:sourceQuote(source,index),note:notes.get(index)!};
+    }),
+  };
+  const {report}=excerptDocument(sheet);
+  report.context=source.file.name;
+  const footer='<footer style="margin-top:24px;break-inside:avoid;color:#35574d">'+
+    '<strong>继续批注</strong><p>在知证选择「重开摘录单」，同时选中这份 HTML 和原件。</p>'+
+    '<small>'+locationKey(source)+'</small><small>原件 SHA-256　'+source.hash+'</small></footer>';
+  const data=JSON.stringify(packet).replace(/[<&>]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
+  const html=render(report).replace('</main></body></html>',()=>footer+'</main>'+marker+data+trailer);
+  return html+'<!--sha256:'+await checksum(html)+'-->';
+}
+
+/** Read as UTF-8 text only. The checksum detects accidental edits, not the author's identity. */
+export async function readArchive(file:File):Promise<ExcerptArchive> {
+  if (!file.size) throw new Error('摘录单为空，请重选。');
+  if (file.size>8*1024*1024) throw new Error('摘录单超过 8 MiB，请选择直接下载的 HTML 文件。');
+  const bytes=await file.arrayBuffer();
+  let raw:string;
+  try { raw=new TextDecoder('utf-8',{fatal:true}).decode(bytes); }
+  catch { throw new Error('无法读取摘录单，请选择 UTF-8 格式的 HTML 原文件。'); }
+  const at=raw.indexOf(marker);
+  if (at<0) throw new Error('未找到复核数据。旧版摘录单可以直接阅读或打印。请选择新版知证下载的 HTML。');
+  const stamp=/<!--sha256:([a-f0-9]{64})-->$/.exec(raw);
+  const html=raw.slice(0,stamp?.index);
+  if (!stamp||!html.endsWith(trailer)||raw.lastIndexOf(marker)!==at||await checksum(html)!==stamp[1])
+    throw new Error('文件有改动或损坏，请重新选择直接下载的摘录单。');
+  let data:unknown;
+  try { data=JSON.parse(html.slice(at+marker.length,-trailer.length)); }
+  catch { throw new Error('复核数据损坏，请重新下载摘录单。'); }
+  if (data&&typeof data==='object'&&'entries' in data&&Array.isArray(data.entries)&&data.entries.length>excerptLimit)
+    throw new Error('摘录单超过 100 段，请分批复核。');
+  const packet=archiveSchema.safeParse(data);
+  if (!packet.success) throw new Error('摘录单格式或版本不支持，请使用知证导出的单份摘录单。');
+  return packet.data;
+}
+
+export function restoreExcerpts(source:ExcerptSource,packet:ExcerptArchive):Excerpts {
+  if (packet.kind!==source.kind||packet.hash!==source.hash)
+    throw new Error('原件内容与摘录单不一致。请选取「'+packet.filename+'」的同一版本。');
+  const notes=new Map<number,string>();
+  let previous=-1;
+  for (const {index,position,start,end,quote,note} of packet.entries) {
+    if (index<=previous) throw new Error('摘录重复或顺序不符，请重新下载摘录单。');
+    previous=index;
+    const p=source.passages[index];
+    if (!p||('page' in p?p.page:p.line)!==position||p.start!==start||p.end!==end||sourceQuote(source,index)!==quote)
+      throw new Error('第 '+(notes.size+1)+' 条的原文或位置不符，请核对原件与摘录单。');
+    notes.set(index,note);
+  }
+  return {source,title:packet.title,notes,edited:false};
 }
