@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react';
-import {ArrowLeft,BookOpen,Check,ChevronLeft,ChevronRight,Download,FileJson,Files,FileUp,
+import {ArrowLeft,BookOpen,Check,ChevronLeft,ChevronRight,Download,FileJson,Files,FileUp,FolderOpen,
   ListChecks,LoaderCircle,PencilLine,Plus,ShieldCheck,X} from 'lucide-react';
 import {downloadText} from '@/components/tool-draft';
 import {afterDelivery,limitsText,manualPair,pdfLimits,restoreReview,reviewDirty,validateFile,verdicts,
@@ -9,9 +9,10 @@ import {compareFiles, readExcerpts} from './local-pdf';
 import {MatchDialog,OriginalPage} from './local-reader';
 import styles from './local-review.module.css';
 import {ExcerptDesk} from './local-excerpts';
-import {textLimits, type Desk} from '../lib/local-excerpts';
+import {readArchive, restoreExcerpts, textLimits, type Desk, type ExcerptArchive} from '../lib/local-excerpts';
 
 type Change = (review:Desk|null)=>void;
+const isArchive=(file:File)=>/\.html?$/i.test(file.name)||file.type==='text/html';
 export const deskDirty=(desk:Desk)=>'source' in desk ? desk.edited : reviewDirty(desk);
 
 /** Separate input from the library attachment picker. This path never opens a server project. */
@@ -20,11 +21,15 @@ export function LocalPicker({onReview,current,onBusy,children,singleOnly=false}:
 }) {
   const input=useRef<HTMLInputElement>(null);
   const single=useRef<HTMLInputElement>(null);
+  const archive=useRef<HTMLInputElement>(null);
+  const chooseOriginal=useRef<HTMLButtonElement>(null);
   const job=useRef<AbortController|null>(null);
   const [first,setFirst]=useState<File|null>(null);
+  const [pending,setPending]=useState<ExcerptArchive|null>(null);
   const [error,setError]=useState('');
   const [progress,setProgress]=useState('');
   useEffect(()=>()=>job.current?.abort(),[]);
+  useEffect(()=>{if (pending) chooseOriginal.current?.focus();},[pending]);
 
   function cancel() {
     job.current?.abort();
@@ -32,6 +37,7 @@ export function LocalPicker({onReview,current,onBusy,children,singleOnly=false}:
     setProgress('');
     setError('');
     setFirst(null);
+    setPending(null);
     onBusy?.(false);
   }
 
@@ -49,16 +55,33 @@ export function LocalPicker({onReview,current,onBusy,children,singleOnly=false}:
       }
       if (files.length===1) {setFirst(files[0]);return;}
     }
-    if (current&&deskDirty(current)&&!confirm('替换后会清空这次选择和未导出的批注。继续吗？')) return;
+    const reports=one?files.filter(isArchive):[];
+    const needsCheck=!!reports.length||!!pending;
+    const canReplace=()=>!current||!deskDirty(current)||confirm('替换后会清空这次选择和未导出的批注。继续吗？');
+    if (!needsCheck&&!canReplace()) return;
     setFirst(null);
     const controller=new AbortController();
     job.current=controller;
     onBusy?.(true);
     try {
-      const review=one
-        ?await readExcerpts(files[0],setProgress,controller.signal)
-        :await compareFiles(files[0],files[1],setProgress,controller.signal);
-      if (!controller.signal.aborted) onReview(review);
+      const {signal}=controller;
+      if (!one) {
+        const review=await compareFiles(files[0],files[1],setProgress,signal);
+        if (!signal.aborted) onReview(review);
+        return;
+      }
+      if (files.length-reports.length>1||reports.length>1)
+        throw new Error('请选择一份原件，或同时选中一份原件和一份 HTML 摘录单。');
+      const original=files.find(f=>f!==reports[0]);
+      if (reports.length) setProgress('正在核对摘录单…');
+      const packet=reports.length?await readArchive(reports[0]):pending;
+      signal.throwIfAborted();
+      const sheet=original?await readExcerpts(original,setProgress,signal)
+        :current&&'source' in current?current:null;
+      if (!sheet) {setPending(packet);return;}
+      const next=packet?restoreExcerpts(sheet.source,packet):sheet;
+      if (packet&&!canReplace()) return;
+      onReview(next);
     } catch(reason) {
       if(!controller.signal.aborted) setError((reason as Error).message||'暂时无法读取文件，请重选或粘贴原文。');
     } finally {
@@ -70,19 +93,31 @@ export function LocalPicker({onReview,current,onBusy,children,singleOnly=false}:
     }
   }
 
-  return <div className={styles.filePicker} data-compact={!!current}>
+  return <div className={styles.filePicker} data-compact={!!current} data-reopening={!!pending}>
     {(!current||singleOnly)&&<>
-      <input ref={single} type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown" hidden
+      <input ref={single} type="file" multiple accept=".pdf,.txt,.md,.html,.htm,application/pdf,text/plain,text/markdown,text/html" hidden
         aria-label="本机摘录文件" data-local-single
-        onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file) void choose([file],true);}}/>
-      <button type="button" className={styles.pickFiles+' '+styles.single} title={limitsText+textLimits}
+        onChange={e=>{const files=Array.from(e.target.files??[]);e.target.value='';void choose(files,true);}}/>
+      <button type="button" ref={chooseOriginal} className={styles.pickFiles+' '+styles.single} title={limitsText+textLimits}
         onClick={()=>{if(first) void choose([first],true);else single.current?.click();}}
-        disabled={!!progress} aria-label={current?'更换资料':first?'摘录这一份':'单份摘录'}>
-        <BookOpen size={20}/><span>{current?'更换资料':first?'摘录这一份':'单份摘录'}
-          {!current&&!first&&<small>PDF · TXT · MD</small>}</span>
+        disabled={!!progress} aria-label={current?'更换资料':first?'摘录这一份':pending?'选择原件':'单份摘录'}>
+        <BookOpen size={20}/><span>{current?'更换资料':first?'摘录这一份':pending?'选择原件':'单份摘录'}
+          {!current&&!first&&!pending&&<small>PDF · TXT · MD</small>}</span>
       </button>
+      {current&&<input ref={archive} type="file" accept=".html,.htm,text/html" hidden
+        aria-label="当前原件的 HTML 摘录单" data-local-archive
+        onChange={e=>{
+          const file=e.target.files?.[0];e.target.value='';
+          if (!file) return;
+          if (isArchive(file)) void choose([file],true);
+          else setError('请选择与当前原件配套的 HTML 摘录单。');
+        }}/>}
+      {!first&&!pending&&<button type="button" className={styles.pickFiles+' '+styles.reopen}
+        onClick={()=>(current?archive:single).current?.click()} disabled={!!progress} aria-label="重开摘录单">
+        <FolderOpen size={20}/><span>重开摘录单{!current&&<small>HTML + 原件</small>}</span>
+      </button>}
     </>}
-    {!singleOnly&&<>
+    {!singleOnly&&!pending&&<>
     <input ref={input} type="file" multiple={!first} accept=".pdf,application/pdf" hidden
       aria-label="本机对读 PDF 文件" data-local-pdf
       onChange={e=>{const files=Array.from(e.target.files??[]);e.target.value='';void choose(files);}}/>
@@ -93,9 +128,10 @@ export function LocalPicker({onReview,current,onBusy,children,singleOnly=false}:
     </button>
     </>}
     {children}
-    {(progress||first||error)&&<div className={styles.load} role={error?'alert':'status'}>
+    {(progress||first||pending||error)&&<div className={styles.load} role={error?'alert':'status'}>
       {progress&&<LoaderCircle className="zz-spin" size={17}/>}
-      <span>{error||progress||('已选 '+first!.name)}{first&&!error&&<small>{limitsText}</small>}</span>
+      <span>{error||progress||(pending?'请选择原件「'+pending.filename+'」，核对 '+pending.entries.length+' 段摘录。':'已选 '+first!.name)}
+        {first&&!error&&<small>{limitsText}</small>}</span>
       <button type="button" onClick={cancel}><X size={16}/>{error?'关闭':'取消'}</button>
     </div>}
   </div>;
@@ -141,8 +177,9 @@ function Contents({review,toggle,activate,open,selectAll}:{
 
 export function LocalReview({review,onReview}:{review:Desk;onReview:Change}) {
   const [busy,setBusy]=useState(false);
-  if ('source' in review) return <ExcerptDesk key={review.source.hash} sheet={review} busy={busy} onChange={onReview}>
-    <LocalPicker current={review} onReview={onReview} onBusy={setBusy} singleOnly/>
+  const [edition,setEdition]=useState(0);
+  if ('source' in review) return <ExcerptDesk key={edition} sheet={review} busy={busy} onChange={onReview}>
+    <LocalPicker current={review} onReview={next=>{setEdition(i=>i+1);onReview(next);}} onBusy={setBusy} singleOnly/>
   </ExcerptDesk>;
   return <PDFReview review={review} onReview={onReview}/>;
 }
