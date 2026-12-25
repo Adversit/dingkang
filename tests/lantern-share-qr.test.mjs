@@ -21,6 +21,11 @@ runInNewContext(compile('../lib/porcelain/recipe.ts'),{exports:recipe,URLSearchP
   assert.equal(key,'../astra/instrument');
   return instrument;
 }});
+const musicBox={};
+runInNewContext(compile('../lib/astra/music-box-link.ts'),{exports:musicBox,URLSearchParams,require:key=>{
+  assert.equal(key,'./instrument');
+  return instrument;
+}});
 const share=compile('../lib/hub/share-qr.ts');
 const production='https://dingkang.vercel.app';
 const base='/?space=play&demo=lantern&beacon=c01';
@@ -46,6 +51,7 @@ function painter(origin=production) {
   vendor.QrCode.encodeText=(target,ecc)=>{links.push(target);return encode(target,ecc);};
   runInNewContext(share,{exports:adapter,URL,location:new URL(origin),require:key=>{
     if(key==='../porcelain/recipe')return recipe;
+    if(key==='../astra/music-box-link')return musicBox;
     if(key==='./theme')return theme;
     assert.equal(key,'./vendor/qrcodegen');
     return vendor;
@@ -163,4 +169,24 @@ test('Porcelain malformed or duplicated fields yield the announced default and n
     assert.equal(draw('/?space=play&demo=porcelain&'+query),false);
   }
   assert.equal(links.length,0);
+});
+
+test('a paper roll shares just its one canonical public lens and no player state',()=>{
+  const {draw,links,tiles}=painter();
+  const prefix='/?space=play&demo=music-box';
+  for (const lens of [...instrument.presets,{...instrument.presets[0],notes:Array(8).fill(0)}]) {
+    const path=prefix+'&lens='+instrument.encodeLens(lens);
+    assert.equal(draw(path),true);
+    assert.equal(links.at(-1),production+path);
+    assert.equal(painter('http://localhost:49300').draw(path),true);
+  }
+  const code=instrument.encodeLens(instrument.presets[0]);
+  const before=tiles.length;
+  for(const path of [
+    prefix,prefix+'&lens=',prefix+'&lens=1.0.57.43.92.00000008',
+    '/?demo=music-box&space=play&lens='+code,
+    ...['&style=cozy','&via=show','&indigo=1','&shape=bowl','&lens='+code,'&image=private','&user=test','#hidden']
+      .map(end=>prefix+'&lens='+code+end),
+  ]) assert.equal(draw(path),false,path);
+  assert.equal(tiles.length,before);
 });

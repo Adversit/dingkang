@@ -1,3 +1,4 @@
+import {musicBoxPath, readMusicBox} from '../astra/music-box-link';
 import {porcelainPath, readRecipe} from '../porcelain/recipe';
 import {Ecc, QrCode} from './vendor/qrcodegen';
 import {hometownId,parseMapPlace} from './theme';
@@ -37,6 +38,11 @@ function shareTarget(href: string | URL) {
     if (query.get('view') !== 'show' || !works.has(query.get('work')!) || !only('space', 'view', 'work')) return null;
   } else if (space === 'play') {
     const demo = query.get('demo');
+    if (demo === 'music-box') {
+      const {lens, issue} = readMusicBox(query);
+      const path = musicBoxPath(lens);
+      return !issue && path === target.pathname + target.search ? location.origin + path : null;
+    }
     if (demo === 'porcelain') {
       const {recipe, issue} = readRecipe(query);
       const path = porcelainPath(recipe);
@@ -65,7 +71,8 @@ export function drawShareQr(ctx: CanvasRenderingContext2D, href: string | URL, x
   const left = Math.round(x * transform.a + transform.e);
   const top = Math.round(y * transform.d + transform.f);
   if (left < 0 || top < 0 || left + side > ctx.canvas.width || top + side > ctx.canvas.height) return false;
-  const qr = QrCode.encodeText(link, new URL(link).searchParams.get('demo') === 'porcelain' ? Ecc.QUARTILE : Ecc.MEDIUM);
+  const demo = new URL(link).searchParams.get('demo');
+  const qr = QrCode.encodeText(link, demo === 'porcelain' || demo === 'music-box' ? Ecc.QUARTILE : Ecc.MEDIUM);
   const step = Math.floor(side / (qr.size + 8));
   if (step < 2) return false;
   const margin = Math.floor((side - step * qr.size) / 2);
