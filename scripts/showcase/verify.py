@@ -21,7 +21,7 @@ from build import BOOK, BOX, CLASS, RIDE, SAMPLES, TOWN, check, digest, document
 
 
 PAGES = {'index.html','read.html','about.html'}
-FILES = PAGES | {'show.css','ride.mp4','islands/index.html','一叶知秋.epub'} | {
+FILES = PAGES | {'MusicBox.txt','MusicBox.mp4','day.html','night.html'} | {'show.css','ride.mp4','islands/index.html','一叶知秋.epub'} | {
     'images/'+n for n in ['road.webp','book.jpg','music.jpg','film.jpg','islands.png','ride-qr.png']
 } | {'music/'+n for n in BOX|CLASS|{'工坊说明.txt','工坊许可.txt'}} | {'xingtang/'+n for n in TOWN}
 
@@ -102,6 +102,20 @@ def check_media(data):
         check(decoded==code,'Film credits and public ride QR differ')
         return {'duration':film.duration/1e6,'video':'H264 1080x1920','audio':'AAC','rate':sound.sample_rate,
                 'qrTime':round(tail.time,3),'qr':code}
+
+
+def check_recital(data):
+    with av.open(BytesIO(data['MusicBox.mp4'])) as film:
+        video,audio = film.streams.video[0],film.streams.audio[0]
+        check((video.width,video.height,video.codec_context.name,audio.codec_context.name)==(1080,1920,'h264','aac')
+              and 8_000_000<film.duration<8_500_000,'Unexpected music box recording')
+        check(any(np.max(np.abs(f.to_ndarray()))>.001 for f in film.decode(audio=0)), 'Silent film')
+        film.seek(7_000_000)
+        tail = next(f for f in film.decode(video=0) if f.time>=7.8)
+        code = cv2.QRCodeDetector().detectAndDecode(tail.to_ndarray(format='bgr24'))[0]
+        check(code.startswith('https://dingkang.vercel.app/?') and code in data['MusicBox.txt'].decode().splitlines(),
+              'Changed score in the last shot')
+        return {'duration':film.duration/1e6, 'qrTime':round(tail.time,3), 'qr':code}
 
 
 def check_paper(data):
@@ -186,10 +200,17 @@ def inspect_bundle(folder):
         entries.append({'name':name,'bytes':len(body),'sha256':digest(body)})
     check(entries==manifest['files'],'Release list mismatch')
     actual = {s['name']:s['sha256'] for s in manifest['sources']}
-    check(len(actual)==6 and all(actual[n]==h for n,h in SAMPLES.values()),'Unexpected original')
-    for k,n in [('book','一叶知秋.epub'),('islands','islands/index.html'),('movie','ride.mp4')]:
+    check(len(actual)==len(SAMPLES)+1 and all(actual[n]==h for n,h in SAMPLES.values()),'Unexpected original')
+    for k,n in [('instrument','music/index.html'),('license','music/来源与许可.txt'),
+                ('recital','MusicBox.mp4'),('day','day.html'),('night','night.html'),
+                ('book','一叶知秋.epub'),('islands','islands/index.html'),('movie','ride.mp4')]:
         check(digest(data[n])==SAMPLES[k][1], 'Changed '+k)
     town = {name:data['xingtang/'+name] for name in TOWN}
+    for guide in ('day.html','night.html'):
+        for name in ('data/route.kml','data/atlas.kmz'):
+            check(b64encode(town[name]) in data[guide], 'Stale '+name+' in '+guide)
+    notes = data['MusicBox.txt'].decode().replace('music/index.html','MusicBox/index.html').replace('music 目录','MusicBox 目录')
+    check(digest(notes.encode())==SAMPLES['notes'][1], 'Changed recital instructions')
     painting,route = unpack_town(town)
     check(painting==data['images/road.webp'] and route.encode() in data['index.html'],'Changed route')
     book = unpack(data['一叶知秋.epub'],BOOK)
@@ -198,7 +219,7 @@ def inspect_bundle(folder):
     check_paper(data)
     return {'files':len(data),'links':check_pages(data),'media':check_media(data),'zip':manifest['zip'],
             'town':actual['public/downloads/xingtang.zip'],'paper':'3 A4, 180x41 mm SVG, 8 notes, 97 bpm',
-            'book':'3 chapters','atlas':check_atlas(town)}
+            'recital':check_recital(data),'book':'3 chapters','atlas':check_atlas(town)}
 
 
 def open_exhibition(browser, site, out, width, height):
@@ -255,6 +276,20 @@ def open_exhibition(browser, site, out, width, height):
         if width in (812,320):
             check(not errors,errors)
             return result
+        guide = 'day.html' if touch else 'night.html'
+        act(target(guide))
+        light = page.locator('#night')
+        expect(light).to_be_checked(checked=not touch)
+        snapshot('guidebook')
+        act(page.locator('label[for=night]'))
+        expect(light).to_be_checked(checked=touch)
+        expect(page.locator('a[download]')).to_have_count(2)
+        page.goto(home)
+        act(target('MusicBox.mp4'))
+        expect(video).to_have_js_property('videoWidth',1080,timeout=12000)
+        expect(video).to_have_js_property('videoHeight',1920)
+        page.goto(home)
+        result['supplements'] = [guide,'MusicBox.mp4']
         download(target('xingtang/data/atlas.kmz'),'xingtang/data/atlas.kmz')
         download(page.locator('a[download="route.kml"]'),'xingtang/data/route.kml')
         page.goto(home)
@@ -356,6 +391,7 @@ def open_exhibition(browser, site, out, width, height):
         page.goto(home)
         act(target('music/index.html'))
         expect(page.locator('canvas[data-light=studio]')).to_be_visible(timeout=21000)
+        expect(page.get_by_role('button',name='录成短片',exact=True)).to_be_visible()
         button(page,'哼成纸谱')
         sound = page.get_by_role('dialog',name='哼成纸谱')
         expect(sound.get_by_role('button',name='开始录音')).to_have_count(0)

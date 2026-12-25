@@ -17,6 +17,18 @@ from playwright.sync_api import sync_playwright
 HERE = Path(__file__).resolve().parent
 RIDE = 'https://dingkang.vercel.app/?app=xilizhuang-koutou&map=ride'
 SAMPLES = {
+    'instrument': ('outputs/v8/exhibit/music-film/delivery/MusicBox/index.html',
+                   'f29164c6c1d311424ebcf1e7a3f97e9f028976bf1339f3f76039efb6a318a726'),
+    'license': ('outputs/v8/exhibit/music-film/delivery/MusicBox/来源与许可.txt',
+                '647c1838c38a5d59154c6b59f91257cc695a387d7ae600fb0d56470d0c3dbf19'),
+    'recital': ('outputs/v8/exhibit/music-film/delivery/MusicBox.mp4',
+                '6454d89ce69433a666a2393ff051216fa5d979960e320a033edba09439299610'),
+    'notes': ('outputs/v8/exhibit/music-film/delivery/MusicBox.txt',
+              'b941c6d7d12a0768da22a53ea53b0907efe0047795b3f3ee6b4338f7d16969d4'),
+    'day': ('outputs/v8/tools/route-book/交付/行唐路书-日游.html',
+            '4c85e421d76f20d56891a98d188bc35619d2d180a7fa5af64bb6c14f836acc11'),
+    'night': ('outputs/v8/tools/route-book/交付/行唐路书-夜游.html',
+              'bbb2f7a42623ead28bba33333f8b35dda1e4378980b518bf947850baf46c87aa'),
     'box': ('outputs/v8/exhibit/MusicBox-Sound-to-Paper.zip',
             'a2d0a3edcf7c28fec4aedb674f3c1c35aae5f818b3ed80732d59121a3d405994'),
     'room': ('outputs/v8/exhibit/MusicBox-Workshop-Classroom.zip',
@@ -166,6 +178,10 @@ def pictures(site, temp):
 
 def write_site(site, original, work):
     archive = unpack(original['box'], BOX)
+    check(set(archive['来源与许可.txt'].splitlines()) <= set(original['license'].splitlines()),
+          'Incomplete instrument credits')
+    archive.update({'index.html':original['instrument'],'来源与许可.txt':original['license']})
+    notes = original['notes'].decode().replace('MusicBox/index.html','music/index.html').replace('MusicBox 目录','music 目录')
     sheets = unpack(original['room'], ROOM)
     for name in ('试制纸谱.pdf','切割图.svg'):
         check(archive[name]==sheets[name], 'Different editions of '+name)
@@ -178,6 +194,8 @@ def write_site(site, original, work):
               '@SVGDATA@':'data:image/svg+xml;base64,'+b64encode(archive['切割图.svg']).decode('ascii'),
               '@KMLDATA@':'data:application/vnd.google-earth.kml+xml;base64,'+b64encode(town['data/route.kml']).decode('ascii')}
     contents = {
+        'MusicBox.mp4':original['recital'], 'MusicBox.txt':notes.encode(),
+        'day.html':original['day'], 'night.html':original['night'],
         **{'music/'+name:body for name,body in archive.items()},
         **{'music/'+name:sheets[name] for name in CLASS},
         'music/工坊说明.txt':sheets['先读我.txt'],
