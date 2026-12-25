@@ -1,5 +1,7 @@
 'use client';
 
+import {focusStudioTitle} from './StudioFocus';
+
 import {useEffect, useRef, useState, type CSSProperties} from 'react';
 import {ArrowLeft, ArrowUpRight, AudioLines, Download, FileDown, Layers, Pause, Play, RotateCcw, RotateCw, ScanLine, Scissors, Share2, Shuffle, Volume2, VolumeX, X} from 'lucide-react';
 import MusicBoxHum from './MusicBoxHum';
@@ -175,7 +177,7 @@ export default function MusicBoxStudio({entrySearch,motion,onBack,onEdit}:Props)
   return <section className={styles.studio} aria-label="手摇八音盒" inert={!ready} data-playing={playing}>
     <header className={styles.head}>
       <button onClick={onBack} aria-label="返回游戏与 Demo"><ArrowLeft size={20}/><span>返回</span></button>
-      <h1>手摇八音盒</h1>
+      <h1 tabIndex={-1} ref={ready ? focusStudioTitle : undefined}>手摇八音盒</h1>
       <div>
         <button onClick={share} aria-label="分享旋律"><Share2 size={18}/><span>分享</span></button>
         <button className={styles.primary} onClick={()=>{dismiss();player.current?.halt();setPrint(true);}}>

@@ -73,3 +73,12 @@
 2026-12-25 23:47–23:48 北京时间 · `python -X utf8 -u scripts/verify-hometown-ride.py http://127.0.0.1:49301 outputs/v8/rideD small phone wide old audio lost flat no-terrain` 8/8；`http://127.0.0.1:49331 outputs/v8/rideHostD hub0 hub1 hub2 hub3` 4/4。认证增量与异步启动共同运行，四主题分享、换肤仍停在 346 m，旧档和地形降级正常。实访官方 [OAuth 应用管理页](https://platform.openai.com/oauth-apps) 跳转登录，当前浏览器未提供开发者平台会话，无法读取组织准入记录。按[网站登录说明](https://developers.openai.com/siwc/website)与[申请流程](https://developers.openai.com/siwc/request-client-id)区分有限试用、测试和正式开放，未向外提交申请。
 
 2026-12-25 23:47–23:52 北京时间 · `python -X utf8 -u scripts/verify-hometown-road.py http://127.0.0.1:49301 outputs/v8/road4 --size 390x844`。装配与着色修订后，第 4 次真实时钟全程 232.721 秒，5322 m、12 件、600 分。Chrome ANGLE D3D11 / RTX 4070 Laptop GPU，30611 个 RAF 回调间隔，p95=8.1 ms、p99=8.5 ms，唯一一次大于 65 ms 为第 1 米开声前后 469.3 ms。该值包含浏览器音频设备准备，非持续游戏速度。5290.jpg 见摊位、四只纸鸢及角色；finish.png 可保存票或做短片。`scripts/verify-hometown-ride-film.py --base http://127.0.0.1:49301 --out outputs/v8/movieD --cases phone desktop faults loss` 全过。新 MP4 手机 445 帧 18.836 秒，桌面 448 帧 18.825 秒，两份成品独立解码及两种尺寸码检测通过，静音与旧纸质版沿用上一轮证据。
+
+- 2026-12-25 23:55–23:57 北京，354970b，`node scripts/build-hometown-earth.mjs --check` 输出 57410 字节，`python scripts/verify-hometown-atlas.py --base http://127.0.0.1:49301 --out outputs/v8/atlas-a --direct` 独立页面 23 项 PASS。日志 `outputs/v8/{earth-check,atlas-a}.log`。Chrome 模拟尺寸、模型与地图回归，主站与真实设备另记。
+- 大厅六项焦点基线、无皮肤网址及空位在 [入口专项](studio-entry.md) 二轮记录中，待改后验证。
+
+### 2026-12-26 00:03 北京 · 大厅二轮
+
+- Chrome 隔离访客。第一次 `scripts/verify-studio-entry.py` 在 390 宽首排空位失败，第二次在命令进入八音盒后触发按钮取走焦点失败。第三次在直链的服务端页面尚未解除 inert 时就按键，脚本加上等待可操作状态，以及首拍为 0 的前置检查，保留按键、焦点和真实网址全部断言。证据 `outputs/v8/studios-{red,b,c}.log`。
+- `python scripts/verify-studio-entry.py http://127.0.0.1:49331 --out outputs/v8/studios-d` 16 组通过。四主题各 320、390、812、1366，28 次作品进出。夜航 1366 和 390 覆盖六作品键盘或点按、返回或浏览器后退、搜索、Ctrl+K、Esc、工作台切主题时保留首拍变化。16 次大厅进入未创建音频和 WebGL 上下文，截图和焦点坐标在同名目录。模拟触控与缩减动态，独立于实机验收。
+- `python scripts/verify-music-box-workshop.py http://127.0.0.1:49331 --case core --out outputs/v8/box-b` 原版脚本 1366、390 通过。无隐式 style，03 号重印、40 孔与同机连续收稿均通过。见 `outputs/v8/box-b.log`。

@@ -234,7 +234,7 @@
 :global(.theme-cozy) .studios button:hover{background:#fff1ce}
 @container (max-width:920px) {
   .spotlight,.hall .spotlight:has(.card){grid-template-columns:1fr;gap:18px}
-  .studios,.hall .spotlight .studios{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .studios,.hall .spotlight .studios{grid-template-columns:repeat(3,minmax(0,1fr))}
   .studios button{padding:10px 12px}
   :global(.theme-classic) .spotlight .studios{gap:10px;border-block-start:0}
   :global(.theme-classic) .studios button{grid-template-columns:1fr;gap:5px;align-content:start;padding:0 0 9px}
@@ -291,22 +291,4 @@
   :global(.theme-cozy[data-motion=on]) .studios button:hover{transform:rotate(0) translateY(-4px)}
 }
 
-.studios button:global(.porcelain-cover){grid-column:1/-1}
-:global(.theme-night-harbor) .studios button:global(.porcelain-cover){
-  min-height:126px;justify-items:start;align-content:center;padding-left:clamp(16px,3cqw,44px);
-}
-:global(.theme-night-harbor) .studios button:global(.porcelain-cover)::before{
-  background:linear-gradient(90deg,#071226e8,#06162b70 47%,transparent 70%);
-}
-:global(.theme-kinetic) .studios button:global(.porcelain-cover),
-:global(.theme-cozy) .studios button:global(.porcelain-cover){
-  grid-template-columns:auto 1fr;align-items:center;justify-items:start;text-align:left;align-content:center;
-}
-:global(.theme-kinetic) .studios button:global(.porcelain-cover) img,
-:global(.theme-cozy) .studios button:global(.porcelain-cover) img{grid-row:1/3;object-position:72% center}
 .studios button:global(.porcelain-cover) img{object-position:74% center}
-:global(.theme-cozy) .studios button:global(.porcelain-cover) img{width:clamp(90px,20cqw,220px)}
-:global(.theme-cozy) .studios button:global(.porcelain-cover) strong,
-:global(.theme-kinetic) .studios button:global(.porcelain-cover) strong{align-self:end}
-:global(.theme-cozy) .studios button:global(.porcelain-cover) span,
-:global(.theme-kinetic) .studios button:global(.porcelain-cover) span{align-self:start}

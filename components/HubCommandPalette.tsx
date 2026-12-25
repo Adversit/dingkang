@@ -60,6 +60,7 @@ export default function HubCommandPalette({disabled, recentIds, currentTheme, on
     input.current?.focus({preventScroll: true});
     return () => {
       element.close();
+      if (document.activeElement !== document.body) return;
       const opener = previous instanceof HTMLElement && previous !== document.body && previous.isConnected
         ? previous : document.querySelector<HTMLElement>('.hub-command-trigger');
       opener?.focus({preventScroll: true});

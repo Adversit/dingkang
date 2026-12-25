@@ -3,7 +3,7 @@
 import {lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type RefObject} from 'react';
 import {ArrowRight, ArrowUpRight, ChevronDown, Gamepad2, LoaderCircle, Search, Share2, Sparkles, Star, X} from 'lucide-react';
 import {modules, moduleById, type HubModule} from '@/lib/hub/catalog';
-import {porcelainReturn} from '@/lib/hub/space-navigation';
+import {isShowcase, porcelainReturn} from '@/lib/hub/space-navigation';
 import type {WorkId} from '@/lib/hub/portfolio';
 import {moduleArtwork, type HubTheme} from '@/lib/hub/theme';
 import {shortGames} from '@/lib/short-games/registry';
@@ -91,6 +91,17 @@ export default function HubLaunchpad({
   if(answer&&(answer.query!==query||!authenticated))setAnswer(undefined);
   const {suggestion,message,busy}=answer??{};
   const current=useRef<AbortController|null>(null);
+  const lastSection=useRef(section);
+  useEffect(()=>{
+    const from=lastSection.current;
+    lastSection.current=section;
+    if(section!=='play'||!isShowcase(from))return;
+    const cover=document.querySelector<HTMLButtonElement>('#hub-catalog button.'+from+'-cover');
+    if(!cover)return;
+    cover.focus({preventScroll:true});
+    const bounds=cover.getBoundingClientRect();
+    if(bounds.top<0||bounds.bottom>window.innerHeight)cover.scrollIntoView({block:'center',behavior:'instant'});
+  },[section]);
   const boxMatch=query&&!favoriteView&&matchesAction('music-box',query);
   const porcelainMatch=query&&!favoriteView&&matchesAction('porcelain',query);
   const astraMatch=query&&!favoriteView&&matchesAction('astra',query);

@@ -303,7 +303,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     if(query.get('demo')!==section)return;
     const via=section==='porcelain'?porcelainReturn(routeSearch.current):'play';
     if(via!=='play')query.set('via',via);
-    const url=moduleUrl(null,appearance.theme,query.toString());
+    const url=moduleUrl(null,explicitTheme.current,query.toString());
     history.replaceState({...history.state,hubSection:section},'',url);
     acceptedUrl.current=url;
     routeSearch.current=new URL(url,location.origin).search;

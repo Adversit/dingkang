@@ -1,5 +1,7 @@
 'use client';
 
+import {focusStudioTitle} from './StudioFocus';
+
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {ArrowLeft, Download, MailOpen, Maximize, Minimize, Music2, Pause, Play, RotateCcw, Share2, Square, Volume2, VolumeX, X} from 'lucide-react';
 import type {buildBloomScene} from '@/lib/hub/bloom-scene';
@@ -418,7 +420,7 @@ export default function BloomStudio({motion, onBack, onShare}: Props) {
     </svg>
     <header className={styles.top}>
       <button type="button" onClick={onBack}><ArrowLeft size={20}/>返回</button>
-      <h1>光蝶星云</h1>
+      <h1 tabIndex={-1} ref={focusStudioTitle}>光蝶星云</h1>
       <button type="button" onClick={onShare} title="只分享光蝶体验入口"><Share2 size={18}/>分享</button>
     </header>
     <div className={styles.bottom}>

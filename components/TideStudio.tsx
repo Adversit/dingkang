@@ -1,5 +1,7 @@
 'use client';
 
+import {focusStudioTitle} from './StudioFocus';
+
 import {
   useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent,
 } from 'react';
@@ -391,7 +393,7 @@ export default function TideStudio({motion, onBack, onShare}: Props) {
   return <section className={styles.studio} aria-label="潮汐剧场" data-source={source} data-mark={selected}>
     <header className={styles.heading}>
       <button type="button" onClick={onBack} aria-label="游戏与 Demo"><ArrowLeft size={18}/><span>游戏与 Demo</span></button>
-      <h1>潮汐剧场</h1>
+      <h1 tabIndex={-1} ref={focusStudioTitle}>潮汐剧场</h1>
       <button type="button" onClick={onShare} aria-label="分享" title="分享剧场入口，不含私人项目"><Share2 size={17}/>分享入口</button>
     </header>
     <audio ref={audio} src="/assets/lantern/harbor.mp3" loop preload="none"/>

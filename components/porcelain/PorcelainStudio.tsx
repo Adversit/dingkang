@@ -1,5 +1,7 @@
 'use client';
 
+import {focusStudioTitle} from '../StudioFocus';
+
 import {useEffect, useRef, useState, type PointerEvent as ReactPointer} from 'react';
 import {
   ArrowLeft, ArrowUpRight, Check, Download, FileBox, ImageDown, Link2, LoaderCircle, Move3d,
@@ -210,7 +212,7 @@ export default function PorcelainStudio({entrySearch,motion,backLabel,onBack,onE
       data-motion={motion?'on':'off'} data-shape={shape} data-playing={playing}>
     <header className={styles.head}>
       <button onClick={onBack} aria-label={backLabel}><ArrowLeft size={19}/><span>返回</span></button>
-      <h1>音乐瓷</h1>
+      <h1 tabIndex={-1} ref={hydrated ? focusStudioTitle : undefined}>音乐瓷</h1>
       <div>
         <button onClick={copy} aria-label="复制作品链接"><Link2 size={18}/><span>分享</span></button>
         <button onClick={packageWork} className={styles.primary}><Download size={17}/>带走作品</button>

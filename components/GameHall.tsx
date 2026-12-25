@@ -27,9 +27,9 @@ const guides: Record<string,string> = {
 };
 
 const experiences=[
-  {app:musicBoxDemo,image:'/assets/music-box/cover.svg',action:'摇出旋律，打印纸谱'},
-  {app:porcelainDemo,image:'/assets/porcelain/cover.svg',action:'八拍做一件瓷器'},
+  {app:musicBoxDemo,image:'/assets/music-box/cover.svg',action:'哼唱变纸谱'},
   {app:astraDemo,image:'/assets/astra/cover.webp',action:'用照片演奏'},
+  {app:porcelainDemo,image:'/assets/porcelain/cover.svg',action:'八拍做一件瓷器'},
   {app:bloomDemo,image:'/assets/hub/bloom.webp',action:'画光轨做请柬'},
   {app:tideDemo,image:'/assets/hub/tide.webp',action:'制作开场片头'},
   {app:lanternGame,image:'/assets/hub/lantern.webp',action:'转动小岛解谜'},

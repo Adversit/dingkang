@@ -1,5 +1,7 @@
 'use client';
 
+import {focusStudioTitle} from './StudioFocus';
+
 import {useCallback, useEffect, useEffectEvent, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent} from 'react';
 import {
   ArrowLeft, ArrowUpRight, BookOpen, CircleHelp, Download, ImagePlus, Infinity as InfinityIcon,
@@ -324,7 +326,7 @@ export default function AstraStudio({entrySearch, onClose, motion = true}: Props
     data-source={source} data-expanded={expanded} data-show={showing} onKeyDown={containFocus}>
     <header className={styles.top}>
       <button type="button" aria-label="返回" onClick={onClose}><ArrowLeft size={20}/><span>返回</span></button>
-      <h1><em>Astra</em> 万花琴</h1>
+      <h1 tabIndex={-1} ref={hydrated ? focusStudioTitle : undefined}><em>Astra</em> 万花琴</h1>
       <div inert={recording}>
         {expanded ? <button type="button" title="隐藏控件并循环演奏" onClick={show}>
           <MonitorPlay size={19}/><span>循环展陈</span>
