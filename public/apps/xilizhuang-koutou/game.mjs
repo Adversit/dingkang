@@ -31,6 +31,9 @@ let fair;
 
 const canvas = document.querySelector('#village-world'),
   mapCanvas = document.querySelector('#route-map');
+const waypoint = road.querySelector('[data-action="waypoint"]');
+const mobile = matchMedia('(pointer: coarse)');
+const walkControls = road.querySelectorAll('.xk-hud-top, .xk-notice-wrap, .xk-dpad, .xk-prompt-bar, .xk-interact-btn');
 const field = (name) => document.querySelector(`[data-game="${name}"]`);
 function setText(name, text) {
   const el = field(name);
@@ -165,7 +168,7 @@ function setPanel(name) {
   }
   music.pause(name === 'pause');
   safeSave();
-  if (!opened && name) previousFocus = document.activeElement;
+  if (!opened && name) previousFocus = document.activeElement === waypoint ? canvas : document.activeElement;
   opened = name;
   document.documentElement.dataset.gamePanel = name || '';
   const stage = canvas.closest('main');
@@ -376,7 +379,7 @@ function startGuide(id) {
     guideGoal = null;
     return;
   }
-  notify('正在沿路步行，按方向键即可接管。');
+  notify(mobile.matches ? '正在领路，点左下方向键可自己走。' : '正在沿路步行，按方向键即可接管。');
   renderHUD(true);
 }
 function interact() {
@@ -435,29 +438,58 @@ function renderHUD(force = false) {
     guide.length ? `沿路 ${formatDistance(pathLength(state.position, guide))}` :
       next ? `直线 ${formatDistance(d)}` : '纪念册已集齐',
   );
-  setText(
-    'hint',
-    find ? `拾珍 ${state.keepsakes.length} / ${KEEPSAKES.length}` :
-    near && (near === next || state.pages.some((p) => p.id === near.id))
-      ? near === next
-        ? near.action
-        : '重温此页'
-      : guideGoal
-        ? '留意路边的小物'
-        : '方向键行走 · E 互动',
-  );
+  const arrived = near && near === next;
+  const visited = near && state.pages.some(p => p.id === near.id);
+  let hint = '方向键行走 · E 互动';
+  if (find) hint = `拾珍 ${state.keepsakes.length} / ${KEEPSAKES.length}`;
+  else if (arrived) hint = mobile.matches && !waypoint.hidden ? '点路标互动' : near.action;
+  else if (visited) hint = '重温此页';
+  else if (guideGoal) hint = '留意路边的小物';
+  else if (mobile.matches) {
+    hint = waypoint.hidden ? '点右下角领路' : '点路标前往';
+    if (!next) hint = '翻阅纪念册';
+  }
+  setText('hint', hint);
   for (const el of document.querySelectorAll('[data-action="guide"]'))
     el.setAttribute('aria-pressed', String(Boolean(guideGoal)));
   for (const el of document.querySelectorAll('[data-action="sound"]'))
     el.setAttribute('aria-pressed', String(state.sound));
   const label = document.querySelector('[data-action="interact"] [data-game="interact-label"]');
   if (label) label.textContent = find ? '拾取' + find.name :
-    near && near === next ? near.action :
-    near && state.pages.some(p => p.id === near.id) ? '重温此页' :
+    arrived ? near.action :
+    visited ? '重温此页' :
     guideGoal ? '停步' : next ? '自动领路' : '纪念册';
   setText('sound-label', state.sound ? '音乐开' : '音乐关');
 }
 const formatDistance = (m) => (m >= 1000 ? `${(m / 1000).toFixed(2)} 公里` : `${Math.round(m)} 米`);
+
+function placeWaypoint(point) {
+  if (!point || opened) {
+    waypoint.hidden = true;
+    return;
+  }
+  const stop = STOPS[state.pages.length];
+  setText('waypoint-label', stop.action);
+  waypoint.hidden = false;
+  const width = waypoint.offsetWidth, height = waypoint.offsetHeight;
+  const left = Math.round(Math.max(8, Math.min(canvas.clientWidth - width - 8, point.x - width / 2)));
+  const top = Math.round(point.y - height);
+  if (top < 0 || left + width > canvas.clientWidth) {
+    waypoint.hidden = true;
+    return;
+  }
+  // The stop can pass behind the toolbar, notice, or on-screen controls while walking.
+  for (const el of walkControls) {
+    const r = el.getBoundingClientRect();
+    if (r.height && left + width > r.left && left < r.right && top + height + 10 > r.top && top < r.bottom) {
+      waypoint.hidden = true;
+      return;
+    }
+  }
+  waypoint.style.transform = `translate(${left}px, ${top}px)`;
+  waypoint.style.setProperty('--point', `${Math.round(point.x - left)}px`);
+}
+
 function draw() {
   if (road.hidden || !state || !paint || document.hidden) return;
   let action = lastMove ? 'walk' : 'idle';
@@ -471,7 +503,7 @@ function draw() {
             ? 'receive'
             : 'stamp'
       : 'stamp';
-  paint(state, t, pace, action, reduced(), guide);
+  placeWaypoint(paint(state, t, pace, action, reduced(), guide));
   if (opened === 'story' && !exchange.hidden)
     paintExchange(exchange, action === 'idle' ? 'stamp' : action, t, reduced());
 }
@@ -506,7 +538,8 @@ function tick(now) {
         guideGoal = null;
         const item = nearbyKeepsake(world, state);
         notify(home ? '回到西李庄了。年年出门，岁岁归来。' :
-          item ? `看见${item.name}了，按拾取收进纪念册。` : '到了，按右下角按钮或 E 互动。');
+          item ? `看见${item.name}了，按拾取收进纪念册。` :
+          mobile.matches ? '' : '到了，按右下角按钮或 E 互动。');
         music.chime(home ? [74, 71, 69, 66, 62] : [69, 74]);
       }
     }
@@ -629,6 +662,24 @@ mapCanvas?.addEventListener('click', (e) => {
   }
 });
 canvas?.addEventListener('click', () => canvas.focus({ preventScroll: true }));
+
+let signPress;
+waypoint.addEventListener('pointerdown', (e) => {
+  signPress = e.isPrimary && e.button === 0 ? e : null;
+});
+waypoint.addEventListener('pointermove', (e) => {
+  if (signPress && Math.hypot(e.clientX - signPress.clientX, e.clientY - signPress.clientY) > 10)
+    signPress = null;
+});
+waypoint.addEventListener('pointercancel', () => { signPress = null; });
+
+// Notices resize even when reduced motion has stopped the scene redraws.
+const hudResize = new ResizeObserver(() => {
+  if (road.hidden || !state) return;
+  draw();
+  renderHUD(true);
+});
+for (const el of walkControls) hudResize.observe(el);
 
 function showRoad(pause) {
   fair.hide();
@@ -772,6 +823,13 @@ document.addEventListener('click', async (e) => {
       }
       location.assign(el.href);
       return;
+    } else if (a === 'waypoint') {
+      const next = STOPS[state.pages.length];
+      if (opened || road.hidden || waypoint.hidden || !next || guideGoal === next.node) return;
+      if (e.detail && (!signPress || !waypoint.contains(document.elementFromPoint(e.clientX, e.clientY)))) return;
+      signPress = null;
+      if (nearbyStop(world, state.position) === next) showStory(next);
+      else startGuide(next.node);
     } else if (a === 'interact') interact();
     else if (a === 'choose') choose(el.dataset.value);
     else if (a === 'seek') {

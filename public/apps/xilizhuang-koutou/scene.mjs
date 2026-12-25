@@ -475,20 +475,12 @@ export function createScene(canvas, world) {
       fillPoly(ctx, [[x - 6, y - 64 + lift], [x + 6, y - 64 + lift], [x, y - 55 + lift]], item.color);
     }
     const next = stops[state.pages.length];
-    if (next) {
-      const [x, y] = project(next.x, next.y);
-      if (x > 24 && x < width - 24 && y > 36 && y < height - 10) {
-        ctx.save();
-        ctx.fillStyle = '#573f30';
-        ctx.textAlign = 'center';
-        ctx.font = 'bold 14px sans-serif';
-        ctx.strokeStyle = '#f9efd9';
-        ctx.lineWidth = 4;
-        ctx.strokeText(next.stop.action, x, y - 26 * zoom);
-        ctx.fillText(next.stop.action, x, y - 26 * zoom);
-        ctx.restore();
-      }
-    }
+    if (!next) return null;
+    const [x, y] = project(next.x, next.y);
+    if (x <= 24 || x >= width - 24 || y <= 36 || y >= height - 10) return null;
+    // Keep the tip above the walker's head when approaching the sign from the north.
+    const aboveWalker = Math.abs(cx - x) < 94 && y >= cy && y - cy < 80 * zoom;
+    return { x, y: (aboveWalker ? cy : y) - 56 * zoom };
   };
 }
 

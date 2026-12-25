@@ -119,7 +119,7 @@
         </div>
 
         <div class="xk-prompt-bar">
-          <p class="xk-hint-text" data-game="hint">方向键或 WASD 行走，靠近地标按确认键互动</p>
+          <p class="xk-hint-text" data-game="hint"></p>
           <span class="xk-save-pill" data-game="save">进度就绪</span>
         </div>
 
@@ -132,6 +132,12 @@
           </button>
         </div>
       </section>
+      <button type="button" class="xk-waypoint" data-action="waypoint" hidden>
+        <span data-game="waypoint-label"></span>
+        <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+          <path d="M3 10h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
     </main>
 
     <section class="xk-modal-backdrop" data-panel="story" role="dialog" aria-modal="true" aria-labelledby="xk-story-title" hidden>
@@ -278,7 +284,7 @@
             <h3>操作方式</h3>
             <ul>
               <li><strong>移动</strong>：方向键 / WASD，手机可用左下方向键</li>
-              <li><strong>互动</strong>：回车 / 空格 / E，或点击右下角“互动”</li>
+              <li><strong>互动</strong>：点路标前往，到达后再点一次。也可点右下角的按钮，或按回车、空格、E。</li>
               <li><strong>快捷面板</strong>：M 打开路线图，J 打开纪念册，Esc 暂停或关闭窗口</li>
             </ul>
           </div>
