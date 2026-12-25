@@ -185,3 +185,13 @@ GitHub Adversit/dingkang 非强制推送，git ls-remote origin refs/heads/main 
 - 2026-12-26 01:46–01:49 北京时间。先写 [交付契约](showcase-next.md)。用 Python -B -X utf8 scripts/showcase/build.py --root . --edition 20261226-p --xingtang-sha256 993d6fbcc38442693b74c1a3885b8a1caab5528adb14234d9cc2a4cd995cf385。原料 12 项。含新版村镇展台的 ZIP 39,856,483 字节，SHA-256 70c7d30f4500a82fae653dc342ba82d493de05cafbb7729ee4add51ce249e18f。打包和复检保持原有解压上限。原始音轨、纸谱、课堂材料均为合成或公开示例。
 - python -B -X utf8 scripts/showcase/verify.py outputs/v8/showcase/20261226-p --browser chrome 及 msedge，Chrome 159.0.8154.113 和 Edge 159.0.4402.78 离线解压各四种尺寸通过（1440×900、812×375、390×844、320×640）。两份报告核对 47 项原件和 72 个链接，含日游、夜游的灯光切换及两种地理文件原字节，原件播放器、八拍工坊录片入口、纸谱试听和校对、救援、村镇地图、样书。两个 MP4 各有 H.264 1080×1920、非静音 AAC 和能解码的片尾链接。检查 390 路书和 320 导览截图，按钮及来源可读。证据在该版 evidence/{chrome,msedge}/check.json 与同目录截图。
 - 片尾扫码需要网络，未做实机扫码。独立成品内八音盒为已签样片版，与之后的主站起音调整分开记录。离线版可选本地音频，麦克风录制留给安全来源。实体机芯、印刷和 Google Earth Pro 本机导入待验。
+
+### 第三批 · 合并主树，生产前
+
+- 2026-12-26 01:50–01:52 北京时间，应用代码基线 4b55673。git ls-files 全量 187 个 *.test.mjs，清单 outputs/v8/node-files-p.txt。原生 Windows 以 node --experimental-strip-types --test --test-concurrency=3 执行，1342/1344。outputs/v8/windows-p.tap 记录一处 part file 的符号链接权限 EPERM 和父用例计数 2，未跳过、放宽断言或更改系统设置。相同 187 文件在 Ubuntu-22.04，Node 22.14、workerd 2026-05-15、独立 /tmp 链接目录下复跑，1344/1344，0 跳过。见 outputs/v8/linux-p.log、work/v8/linux-4rO7nRov/full.tap。pnpm typecheck 通过。62b0625 至本批 189 项 JS/TS 变更文件 ESLint 0 错误，6 条 @next/next/no-img-element。见 type-p.log 与 lint-p.json。
+- 49331 匿名工作台重试 T08D 的 --case gap。保留约 606.1 ms 编码启动空隙，首拍从晚 360 ms 改为早 26 ms，八拍最大绝对偏差 34 ms。1080×1920 H.264 / AAC，三次片尾整帧扫码重开同一份 60 BPM 旋律。见 outputs/v8/exhibit/music-film/hub/CHECK.md 和 integrated/gap.json。此结果与独立工坊的 20 ms 分开。
+- [邮航实录](voyage-film-test.md) 23.867 秒、480 分、九点最大偏差 36.1 ms。第三次投递切布局时捕获帧间隔约 260 ms。保留实测间隔，未插帧。
+
+- 01:51–01:52，离线包 Q 使用修订版八音盒 pickup 单页（SHA-256 37015c91a8a9469ecddfd420a609435a8b58a5fc1461f3b54e04319c275ce72d）与同版许可，重跑 T08E 构建与双浏览器命令，版号改为 20261226-q。Chrome 和 Edge 各四种尺寸通过。47 文件、72 链接，与 P 相同的两份路书和两部已核样片。outputs/v8/showcase/20261226-q/Dingkang-Showcase.zip 为当前交付，39,857,354 字节，SHA-256 3e16def909baac041e0acd2bff8ac99471f97530a1afaca6d0428e8b469d8add，证据在同目录 evidence。
+
+- 01:53 北京。pnpm build:vercel 和 pnpm build 均退出 0。两次构建前置的行唐站点包与 17 文件 6,188,333 字节的批准摘要一致。vinext 对部分动态路由给出静态分类提醒。日志 outputs/v8/vercel-p.log、vinext-p.log。后续提交仅涉及本机复现工具、离线展包清单及核验报告。T07E/F 的本地功能、布局、离线和 Google 对照已记，生产验收随 T10C 在发布后单列。

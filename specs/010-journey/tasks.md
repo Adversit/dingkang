@@ -45,13 +45,13 @@
 
 - [x] T06C [灯塔邮航触屏按下与起航分开，避免轻点扣血](voyage-touch-test.md)。
 - [x] T06D [灯塔邮航终局航迹和音乐，保留一键再玩](voyage-replay-test.md)。
-- [ ] T06E 灯塔邮航试播短片与原声同步。
+- [x] T06E [灯塔邮航试播短片与原声同步](voyage-film-test.md)。
 - [ ] T07E [沿路走的首帧插画、认路依据与网络失败](walk-plates.md)。
 - [ ] T07F [三维村镇沙盘点选街口，对照 Google Maps](pick-place.md)。
-- [ ] T08D [八音盒原创短片与声音，供手机分享](music-box-film-test.md)。
-- [ ] T08E 重组发行用作品集，断网打开新沙盘、路书和录制工坊。
+- [x] T08D [八音盒原创短片与声音，供手机分享](music-box-film-test.md)。
+- [x] T08E [重组发行用作品集，断网打开新沙盘、路书和录制工坊](showcase-next.md)。
 - [x] T09D [作品集带走行唐路书，用同一比例看村镇](route-book-test.md)。
-- [ ] T09E 按使用场景定制可带走的提案和验收要点。
+- [x] T09E [按使用场景定制可带走的提案和验收要点](work-proposals-test.md)。
 - [ ] T10C 集成各项、刷新离线成品、生产和网页复验。
 
 公开 ChatGPT OAuth 受合作方和账户配置限制。真实手机及平台 SDK、广告准入、实体纸带与机芯、现场道路及用户视觉验收未验证。“颗粒度对齐”尚缺历史 ID 或画面证据，不用其他游戏代签。

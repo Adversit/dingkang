@@ -17,9 +17,9 @@ from playwright.sync_api import sync_playwright
 HERE = Path(__file__).resolve().parent
 RIDE = 'https://dingkang.vercel.app/?app=xilizhuang-koutou&map=ride'
 SAMPLES = {
-    'instrument': ('outputs/v8/exhibit/music-film/delivery/MusicBox/index.html',
-                   'f29164c6c1d311424ebcf1e7a3f97e9f028976bf1339f3f76039efb6a318a726'),
-    'license': ('outputs/v8/exhibit/music-film/delivery/MusicBox/来源与许可.txt',
+    'instrument': ('outputs/v8/exhibit/music-film/pickup/MusicBox/index.html',
+                   '37015c91a8a9469ecddfd420a609435a8b58a5fc1461f3b54e04319c275ce72d'),
+    'license': ('outputs/v8/exhibit/music-film/pickup/MusicBox/来源与许可.txt',
                 '647c1838c38a5d59154c6b59f91257cc695a387d7ae600fb0d56470d0c3dbf19'),
     'recital': ('outputs/v8/exhibit/music-film/delivery/MusicBox.mp4',
                 '6454d89ce69433a666a2393ff051216fa5d979960e320a033edba09439299610'),
