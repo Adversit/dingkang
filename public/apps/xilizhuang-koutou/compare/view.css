@@ -490,6 +490,15 @@ dialog::backdrop {
   white-space: nowrap;
   color: white;
 }
+.map-check {
+  align-items: center;
+  font-size: 16px;
+}
+.map-check a:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 .map-source {
   padding: 8px 24px;
   display: flex;

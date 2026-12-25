@@ -3,6 +3,7 @@ import {mapPanel,badge} from './geo-panel.mjs';
 import {checkBuildings,decodeTerrain,journey} from './geo-data.mjs';
 import {stopNames,blend,preset,follow,magnify} from './geo-camera.mjs';
 import {routeInk} from './geo-route.mjs';
+import {mapComparison} from './geo-compare.mjs';
 import {bindTravel} from './geo-controls.mjs';
 import {createPlan} from './geo-plan.mjs';
 
@@ -384,6 +385,16 @@ function toggleMarks(){
     if(animate)transition(tracking());
     else {view=tracking();wake();}
   }
+  const compare = mapComparison(sources,world,path,target=>{
+    if(target.key){
+      playState(false);trip=null;framed=false;
+      select(target.key);view=home();
+    }else seek(target.m,false);
+    view.x=target.x;view.z=target.z;
+    view.yaw=0;view.tilt=1.09;
+    view.mpp=180/Math.min(view.width,view.height);
+    stage.focus({preventScroll:true});
+  },signal);
   scrub.addEventListener('input',()=>{
     seek(+scrub.value===+scrub.max?path.length:+scrub.value,false);
   },{signal});
@@ -412,7 +423,7 @@ function toggleMarks(){
       case 'music':void toggleSong();break;
       case 'download':download();break;
       case 'clean':toggleMarks();break;
-      case 'info':freeze();sources.showModal();break;
+      case 'info':freeze();compare(view,progress,place);break;
       case 'dismiss':button.closest('dialog').close();break;
       case 'road':case 'village':case 'market':case 'lake':leave(action);break;
     }

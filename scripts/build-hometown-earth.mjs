@@ -1,31 +1,20 @@
 // Offline map for Google Earth and GIS import. Coordinates come only from the published OSM snapshot.
 import {readFileSync, writeFileSync} from 'node:fs';
+import {coordinates,surveyOrigin as origin} from '../public/apps/xilizhuang-koutou/fair/geo-reference.mjs';
 import {pathToFileURL} from 'node:url';
 
 const source = new URL('../public/apps/xilizhuang-koutou/data/roads.json', import.meta.url);
 const target = new URL('route.kml', source);
 const snapshot = '2026-12-01';
 const credit = '© OpenStreetMap contributors · ODbL 1.0';
-const east = 111320;
-const origin = [114.3404406, 38.5955602];
-
 function requireMap(condition, text) {
   if (!condition) throw new RangeError(text);
-}
-
-// Exact inverse of project() in scripts/build-xilizhuang-map.py, including the south-positive axis.
-function coordinates([x, y]) {
-  requireMap(Number.isFinite(x) && Number.isFinite(y) && Math.abs(x) < 10000 && Math.abs(y) < 10000,
-    '坐标不在行唐局部地图范围内。');
-  const lon = origin[0] + x / (east * Math.cos(origin[1] * Math.PI / 180));
-  const lat = origin[1] - y / east;
-  return [lon.toFixed(7), lat.toFixed(7)];
 }
 
 function lookAt(points) {
   const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
   const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
-  const [lon, lat] = coordinates([(left + right) / 2, (top + bottom) / 2]);
+  const [lon, lat] = coordinates([(left + right) / 2, (top + bottom) / 2],origin);
   const range = Math.ceil(Math.max(right - left, bottom - top) * 1.8);
   return `<LookAt><longitude>${lon}</longitude><latitude>${lat}</latitude><range>${range}</range><altitudeMode>clampToGround</altitudeMode></LookAt>`;
 }
@@ -36,7 +25,7 @@ function pin(id, label, position, osm, details, style) {
         <description>${details} OSM 节点 ${osm}。${credit} · ${snapshot}</description>
         <styleUrl>#${style}</styleUrl>
         <ExtendedData><Data name="osm_node"><value>${osm}</value></Data></ExtendedData>
-        <Point><altitudeMode>clampToGround</altitudeMode><coordinates>${coordinates(position).join(',')}</coordinates></Point>
+        <Point><altitudeMode>clampToGround</altitudeMode><coordinates>${coordinates(position,origin).join(',')}</coordinates></Point>
       </Placemark>`;
 }
 
@@ -57,7 +46,7 @@ function line(id, title, label, details, points, metadata) {
           <tessellate>1</tessellate>
           <altitudeMode>clampToGround</altitudeMode>
           <coordinates>
-            ${points.map(p => coordinates(p).join(',')).join('\n            ')}
+            ${points.map(p => coordinates(p,origin).join(',')).join('\n            ')}
           </coordinates>
         </LineString>
       </Placemark>

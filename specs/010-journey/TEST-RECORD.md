@@ -5,3 +5,13 @@
 ## 基线 2026-12-25 22:01–22:05
 
 本轮开始时 git status -sb 干净，HEAD、main、origin/main、git ls-remote origin refs/heads/main 同为 62b0625。另两个工作树是基线的祖先。既有生产证据见 009 和 outputs/v7/RELEASE.md。未沿用历史回归作为新验收。
+
+## 八音盒 · 22:09–22:11
+
+先把新作品目录、曲谱切换、二维码场景写入回归。`node --experimental-strip-types --test tests/games-api.test.mjs tests/hub-spaces-v5.test.mjs tests/lantern-share-qr.test.mjs tests/hub-launchpad.test.mjs` 首轮 28/31，新三项未实现。接入 89623a3 的可分享地址、目录、搜索和 QR 规则后，31/31 通过，见 outputs/v8/studio-entry-{red,core}.log。纸谱二维码仅包含同源公开八拍配方。浏览器、扫码识别、打印尺寸另测。
+
+2026-12-25 22:16 北京时间 · US1 地图投影。新增测试先因缺少 geo-reference.mjs 失败，接入后 `node --test tests/hometown-reference.test.mjs tests/hometown-earth.test.mjs` 9/9 通过。逐点核对 127 个 WGS84 位置的卫星图与地形图链接、19 个路网节点、异常输入、KML 文件完全一致。链接生成和实际外站可用性分开记录。
+
+2026-12-25 22:20 北京时间 · `python -X utf8 scripts/verify-hometown-reference.py http://127.0.0.1:49301 --out outputs/v8/ref2`。初次使用关闭监视的临时 Vite 服务缓存了旧资源目录，新 geo-compare.mjs 请求 404。启用正常的文件监视后，Chrome 模拟 320×568、1360×816、390×844、812×375 四组通过。访客进入、路口 0/57/126、打开与隔离新标签、原地跳转、平面平移、模型中心。出站由 Playwright 截获，外站在线画面未验。复看小屏后改进按钮换行，新增两个地名点。
+
+2026-12-25 22:22–22:23 北京时间 · 同一参考图脚本 `--out outputs/v8/ref3` 调整后四组 4/4，含地名点、模型平移后的实际中心。`pnpm exec eslint` 覆盖 geo-compare、geo-reference、geo-panel、geo、compare/view、build-hometown-earth、hometown-reference，退出 0。`node --experimental-strip-types --test` 运行全部 `tests/hometown*.test.mjs` 102/102，通过记录 outputs/v8/ref-{eslint,tests}.log。Google Maps 公开网页 22:07 提示异常流量，未通过人机核验。

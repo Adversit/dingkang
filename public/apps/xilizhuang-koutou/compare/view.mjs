@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { mapsUrl } from '../fair/geo-reference.mjs';
 import { GLTFLoader } from '/apps/yourwar-battle-forge/assets/vendor/GLTFLoader.js';
 const by = (id) => document.getElementById(id),
   stage = by('stage'),
@@ -32,7 +33,18 @@ const ctl = [...document.querySelectorAll('[data-mode]')];
 function on(id, fn) {
   by(id).addEventListener('click', fn);
 }
-on('papers', () => by('credits').showModal());
+on('papers', () => {
+  for (const item of items) {
+    const link = document.querySelector('[data-satellite="' + item.key + '"]');
+    link.hidden = !item.survey;
+    if (item.survey) {
+      const { origin, center } = item.survey;
+      link.href = mapsUrl(origin, { x: center[0] + panX, z: center[1] + panZ }, 'satellite', 16 + Math.log2(zoom));
+    }
+  }
+  by('credits').showModal();
+  by('credits').scrollTop = 0;
+});
 on('close', () => by('credits').close());
 function request() {
   if (!rendering || frame || document.hidden) return;
@@ -107,6 +119,7 @@ async function restore(item) {
   const glb = await new Response(source.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const scene = (await new GLTFLoader().parseAsync(glb, '')).scene;
   const stats = scene.children[0].userData;
+  item.survey = stats;
   item.label.querySelector('.description').textContent = stats.footprints + ' 个建筑轮廓';
   item.save.disabled = false;
   item.save.onclick = () => {

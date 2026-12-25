@@ -175,6 +175,42 @@
 #geo dialog h3 {margin:22px 0 12px;font-size:17px}
 #geo dialog p {line-height:1.7;margin:0 0 12px}
 .geo-content {padding:4px 23px 23px}
+#geo .geo-info header {z-index:1}
+#geo .geo-check {
+  margin:4px -5px 16px;padding:12px 14px 9px;border-radius:16px;
+  background:#e2eadc;color:#164d44;
+}
+#geo .geo-check h3 {margin:0 0 9px}
+.geo-location,.geo-sample {display:flex;align-items:center;gap:12px}
+#geo .geo-location select {
+  height:44px;min-width:0;width:100%;padding:0 6px;border-radius:9px;
+  color:var(--ink);background:#fffdf6;border:1px solid #639080;font:inherit;font-size:16px;
+}
+#geo .geo-location button {background:#fdfaf0;padding:0 10px;flex-shrink:0}
+#geo .geo-location button[hidden] {display:none}
+.geo-sample {margin-top:10px}
+.geo-sample svg {
+  flex:none;width:clamp(70px,20vw,96px);background:#fff8e8;border:1px solid #becebb;border-radius:12px;
+}
+.geo-sample-water {fill:#91c9cf}
+.geo-sample-other,.geo-sample-main {fill:none;stroke:#728e7b;stroke-width:4;stroke-linecap:round}
+.geo-sample-main {stroke:var(--fire);stroke-width:6}
+.geo-sample circle {fill:#0f554a;stroke:white;stroke-width:3}
+.geo-sample-arrow {fill:var(--ink)}
+.geo-sample output {display:block;font-size:14px;font-variant-numeric:tabular-nums;line-height:1.4}
+.geo-sample nav {display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
+.geo-sample a {
+  display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:9px;
+  padding:0 12px;color:#fff9eb;background:#1b514b;font-size:16px;text-underline-offset:4px;
+}
+.geo-sample a+a {background:#fffaf1;color:#174b44}
+#geo .geo-check p {margin:8px 0 0;font-size:14px;line-height:1.5}
+@media(max-width:410px) {
+  .geo-content {padding-inline:16px}
+  #geo .geo-check {padding:10px}
+  .geo-location,.geo-sample {gap:6px}
+  .geo-sample a {padding:0 5px}
+}
 .geo-links,.geo-handoff {display:flex;flex-wrap:wrap;gap:6px}
 .geo-links a {padding:8px 11px;color:#225449;background:#dfebde;border-radius:9px}
 .geo-links a[download$=".kml"] {display:inline-flex;align-items:center;gap:6px;background:#1b514b;color:#fff;min-height:44px}
