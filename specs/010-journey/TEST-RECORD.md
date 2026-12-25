@@ -166,3 +166,16 @@ GitHub Adversit/dingkang 非强制推送，git ls-remote origin refs/heads/main 
 - 01:25 完成最后一处文字换行调整，Node --experimental-strip-types --test --test-concurrency=3 tests/hometown*.test.mjs tests/xilizhuang*.test.mjs 共 133/133，含 67 个路点、地名点、投影轴向及长度。pnpm exec eslint 覆盖三份业务 mjs 和 tests/xilizhuang-koutou.test.mjs，无诊断。node scripts/build-hometown-kiosk.mjs 生成 17 项 6,186,108 字节，Windows 和 Ubuntu Node 22.14 的 --check 字节一致，解压原件逐项核验，SHA-256 14dc4ed5b71c60b247411fc4617a0c5565ef23617d995cb25241eae70533a1f9。见 outputs/v8/hometown-plates.tap、plates-final-lint.log、kiosk-build-m.log、kiosk-build-mc.log、linux-kiosk-m.log、kiosk-m。
 
 - 01:26 北京时间，python -X utf8 scripts/verify-hometown-sign.py --out outputs/v8/sign-m --kiosk outputs/v8/kiosk-m。Chrome mobile / desktop / legacy / route / kiosk 五组全过，含 503 后重试两请求、旧图晚到不覆盖、首帧与正式图像素发生变化且选择无位移、重温、0 到 3 站、无网。脚本 verify-hometown-kiosk.py 跑 Chrome atlas phone narrow wide short paper motion 7/7、Edge atlas phone wide paper 4/4，未外联、写入或报告异常。见 outputs/v8/{sign-m,kt-m,kt-edge-m}.log 及各自截图目录。
+
+### T07F · 沙盘点选
+
+2026-12-26 01:30 北京时间。node --test tests/hometown-pick.test.mjs 初次因新模块缺失报 ERR_MODULE_NOT_FOUND，模块完成后 2/2。两份实际 GLB 分别按原始顶点、索引和矩阵读地形，6 个顶点逐个验证标注、经纬转换前的模型米坐标和原始高程。叠加测试盒核对斜视屋顶取点、垂直投影至地面、不可见屋顶、忽略树和模型外不命中。见 outputs/v8/pick-{red,green}.log。
+
+- 01:33 北京。work/v8/pick-smoke.py，390×844、320×568、812×375、1440×900 依次点击斜看西李庄、俯视口头镇。各自选点到 3.60×，出现 Google 地图和地球外链。人工看过 pick-early/390.jpg、320-north.jpg 和 812.jpg。scripts/verify-hometown-compare.py 在本地 Vite 49301 执行 320 390 1440 768 812 fallback retry，原有多指、缩放、键盘、GLB 原件、无 WebGL、404 和坏压缩恢复通过。verify-hometown-reference.py 320/1360/390/812 的地图、平移中心和外链拦截验证通过。见 outputs/v8/{pick-smoke,compare-pick1,ref-pick}.log。
+
+- 01:35–01:36 北京。verify-hometown-pick.py 首版测试拦截页只传 body，新标签地址暂为空。修正为显式 HTML 并等到目标 URL 后再对照。六种视口的两面选点和键盘中心共 18 例均通过，坐标按原相机和点击坐标独立反推，最大误差 0.00523 米以内（七位小数舍入，不是地理定位精度）。页面的 Google 地图和地球外链由 Playwright 拦截并检查，无来源网址及 opener。发生在 390 的 WEBGL_lose_context 及模拟可见性分支见 outputs/v8/pick2/390.json。568 横屏底部说明被裁，增加底部完整可见检查后复验。
+
+- 01:37 完整页脚约束复验，verify-hometown-pick.py --out outputs/v8/pick3。六种视口均通过，18 处选点最大反算差 0.00579 米，低动态三组中间帧为 0，正常三组各视角 65 至 68 次中间缩放状态。pnpm exec eslint 两个 compare 模块和新测试无诊断，Node 家乡专项 135/135，见 pick-lint.log 和 hometown-p.tap。
+- 01:37–01:38 北京时间，独立普通浏览器实际打开了从沙盘点选所得的 [西李庄 Google Maps](https://www.google.com/maps/@?api=1&map_action=map&center=38.5967416%2C114.3411708&basemap=satellite&zoom=19) 和 [Google Earth 同一视点](https://earth.google.com/web/@38.5967416,114.3411708,0a,740d,35y,0h,0t,0r)，两幅清晰影像对应村边的田块、树带和院落，Earth 显示加载 100%、日期 2024-07-17。又打开 [口头镇 Google Maps](https://www.google.com/maps/@?api=1&map_action=map&center=38.6071297%2C114.3852660&basemap=satellite&zoom=19) 看到密集院落、道路和树木。第二处在 19 级显示清晰，额外缩小两级时部分瓦片仍模糊。使用时页面未弹出人机验证，没有处理先前受阻页，没有复制、矢量化或再分发 Google 内容。图像仅用于目视对照，不确定实际通行条件。
+
+- 01:39–01:41 北京。Windows 和 WSL --check 对 P 展台字节一致，17 项 6,188,333 B，SHA-256 993d6fbcc38442693b74c1a3885b8a1caab5528adb14234d9cc2a4cd995cf385。见 kiosk-build-p.log、linux-kiosk-p.log、kiosk-p。Chrome 7/7，Edge 4/4，见 kt-p 和 kt-edge-p。首次 Edge 拾取脚本的 wait_for_function 使用动态求值触发离线 CSP。改用页面属性断言保持 CSP，Edge 完全断网 390、320、1440 3/3，Chrome 网页六尺寸 6/6，见 pick-off2.log、pick4.log。compare-pickp.log 中 320、390、812 通过，静态服务器 49301 缺宿主 iframe，entry 超时。以 work/v8/pick-entry.py 提供匿名会话调用原脚本，49331 主站内从镇区点击、进入、关闭、返回，未提前请求双模型，见 compare-entry-p.log。

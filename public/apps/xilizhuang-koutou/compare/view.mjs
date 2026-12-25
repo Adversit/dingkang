@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {asset} from '../files.mjs';
-import { mapsUrl } from '../fair/geo-reference.mjs';
+import { earthUrl, mapsUrl } from '../fair/geo-reference.mjs';
+import { locate } from './pick.mjs';
 import { GLTFLoader } from '/apps/yourwar-battle-forge/assets/vendor/GLTFLoader.js';
 const by = (id) => document.getElementById(id),
   stage = by('stage'),
@@ -35,6 +36,7 @@ function on(id, fn) {
   by(id).addEventListener('click', fn);
 }
 on('papers', () => {
+  flight = null;
   for (const item of items) {
     const link = document.querySelector('[data-satellite="' + item.key + '"]');
     link.hidden = !item.survey;
@@ -49,9 +51,12 @@ on('papers', () => {
 on('close', () => by('credits').close());
 function request() {
   if (!rendering || frame || document.hidden) return;
-  frame = requestAnimationFrame(() => {
+  frame = requestAnimationFrame(now => {
     frame = 0;
+    if (!rendering || document.hidden) return;
+    if (flight) fly(now);
     draw();
+    if (flight) request();
   });
 }
 function pressed(id, value) {
@@ -62,16 +67,15 @@ function instructions() {
     if (innerWidth < 850) return '拖动平移 · 双指缩放';
     return plan ? '正北朝上 · 拖动平移' : '拖动平移，按住空格拖动可旋转。';
   }
-  if (plan) return '正北朝上 · 放大查看街巷';
-  if (innerWidth < 850) return '拖动旋转 · 双指缩放';
-  return mode === 'both' ? '拖动旋转，两地同步。放大后可平移。' : '拖动旋转，滚轮缩放。';
+  if (plan) return '点选查卫星图 · 正北朝上';
+  if (innerWidth < 850) return '点选查卫星图 · 拖动旋转';
+  return '点选街巷查卫星图，拖动旋转，放大后可平移。';
 }
 function update() {
   for (const b of ctl) b.setAttribute('aria-pressed', String(mode === b.dataset.mode));
   for (const item of items) item.panel.hidden = item.label.hidden = mode !== 'both' && item.key !== mode;
-  by('meter').textContent = Number(zoom.toFixed(1)) + '×';
-  by('minus').disabled = zoom <= 1;
-  by('plus').disabled = zoom >= 12;
+  cancelSpot();
+  syncZoom();
   by('guide').textContent = instructions();
   pressed('tilt', !plan);
   pressed('north', plan);
@@ -146,11 +150,12 @@ async function restore(item) {
   scene.add(light, light.target, new T.HemisphereLight(0xf6faff, 0xffe5bf, 1.72));
   scene.traverse((n) => {
     if (!n.isMesh) return;
+    if (n.name.startsWith('地形')) item.ground = n;
     if (n.name.startsWith('候选')) item.path = n;
     n.castShadow = n.name.startsWith('Walls') || n.name.startsWith('Roofs') || n.name.includes('秋林');
     n.receiveShadow = true;
   });
-  if (!item.path) throw Error('missing route');
+  if (!item.path || !item.ground) throw Error('missing road or terrain layer');
   item.scene = scene;
   item.cam = camera;
   item.center = item.key === 'village' ? 34 : 45;
@@ -197,6 +202,7 @@ function draw() {
     cam.bottom = (-ih * 0.5 + raise) * span;
     cam.updateProjectionMatrix();
     renderer.render(scene, cam);
+    positionPin(item, iw, ih);
     const n = [500, 200, 100, 50, 25, 10, 5, 2, 1].find((m) => m / span < Math.min(92, w * 0.25)) || 1;
     scale.firstChild.textContent = n + ' m';
     scale.lastChild.style.width = n / span + 'px';
@@ -215,16 +221,91 @@ function draw() {
 let held = false;
 const pointers = new Map();
 const limit = (a) => Math.max(-570, Math.min(570, a));
+const pin = by('pin'), links = by('spot-links');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+let selected, flight;
+
+function cancelSpot() {
+  if (!selected) return;
+  selected = flight = null;
+  links.hidden = pin.hidden = true;
+  by('satellite').removeAttribute('href');
+  by('earth').removeAttribute('href');
+  by('guide').textContent = instructions();
+}
+
+function positionPin(item, width, height) {
+  if (selected?.item !== item) return;
+  const projected = selected.point.clone().project(item.cam);
+  const x = (projected.x + 1) * width / 2, y = (1 - projected.y) * height / 2;
+  pin.hidden = x < 12 || x > width - 12 || y < 26 || y > height;
+  pin.style.left = x + 'px';
+  pin.style.top = y + 'px';
+}
+
+function fly(now) {
+  const t = reduce.matches ? 1 : T.MathUtils.smootherstep(now, flight.start, flight.start + 580);
+  const target = selected.point;
+  panX = T.MathUtils.lerp(flight.x, limit(target.x), t);
+  panZ = T.MathUtils.lerp(flight.z, limit(target.z), t);
+  zoom = T.MathUtils.lerp(flight.zoom, Math.max(flight.zoom, 3.6), t);
+  if (t === 1) flight = null;
+  syncZoom();
+}
+
+function selectAt(item, x, y) {
+  if (!rendering) return;
+  const spot = locate(item, x, y);
+  if (!spot) return cancelSpot();
+  selected = { item, ...spot };
+  const { origin } = item.survey;
+  by('satellite').href = mapsUrl(origin, spot, 'satellite', 19);
+  by('earth').href = earthUrl(origin, spot);
+  item.label.append(pin, links);
+  links.hidden = false;
+  by('guide').textContent = item.name + ' · 模型地表约 ' + Math.round(spot.elevation) + ' 米';
+  flight = { start: performance.now(), x: panX, z: panZ, zoom };
+  request();
+}
+
+function selectPanel(clientX, clientY) {
+  for (const item of items) {
+    if (item.panel.hidden) continue;
+    const box = item.panel.getBoundingClientRect();
+    if (clientX < box.left || clientX >= box.right || clientY < box.top || clientY >= box.bottom) continue;
+    selectAt(item, (clientX - box.left) * 2 / box.width - 1, 1 - (clientY - box.top) * 2 / box.height);
+    return;
+  }
+}
+
+function syncZoom() {
+  by('meter').textContent = Number(zoom.toFixed(1)) + '×';
+  by('minus').disabled = zoom <= 1;
+  by('plus').disabled = zoom >= 12;
+}
+on('dismiss', () => {
+  cancelSpot();
+  stage.focus({preventScroll:true});
+});
+stage.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && selected) {
+    cancelSpot();
+    stage.focus({preventScroll:true});
+  }
+});
+
 const distance = () => {
   const [a, b] = pointers.values();
   return Math.hypot(a.x - b.x, a.y - b.y);
 };
 function turn(x, y) {
+  cancelSpot();
   yaw -= x * 0.009;
   tilt = T.MathUtils.clamp(tilt + y * 0.006, 0.24, 1.48);
   request();
 }
 function pan(x, y) {
+  cancelSpot();
   const c = Math.cos(yaw),
     s = Math.sin(yaw),
     f = y / Math.sin(tilt);
@@ -232,22 +313,29 @@ function pan(x, y) {
   panZ = limit(panZ - span * (c * f - s * x));
   request();
 }
+let tap = null, initialZoom;
+const overControl = e => e.target.closest('button, a, #spot-links');
 // Keep a drag inside the model from starting a native fling and swallowing the next button tap.
 stage.addEventListener(
   'touchmove',
   (e) => {
-    if (!e.target.closest('button') && e.cancelable) e.preventDefault();
+    if (!overControl(e) && e.cancelable) e.preventDefault();
   },
   { passive: false }
 );
 stage.onpointerdown = (e) => {
-  if (e.target.closest('button') || e.button !== 0 || pointers.size >= 2) return;
+  if (overControl(e) || e.button !== 0 || pointers.size >= 2 || !rendering) return;
+  tap = !pointers.size && e.isPrimary ? e : null;
   stage.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 };
 stage.onpointermove = (e) => {
   const a = pointers.get(e.pointerId);
   if (!a) return;
+  if (tap) {
+    if (Math.hypot(e.clientX - tap.clientX, e.clientY - tap.clientY) < 6) return;
+    tap = null;
+  }
   const last = pointers.size === 2 ? distance() : 0;
   const dx = e.clientX - a.x,
     dy = e.clientY - a.y;
@@ -261,7 +349,20 @@ stage.onpointermove = (e) => {
     if (zoom > 1) pan(dx, dy);
   } else turn(dx, dy);
 };
-stage.onlostpointercapture = stage.onpointercancel = stage.onpointerup = (e) => pointers.delete(e.pointerId);
+stage.onlostpointercapture = stage.onpointercancel = e => {
+  if (pointers.delete(e.pointerId)) tap = null;
+};
+stage.onpointerup = e => {
+  if (!pointers.delete(e.pointerId) || !tap) return;
+  if (Math.hypot(e.clientX - tap.clientX, e.clientY - tap.clientY) >= 6) tap = null;
+};
+stage.onclick = e => {
+  if (overControl(e) || !tap || e.detail > 1) return;
+  const {clientX,clientY} = tap;
+  tap = null;
+  initialZoom = zoom;
+  selectPanel(clientX,clientY);
+};
 stage.addEventListener(
   'wheel',
   (e) => {
@@ -271,10 +372,20 @@ stage.addEventListener(
   { passive: false }
 );
 stage.ondblclick = (e) => {
-  if (!e.target.closest('button')) setZoom(zoom > 1 ? 1 : 2.5);
+  if (overControl(e)) return;
+  tap = null;
+  setZoom(initialZoom > 1 ? 1 : 2.5);
 };
 stage.onkeydown = (e) => {
-  if (e.target !== stage) return;
+  if (e.target !== stage || !rendering) return;
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const item = items[mode === 'town' || (mode === 'both' && e.shiftKey) ? 1 : 0];
+    const { cam } = item;
+    selectAt(item, 0, -(cam.top + cam.bottom) / (cam.top - cam.bottom));
+    if (selected) by('satellite').focus({preventScroll:true});
+    return;
+  }
   if (e.code === 'Space') {
     held = true;
     e.preventDefault();
@@ -296,11 +407,20 @@ window.addEventListener('keyup', (e) => {
 window.addEventListener('blur', () => {
   held = false;
   pointers.clear();
+  tap = null;
 });
 window.addEventListener('resize', update);
-document.addEventListener('visibilitychange', request);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    pointers.clear();
+    tap = null;
+  } else request();
+});
 new ResizeObserver(request).observe(stage);
 function error(msg) {
+  cancelSpot();
   status.hidden = false;
   status.firstChild.textContent = msg + ' ';
   document.querySelector('.bar').inert = true;

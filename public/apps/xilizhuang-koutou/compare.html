@@ -20,10 +20,16 @@
       </nav>
       <button id="papers">资料与署名</button>
     </header>
-    <main id="stage" tabindex="0" aria-label="拖动旋转，双指缩放，放大后拖动平移。方向键调整，数字零复位。">
+    <main id="stage" tabindex="0" aria-label="点选查看卫星图。方向键调整，数字零复位。回车选中视图中心，两地对照时按住 Shift 再回车选择口头镇。">
       <section></section>
       <section></section>
       <div id="labels"></div>
+      <div id="pin" aria-hidden="true" hidden></div>
+      <div id="spot-links" role="group" aria-label="对照选中位置" hidden>
+        <a id="satellite" target="_blank" rel="noopener noreferrer">Google 地图 ↗</a>
+        <a id="earth" target="_blank" rel="noopener noreferrer">地球 ↗</a>
+        <button type="button" id="dismiss" aria-label="取消选点">×</button>
+      </div>
       <p id="status" role="status">正在打开两座沙盘… <a href="./compare.html">重试</a></p>
     </main>
     <div class="bar">
@@ -38,7 +44,7 @@
       </div>
     </div>
     <footer>
-      <p id="guide">拖动旋转，两地同步。放大后可平移。</p>
+      <p id="guide" role="status">点选街巷查卫星图，拖动旋转。</p>
       <span>© OpenStreetMap · 估算高度 · 不能导航</span
       ><a rel="noopener noreferrer" target="_blank" href="/?app=xilizhuang-koutou&amp;map=route">沿路飞览 ↗</a>
     </footer>
@@ -56,6 +62,7 @@
 河北行唐 · 西李庄村与口头镇
 三维沙盘的资料来源、署名和使用说明
 
+点选时按地形、屋顶或路面定位，地表高度由 30 米格网估算。选点下方的地图和地球链接对应标记位置。本页上方两个链接对应各自的镜头中心。
 每座沙盘覆盖边长 1,200 米的正方形。模型采用当地米制坐标，X 向东，Z 向南，Y 向上。
 西李庄村以村名点为中心，含 302 个整栋轮廓。146 个按遥感估高表现，142 个无高度，14 个为复核面。
 口头镇以镇名点附近的地形网格为中心，含 802 个整栋轮廓。546 个按遥感估高表现，202 个无高度，54 个为复核面。

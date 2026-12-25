@@ -12,6 +12,10 @@
 - 触达文件：上述目录下 fair/geo-reference.mjs、geo-compare.mjs、geo-panel.mjs、geo.mjs、geo.css、compare.html、compare/view.mjs 和 view.css，scripts/build-hometown-earth.mjs，tests/hometown-reference.test.mjs，scripts/verify-hometown-reference.py。移除 KML 私有的逆投影实现。场景、账号、路线数据、存档、分享参数与原模型导出格式保持兼容。
 - 无网络、地图在当地不可用或无道路信息时，站内浏览、原始资料、KML、高德外链保持可用。外部地图影像与道路层可能错位，游戏保留候选、非导航标记。模型读取失败不显示错误的链接。投影越界、非有限坐标由转换层明确拒绝。
 
+## 后续对照
+
+[点选街巷](pick-place.md) 可直接跳转所点位置。2026-12-26 北京时间 01:38 Google Maps 两地卫星图和 Google Earth 村边细节实际访问已记录，详见 [验收记录 T07F](TEST-RECORD.md)。
+
 ## 验收
 
 - [x] 127 点逐个与已发布 KML 比对；村镇两端、17 个中途岔路、街巷移动后与所选模式准确。
