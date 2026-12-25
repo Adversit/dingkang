@@ -9,7 +9,7 @@ export async function exportPostcard(result:LanternResult,link:string){
   const c=canvas.getContext('2d');
   if(!c)throw Error('浏览器无法绘制战绩图片');
   c.scale(canvas.width/390,canvas.height/520);
-  const {harbor,rect,disk,line,text,star,gradient}=illustrator(c);
+  const {harbor,whale,rect,disk,line,text,star,gradient}=illustrator(c);
   const cream='#fff2ce',ink='#153651',gold='#ffca78';
   c.save();
   c.translate(-27,6);
@@ -31,7 +31,12 @@ export async function exportPostcard(result:LanternResult,link:string){
   rect(21,225,348,282,21,'#0c2940');
   rect(21,221,348,282,21,gradient(221,282,'#fff7dc','#ffe9bc'));
   const day=result.beacon.startsWith('d')?result.beacon.slice(1):'';
-  const heading=day?day.slice(0,4)+' / '+day.slice(4,6)+' / '+day.slice(6):'第 '+result.beacon.slice(1)+' 关';
+  const pair=result.beacon.startsWith('w');
+  if(pair){
+    whale(76,193,1.02,false,true,1.6);
+    whale(323,193,.92,true,true,0);
+  }
+  const heading=pair?'鲸岛海图 · '+result.beacon:day?day.slice(0,4)+' / '+day.slice(4,6)+' / '+day.slice(6):'第 '+result.beacon.slice(1)+' 关';
   text(heading,195,243,14,'#7a4836',true);
   text(result.name,195,270,25,ink,true);
   for(let i=0;i<3;i++){
@@ -52,7 +57,8 @@ export async function exportPostcard(result:LanternResult,link:string){
   let qr=false;
   try{
     const {drawShareQr}=await import('../hub/share-qr');
-    qr=drawShareQr(c,link,250,395,96);
+    // Six pixels per module on a 37×37 chart, plus the full white border.
+    qr=drawShareQr(c,link,244,392,104);
   }catch{
     // The game can remain open while a new deployment replaces the optional QR chunk.
     qr=false;

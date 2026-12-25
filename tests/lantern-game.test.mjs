@@ -608,3 +608,107 @@ test('the solved route can be played with a finger or replayed without changing 
     p.game.dispose();
   }
 });
+
+test('whales teach two taps without storing the challenge, honor undo and play the voices in order', async () => {
+  const audio = [], shared = [], charts = [], cards = [];
+  const p = openGame({
+    sound: (name, pitch) => audio.push([name, pitch]),
+    reward: async () => assert.fail('no reward in a whale round'),
+    startChallenge: code => charts.push(code),
+    endChallenge: () => charts.push('home'),
+    shareChallenge: async code => { shared.push(code); return 'OK'; },
+    saveResult: async result => { cards.push(result); return 'OK'; },
+  });
+  p.island(4);
+  p.tick(500);
+  assert.ok(p.find(/看视频广告/));
+  const old = p.raw;
+  p.press('跳潮双鲸');
+  assert.equal(p.palette, 4);
+  assert.ok(p.find(/w0000/));
+  assert.equal(p.islands.length, 4);
+  p.press('声音');
+  p.island(1);
+  assert.ok(p.find(/不用转动/));
+  assert.ok(p.find(/^0 步/));
+  p.press('试转');
+  p.island(0);
+  assert.ok(p.find(/试转后.*1 \/ 2/));
+  assert.ok(p.islands[2].lit);
+  p.press('取消试转');
+  assert.ok(!p.islands.some(tile => tile.lit));
+  p.island(0);
+  assert.ok(p.find(/双鲸已传光/));
+  assert.deepEqual(audio.slice(-2), [['turn', .75], ['light', 1.5]]);
+  p.press('撤销');
+  assert.ok(!p.islands.some(tile => tile.lit));
+  assert.ok(p.islands[0].marked);
+  p.island(0);
+  assert.ok(p.islands[3].marked);
+  p.island(3);
+  assert.ok(p.find('双鲸送光到岸'));
+  assert.ok(!p.find(/广告/));
+  p.press('下一张海图');
+  assert.ok(p.find(/w0000/), 'the same tap cannot pass through the result shield');
+  p.tick(500);
+  p.press('分享同题');
+  await setImmediate();
+  p.press('保存战绩');
+  await setImmediate();
+  assert.deepEqual(shared, ['w0000']);
+  assert.equal(cards[0].beacon, 'w0000');
+  assert.equal(cards[0].moves, 2);
+  assert.equal(cards[0].stars, 3);
+  assert.equal(cards[0].chapter, 4);
+  assert.deepEqual(Object.keys(cards[0]).sort(), ['beacon','chapter','lamps','moves','name','stage','stars','time']);
+  p.press('水路弹奏');
+  p.tick(330);
+  p.tick(330);
+  assert.deepEqual(audio.slice(-2), [['turn', .75], ['light', 1.5]]);
+  p.press('返回战绩');
+  p.press('再玩一次');
+  assert.ok(p.find(/w0000/));
+  p.island(0);
+  p.island(3);
+  p.tick(500);
+  p.press('下一张海图');
+  assert.ok(p.find(/w0001/));
+  assert.ok(p.find(/三星目标 4 步/));
+  p.tick(15000);
+  p.game.visible(false);
+  p.tick(20000);
+  p.game.visible(true);
+  assert.equal(old, p.raw);
+  p.press('回原局');
+  assert.ok(p.find('灯塔亮了'));
+  assert.deepEqual(charts, ['w0000','w0001','home']);
+  p.game.dispose();
+  assert.equal(p.progress.music, false);
+  assert.deepEqual(p.progress.best, {'01':3});
+  assert.deepEqual(Object.keys(p.progress.rounds), ['01']);
+});
+
+test('the next local chart wraps at w9999, with untouched main-line undo after returning home', () => {
+  const p = openGame({reducedMotion:true});
+  p.island(3);
+  const saved = p.raw;
+  assert.equal(p.round.moves, 1);
+  p.press('选关');
+  p.press('跳潮双鲸');
+  assert.ok(p.game.playCode('w9999'));
+  assert.ok(!p.game.playCode('w00000'));
+  const chart = rules.whaleLevel(9999);
+  for (let i=0; i<chart.par; i++) {
+    p.press('提示');
+    p.tap(p.islands.find(tile => tile.marked));
+  }
+  p.tick(420);
+  p.press('下一张海图');
+  assert.ok(p.find(/w0000/));
+  assert.equal(p.raw, saved);
+  p.press('暂停');
+  p.press('回到原局');
+  p.press('撤销');
+  assert.equal(p.round.moves, 0);
+  assert.deepEqual(p.round.board, initialBoard(levels[0]));
+});

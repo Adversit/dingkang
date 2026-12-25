@@ -8,6 +8,7 @@ const skies=[
   ['#227998','#83dfd7','#fff2bf','#2497a0','#0e495e','#092b45'],
   ['#141f4c','#72518d','#ef9e96','#484779','#202d5e','#0a1b34'],
   ['#452b71','#fc7a83','#ffdc9c','#b4548c','#452678','#201540'],
+  ['#172857','#5c83b7','#ffd0b3','#186c8f','#16375d','#0a1c3f'],
 ];
 
 export function illustrator(c:CanvasRenderingContext2D){
@@ -311,6 +312,83 @@ export function illustrator(c:CanvasRenderingContext2D){
     rect(left,-400,half*2,472,0,gradient(-15,87,'rgba(5,22,46,.62)','rgba(5,22,46,0)'));
   }
 
+  // Long, faint silhouettes below the board leave the brighter surface channels readable.
+  function pod(cx:number,cy:number,t:number){
+    for(let i=0;i<2;i++){
+      c.save();
+      const side=i?1:-1;
+      c.translate(cx+side*(62+31*sin(t*.21)),cy+side*(88+6*sin(t*.36+i)));
+      c.scale(i?-.83:1,i?.83:1);
+      c.rotate(.2*sin(t*.25+i)-.24);
+      const fin=sin(t*.88+i)*7;
+      poly([-66,fin,-89,fin+15,-76,fin,-87,fin-16,-67,fin-9,-57,fin-4,
+        -21,-12,-3,-18,14,-18,29,-15,42,-10,52,-6,55,0,52,6,42,11,
+        29,15,10,18,-14,13,-49,6,-58,fin+4],'rgba(4,28,55,.23)');
+      for(const d of [-1,1]){
+        poly([14,d*13,-6,d*28,-30,d*(36+fin*.5),-17,d*22,-6,d*12],'rgba(3,29,55,.21)');
+        const y=d*20+4*sin(t+.3*i);
+        line([44,y*.7,32,y*.95,13,y,-2,y*.88],'rgba(187,248,255,.13)',1.4);
+      }
+      for(let j=0;j<6;j++){
+        const u=(j/6+t*.13)%1;
+        const x=-42-40*u,y=-6+sin(j*9+t)*8-18*u;
+        disk(x,y,2+u*1.8,'rgba(177,238,255,.11)');
+        disk(x+1,y-1,.9,'rgba(219,253,255,.36)');
+      }
+      c.restore();
+    }
+  }
+  // Two little pilots. Mirror the silhouette between banks, keeping the eye oriented towards the crossing.
+  function whale(x:number,y:number,scale:number,right:boolean,lit:boolean,t:number){
+    c.save();c.translate(x,y);c.scale(right?-scale:scale,scale);
+    const lift=sin(t*2.3+(right?1:0));
+    c.translate(0,lift*2);
+    c.rotate(-.09+lift*.055);
+    const crest=right?'#f1c2ff':'#b8ffff',fin=right?'#7358b2':'#117795';
+    const body=gradient(-18,33,crest,right?'#b18ae8':'#42cadd',fin);
+    const spray=lit?'#fff6ad':'#a8e8fc';
+    const y1=-31+sin(3*t)*2;
+    line([6,-14,4,-24,-1,y1,-7,y1-1],spray,2);
+    line([6,-15,9,-22,13,-25,17,-24],spray,2);
+    disk(-9,y1,2.7,spray);disk(19,-22,2,spray);disk(9,y1-5,2,spray);
+    poly([-7,-7,-22,0,-29,-5,-31,-14,-36,-19,-36,-8,-47,-12,-44,-5,-33,0,-26,9,-11,15],body);
+    poly([-29,-4,-35,-8,-46,-11,-41,-6,-34,-4],crest);
+    poly([-21,4,-18,-6,-13,-13,-5,-17,6,-18,16,-16,23,-11,28,-4,29,3,26,10,19,15,8,18,-3,18,-15,14],body);
+    poly([-25,6,-11,10,4,11,18,9,28,4,26,11,17,17,7,19,-4,18,-15,14],lit?'#fff7cf':'#e2fbfe');
+    line([5,11,18,9,27,5],fin,1.5);
+    for(let k=0;k<3;k++)line([9+k*4,12-k,8+k*4,16-k],'#99bdce',1);
+    line([-13,-10,-5,-14,6,-15,12,-14],crest,2.2);
+    poly([-7,6,-4,12,-6,18,-15,23,-19,22,-15,16,-14,9],fin);
+    line([-7,11,-10,17,-16,21],crest,1.4);
+    for(let i=0;i<3;i++)disk(-17+5*i,1-2*i,1.6,crest);
+    disk(15,.4,4.6,'#102c4e');disk(16,-1.3,1.7,'#fff');
+    line([6,5,10,5],'#ffae9b',2.9);
+    if(lit)star(-6,-6,6,true);
+    c.restore();
+  }
+  function tide(ax:number,ay:number,bx:number,by:number,unit:number,lit:boolean,phase:number){
+    // Bend early into the open sea. A wide vertical crossing never hides a neighbouring outlet.
+    const arc=(u:number)=>{
+      const p=2*u-1;
+      return {x:(ax+bx)/2+(bx-ax)*(.12*p+.2*p**3),
+        y:ay+(by-ay)*(.5-.5*cos(Math.PI*u))-sin(Math.PI*u)*unit*.34};
+    };
+    const path=[];
+    for(let i=0;i<=36;i++){
+      const {x,y}=arc(i/36);
+      path.push(x,y);
+      if(!lit&&i%2===0)disk(x,y,i%4===0?2.5:1.5,'#b8efff');
+    }
+    if(!lit)return;
+    line(path,'rgba(253,162,106,.3)',13);
+    line(path,'#ffb755',5);
+    line(path,'#fff7b2',2.3);
+    for(let j=0;j<3;j++){
+      const {x,y}=arc((phase+j/3)%1);
+      disk(x,y,10,'rgba(255,234,127,.27)');star(x,y,j?4.2:7,true);
+      disk(x,y,1.9,'#fff');
+    }
+  }
   function island(x:number,y:number,unit:number,cell:Cell,mask:number,lit:boolean,highlight:boolean,rotation:number,t:number){
     c.save();c.translate(x,y);c.scale(unit/100,unit/100);
     if(!mask){
@@ -357,6 +435,12 @@ export function illustrator(c:CanvasRenderingContext2D){
       }
     }
     c.rotate(-rotation);
+    if(cell.whale!==undefined){
+      disk(0,0,33,lit?'#fff0a4':'#c7edf6');
+      disk(0,0,30,gradient(-30,60,'#0d3852','#205574','#72dfe1'));
+      whale(0,1,.84,cell.whale%5===1,lit,t);
+      c.restore();return;
+    }
     if(cell.lamp){
       if(lit){
         disk(0,0,29+2*sin(t*3),'rgba(255,226,97,.36)');
@@ -420,5 +504,5 @@ export function illustrator(c:CanvasRenderingContext2D){
     }
     c.restore();
   }
-  return {setScale,text,rect,line,disk,poly,star,harbor,island,lighthouse,gradient,flow,guide,burst};
+  return {setScale,text,rect,line,disk,poly,star,harbor,island,lighthouse,gradient,flow,guide,burst,tide,whale,pod};
 }

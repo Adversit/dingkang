@@ -75,6 +75,7 @@ test('QR works only for specific public product URLs and a finite set of fields'
     '/?space=play&demo=porcelain&lens=1.0.57.43.92.02354213&shape=pear&glaze=snow',
     base,base+'&style=night-harbor','/?space=play&demo=lantern&beacon=c30',
     '/?space=play&demo=lantern&beacon=d20240229',
+    '/?space=play&demo=lantern&beacon=w0000','/?space=play&demo=lantern&beacon=w9999&style=kinetic',
     ...['lantern','tide','bloom','astra'].map(x=>'/?space=play&demo='+x),
     ...['agent','astra','research','hometown'].map(x=>'/?space=portfolio&view=show&work='+x+'&style=kinetic'),
   ]){
@@ -103,6 +104,8 @@ test('QR rejects private data, unsupported sites, fake lookalikes, repetitions a
     '/?space=play&demo=astra&map=town','/?space=portfolio&view=show&work=hometown&map=lake',
     '/?space=portfolio&view=show&work=demo','/?space=portfolio&view=show&work=research&name=guest',
     '/?space=play&demo=tide&beacon=c01','/?space=play&demo=astra&lens=not-allowed',
+    ...['w','w000','w00000','w-001','w1e99','w0001%20','W1234','w0001&beacon=w0000']
+      .map(code=>'/?space=play&demo=lantern&beacon='+code),
     ...['lens=1.1.100.10.138.66666668','lens=1.0.57.43.92.02354213&glaze=private','shape=pear&title=sample',
       'lens=1.0.57.43.92.02354213&shape=pear&glaze=snow&style=classic','shape=pear&glaze=snow&beacon=c01',
       'lens=1.0.57.43.92.02354213&shape=pear&glaze=snow&indigo=12','glaze=snow&shape=pear',

@@ -1,4 +1,4 @@
-import {beaconFor,beaconLevel,dailyLevel,hint,initialBoard,levels,recentDays,rotate,stars,trace,validBoard,type Level} from './rules';
+import {beaconFor,beaconLevel,dailyLevel,hint,initialBoard,levels,recentDays,rotate,stars,trace,validBoard,whaleLevel,type Level} from './rules';
 import {illustrator} from './art';
 import type {LanternGame,LanternHost} from './host';
 
@@ -22,7 +22,7 @@ function localDay(){
 }
 
 export function createGame(host:LanternHost):LanternGame{
-  const {ctx:c}=host,{setScale,text,rect,line,disk,poly,star,harbor,island,lighthouse,gradient,flow,guide,burst}=illustrator(c);
+  const {ctx:c}=host,{setScale,text,rect,line,disk,poly,star,harbor,island,lighthouse,gradient,flow,guide,burst,tide,whale,pod}=illustrator(c);
   const today=host.day||localDay();
   const daily=dailyLevel(today),archive=recentDays(today);
   const courses=[...levels,daily];
@@ -61,6 +61,7 @@ export function createGame(host:LanternHost):LanternGame{
   let reviewAt:number|null=null,note=-1,manualIsland=-1,manualAt=-1,exporting:Round|null=null;
   let highlighted:number|null=null,turnIndex=-1,turnAt=-1,help='',helpEnd=0;
   let trial=false,preview:{index:number;board:number[];light:ReturnType<typeof trace>}|null=null;
+  let leftWhale=-1,rightWhale=-1,nextWhale=0;
   const totalStars=()=>levels.reduce((sum,item)=>sum+(progress.best[item.id]||0),0);
   function harborStage(){
     const earned=totalStars();
@@ -84,12 +85,15 @@ export function createGame(host:LanternHost):LanternGame{
   }
   function begin(course:Level,restart=false){
     level=course;
+    leftWhale=course.cells.findIndex((cell,i)=>cell.whale!==undefined&&i%course.size===1);
+    rightWhale=course.cells[leftWhale]?.whale??-1;
     const previous=away?undefined:progress.rounds[level.id];
     round=(!restart&&previous)||{moves:0,ms:0,board:initialBoard(level),coral:previous?.coral};
     if(!away){progress.active=level.id;progress.rounds[level.id]=round;}
     light=trace(level,round.board);
     panel=light.won?'won':'play';wonAt=activeTime;
     setTrial(false);unveiled='';undo.length=0;
+    if(leftWhale>=0&&level.id!=='w0000')highlighted=hint(level,round.board);
     audio();
   }
   function challenge(course:Level){
@@ -99,7 +103,9 @@ export function createGame(host:LanternHost):LanternGame{
     }
     invitation=null;
     begin(course,true);
+    host.startChallenge?.(beaconFor(course));
   }
+  function jump(){challenge(whaleLevel(nextWhale));}
   function returnHome(){
     if(!away)return;
     const home=away;
@@ -120,6 +126,7 @@ export function createGame(host:LanternHost):LanternGame{
     panel='invite';audio();draw();
   }
   function change(index:number){
+    if(level.cells[index].whale!==undefined){say('双鲸会接力传光，不用转动它们');return;}
     if(trial&&preview?.index!==index){
       const board=rotate(level,round.board,index);
       if(board===round.board){say('锚定岛和十字岛无需旋转');return;}
@@ -129,7 +136,7 @@ export function createGame(host:LanternHost):LanternGame{
     const next=rotate(level,round.board,index);
     if(next===round.board){if(level.cells[index]?.mask)say('锚定岛和十字岛无需旋转');return;}
     setTrial(false);
-    const wasLit=light.lamps;
+    const wasLit=light.lamps,crossed=light.lit[leftWhale];
     undo.push(round.board);if(undo.length>100)undo.shift();
     round.board=next;round.moves++;light=trace(level,next);
     turnAt=activeTime;turnIndex=index;highlighted=null;help='';
@@ -140,11 +147,17 @@ export function createGame(host:LanternHost):LanternGame{
         if(nextStage>stage)unveiled=landmarks[nextStage-1][1];
         stage=nextStage;
       }
+      if(leftWhale>=0)nextWhale=(Number(level.id.slice(1))+1)%10000;
       panel='won';wonAt=activeTime;round.coral=false;host.silence();
       if(progress.music)host.sound('win');
     }else{
       if(light.target&&light.lamps!==light.total)say('灯塔已亮，还要点亮所有菱形灯岛');
-      if(progress.music)host.sound(light.lamps>wasLit?'light':'turn',notes[light.lit.filter(Boolean).length%notes.length]);
+      if(progress.music){
+        if(!crossed&&light.lit[leftWhale]){
+          host.sound('turn',toneAt(leftWhale));
+          host.sound('light',toneAt(rightWhale));
+        }else host.sound(light.lamps>wasLit?'light':'turn',notes[light.lit.filter(Boolean).length%notes.length]);
+      }
     }
     save();
   }
@@ -189,12 +202,16 @@ export function createGame(host:LanternHost):LanternGame{
     finally{adOpen=false;last=Date.now();}
   }
   function chapterOf(course:Level){
+    if(course.id.startsWith('w'))return 4;
     return course.id.startsWith('daily-')?2:Math.floor(levels.indexOf(course)/10);
   }
   function titleOf(course:Level){
+    if(course.id.startsWith('w'))return course.name+' · '+course.id;
     return course.id.startsWith('daily-')?course.id.slice(6):course.id+'  '+course.name;
   }
   function toneAt(index:number){
+    if(index===leftWhale)return .75;
+    if(index===rightWhale)return 1.5;
     const bend=Math.abs(Math.floor(index/level.size)-level.sourceRow);
     return notes[(light.distance[index]+bend*2)%notes.length];
   }
@@ -207,7 +224,7 @@ export function createGame(host:LanternHost):LanternGame{
     if(progress.music){
       const lamp=level.cells.findIndex((cell,i)=>cell.lamp&&light.distance[i]===depth);
       const island=lamp>=0?lamp:light.distance.indexOf(depth);
-      host.sound(lamp>=0?'light':'turn',toneAt(island));
+      host.sound(lamp>=0||island===rightWhale?'light':'turn',toneAt(island));
     }
   }
   function startReview(){
@@ -220,7 +237,7 @@ export function createGame(host:LanternHost):LanternGame{
     reviewAt=null;
     manualIsland=index;manualAt=activeTime;
     if(progress.music){
-      host.sound(level.cells[index].lamp?'light':'turn',toneAt(index));
+      host.sound(level.cells[index].lamp||index===rightWhale?'light':'turn',toneAt(index));
       host.announce?.('弹奏第 '+(light.distance[index]+1)+' 个音');
     }else say('点右上角的声音，就能听见音符');
   }
@@ -256,14 +273,16 @@ export function createGame(host:LanternHost):LanternGame{
     const board=preview?.board??round.board,route=preview?.light??light;
     const row=(i:number)=>Math.floor(i/size),cx=(i:number)=>start+(i%size+.5)*unit;
     const cy=(i:number)=>top+(row(i)+.5)*unit-4*unit/100;
-    const teaching=level===levels[0]&&!trial&&panel==='play';
-    const first=teaching&&!round.moves;
+    const tutorial=level.id==='w0000';
+    const teaching=(level===levels[0]||tutorial)&&!trial&&panel==='play';
+    const first=teaching&&(!round.moves||tutorial);
     const entrance=level.sourceRow*size,goal=level.targetRow*size+size-1;
     const nextStep=!route.lit[entrance]?entrance:route.lamps?goal:4;
     const marker=preview?.index??highlighted??(teaching?nextStep:null);
     const review=panel==='review'&&!host.reducedMotion;
     const depth=review&&reviewAt!==null?(activeTime-reviewAt)/noteDuration:Infinity;
     const reached=(i:number)=>route.lit[i]&&route.distance[i]<=depth;
+    if(leftWhale>=0)pod(start+156,top+156,t);
     const src=cy(entrance),dst=cy(goal);
     const turning=(i:number)=>!host.reducedMotion&&activeTime-turnAt<.21&&(turnIndex===i||level.cells[i].pair===turnIndex);
     const target=route.target&&reached(goal);
@@ -275,16 +294,17 @@ export function createGame(host:LanternHost):LanternGame{
     for(let i=0;i<board.length;i++){
       const x=cx(i),y=cy(i)+4*unit/100;
       const cell=level.cells[i],lit=reached(i);
+      if(leftWhale>=0&&!cell.mask)continue;
       const rotation=turning(i)?-Math.PI/2*(1-(activeTime-turnAt)/.21)**3:0;
       island(x,y,unit,cell,board[i],lit,marker===i||!!preview&&cell.pair===preview.index,rotation,t);
       if(panel==='review'&&route.lit[i]){
         area(x-unit/2,y-unit/2,unit,unit,()=>playIsland(i),
-          '第'+(row(i)+1)+'行第'+(i%size+1)+'列'+(cell.lamp?'灯岛':'岛屿')+'，弹奏第 '+(route.distance[i]+1)+' 个音');
+          '第'+(row(i)+1)+'行第'+(i%size+1)+'列'+(cell.whale!==undefined?'鲸岛':cell.lamp?'灯岛':'岛屿')+'，弹奏第 '+(route.distance[i]+1)+' 个音');
       }
       if(!cell.mask||panel!=='play')continue;
       const extension=first&&marker===i?36:0;
       area(x-unit/2,y-unit/2-extension,unit,unit+extension,()=>change(i),
-        '第'+(row(i)+1)+'行第'+(i%size+1)+'列'+(cell.fixed?'固定':'')+(cell.lamp?'灯岛':'岛屿')+
+        '第'+(row(i)+1)+'行第'+(i%size+1)+'列'+(cell.fixed?'固定':'')+(cell.whale!==undefined?'鲸岛':cell.lamp?'灯岛':'岛屿')+
         ['北','东','南','西'].filter((_,k)=>board[i]&(1<<k)).join('')+(lit?'已亮':'未亮')+
         (cell.pair!==undefined?'，贝壳联动':'')+
         (trial&&!cell.fixed?(preview?.index===i?'，再点确认':'，点按试转'):marker===i?'，提示位置':''));
@@ -312,6 +332,7 @@ export function createGame(host:LanternHost):LanternGame{
         line([x,y+4,x,y-6,x+5,y-4],'#ffdf88',2.3);
       }
     }
+    if(leftWhale>=0)tide(cx(leftWhale),cy(leftWhale),cx(rightWhale),cy(rightWhale),unit,reached(rightWhale),host.reducedMotion?.5:t*.67%1);
     if(marker!==null)guide(cx(marker),cy(marker),unit,t,first);
   }
   function modal(y:number,h:number){
@@ -344,7 +365,8 @@ export function createGame(host:LanternHost):LanternGame{
       area(x,y,57,69,()=>{if(available){begin(item);save();}else say('通过前一关即可解锁');},'第 '+item.id+' 关'+(available?'':'未解锁'));
     }
     button(41+side,wide?58:390,308,47,'每日一题 · '+daily.id.slice(-5),()=>{begin(daily);save();},true);
-    button(41+side,wide?122:449,308,46,'往期潮汐',()=>{panel='archive';help='';});
+    button(41+side,wide?122:449,149,46,'往期潮汐',()=>{panel='archive';help='';});
+    button(200+side,wide?122:449,149,46,'跳潮双鲸',jump);
     button(41+side,wide?186:508,308,46,'回到本局',resume);
     const next=landmarks[stage];
     text(help&&activeTime<helpEnd?help:next?'再得 '+(next[0]-earned)+' 颗星光，解锁'+next[1]:'港口已建成，极光照亮海湾',
@@ -378,13 +400,19 @@ export function createGame(host:LanternHost):LanternGame{
       if(score>k)disk(x,y,37,'rgba(255,207,108,.09)');
       star(x,y,(k===1?34:25)*growth,score>k);
     }
-    text(away?'同题挑战成功':level===daily?'今日航线完成':lastLevel?'三片海域已点亮':'灯塔亮了',195,wide?154:239,27,ivory,true);
+    const whales=leftWhale>=0;
+    if(whales){
+      whale(70,sy+8,.92,false,true,host.reducedMotion?0:dt);
+      whale(320,sy+8,.92,true,true,host.reducedMotion?0:dt);
+    }
+    text(whales?'双鲸送光到岸':away?'同题挑战成功':level===daily?'今日航线完成':lastLevel?'三片海域已点亮':'灯塔亮了',195,wide?154:239,27,ivory,true);
     const detail=away?titleOf(level):level.name;
     text(detail+'  ·  '+round.moves+' 步  ·  '+stopwatch(round.ms),195,wide?198:282,17,ivory,false,'center',315);
     text(unveiled?'港口新景 · '+unveiled:score===3?'三颗星光  ·  灯岛全亮':'用 '+level.par+' 步完成可获三星',195,wide?237:320,16,orange);
-    button(42+side,wide?64:360,306,48,away?'回到原局':lastLevel?'查看航海图':'下一关',away?returnHome:advance,true);
-    button(42+side,wide?128:425,146,46,'再玩一次',()=>{begin(level,true);save();});
-    button(201+side,wide?128:425,147,46,'选关',()=>{if(away)returnHome();showMap();});
+    button(42+side,wide?64:360,306,48,whales?'下一张海图':away?'回到原局':lastLevel?'查看航海图':'下一关',whales?jump:away?returnHome:advance,true);
+    button(42+side,wide?128:425,96,46,'再玩一次',()=>{begin(level,true);save();});
+    button(147+side,wide?128:425,96,46,whales?'回到原局':'跳潮双鲸',whales?returnHome:jump);
+    button(252+side,wide?128:425,96,46,'选关',()=>{if(away)returnHome();showMap();});
     if(allowAd){
       const adTop=wide?266:493;
       if(round.claimed)text('本局海色奖励已领取',195,adTop+24,17,orange);
@@ -424,7 +452,7 @@ export function createGame(host:LanternHost):LanternGame{
     });
     if(!host.sidebar&&host.onExit)button(42+side,wide?245:407,306,46,'退出游戏',host.onExit);
     text(activeTime<helpEnd&&help?help:'点岛转动水道，光从左岸流向右岸',195,wide?199:486,16,ivory,false,'center',316);
-    text('锚定岛固定，贝壳岛成对旋转',195,wide?232:514,16,ivory);
+    text(leftWhale>=0?'接亮左鲸，光会跃向右鲸':'锚定岛固定，贝壳岛成对旋转',195,wide?232:514,16,ivory);
   }
   function drawInvite(){
     modal(176,303);
@@ -457,7 +485,7 @@ export function createGame(host:LanternHost):LanternGame{
       }
     }
     const review=panel==='review';
-    const title=away?'同题 · '+titleOf(level):isDay?'每日一题 · '+level.id.slice(-5):chapters[chapter]+' · '+titleOf(level);
+    const title=leftWhale>=0?titleOf(level):away?'同题 · '+titleOf(level):isDay?'每日一题 · '+level.id.slice(-5):chapters[chapter]+' · '+titleOf(level);
     const route=preview?.light??light;
     const status=(preview?'试转后 · ':'')+'灯岛 '+route.lamps+' / '+route.total+
       (preview||review?(route.target?'     灯塔已亮':'     灯塔未亮'):'     三星目标 '+level.par+' 步');
@@ -475,8 +503,9 @@ export function createGame(host:LanternHost):LanternGame{
     drawBoard(t);
     const firstStep=!light.lit[level.sourceRow*level.size]?'入口断开了，点左边的小岛接回光':
       light.lamps?'灯岛亮了，点右边的小岛接通灯塔':'点中间的灯岛，把光送到右岸灯塔';
+    const crossing=light.lit[leftWhale]?'双鲸已传光，转亮右岸接通灯塔':'转动左岸的岛，双鲸会把光送到对岸';
     const lesson=trial?(preview?'再点同一座岛确认，或点别处比较':'点岛预览水路，试转不计步'):
-      level===levels[0]?firstStep:level.lesson||'接通左右两岸，点亮所有菱形灯岛';
+      leftWhale>=0?crossing:level===levels[0]?firstStep:level.lesson||'接通左右两岸，点亮所有菱形灯岛';
     const footer=wide?257:634+offset;
     if(review){
       const musicalTip=!progress.music?'打开声音听水路演奏，也可以自己点岛弹':
@@ -490,6 +519,8 @@ export function createGame(host:LanternHost):LanternGame{
       button(107,footer,82,50,'撤销',back);
       button(199,footer,82,50,'重来',()=>{begin(level,true);save();});
       button(291,footer,84,50,'提示',()=>{
+        // Hints also request keyboard focus when the island is already highlighted.
+        previousLayout='';
         setTrial(false);highlighted=hint(level,round.board);
         if(highlighted===null)return;
         const next=trace(level,rotate(level,round.board,highlighted));

@@ -208,6 +208,47 @@ for (const platform of platforms) {
     assert.ok(friend.labels.includes('灯塔亮了'));
   });
 
+  test(platform + ' ships the two-whale round, chart-only sharing, launch transitions and no ad calls', async () => {
+    const requests=[];
+    const original=run(await normal(),platform);
+    original.win();
+    const stored=original.data.get(saveKey);
+    const game=run(await normal(),platform,{stored,beacon:'w0000',share:args=>requests.push(args)});
+    assert.ok(game.labels.some(label=>label.includes('跳潮双鲸 · w0000')));
+    assert.equal(game.sounds.filter(Array.isArray).length,0);
+    game.tap(260,28);
+    game.tap(70,416);
+    assert.ok(game.labels.some(label=>label.includes('双鲸已传光')));
+    assert.ok(game.sounds.some(s=>s[0]==='audio/light.mp3'));
+    assert.ok(game.sounds.some(s=>s[0]==='audio/turn.mp3'));
+    game.tap(318,416);
+    game.tick(450);
+    assert.ok(game.labels.includes('双鲸送光到岸'));
+    assert.equal(requests.length,0);
+    game.tap(266,509);
+    assert.equal(requests.length,1);
+    assert.equal(requests[0].query,'beacon=w0000');
+    requests[0].success();
+    await setImmediate();
+    game.tap(195,384);
+    assert.ok(game.labels.some(label=>label.includes('跳潮双鲸 · w0001')));
+    game.callbacks.hide();
+    game.callbacks.show({query:{beacon:'w0000'}});
+    assert.ok(!game.labels.includes('收到同题挑战'));
+    game.callbacks.hide();
+    game.callbacks.show({query:{beacon:'w9999'}});
+    assert.ok(game.labels.includes('收到同题挑战'));
+    game.tap(195,363);
+    game.tick(11000);
+    assert.ok(game.labels.some(label=>label.includes('跳潮双鲸 · w9999')));
+    game.tap(56,659);
+    assert.ok(game.labels.includes('灯塔亮了'));
+    assert.equal(game.data.get(saveKey),stored);
+    assert.deepEqual(game.video.requests,[]);
+    assert.equal(game.video.shows,0);
+    assert.equal(requests.length,1);
+  });
+
   test(platform + ' unavailable audio is visible and cannot lock the puzzle', async () => {
     const game=run(await normal(),platform,{audioApi:{createInnerAudioContext(){throw Error('No sound');}}});
     game.tap(260,28);

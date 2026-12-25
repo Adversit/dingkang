@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  E, N, S, W, beaconFor, beaconLevel, dailyLevel, hint, initialBoard, levels, recentDays, rotate, stars, trace, validBoard,
+  E, N, S, W, beaconFor, beaconLevel, dailyLevel, hint, initialBoard, levels, recentDays, rotate, stars, trace, validBoard, whaleLevel,
 } from '../lib/lantern/rules.ts';
 
 // Independent oracle: union adjacent pairs until no new tiles light up.
@@ -19,6 +19,7 @@ function connected(level, board) {
   do {
     before = reached.size;
     for (let i = 0; i < board.length; i++) {
+      if (cells[i].whale !== undefined) connect(i, cells[i].whale);
       if (i % size !== size - 1 && (board[i] & 2) && (board[i + 1] & 8)) connect(i, i + 1);
       if (i + size < board.length && (board[i] & 4) && (board[i + size] & 1)) connect(i, i + size);
     }
@@ -222,4 +223,73 @@ test('a full leap year of daily boards is deterministic, nontrivial and solvable
   }
   assert.equal(fingerprints.size, 366);
   assert.notDeepEqual(initialBoard(dailyLevel('2028-12-31')), initialBoard(dailyLevel('2029-01-01')));
+});
+
+test('the two-whale lesson carries light, but does not rotate, bypass either lamp or light a broken inlet', () => {
+  const chart = beaconLevel('w0000');
+  const start = initialBoard(chart);
+  assert.equal(chart.par, 2);
+  assert.equal(hint(chart, start), 10);
+  assert.equal(rotate(chart, start, 11), start);
+  assert.equal(rotate(chart, start, 13), start);
+  const crossed = rotate(chart, start, 10);
+  const light = trace(chart, crossed);
+  assert.deepEqual(light.distance.filter(n => n >= 0), [0, 1, 2]);
+  assert.equal(light.lamps, 1);
+  assert.ok(!light.won && !light.target && light.lit[13]);
+  assert.ok(!trace(chart, rotate(chart, crossed, 10)).lit.some(Boolean));
+  assert.ok(!trace(chart, rotate(chart, start, 14)).lit.some(Boolean));
+  const solved = rotate(chart, crossed, 14);
+  assert.equal(hint(chart, solved), null);
+  assert.ok(trace(chart, solved).won && connected(chart, solved));
+  for (const n of [0, 1, 2, 12, 1734, 3601, 7201, 9999]) {
+    const level = whaleLevel(n);
+    assert.equal(level.par, shortestClicks(level, initialBoard(level)), level.id);
+  }
+  for (const invalid of ['w', 'w00', 'w00001', 'W0000', 'w-123', 'w0001 ', 'w1e40', 'w0000\n', 'w０１２３']) {
+    assert.equal(beaconLevel(invalid), null);
+  }
+  for (const n of [NaN, -1, 1.25, 10000, '0000']) assert.throws(() => whaleLevel(n), RangeError);
+});
+
+test('every published whale code has a distinct board, two shores and a reproducible three-star route', () => {
+  const charts = new Set();
+  let shortest = Infinity, longest = 0, total = 0;
+  for (let n = 0; n < 10000; n++) {
+    const code = 'w' + String(n).padStart(4, '0');
+    const level = beaconLevel(code);
+    const {cells, sourceRow, targetRow, par} = level;
+    assert.equal(beaconFor(level), code);
+    charts.add(JSON.stringify([sourceRow, targetRow, cells]));
+    const whales = cells.flatMap((cell, i) => cell.whale === undefined ? [] : [i]).sort((a, b) => a % 5 - b % 5);
+    assert.equal(whales.length, 2);
+    const [left, right] = whales;
+    assert.equal(cells[left].whale, right);
+    assert.equal(cells[right].whale, left);
+    assert.equal(left % 5, 1);
+    assert.equal(right % 5, 3);
+    assert.ok(cells[left].fixed && cells[right].fixed);
+    assert.ok(cells.every((cell, i) => i % 5 !== 2 || !cell.mask));
+    let board = initialBoard(level);
+    assert.ok(!trace(level, board).won);
+    assert.ok(par >= 2 && par <= 11);
+    for (let step = 0; step < par; step++) {
+      const i = hint(level, board);
+      assert.ok(Number.isInteger(i), code);
+      board = rotate(level, board, i);
+    }
+    assert.ok(validBoard(level, board));
+    assert.ok(connected(level, board), code);
+    const end = trace(level, board);
+    assert.equal(end.lamps, 2);
+    assert.ok(end.won);
+    assert.equal(end.distance[right], end.distance[left] + 1);
+    assert.equal(stars(level, par), 3);
+    assert.equal(stars(level, par + 1), 2);
+    shortest = Math.min(shortest, par);
+    longest = Math.max(longest, par);
+    total += par;
+  }
+  assert.equal(charts.size, 10000);
+  assert.deepEqual([shortest, longest, total], [2, 11, 52858]);
 });

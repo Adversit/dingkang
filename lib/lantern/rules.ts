@@ -1,7 +1,7 @@
 export const N = 1, E = 2, S = 4, W = 8;
 const directions = [N, E, S, W];
 
-export type Cell = {mask: number; fixed?: boolean; lamp?: boolean; pair?: number};
+export type Cell = {mask: number; fixed?: boolean; lamp?: boolean; pair?: number; whale?: number};
 export type Level = {
   id: string;
   name: string;
@@ -75,6 +75,12 @@ export function trace(level: Level, board: readonly number[]) {
   }
   for (let cursor = 0; cursor < queue.length; cursor++) {
     const i = queue[cursor];
+    const whale=cells[i].whale;
+    if(whale!==undefined&&!lit[whale]) {
+      lit[whale]=true;
+      distance[whale]=distance[i]+1;
+      queue.push(whale);
+    }
     for (const direction of directions) {
       if (!(board[i] & direction)) continue;
       const next = adjacent(i, direction, size);
@@ -110,6 +116,9 @@ function solve(level: Level, board: readonly number[]) {
   let tree = 0, best = Infinity, first: number | null = null;
 
   function extend(i: number, goal: number, cost: number, move: number | null) {
+    const whale=cells[i].whale;
+    // The remote whale receives the light from the air, not a compass edge.
+    if(whale!==undefined&&!(tree & (1<<whale)))visit(whale,0,goal,cost,move);
     for (const direction of directions) {
       if (!(masks[i] & direction)) continue;
       const next = adjacent(i, direction, size);
@@ -123,7 +132,7 @@ function solve(level: Level, board: readonly number[]) {
     const count = locked ? 1 : counts[i];
     for (let k = 0; k < count && cost + k < best; k++) {
       const mask = locked || turn(board[i], k);
-      if (!(mask & entry) || (i === target && !(mask & E))) continue;
+      if ((entry && !(mask & entry)) || (i === target && !(mask & E))) continue;
       if (!locked) {
         masks[i] = mask;
         if (pair !== undefined) masks[pair] = turn(board[pair], k);
@@ -284,13 +293,80 @@ export function dailyLevel(dateKey: string): Level {
   return build(charts[index], 'daily-' + dateKey, day);
 }
 
+// Each bank has two columns. The only way across the empty middle column
+// is the whale pair. A lane goes up or down, turns once across its bank,
+// then reaches the whale. Every cell has one unambiguous role.
+type Lane = {start:number; end:number; crossing:number};
+const lanes: Lane[] = [];
+for(let span=1;span<5;span++) {
+  for(let low=0;low+span<5;low++) {
+    for(let crossing=low;crossing<=low+span;crossing++){
+      lanes.push({start:low,end:low+span,crossing},{start:low+span,end:low,crossing});
+    }
+  }
+}
+
+function makeBank(cells:Cell[],lane:Lane,right:boolean,variant:number,mix:number) {
+  const col=right?4:0;
+  const inner=right?3:1;
+  const step=lane.start<lane.end?1:-1;
+  const path:number[]=[];
+  for(let y=lane.start;y!==lane.crossing+step;y+=step)path.push(y*5+col);
+  for(let y=lane.crossing;y!==lane.end+step;y+=step)path.push(y*5+inner);
+  const direction=(i:number,j:number)=>j===i+5?S:j===i-5?N:j===i+1?E:W;
+  let bend=true;
+  for(let n=0;n<path.length-1;n++) {
+    const i=path[n],mask=n===0?(right?E:W):direction(i,path[n-1]);
+    const channel=mask|direction(i,path[n+1]);
+    let twists=(mix>>n)&1;
+    if(bend&&period(channel)===4) {
+      // The first elbow distinguishes the three variants of each lane pair.
+      twists=right?1:variant+1;
+      bend=false;
+    }
+    cells[i]={mask:turn(channel,4-twists),lamp:n===path.length-2};
+  }
+  const end=path[path.length-1];
+  cells[end]={mask:direction(end,path[path.length-2]),fixed:true};
+  return end;
+}
+
+export function whaleLevel(number:number):Level {
+  if(!Number.isInteger(number)||number<0||number>9999)throw new RangeError('双鲸题号需要四位数字');
+  const cells:Cell[]=Array.from({length:25},()=>({mask:0}));
+  let sourceRow=2,targetRow=2,left=11,right=13;
+  if(number===0) {
+    cells[10]={mask:N|S,lamp:true};
+    cells[11]={mask:W,fixed:true};
+    cells[13]={mask:E,fixed:true};
+    cells[14]={mask:N|S,lamp:true};
+  } else {
+    // 60 lanes per side. 173 is coprime with 3600. The same pair of banks
+    // only returns with a different first elbow, never an identical board.
+    const total=lanes.length**2;
+    const pair=((number-1)*173+672)%total;
+    const a=lanes[pair%lanes.length],b=lanes[Math.floor(pair/lanes.length)];
+    const variant=Math.floor((number-1)/total);
+    sourceRow=a.start;targetRow=b.start;
+    left=makeBank(cells,a,false,variant,number*53);
+    right=makeBank(cells,b,true,variant,number*71);
+  }
+  cells[left].whale=right;
+  cells[right].whale=left;
+  const level:Level={id:'w'+String(number).padStart(4,'0'),name:'跳潮双鲸',size:5,sourceRow,targetRow,cells,par:0};
+  level.par=solve(level,initialBoard(level)).moves;
+  return level;
+}
+
 /** Share the original chart, never the player's moves, score, profile or solved board. */
 export function beaconFor(level: Level) {
+  if(level.id.startsWith('w'))return level.id;
   return level.id.startsWith('daily-') ? 'd' + level.id.slice(6).replace(/-/g, '') : 'c' + level.id;
 }
 
 export function beaconLevel(code: unknown): Level | null {
   if (typeof code !== 'string') return null;
+  if (/^w\d{4}$/.test(code)) return whaleLevel(Number(code.slice(1)));
   if (/^c\d{2}$/.test(code)) return levels.find(level => level.id === code.slice(1)) ?? null;
   if (!/^d\d{8}$/.test(code)) return null;
   try {

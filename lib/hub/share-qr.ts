@@ -8,6 +8,7 @@ const works = new Set(['astra', 'hometown', 'research', 'agent']);
 const demos = new Set(['tide', 'bloom', 'astra', 'lantern']);
 
 function isBeacon(code: string) {
+  if (/^w\d{4}$/.test(code)) return true;
   if (/^c(?:0[1-9]|[12]\d|30)$/.test(code)) return true;
   if (!/^d\d{8}$/.test(code)) return false;
   const date = code.slice(1, 5) + '-' + code.slice(5, 7) + '-' + code.slice(7);

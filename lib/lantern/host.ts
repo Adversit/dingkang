@@ -26,6 +26,7 @@ export type LanternHost = {
   controls?:(items:LanternControl[])=>void;
   announce?:(value:string)=>void;
   beacon?:unknown;
+  startChallenge?:(beacon:string)=>void;
   endChallenge?:()=>void;
   shareChallenge?:(code:string)=>Promise<string>;
   saveResult?:(result:LanternResult)=>Promise<string>;

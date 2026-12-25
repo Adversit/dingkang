@@ -33,6 +33,8 @@ export default function LanternGame({motion,onBack,onShare}:{motion:boolean;onBa
   const [invalid,setInvalid]=useState(false);
   const [audioUnavailable,setAudioUnavailable]=useState(false);
   const [shared,setShared]=useState(false);
+  const activeCode=useRef('');
+  const copyCode=useRef<((code:string)=>Promise<boolean>)|null>(null);
   const [announcement,announce]=useState('');
   useEffect(()=>{exit.current=onBack;},[onBack]);
   useEffect(()=>{animate.current=motion;updateMotion.current?.();},[motion]);
@@ -76,6 +78,17 @@ export default function LanternGame({motion,onBack,onShare}:{motion:boolean;onBa
       });
     }
     function silence(){for(const track of audio.values())track.pause();}
+    async function copyLink(code:string){
+      const link=challengeLink(code);
+      try{
+        await navigator.clipboard.writeText(link);
+        return true;
+      }catch{
+        if(!disposed)setSheet({mode:'copy',link});
+        return false;
+      }
+    }
+    copyCode.current=copyLink;
     const incoming=new URLSearchParams(location.search).getAll('beacon');
     const host:LanternHost={
       ctx,controls:setControls,announce,...size(),
@@ -83,21 +96,16 @@ export default function LanternGame({motion,onBack,onShare}:{motion:boolean;onBa
       read:()=>localStorage.getItem(LANTERN_SAVE_KEY),write:(s:string)=>localStorage.setItem(LANTERN_SAVE_KEY,s),
       sound,silence,reducedMotion:media.matches||!animate.current,onExit:()=>exit.current(),
       beacon:incoming.length>1?'':incoming[0],
+      startChallenge(code){activeCode.current=code;setShared(false);},
       endChallenge(){
+        activeCode.current='';setShared(false);
         const url=new URL(location.href);
         if(!url.searchParams.has('beacon'))return;
         url.searchParams.delete('beacon');
         history.replaceState(history.state,'',url);
       },
       async shareChallenge(code){
-        const link=challengeLink(code);
-        try{
-          await navigator.clipboard.writeText(link);
-          return '同题链接已复制，发给朋友试试';
-        }catch{
-          if(!disposed)setSheet({mode:'copy',link});
-          return '请手动复制同题链接';
-        }
+        return await copyLink(code)?'同题链接已复制，发给朋友试试':'请手动复制同题链接';
       },
       saveResult:result=>exportPostcard(result,challengeLink(result.beacon)),
     };
@@ -123,7 +131,7 @@ export default function LanternGame({motion,onBack,onShare}:{motion:boolean;onBa
     media.addEventListener('change',preference);visibility();
     el.focus({preventScroll:true});
     return ()=>{
-      disposed=true;updateMotion.current=null;dialog.close();gameRef.current=null;
+      disposed=true;copyCode.current=null;updateMotion.current=null;dialog.close();gameRef.current=null;
       document.documentElement.style.overflow=previous;
       document.removeEventListener('visibilitychange',visibility);el.removeEventListener('pointerdown',tap);
       media.removeEventListener('change',preference);resize.disconnect();game.dispose();
@@ -154,7 +162,7 @@ export default function LanternGame({motion,onBack,onShare}:{motion:boolean;onBa
       return;
     }
     const target=controls.findIndex(item=>item.label.includes('提示位置')||item.label.includes('再点确认'));
-    if(target>=0&&(action==='提示'||island.test(action)))focusControl(target);
+    if(target>=0&&(action==='提示'||action==='跳潮双鲸'||action==='下一张海图'||island.test(action)))focusControl(target);
     else if(!island.test(action)&&!['声音','静音','试转','取消试转'].includes(action))
       focusControl(controls.findIndex(item=>island.test(item.label)&&!item.label.includes('固定')));
   },[controls]);
@@ -186,7 +194,11 @@ export default function LanternGame({motion,onBack,onShare}:{motion:boolean;onBa
       <div className={styles.bar}>
         <button onClick={onBack}><ArrowLeft size={18}/>返回</button>
         <button onClick={()=>{setInvalid(false);setSheet({mode:'enter'});}}><Ticket size={18}/>输入题号</button>
-        <button onClick={async()=>setShared(await onShare())}><Share2 size={16}/>{shared?'已复制':'分享'}</button>
+        <button onClick={async()=>{
+          const code=activeCode.current;
+          const copied=code&&copyCode.current?await copyCode.current(code):await onShare();
+          if(code===activeCode.current)setShared(copied);
+        }}><Share2 size={16}/>{shared?'已复制':'分享'}</button>
       </div>
       <div className={styles.board}>
         <canvas ref={canvas} aria-label="点按岛屿旋转水道，连接左右两岸并点亮所有菱形灯岛。方向键选岛，回车旋转" tabIndex={-1}
@@ -213,12 +225,12 @@ export default function LanternGame({motion,onBack,onShare}:{motion:boolean;onBa
       }}>
         <label htmlFor="lantern-beacon">{sheet.mode==='copy'?'手动复制同题链接':'输入战绩图上的题号'}</label>
         <input id="lantern-beacon" ref={field} autoComplete="off" spellCheck="false" autoCapitalize="off" maxLength={18}
-          readOnly={sheet.mode==='copy'} defaultValue={sheet.mode==='copy'?sheet.link:''} placeholder="c08 或 d20261219"
+          readOnly={sheet.mode==='copy'} defaultValue={sheet.mode==='copy'?sheet.link:''} placeholder="c08、w0000 或 d20261219"
           aria-invalid={invalid&&sheet.mode==='enter'} onChange={()=>setInvalid(false)} onFocus={e=>e.currentTarget.select()}/>
         {sheet.mode==='copy'?<p>剪贴板不可用。长按或按 Ctrl / ⌘ + C 复制链接。</p>:
-          invalid?<p role="alert">请输入 c01 到 c30，或 d 加八位有效日期。</p>:<p>练习不改变原局进度。</p>}
+          invalid?<p role="alert">请输入 c01 到 c30、w 加四位数字，或 d 加八位有效日期。</p>:<p>练习不改变原局进度。</p>}
         <div>
-          <button type="button" onClick={()=>setSheet(null)}>{sheet.mode==='enter'?'取消':'返回战绩'}</button>
+          <button type="button" onClick={()=>setSheet(null)}>{sheet.mode==='enter'?'取消':'返回游戏'}</button>
           <button type="submit">{sheet.mode==='enter'?'开始挑战':'全选链接'}</button>
         </div>
       </form>
