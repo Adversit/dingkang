@@ -1,5 +1,5 @@
 import type {Lens} from './instrument';
-import {frameAt, type Sequence} from './music-box-film-time';
+import {frameAt,tapePosition,type Sequence} from './music-box-film-time';
 import {paperImage} from './music-box-paper';
 import {musicBoxQr} from './music-box-print';
 import {release,rows,strip,tones,trackY} from './music-box-score';
@@ -285,9 +285,7 @@ export function nightMusic(canvas:HTMLCanvasElement,lens:Lens,plan:Sequence,moti
 
   const paint=(time:number)=>{
     const {beat,age,elapsed,ending,seconds,light}=frameAt(plan,time,motion);
-    // Feed the first quarter beat through the mechanism throughout the intro.
-    // Starting the gear train at the strike can stall an unprimed canvas.
-    const position=motion&&beat<0?release*seconds/plan.attacks[0]:Math.min(8,elapsed+release);
+    const position=tapePosition(elapsed,release);
     c.drawImage(back.canvas,0,0,720,1280);
     c.save();
     // The physical trailing edge, not the centre, releases the reed.

@@ -16,7 +16,7 @@ from playwright.sync_api import expect, sync_playwright
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('base',nargs='?',default='http://127.0.0.1:49325')
 parser.add_argument('--out',type=Path,default=Path('outputs/v8/exhibit/music-film'))
-parser.add_argument('--case',choices=['all','desktop','mobile','webm','failure','offline'],default='all')
+parser.add_argument('--case',choices=['all','desktop','mobile','webm','failure','offline','gap'],default='all')
 parser.add_argument('--offline',type=Path,help='Separate file-only build of MusicBoxStudio')
 parser.add_argument('--browser',choices=['chrome','msedge'],default='chrome')
 parser.add_argument('--public-qr',action='store_true',help='Map the public QR origin to the local test fixture')
@@ -53,7 +53,18 @@ window.AudioContext=class extends openAudio {
  }
 };
 const record=MediaRecorder.prototype.start;
+// Repeat the missing animation frames observed at 0.47–1.05s on the hub.
+// Keep the audio clock, stream capture, UI and actual encoder running.
+if(window.mode==='gap'){
+ const schedule=requestAnimationFrame.bind(window);
+ window.requestAnimationFrame=callback=>schedule(function deliver(now){
+  const seconds=(performance.now()-stats.epoch)/1000;
+  if(seconds>.46&&seconds<1.05)schedule(deliver);
+  else callback(now);
+ });
+}
 MediaRecorder.prototype.start=function(...a){
+ stats.epoch=performance.now();
  stats.tracks.push(...this.stream.getTracks());stats.recorders.push(this);stats.started++;
  const value=record.call(this,...a);
  if(window.mode==='interrupted')setTimeout(()=>this.stop(),120);
@@ -81,7 +92,8 @@ def check_movie(path,lens,qr,width,reduced):
     tempo=int(fields[4])
     notes=[int(n) for n in fields[-1]]
     period=60/tempo
-    coda=.68+period*8
+    lead=1.2
+    coda=lead+period*8
     expected_duration=coda+2.65
     samples,stamps,cues,pictures,gear,codes=[],[],[],[],[],[]
     moments=[coda+.6,coda+1.5,coda+2.35]
@@ -124,13 +136,15 @@ def check_movie(path,lens,qr,width,reduced):
     sound=np.concatenate(samples)
     assert not moments and abs(pictures[-1]-expected_duration)<.35,pictures[-1]
     assert len(pictures)/pictures[-1]>14,(len(pictures),pictures[-1])
+    if path.stem=='gap':
+        assert any(a<.6 and b>.95 and b-a>.45 for a,b in zip(pictures,pictures[1:])), 'Startup gap not reproduced'
     delta=float(np.mean(np.abs(gear-np.mean(gear,axis=0))))
     assert (delta<2.6 if reduced else delta>5),delta
     assert np.max(np.abs(sound[:rate//4]))<.012 and np.max(np.abs(sound[-rate//4:]))<.012
     assert [b for b,t in cues]==list(range(8)),cues
     freqs,attacks,delay=[],[],[]
     for i,note in enumerate(notes):
-        expected=.68+i*period
+        expected=lead+i*period
         start=int((expected-stamps[0]-.135)*rate)
         chunk=sound[start:start+int(rate*.3)]
         rises=np.flatnonzero(np.abs(chunk)>.078)
@@ -165,7 +179,7 @@ def assert_score(page,lens):
 
 
 def verify(browser,case):
-    touch=case not in ('desktop','offline')
+    touch=case not in ('desktop','offline','gap')
     offline=case=='offline'
     reduced=case=='webm'
     w,h=(320,640) if case=='failure' else (390,844) if touch else (1366,850)
@@ -234,6 +248,7 @@ def verify(browser,case):
         return after
     try:
         lens={'desktop':'1.0.57.43.92.02354213','mobile':'1.2.31.72.126.03276530','webm':'1.1.56.34.144.01234567',
+              'gap':'1.2.31.72.60.53204132',
               'offline':'1.0.57.43.97.02344310','failure':'1.2.100.100.144.65430210'}[case]
         page.goto(args.offline.resolve().as_uri() if offline else origin+music+lens+'&style=cozy&indigo=502&dummy=test')
         expect(page.locator('canvas[data-light]')).to_have_attribute('data-light','paper' if reduced else 'studio',timeout=24000)
@@ -306,6 +321,8 @@ def verify(browser,case):
             if qr:
                 page.goto(result['tailQR'])
                 assert_score(page,lens)
+                expect(page.locator('canvas[data-light]')).to_have_attribute('data-light','paper' if reduced else 'studio',timeout=24000)
+                page.wait_for_load_state('networkidle')
         assert not unexpected,unexpected[:4]
         result.update(browser=browser.version,viewport=[w,h],source='file' if offline else 'loopback')
         (args.out/f'{case}.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
@@ -377,7 +394,7 @@ def failures(page,dialog,open_film,phase,use,save,released,snap,qr):
 
 
 if __name__=='__main__':
-    cases=['desktop','mobile','webm','failure']+(['offline'] if args.offline else [])
+    cases=['desktop','mobile','webm','failure','gap']+(['offline'] if args.offline else [])
     with sync_playwright() as pw:
         browser=pw.chromium.launch(channel=args.browser,args=['--use-fake-device-for-media-stream','--enable-unsafe-swiftshader'])
         for name in cases if args.case=='all' else [args.case]:
