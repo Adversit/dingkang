@@ -30,7 +30,7 @@ function harness(){
     moduleToolsButtonRef:{current:{focus:()=>{state.moduleToolsFocusCalls++;}}},
     moduleToolsRef:{current:{querySelector:()=>null}},
     sessionRef:{current:{authenticated:true,userId:'owner'}},preferencesReady:{current:true},
-    preferenceSaveError:{current:null},pendingSaves:{current:0},queue:{current:Promise.resolve()},
+    preferenceSaveError:{current:null},pendingSaves:{current:{count:0}},queue:{current:Promise.resolve()},
     favRef:{current:[]},recentRef:{current:[]},stored:{current:{values:{unrelated:'retained'},revision:4}},
     shortGameRef:{current:null},setClassicGame(){},openRef:{current:{id:'game-a'}},frameRef:{current:{contentWindow:{}}},
     acceptedUrl:{current:'/?style=cozy&from=bookmark&app=game-a'},section:'all',

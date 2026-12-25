@@ -123,7 +123,7 @@
       var cached = JSON.parse(raw);
       if (cached.version !== 1 || cached.userId !== userId || cached.moduleId !== moduleId || cached.initialized !== true || !Number.isSafeInteger(cached.revision) || cached.revision < 0) return null;
       return { values: checkedValues(cached.values), revision: cached.revision, updatedAt: cached.updatedAt || null, pending: cached.pending === true };
-    } catch (_) { return null; }
+    } catch { return null; }
   }
   function preserveRecoveryCopy() {
     // Keep this outside the game's logical values: choosing cloud replaces that
@@ -137,7 +137,7 @@
     try {
       native.setItem.call(storage, key, snapshot);
       if (native.getItem.call(storage, key) !== snapshot) throw fault('Recovery copy could not be verified.');
-    } catch (_) {
+    } catch {
       var error = fault('无法保留此设备的恢复副本。请先导出本机存档或释放浏览器空间，再读取云端。', 'RecoveryBackupError');
       publish('conflict', error.message);
       throw error;
@@ -167,12 +167,12 @@
     var response = await fetch('/api/hub/session', { credentials: 'same-origin', cache: 'no-store' });
     if (!response.ok) throw fault('暂时无法核实工作空间账号，请稍后重试。');
     var account = await response.json();
-    if (account.authenticated === false && account.userId === null) {
+    if (account && account.authenticated === false && account.userId === null) {
       if (allowGuest) return null;
       throw fault('请先登录工作空间。', 'SecurityError');
     }
-    if (account.authenticated !== true || typeof account.userId !== 'string' || !account.userId) {
-      throw fault('账号信息异常，请重新连接工作空间。', userId ? 'SecurityError' : 'HubStorageError');
+    if (!account || account.authenticated !== true || typeof account.userId !== 'string' || !account.userId.trim()) {
+      throw fault('账号信息异常，请重新连接工作空间。');
     }
     return account;
   }
@@ -443,6 +443,26 @@
   })();
   // Gate/loaders handle the rejection. Avoid an unhandled rejection before they attach.
   bridge.ready.catch(function () {});
+  // An embedded document is replaced by the workspace. A direct link has no such parent.
+  if (window.top === window) {
+    var verification = 0;
+    var verifyOwner = async function () {
+      if (!initialized || replacing) return;
+      var attempt = ++verification;
+      var account;
+      try { account = await session(true); }
+      catch (error) {
+        if (verification === attempt) publish(status.state, error.message);
+        return;
+      }
+      if (verification !== attempt || (account ? account.userId : null) === userId) return;
+      disabled = true;
+      reloadModule('account');
+    };
+    window.addEventListener('focus', verifyOwner);
+    window.addEventListener('pageshow', function (event) { if (event.persisted) verifyOwner(); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) verifyOwner(); });
+  }
   window.addEventListener('online', function () { if (initialized && dirty && !conflict && !disabled) flush().catch(function () {}); });
   window.addEventListener('pagehide', function () { if (initialized && dirty && !conflict && !disabled) flush(true).catch(function () {}); });
 }());

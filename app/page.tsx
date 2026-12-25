@@ -33,6 +33,16 @@ import {CalendarDays,PanelsTopLeft,Gamepad2,Star,ChevronRight} from 'lucide-reac
 const spaceIcons={personal:CalendarDays,portfolio:PanelsTopLeft,play:Gamepad2};
 
 type Session={authenticated:boolean;userId?:string;displayName?:string;login?:'chatgpt'|'owner'};
+async function workspaceSession():Promise<Session>{
+  const response=await fetch('/api/hub/session',{cache:'no-store'});
+  if(!response.ok)throw Error('会话不可用');
+  const data=await response.json() as Session|null;
+  const hint=response.headers.get('X-Workspace-Login');
+  const login=hint==='owner'||hint==='chatgpt'?hint:undefined;
+  if(data?.authenticated===false&&data.userId==null)return {authenticated:false,login};
+  if(data?.authenticated!==true||typeof data.userId!=='string'||!data.userId.trim())throw Error('会话信息不完整');
+  return {authenticated:true,userId:data.userId,displayName:typeof data.displayName==='string'?data.displayName:undefined,login};
+}
 type Stored={values:Record<string,string>;revision:number;updatedAt?:string};
 type PreferencePatch={favorites?:string[];recents?:string[];appearance?:HubAppearance};
 type Health='checking'|'ready'|'unavailable'|'signed-out';
@@ -89,7 +99,10 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   const [appearance,setAppearance]=useState<HubAppearance>(()=>appearanceForRoute(defaultAppearance,initialTheme)),[reducedMotion,setReducedMotion]=useState(true),[pageVisible,setPageVisible]=useState(true);
   const [saving,setSaving]=useState(false),[ready,setReady]=useState(false),[error,setError]=useState(''),[toast,setToast]=useState<{message:string;sharedPlace?:MapPlace}|null>(null);
   const appleKeys=ready&&/Mac|iPhone|iPad/.test(navigator.platform);
-  const [health,setHealth]=useState<Health>('checking'),[healthError,setHealthError]=useState('');
+  const [health,setHealth]=useState<Health>('checking'),[serviceError,setHealthError]=useState('');
+  const [identityError,setIdentityError]=useState(''),[identityVersion,setIdentityVersion]=useState(0);
+  const healthError=identityError||serviceError;
+  const sessionRequest=useRef(0);
   const [backup,setBackup]=useState<BackupPreview[]|null>(null),[backupWarnings,setBackupWarnings]=useState<string[]>([]),[legacyGame,setLegacyGame]=useState('auto'),[readingBackup,setReadingBackup]=useState(false),[importing,setImporting]=useState(false);
   const [frameLoading,setFrameLoading]=useState(!!initialModule),[navigating,setNavigating]=useState(false),[fullscreen,setFullscreen]=useState(false),[canFullscreen,setCanFullscreen]=useState(false);
   const [classicGame,setClassicGame]=useState(false);
@@ -107,7 +120,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   const catalogReturn=useRef<CatalogView|null>(null),pendingCatalogScroll=useRef<number|null>(null);
   const stored=useRef<Stored>({values:{},revision:0}),sessionRef=useRef<Session|null>(null),preferencesReady=useRef(false);
   const preferenceSaveError=useRef<string|null>(null);
-  const queue=useRef(Promise.resolve()),pendingSaves=useRef(0),favRef=useRef<string[]>([]),recentRef=useRef<string[]>([]),appearanceRef=useRef<HubAppearance>(defaultAppearance);
+  const queue=useRef(Promise.resolve()),pendingSaves=useRef({count:0}),favRef=useRef<string[]>([]),recentRef=useRef<string[]>([]),appearanceRef=useRef<HubAppearance>(defaultAppearance);
   const openRef=useRef<HubModule|null>(initialModule),navigationLock=useRef(false),acceptedUrl=useRef('/'),initializationId=useRef(0);
   const backupOwner=useRef<string|undefined>(undefined),previewLock=useRef(false),importLock=useRef(false);
   const frameRef=useRef<HTMLIFrameElement>(null),shellRef=useRef<HTMLDivElement>(null),searchRef=useRef<HTMLInputElement>(null);
@@ -123,8 +136,14 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   }
   function assertOwner(owner:string|undefined){if(!owner||owner!==sessionRef.current?.userId||!sessionRef.current?.authenticated)throw Error('账号已变化，请重新连接后再试。');}
   function clearAccountState(){
+    queue.current=Promise.resolve();pendingSaves.current={count:0};setSaving(false);
     stored.current={values:{},revision:0};preferenceSaveError.current=null;favRef.current=[];recentRef.current=[];appearanceRef.current={...defaultAppearance};
     setFavorites([]);setRecents([]);setAppearance(appearanceForRoute(defaultAppearance,explicitTheme.current));setBackup(null);
+    backupOwner.current=undefined;catalogReturn.current=null;pendingCatalogScroll.current=null;
+    setBackupWarnings([]);setLegacyGame('auto');setSearch('');setToast(null);setCommandsOpen(false);setModuleToolsOpen(false);
+    // Replace the prior user's child components, including native editors and module frames.
+    setFrameLoading(!!openRef.current&&!shortGameRef.current);
+    setIdentityVersion(version=>version+1);
   }
   async function loadPreferences(){
     const owner=sessionRef.current?.userId;assertOwner(owner);
@@ -142,19 +161,28 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
       setHealth('ready');
     }catch(cause){if(owner===sessionRef.current?.userId){setHealth('unavailable');setHealthError(friendly(cause));}}
   }
-  async function initialize(){
+  async function initialize(verifyOnly=false){
+    const request=++sessionRequest.current;
+    let data:Session;
+    try{data=await workspaceSession();}
+    catch{
+      if(request!==sessionRequest.current)return;
+      setIdentityError('暂时无法核实账号，请重新连接。');
+      if(!sessionRef.current){setHealth('unavailable');setReady(true);}
+      return;
+    }
+    if(request!==sessionRequest.current)return;
+    const previous=sessionRef.current;
+    const changed=previous?previous.userId!==data.userId:readyRef.current;
+    setIdentityError('');setSession(data);sessionRef.current=data;
+    if(verifyOnly&&previous&&!changed)return;
     const attempt=++initializationId.current;setError('');setReady(false);setHealth('checking');setHealthError('');preferencesReady.current=false;
-    await queue.current;
+    if(changed)clearAccountState();
     try{
-      const response=await fetch('/api/hub/session',{cache:'no-store'});
-      const data=await result<Session>(response);
-      const login=response.headers.get('X-Workspace-Login');
-      if(login==='owner'||login==='chatgpt')data.login=login;
+      if(previous&&!changed)await queue.current;
       if(attempt!==initializationId.current)return;
-      if(data.userId!==sessionRef.current?.userId)clearAccountState();
-      setSession(data);sessionRef.current=data;
       if(data.authenticated){const checks=await Promise.allSettled([loadPreferences(),checkHealth()]);if(checks[0].status==='rejected')throw checks[0].reason;}
-      else{clearAccountState();setHealth('signed-out');}
+      else setHealth('signed-out');
       if(attempt===initializationId.current)setReady(true);
     }catch(cause){if(attempt===initializationId.current){setError(friendly(cause));setHealth('unavailable');setReady(true);}}
   }
@@ -166,13 +194,20 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     if(patch.appearance){appearanceRef.current=patch.appearance;setAppearance(appearanceForRoute(patch.appearance,explicitTheme.current));}
     const owner=sessionRef.current?.userId;
     if(!sessionRef.current?.authenticated){if(patch.favorites)notify('已更新本次浏览的收藏。');return;}
-    pendingSaves.current++;setSaving(true);
+    const saves=pendingSaves.current;
+    saves.count++;setSaving(true);
     queue.current=queue.current.catch(()=>{}).then(async()=>{
+      if(saves!==pendingSaves.current)return;
       assertOwner(owner);
       const next={...stored.current.values,favorites:JSON.stringify(favRef.current),recents:JSON.stringify(recentRef.current),appearance:JSON.stringify(appearanceRef.current)};
       const data=await result<Stored>(await fetch('/api/hub/state/hub-preferences',{method:'PUT',headers:{'Content-Type':'application/json','X-Hub-User-Id':owner!},body:JSON.stringify({values:next,expectedRevision:stored.current.revision})}));
+      if(saves!==pendingSaves.current)return;
       assertOwner(owner);stored.current=data;preferenceSaveError.current=null;
-    }).catch(cause=>{if(owner===sessionRef.current?.userId){preferenceSaveError.current=friendly(cause);setError(preferenceSaveError.current);}}).finally(()=>{pendingSaves.current--;if(!pendingSaves.current)setSaving(false);});
+    }).catch(cause=>{
+      if(saves===pendingSaves.current){preferenceSaveError.current=friendly(cause);setError(preferenceSaveError.current);}
+    }).finally(()=>{
+      saves.count--;if(!saves.count&&saves===pendingSaves.current)setSaving(false);
+    });
   }
   async function navigateTo(target:HubModule|null,nextSection?:string,mode:'push'|'pop'='push',nextTheme:HubThemeId|null=explicitTheme.current||appearanceRef.current.theme,nextSearch=routeSearch.current){
     if(navigationLock.current){if(mode==='pop')history.replaceState({},'',acceptedUrl.current);return false;}
@@ -350,7 +385,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     if(selected&&initialDocument?.readyState==='complete'&&initialDocument.URL!=='about:blank')restoreFrame();
     const pop=(event:PopStateEvent)=>{const url=new URL(location.href),id=url.searchParams.get('app');void restoreNavigation(id?moduleById(id)||null:null,event.state?.hubSection||routeSection(url.searchParams.get('space')??(id?moduleById(id)?.space:null),url.searchParams.get('demo'),url.searchParams.get('view')),'pop',parseThemeId(url.searchParams.get('style')),url.search);};
     const unload=(event:BeforeUnloadEvent)=>{
-      if(pendingSaves.current||preferenceSaveError.current){event.preventDefault();event.returnValue='';return;}
+      if(pendingSaves.current.count||preferenceSaveError.current){event.preventDefault();event.returnValue='';return;}
       const current=openRef.current;
       if(!current||shortGameRef.current===current.id||hubStorageMode(current.id,frameRef.current?.contentWindow)==='native')return;
       const frame=frameRef.current?.contentWindow??null;
@@ -366,7 +401,23 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     return()=>{removeEventListener('popstate',pop);removeEventListener('beforeunload',unload);motion.removeEventListener('change',syncMotion);document.removeEventListener('visibilitychange',visibility);document.removeEventListener('fullscreenchange',syncFullscreen);if(toastTimer.current)clearTimeout(toastTimer.current);};
   },[]);
   useEffect(()=>{
-    if(!inExhibition&&!initializationId.current)void connectAccount();
+    if(inExhibition)return;
+    const verify=()=>{void connectAccount(true);};
+    const visible=()=>{if(!document.hidden)verify();};
+    const restored=(event:PageTransitionEvent)=>{if(event.persisted)verify();};
+    const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('hub:session'):null;
+    if(channel){
+      // A sibling tab can request a server check. It cannot supply the account.
+      channel.onmessage=event=>{if(event.data==='verify')verify();};
+      channel.postMessage('verify');
+    }
+    verify();
+    addEventListener('focus',verify);addEventListener('online',verify);addEventListener('pageshow',restored);
+    document.addEventListener('visibilitychange',visible);
+    return()=>{
+      channel?.close();removeEventListener('focus',verify);removeEventListener('online',verify);removeEventListener('pageshow',restored);
+      document.removeEventListener('visibilitychange',visible);
+    };
   },[inExhibition]);
   useEffect(()=>{
     const shortcut=(event:KeyboardEvent)=>{
@@ -421,13 +472,15 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   },[]);
   useEffect(()=>{
     if(open&&shellRef.current)return installImmersiveViewport(shellRef.current);
-  },[open]);
+  },[open,identityVersion]);
   useEffect(()=>{
     if(!open&&document.fullscreenElement===shellRef.current)void document.exitFullscreen().catch(()=>{});
   },[open]);
   useEffect(()=>{if(backup&&!backupDialogRef.current?.open)backupDialogRef.current?.showModal();else if(!backup)backupDialogRef.current?.close();},[backup]);
 
   function expireFileSession(){
+    if(session?.userId!==sessionRef.current?.userId)return;
+    ++sessionRequest.current;++initializationId.current;setIdentityError('');
     const guest:Session={authenticated:false,login:sessionRef.current?.login};
     sessionRef.current=guest;setSession(guest);preferencesReady.current=false;
     clearAccountState();setHealth('signed-out');setHealthError('');
@@ -450,8 +503,12 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   }
   async function readBackup(event:ChangeEvent<HTMLInputElement>){
     const file=event.target.files?.[0];event.target.value='';if(!file)return;
-    try{if(file.size>maxBackupBytes)throw Error('备份文件超过 34 MiB，请分批导入。');await previewBackupRaw(await file.text());}
-    catch(cause){setError(friendly(cause));}
+    const owner=sessionRef.current?.userId;
+    try{
+      if(file.size>maxBackupBytes)throw Error('备份文件超过 34 MiB，请分批导入。');
+      const raw=await file.text();assertOwner(owner);
+      await previewBackupRaw(raw);
+    }catch(cause){if(owner===sessionRef.current?.userId)setError(friendly(cause));}
   }
   async function importBackup(){
     if(!backup||importLock.current)return;importLock.current=true;setImporting(true);
@@ -466,6 +523,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
       }
       setBackup(null);if(importedPreferences)await loadPreferences();notify('已导入 '+completed+' 项存档。');
     }catch(cause){
+      if(owner!==sessionRef.current?.userId)return;
       let recoveryNote='';
       if(importedPreferences){try{assertOwner(owner);await loadPreferences();}catch{preferencesReady.current=false;recoveryNote=' 工作空间偏好需要重新连接后才能继续保存。';}}
       setError('已完成 '+completed+' 项。'+friendly(cause)+' 请取消并重新选择备份以更新预览。'+recoveryNote);setBackup(current=>current?.slice(completed)||null);
@@ -507,7 +565,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   const sceneProps={motion:moving,recentModules,onLaunch:launch,onExplore:exploreCatalog,onSelectCategory:selectSection,onOpenData:()=>selectSection('data'),disabled:controlsDisabled};
 
   return <PreviewSession owner={session?.authenticated?session.userId:undefined}>
-  <div ref={shellRef} data-exhibition={inExhibition||undefined} className={'hub-shell theme-'+theme.id+(open?' module-open':'')+(open?.id==='novel-studio'&&!legacyNovelPage?' module-native-navigation':'')+(cozyHome?' cozy-space-open':'')+(cozyHome&&cozyDirectoryOpen?' cozy-directory-open':'')} style={themeVariables(theme) as CSSProperties} data-theme={theme.id} data-motion={moving?'on':'off'}>
+  <div key={identityVersion} ref={shellRef} data-exhibition={inExhibition||undefined} className={'hub-shell theme-'+theme.id+(open?' module-open':'')+(open?.id==='novel-studio'&&!legacyNovelPage?' module-native-navigation':'')+(cozyHome?' cozy-space-open':'')+(cozyHome&&cozyDirectoryOpen?' cozy-directory-open':'')} style={themeVariables(theme) as CSSProperties} data-theme={theme.id} data-motion={moving?'on':'off'}>
     <a className="hub-skip" href="#hub-main">跳到主要内容</a>
     {theme.id==='kinetic'&&!open&&<KineticMotion motion={moving} viewKey={section+'|'+search+'|'+favorites.join(',')}/>}
     {inExhibition&&<header className="works-mast">
