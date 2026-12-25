@@ -2,7 +2,7 @@
 
 import {focusStudioTitle} from './StudioFocus';
 
-import {useEffect, useRef, useState, type CSSProperties} from 'react';
+import {useEffect, useLayoutEffect, useRef, useState, type CSSProperties} from 'react';
 import {ArrowLeft, ArrowUpRight, AudioLines, Download, FileDown, Layers, Pause, Play, RotateCcw, RotateCw, ScanLine, Scissors, Share2, Shuffle, Volume2, VolumeX, X} from 'lucide-react';
 import MusicBoxHum from './MusicBoxHum';
 import MusicBoxFilm from './MusicBoxFilm';
@@ -12,6 +12,7 @@ import {makePlayer, silence} from '@/lib/astra/music-box-player';
 import {cuttingSvg, tones} from '@/lib/astra/music-box-score';
 import type {StripOrder} from '@/lib/astra/music-box-workshop';
 import {useHydrated} from './use-hydrated';
+import LessonPapers from './LessonPapers';
 import styles from './MusicBoxStudio.module.css';
 
 type Props = {entrySearch:string; motion:boolean; onBack():void; backLabel?:string; onEdit?:(path:string)=>void};
@@ -38,6 +39,7 @@ function Proof({lens,close,batch,update}:ProofProps) {
   const [loadError,setLoadError]=useState('');
   const pending=useRef<AbortController|null>(null);
   async function openTool(target?:Lens,tag?:string){
+    if(loading)return;
     const {signal}=pending.current=new AbortController();
     setLoadError('');
     setLoading(target?'check':'workshop');
@@ -55,7 +57,7 @@ function Proof({lens,close,batch,update}:ProofProps) {
       if(!signal.aborted)setLoading(undefined);
     }
   }
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const sheet=dialog.current!;
     sheet.showModal();
     const holder=preview.current!;
@@ -103,15 +105,16 @@ function Proof({lens,close,batch,update}:ProofProps) {
         <Download size={18}/>下载 SVG 切割图</button>
       <p>180 × 41 毫米，黑线打孔、红线裁边。机芯适配需实物验证。</p>
       <div className={styles.tools}>
-        <button className={styles.secondary} onClick={()=>openTool(lens)} disabled={!!loading}>
+        <button className={styles.secondary} onClick={()=>openTool(lens)} aria-disabled={!!loading}>
           <ScanLine size={18}/>{loading==='check'?'正在打开':'校对孔位'}</button>
-        <button className={styles.secondary} onClick={()=>openTool()} disabled={!!loading}>
+        <button className={styles.secondary} onClick={()=>openTool()} aria-disabled={!!loading}>
           <Layers size={18}/>{loading==='workshop'?'正在打开':'工坊拼版'}</button>
       </div>
       {loadError&&!Workshop&&<div role="alert">{loadError}</div>}
       {error&&<div role="alert">{error}
         {!job&&<button onClick={()=>{setError('');setAttempt(n=>n+1);}}>重试</button>}
       </div>}
+      {location.protocol!=='file:'&&<LessonPapers lesson="score"/>}
       <a href="https://github.com/dse/music-box-paper#dimensions" target="_blank" rel="noopener noreferrer">
         纸带尺寸依据<ArrowUpRight size={16}/>
       </a>

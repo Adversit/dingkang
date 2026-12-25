@@ -6,6 +6,7 @@ import {Download, X} from 'lucide-react';
 import {portfolioPath,type Work} from '@/lib/hub/portfolio';
 import type {HubThemeId} from '@/lib/hub/theme';
 import {productSheet,proposalFor} from '@/lib/hub/product-sheet';
+import LessonPapers from '../LessonPapers';
 import s from './WorkBrief.module.css';
 
 async function sheetQr(url:string) {
@@ -77,6 +78,7 @@ export default function WorkBrief({work,theme,onClose}:{work:Work;theme:HubTheme
             alt={work.name+'体验画面'}/>}
           <h3 aria-live="polite">{plan.outcome}</h3>
         </div>
+        {work.id==='hometown'&&scenario==='研学活动'&&<LessonPapers lesson="field"/>}
         {cover===''&&<p role="alert">封面未加载，将保留文字方案和体验链接。</p>}
       </div>
       <div>

@@ -1,0 +1,19 @@
+.papers {
+  border-block:1px solid var(--edge,#76654d52);
+  padding:12px 0 4px;
+  margin-top:14px;
+  color:inherit;
+  font-size:16px;
+  line-height:1.5;
+}
+.papers strong,.papers span {display:block}
+.papers span {margin-block:3px}
+.papers div {display:flex;flex-wrap:wrap;gap:0 22px}
+.papers div a[download] {
+  display:inline-flex;align-items:center;min-height:44px;
+  color:var(--focus,currentColor);
+  font-size:16px;font-weight:650;line-height:1.5;
+  text-decoration:underline;text-underline-offset:4px;
+}
+.papers div a:hover {text-decoration-thickness:2px}
+.papers div a:focus-visible {outline:2px solid currentColor;outline-offset:2px}

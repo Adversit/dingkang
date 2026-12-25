@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect,useRef,useState,type PointerEvent} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent} from 'react';
 import {Camera, Check, Download, FlipVertical, Play, RotateCw, ScanLine, Square, X} from 'lucide-react';
 import type {Lens} from '@/lib/astra/instrument';
 import {rows,strip,tracks,trackFrequency,trackY} from '@/lib/astra/music-box-score';
@@ -96,7 +96,7 @@ export default function MusicBoxCheck({lens,tag,close,cut}:Props) {
     setCorners(result.verified?undefined:result.corners);
   }
 
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const panel=dialog.current!;
     panel.showModal();
     function hide(){if(document.hidden)stop();}

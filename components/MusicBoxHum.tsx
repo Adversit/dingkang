@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useId, useMemo, useRef, useState} from 'react';
+import {useId, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {ArrowUpRight, Check, Download, FileAudio, Mic, Minus, Play, Plus, Repeat2, Square, X} from 'lucide-react';
 import {decodeClip, recordClip} from '@/lib/astra/music-box-audio';
 import {samplePhrase, sampleRate, transcribe, type Phrase} from '@/lib/astra/music-box-hum';
@@ -141,7 +141,7 @@ export default function MusicBoxHum({onClose,onApply}:Props){
     setHeard(undefined);
   }
 
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const panel=modal.current!;
     panel.showModal();
     function stop(){

@@ -54,7 +54,7 @@
 @media(max-width:720px){
   .body{display:block;padding:14px 16px}
   .head,.foot{padding:10px 16px}
-  .head h2{font-size:19px}
+  .head h2{font-size:19px;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
   .preview{display:flex;align-items:center;gap:10px;padding:10px;margin:12px 0 14px}
   .preview img{width:38%;border-radius:5px;flex:none}
   .preview h3{font-size:16px;padding:0}

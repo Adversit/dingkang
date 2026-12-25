@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {ChevronLeft,ChevronRight,Download,Expand,Layers,Plus,ScanLine,Trash2,X} from 'lucide-react';
 import type {Lens} from '@/lib/astra/instrument';
 import {tones} from '@/lib/astra/music-box-score';
@@ -47,7 +47,7 @@ export default function MusicBoxWorkshop({lens,batch,update,inspect,loading,load
   const pages=Math.ceil(batch.length/perPage);
   const current=batch.slice(page*perPage,(page+1)*perPage);
 
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const panel=dialog.current!;
     panel.showModal();
     return ()=>{job.current?.abort();panel.close();};
@@ -157,7 +157,7 @@ export default function MusicBoxWorkshop({lens,batch,update,inspect,loading,load
                 </svg>
                 <code>{stripCode(item.lens)}</code>
               </div>
-              <button disabled={busy} aria-label={'校对 '+id+' 号'} onClick={()=>inspect(item.lens,id)}><ScanLine size={16}/>校对</button>
+              <button disabled={working} aria-disabled={busy} aria-label={'校对 '+id+' 号'} onClick={()=>inspect(item.lens,id)}><ScanLine size={16}/>校对</button>
               <button disabled={busy} aria-label={'重印 '+id+' 号'} onClick={()=>save(item)}>重印</button>
               <button disabled={busy} aria-label={'移除 '+id+' 号'} title="移除" onClick={()=>remove(item.serial)}><Trash2 size={16}/></button>
             </li>;

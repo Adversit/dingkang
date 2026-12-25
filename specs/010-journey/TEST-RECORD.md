@@ -214,3 +214,12 @@ GitHub Adversit/dingkang 非强制推送，git ls-remote origin refs/heads/main 
 - 2026-12-26 02:00–02:03 北京时间。行唐课堂按 127 个候选点复算 5,322.36 米，端点投影直距 4,039.51 米。以地名点为中心同尺寸图窗中，村镇各 5 / 9 个三岔及以上路口，纸上只算完整落入窗内的轮廓 302 / 789。3D 沙盘标记 302 / 802，口径分开。八音盒按演奏样片原谱 97 BPM，教师页示例第 4 拍由 A4 上移到 C5。HTML、A4 打印预览、两套工坊实操和图例复算见 outputs/v8/field-class 与 score-class 各自的 CHECK.md。印刷、机芯和实际试教待验。
 - Windows 组装初稿目录 rename 遇到 WinError 5。与作品展流程一致，改为复制到新的空目录，最后写清单。初稿浏览器跑通后按两份纸本重新统一首页引导，增加两份 HTML。最终 python -B -X utf8 scripts/showcase/classroom.py，见 outputs/v8/lessons/manifest.json。field.zip 共 29 文件，28,897,330 B，SHA-256 46026010f8271d9cd4b036407f2cd41afaf76383d742a54a611f14743745ec47。score.zip 共 22 文件，13,555,533 B，SHA-256 f6a58521468fa9f3d09b659bfdbe1d7e918ebf247acb47b0b68f7f7102b22271。
 - python -B -X utf8 scripts/showcase/verify_classroom.py --browser chrome 及 msedge，12/12。两个压缩包各从中文目录解压。宽 1366、390 与 320，21/16 个链接校对路径和目标高度，实际打开师生电子页、本地播放器、选择第一件货或把转谱示例第四拍 C5 调至 A4。检验各 PDF 单页 A4、清单及字节一致，未捕获网络访问与 JS 异常。见 outputs/v8/lessons/evidence 与 lessons-{chrome,msedge}.log。
+
+### 课堂纸样入口与键盘操作
+
+- 2026-12-26 02:06–02:12 北京时间。四份 public/assets/lessons 原件 SHA-256 与 scripts/showcase/sheets.json 相同，PyMuPDF 检查单页、无作者身份或内置附件，行唐资料外链仅为公开来源。node --test tests/lesson-papers.test.mjs 通过，工作树 188 个测试文件复核 ubuntu-22.04 1345/1345、Windows 1343/1345，同一创建符号链接 EPERM 与其父用例。见 outputs/v8/{linux-s.log,windows-s.tap,node-files-s.txt}，work/v8/linux-E9XryCaS/full.tap。
+- 首轮 ESC 复现主窗口和两子窗口丢焦。work/v8/focus.py before2 在首次打样修订后也确认哼唱和两个子窗口回到 BODY。修订对话框卸载清理与加载按钮焦点后，work/v8/focus.py after 的六次关闭都回到真实按钮。焦点修订后重跑受影响 15 个测试文件 68/68，pnpm typecheck、七个变动 TSX/mjs 文件 ESLint 退出 0，见 s-impacted.tap、type-s-final.log、lint-s-final.log。
+- python -B -X utf8 scripts/verify-lesson-score.py --widths 1366 1440 320 390 --nested --out outputs/v8/lesson-score/chain。Chrome 159 本地模拟访客，学生、教师、用户改谱的打样 PDF 和 SVG 各 4 份。出谱与纸样互相独立。两桌面宽度新增哼唱与打样 → 拼版 → 校对 01 号 → 拼版 → 打样三级返回，焦点均正确。见 lesson-score-chain.log、lesson-score/chain。另见 lesson-score/CHECK.md 的前后过程。
+- python -B -X utf8 scripts/verify-lesson-brief.py，四主题 × 320、1440 为 8/8，16 份固定原件和 8 份带备注方案。研学活动显示下载，换场景时消失，未主动取件。断网尚未载入二维码模块时保留普通链接，见 lesson-brief/CHECK.md。初次自动操作和截图检查后改为按词组平衡标题，复跑见 lesson-brief-final.log、lesson-brief/classic-320.png。以上浏览器用本地模拟触控与桌面键盘，生产访问和用户手验单列。
+
+- 02:12 北京。最终应用代码 pnpm build:vercel、pnpm build 均退出 0，见 outputs/v8/vercel-s.log、vinext-s.log。两次均保留原行唐 ZIP 版本，vinext 提示动态路由静态分类不全。

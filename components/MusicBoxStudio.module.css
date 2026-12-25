@@ -25,7 +25,7 @@
 .studio :is(h1,h2){font-family:var(--serif);letter-spacing:.055em;font-weight:700;line-height:1.24}
 .studio :where(a,button) {color:inherit;background:none;cursor:pointer;min-height:44px;min-width:44px;padding:4px 12px;display:inline-flex;gap:8px;align-items:center;justify-content:center;border:1px solid transparent;border-radius:11px;font:inherit;text-decoration:none;white-space:nowrap;touch-action:manipulation}
 .studio :where(a,button):hover{background:#ffd38414}
-.studio button:disabled{cursor:wait;opacity:.7}
+.studio button:is(:disabled,[aria-disabled=true]){cursor:wait;opacity:.7}
 .studio :is(a,button,[tabindex],input):focus-visible {outline:3px solid var(--gold);outline-offset:3px}
 .studio .primary{border-color:#fedfa0;background:linear-gradient(180deg,#ffdf96,#efb761);color:#2b1c0c;font-weight:700;box-shadow:0 4px 12px #09030245,inset 0 -2px 0 #9c50233a}
 .studio .primary:hover{background:#ffde98}

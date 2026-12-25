@@ -59,5 +59,6 @@
 - [x] T08F [八音盒师生分册](score-class.md)。
 - [x] T09F [行唐师生分册](field-class.md)。
 - [x] T10D [两个可独立带走的主题体验课](classroom.md)。
+- [x] T10E [在相应场景下载两套固定讲义](online-sheets.md)。发布后验收记录随本次 SHA 放在本机 outputs/v8/RELEASE.md 和任务账本。
 
 公开 ChatGPT OAuth 受合作方和账户配置限制。真实手机及平台 SDK、广告准入、实体纸带与机芯、现场道路及用户视觉验收未验证。“颗粒度对齐”尚缺历史 ID 或画面证据，不用其他游戏代签。
