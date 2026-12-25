@@ -222,6 +222,14 @@
   box-shadow: 0 -3px 12px #f5bd704d;
 }
 .guide { margin-block: 20px; color: #d4e0dd; line-height: 1.65; text-wrap: pretty }
+.studio[data-mode="play"] .guide { display:flex; justify-content:space-between; align-items:center; gap:0 6px; flex-wrap:wrap }
+.guide a { flex-shrink:0; min-height:44px; margin-block:-9px; white-space:nowrap }
+@media (max-width: 550px) {
+  .studio[data-mode="play"] .guide { justify-content:space-evenly; font-size:15px }
+}
+@media(max-width:330px) {
+  .guide a { margin-block:0 }
+}
 .guide button {
   min-height: 32px;
   margin-block: -5px;

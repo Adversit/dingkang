@@ -2,7 +2,7 @@
 
 import {useCallback, useEffect, useEffectEvent, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent} from 'react';
 import {
-  ArrowLeft, BookOpen, CircleHelp, Download, ImagePlus, Infinity as InfinityIcon,
+  ArrowLeft, ArrowUpRight, BookOpen, CircleHelp, Download, ImagePlus, Infinity as InfinityIcon,
   MonitorPlay, MousePointer2, Music2, Play, RotateCcw, Share2, Square, Video, Volume2, VolumeX, X,
 } from 'lucide-react';
 import {
@@ -10,6 +10,7 @@ import {
   type Action, type Mode, type Target,
 } from '@/lib/astra/instrument';
 import {Chimes} from '@/lib/astra/music';
+import {musicBoxPath} from '@/lib/astra/music-box-link';
 import type {FilmTexture} from '@/lib/astra/optics';
 import {beginTake, supportedVideo, type Take} from '@/lib/astra/record';
 import AstraClip from './AstraClip';
@@ -354,7 +355,13 @@ export default function AstraStudio({entrySearch, onClose, motion = true}: Props
             {feature ? <span>{feature}</span> : <Music2 size={17}/>}{label}
           </button>)}
         </div>
-        <div className={styles.guide} inert={recording}><Guide mode={mode} open={exhibit}/></div>
+        <div className={styles.guide} inert={recording}>
+          <Guide mode={mode} open={exhibit}/>
+          {mode==='play'&&<a href={musicBoxPath(lens)} target="_blank" rel="noopener noreferrer"
+            title="将八拍做成打孔纸带，不带图片" onClick={()=>{dispatch({type:'stop'});silence();}}>
+            手摇八音盒<ArrowUpRight size={16}/>
+          </a>}
+        </div>
         <div className={styles.console} inert={recording}>
           <div className={styles.films} role="group" aria-label="镜片" data-indigo={Boolean(indigo)}>
             {films.map((f, i) => <button type="button" key={f.art} aria-pressed={source === 'film' && lens.film === i}

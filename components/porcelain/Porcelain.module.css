@@ -45,7 +45,10 @@
 .keys button[data-current=true]{background:#f8d28d23;border-color:var(--gold)}
 .keys button[data-current=true] span{background:#fff4c9;box-shadow:0 0 16px #ffbf63}
 .keys b{font-size:14px;font-weight:500;padding-bottom:8px}
-.hint{display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px}
+.hint{display:flex;align-items:center;justify-content:center;gap:0 6px;flex-wrap:wrap;font-size:14px}
+.hint a{display:inline-flex;align-items:center;color:var(--gold);white-space:nowrap;text-underline-offset:4px;min-height:44px;margin-bottom:-10px;padding-bottom:10px}
+.hint a:focus-visible{outline:2px solid var(--gold)}
+@media(max-width:340px){.hint>svg{display:none}}
 .hint,.tempo{color:var(--dim)}
 .choice{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:22px}
 .choice button{padding:11px 2px;display:flex;flex-direction:column;border:1px solid var(--line);font-size:16px}
