@@ -53,6 +53,41 @@ test('session proxy allows anonymous access only for absent or expired credentia
   }
 });
 
+test('a verifier outage must not look like logout to calendar, storage, game and file clients', async () => {
+  for (const [method, path] of [
+    ['GET','/api/hub/health'], ['PATCH','/api/hub/calendar'], ['GET','/api/hub/state/hub-workspace-calendar'],
+    ['PUT','/api/hub/state/hub-preferences'], ['POST','/api/hub/import'], ['GET','/api/hub/export'],
+    ['GET','/api/hub/files'], ['DELETE','/api/hub/files/8d4a1d78-c552-461b-9548-836420103570'],
+    ['PUT','/api/games/cloudrush-runner/state'], ['GET','/api/m/wandeng-evening/state'], ['POST','/api/m/wandeng-evening/action'],
+  ]) {
+    for (const getUser of [
+      null,
+      () => {throw new TypeError('offline');},
+      cookies => {
+        cookies.setAll([{name:'workspace-auth.0',value:'',options:{maxAge:0}}]);
+        return {data:{user:null},error:{name:'AuthApiError',status:503}};
+      },
+    ]) {
+      const response = await sessionProbe(getUser, 'workspace-auth.0=part', path, members, method);
+      assert.equal(response.status, 503, path);
+      assert.match(response.headers.get('cache-control'), /no-store/);
+      assert.equal(response.headers.has('set-cookie'), false);
+      assert.equal(response.headers.has('x-middleware-next'), false);
+      assert.equal(response.headers.has('x-workspace-login'), false);
+    }
+    const expired = await sessionProbe(cookies => {
+      cookies.setAll([{name:'workspace-auth.0',value:'',options:{maxAge:0}}]);
+      return {data:{user:null},error:{name:'AuthApiError',code:'session_expired',status:403}};
+    }, 'workspace-auth.0=part', path, members, method);
+    assert.match(expired.headers.get('set-cookie'), /Max-Age=0/i);
+    const anonymous = await sessionProbe(() => assert.fail('no cookie'), '', path, members, method);
+    for (const response of [expired, anonymous]) {
+      assert.equal(response.headers.get('x-middleware-next'), '1');
+      assert.equal(response.headers.has('x-middleware-request-oai-authenticated-user-id'), false);
+    }
+  }
+});
+
 test('a transient auth failure cannot start guest play or discard the account cookie', async () => {
   for (const getUser of [
     null,

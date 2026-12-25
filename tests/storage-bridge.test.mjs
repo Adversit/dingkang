@@ -41,7 +41,8 @@ function environment(s = server(), { module = 'aipm-studio-dk', raw = new Map(),
     if (url === '/api/hub/session') {
       if (s.failSession) throw new TypeError('offline');
       if (s.sessionResponse) return s.sessionResponse;
-      return response(200, { authenticated: s.authenticated, userId: s.user, displayName: s.user });
+      const user = s.authenticated ? s.user : null;
+      return response(200, { authenticated: s.authenticated, userId: user, displayName: user });
     }
     assert.equal(url, `/api/hub/state/${module}`);
     if (options.method === 'PUT') {
@@ -120,6 +121,22 @@ test('guest progress follows the game between documents in this tab without read
   assert.equal(signedIn.bridge.guest, false);
   assert.equal(signedIn.local.length, 0);
   assert.equal(s.puts, 0);
+});
+
+test('malformed verification never uploads a pending edit and a verified owner can still retry', async () => {
+  const s = server(), e = environment(s);
+  await e.bridge.ready;
+  e.local.setItem('save','editable');
+  for (const reply of [{}, {authenticated:true, userId:' '}, {authenticated:false, userId:'alice'}]) {
+    s.sessionResponse = response(200, reply);
+    await assert.rejects(e.bridge.flush(), {name:'HubStorageError'});
+    assert.equal(s.puts, 0);
+    assert.equal(e.local.getItem('save'), 'editable');
+    assert.equal(e.bridge.status.state, 'offline');
+  }
+  delete s.sessionResponse;
+  await e.bridge.flush();
+  assert.equal(record(s).values.save, 'editable');
 });
 
 test('Agent lab guest notes stay in memory and signed-in notes retain their own document', async () => {

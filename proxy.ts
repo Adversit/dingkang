@@ -9,16 +9,19 @@ const nameEncodingHeader = 'oai-authenticated-user-full-name-encoding';
 
 // Only audited routes may see a member identity. New billing and administrative
 // endpoints remain private until their data and cost boundaries are reviewed.
-const memberRoutes = new Set([
-  '/api/hub/session', '/api/hub/health', '/api/hub/catalog', '/api/games',
+const privateDataRoutes = new Set([
+  '/api/hub/session', '/api/hub/health',
   '/api/hub/calendar', '/api/hub/export', '/api/hub/import', '/api/hub/files',
-  '/api/hub/feedback', '/api/hub/feedback/session',
   '/api/m/wandeng-evening/state', '/api/m/wandeng-evening/action',
 ]);
 
+function privateDataRoute(path: string) {
+  return privateDataRoutes.has(path) || /^\/api\/hub\/(files|state)\/[a-z0-9-]+$/.test(path) ||
+    /^\/api\/games\/[a-z0-9-]+\/state$/.test(path);
+}
+
 function memberRoute(path: string) {
-  return memberRoutes.has(path) || /^\/api\/hub\/(files|state)\/[a-z0-9-]+$/.test(path) ||
-    /^\/api\/games\/[a-z0-9-]+\/state$/.test(path) ||
+  return privateDataRoute(path) || ['/api/hub/catalog', '/api/games', '/api/hub/feedback', '/api/hub/feedback/session'].includes(path) ||
     /^\/api\/(campus|games\/jlu-campus)\/[a-zA-Z0-9_/-]+$/.test(path);
 }
 
@@ -56,17 +59,19 @@ export async function proxy(request: NextRequest) {
         }
       },
     });
-    if (!auth && sessionProbe) return sessionUnavailable();
+    // A transient verification failure must not trigger the clients' signed-out cleanup.
+    const needsIdentity = privateDataRoute(pathname);
+    if (!auth && needsIdentity) return sessionUnavailable();
     if (auth) {
       let result;
       try {
         result = await auth.auth.getUser();
       } catch (error) {
-        if (sessionProbe) return sessionUnavailable();
+        if (needsIdentity) return sessionUnavailable();
         throw error;
       }
       const { data: { user }, error } = result;
-      if (sessionProbe && error && !isEndedSession(error)) {
+      if (needsIdentity && error && !isEndedSession(error)) {
         return sessionUnavailable();
       }
       const account = !error && workspaceAccount(user, request.nextUrl);
