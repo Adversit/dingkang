@@ -48,9 +48,9 @@ type Props = {
   selectedWork: WorkId;
   onSelectWork(id:WorkId):void;
   onShareWorks():Promise<void>;
-  onInstrument(lens?:string):void;
+  onInstrument(lens?:string,destination?:'astra'|'music-box'):void;
   onEditArtwork(path:string):void;
-  onCloseInstrument():void;
+  instrumentReturn:'play'|'portfolio'|'show';
   onShare(module?:HubModule):Promise<boolean>;
   onCloseDirectory(): void;
   onExplore(): void;
@@ -73,7 +73,7 @@ export function HubArchive({disabled,onLaunch}: Pick<Props,'disabled'|'onLaunch'
 
 export default function HubLaunchpad({
   theme, motion, section, search, searchRef, favorites, recents, disabled, hidden,
-  entrySearch, selectedWork, onSelectWork, onShareWorks, onInstrument, onEditArtwork, onCloseInstrument, onCloseDirectory, onExplore, onSearch, onSection, onLaunch, onFavorite, onShare, authenticated,
+  entrySearch, selectedWork, onSelectWork, onShareWorks, onInstrument, onEditArtwork, instrumentReturn, onCloseDirectory, onExplore, onSearch, onSection, onLaunch, onFavorite, onShare, authenticated,
 }: Props) {
   const query=search.trim();
   const exhibition=section==='show';
@@ -135,7 +135,8 @@ export default function HubLaunchpad({
     <LanternGame motion={motion} onBack={()=>onSection('play')} onShare={()=>onShare()}/>
   </Suspense>;
   if (section==='music-box') return <Suspense fallback={<p className="hub-content" role="status">正在装入纸谱…</p>}>
-    <MusicBoxStudio entrySearch={entrySearch} motion={motion} onEdit={onEditArtwork} onBack={()=>onSection('play')}/>
+    <MusicBoxStudio entrySearch={entrySearch} motion={motion} onEdit={onEditArtwork}
+      backLabel={instrumentReturn==='play'?undefined:'返回作品集'} onBack={()=>onSection(instrumentReturn)}/>
   </Suspense>;
   if (section==='porcelain') {
     const from=porcelainReturn(entrySearch);
@@ -145,7 +146,7 @@ export default function HubLaunchpad({
     </Suspense>;
   }
   if (section==='astra') return <Suspense fallback={<p className="hub-content" role="status">正在打开万花琴…</p>}>
-    <AstraStudio entrySearch={entrySearch} motion={motion} onClose={onCloseInstrument}/>
+    <AstraStudio entrySearch={entrySearch} motion={motion} onClose={()=>onSection(instrumentReturn)}/>
   </Suspense>;
   if (section==='bloom') return <Suspense fallback={<p className="hub-content" role="status">正在点亮星尘…</p>}>
     <BloomStudio motion={motion} onBack={()=>onSection('play')} onShare={()=>onShare()}/>

@@ -1,6 +1,7 @@
 'use client';
 
-import {ArrowUpRight, FileText, Send} from 'lucide-react';
+import {ArrowUpRight, Bike, FileText, Send} from 'lucide-react';
+import ScoreButtons from './PaperScore';
 import type {KeyboardEvent} from 'react';
 import type {PresentationProps} from './types';
 import s from './CozyPresentation.module.css';
@@ -35,7 +36,7 @@ function SelectionSeal() {
 }
 
 export default function CozyPresentation({
-  work, works, preview, shared, motion, disabled, onSelect, onOpen, onShare, onBrief,
+  work, works, preview, activity, shared, motion, disabled, onSelect, onOpen, onShare, onBrief,
 }: PresentationProps) {
   function turn(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     if (disabled || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -89,14 +90,20 @@ export default function CozyPresentation({
 
         <article className={s.workPage}>
           <div className={s.headline} aria-live="polite" aria-atomic="true">
-            <p>{work.name}</p>
+            {work.id!=='hometown'&&<p>{work.name}</p>}
             <h2>{work.title}</h2>
           </div>
           <div className={s.mount}>
             {preview}
             {motion&&<span className={s.turn} key={work.id} aria-hidden="true"/>}
           </div>
-          <p className={s.result}>{work.result}</p>
+          {!activity?<p className={s.result}>{work.result}</p>:activity.kind==='ride'
+            ? <button type="button" data-enter="ride" className={s.ticket} disabled={disabled} onClick={activity.start}>
+              <span className={s.stamp}/>
+              <span className={s.distance}><Bike size={23}/>5.32 公里</span>
+              <strong>骑车赶集</strong>
+            </button>
+            : <div className={s.strip}><ScoreButtons activity={activity} disabled={disabled}/></div>}
           <div className={s.actions}>
             <button type="button" onClick={onOpen} disabled={disabled}>{work.action}<ArrowUpRight size={19} aria-hidden="true"/></button>
             <button type="button" onClick={onBrief}><FileText size={17} aria-hidden="true"/>产品方案</button>

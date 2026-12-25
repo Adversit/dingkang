@@ -186,7 +186,7 @@ function Village({theme,shared,trial:{night},update}:Origin&Choices){
       rel="noopener noreferrer" aria-label="对照村镇沙盘，在新窗口打开">村镇沙盘<ArrowUpRight size={16}/></a>
     <a className={styles.openWork} target="_blank" rel="noopener noreferrer"
       href={'/?'+new URLSearchParams({app:'xilizhuang-koutou',map:'route',space:'portfolio',work:'hometown',style:theme,...(shared?{view:'show'}:{})})} aria-label="飞览西李庄村到口头镇，在新窗口打开">
-      飞览 5.32 公里<ArrowUpRight size={17}/>
+      飞览路线<ArrowUpRight size={17}/>
     </a>
   </>;
 }

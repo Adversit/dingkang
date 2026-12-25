@@ -92,8 +92,9 @@ section p{margin-block:10px 16px}
 <figure><img src="${day}" alt="西李庄村门楼日景"><img src="${dusk}" alt="西李庄村门楼夜景"></figure>
 <section><img src="${map}" alt="西李庄村至口头镇的公开路网推算路线">
 <div><h2>沿乡路 5.32 公里</h2>
-<p>用 Google Earth 或 QGIS 打开路线文件，对照两地与口头水库的位置。联网后可打开双沙盘，同一比例看街巷。</p>
+<p>用 Google Earth 或 QGIS 打开路线文件，对照两地与口头水库的位置。联网后可沿候选路线骑车赶集，或打开双沙盘，同一比例看街巷。</p>
 <div class="line"><a download="西李庄村至口头镇.kml" href="${kml}">保存 KML 路线</a>
+<a href="https://dingkang.vercel.app/?app=xilizhuang-koutou&amp;map=ride" target="_blank" rel="noopener noreferrer">骑车赶集 ↗</a>
 <a href="https://dingkang.vercel.app/apps/xilizhuang-koutou/compare.html" target="_blank" rel="noopener noreferrer">村镇沙盘 ↗</a></div></div></section>
 <footer>村景为游戏中的艺术演绎。候选路线按 2026-12-01 公开路网推算，通行情况待实地确认，不可用于导航。
 <small>© OpenStreetMap contributors · ODbL 1.0 · openstreetmap.org/copyright<br>地名核对来自 GeoNames，CC BY 4.0。KML 内附原始来源与许可。</small></footer>`);
@@ -184,7 +185,7 @@ export async function makeTakeaway(result:Result,signal:AbortSignal) {
       ]);
       signal.throwIfAborted();
       const edition=prepareEdition('花开八拍',encodeLens(result.lens),'film',null,result.source,false);
-      return buildEdition(edition,bundle);
+      return buildEdition(edition,bundle,true);
     }
   }
 }

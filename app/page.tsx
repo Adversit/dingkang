@@ -90,7 +90,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   const [section,setSection]=useState(()=>routeSection(firstRouteValue(params.space)??initialModule?.space,firstRouteValue(params.demo),firstRouteValue(params.view))),[search,setSearch]=useState(''),[open,setOpen]=useState<HubModule|null>(initialModule);
   const [mapPlace,setMapPlace]=useState<MapPlace>(()=>initialModule?.id===hometownId&&!Array.isArray(params.app)?parseMapPlace(params.map):null);
   const [selectedWork,setSelectedWork]=useState<WorkId>(()=>workFor(firstRouteValue(params.work)).id);
-  const astraReturn=useRef<'portfolio'|'show'|'play'>('play');
+  const [instrumentReturn,setInstrumentReturn]=useState<'portfolio'|'show'|'play'>('play');
   const inExhibition=section==='show'&&!open;
   const [commandsOpen,setCommandsOpen]=useState(false);
   const [calendarFocusRequest,setCalendarFocusRequest]=useState(0);
@@ -284,7 +284,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   }
   function selectSection(next:string){
     if(next==='all')setCozyDirectoryOpen(false);
-    if(next==='astra')astraReturn.current='play';
+    if(next==='astra'||next==='music-box')setInstrumentReturn('play');
     void navigateTo(null,next==='games'?'play':next);
   }
   function chooseWork(id:WorkId){
@@ -308,11 +308,11 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     acceptedUrl.current=url;
     routeSearch.current=new URL(url,location.origin).search;
   }
-  function tryInstrument(pattern?:string) {
-    astraReturn.current=section==='show'?'show':'portfolio';
+  function tryInstrument(pattern?:string,destination:'astra'|'music-box'='astra') {
+    setInstrumentReturn(section==='show'?'show':'portfolio');
     const query=new URLSearchParams();
     if(pattern)query.set('lens',pattern);
-    void navigateTo(null,'astra','push',appearance.theme,query.toString());
+    void navigateTo(null,destination,'push',appearance.theme,query.toString());
   }
   async function shareCollection(){
     const href=new URL(portfolioPath(appearance.theme,selectedWork),location.origin).href;
@@ -675,7 +675,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
           <HubLaunchpad theme={theme} entrySearch={routeSearch.current} motion={isShowcase(section)?appearance.motion&&!reducedMotion:moving} section={section} search={search} searchRef={searchRef} favorites={favorites.filter(id=>!moduleById(id)?.archived)} recents={recents}
             disabled={controlsDisabled} hidden={cozyHome&&!cozyDirectoryOpen} onCloseDirectory={()=>setCozyDirectoryOpen(false)} onExplore={exploreCatalog}
             selectedWork={selectedWork} onSelectWork={chooseWork} onShareWorks={shareCollection}
-            onEditArtwork={keepArtwork} onInstrument={tryInstrument} onCloseInstrument={()=>selectSection(astraReturn.current)}
+            onEditArtwork={keepArtwork} onInstrument={tryInstrument} instrumentReturn={instrumentReturn}
             onSearch={setSearch} onSection={selectSection} onLaunch={launch} onFavorite={toggleFavorite} onShare={share} authenticated={!!session?.authenticated}/>
           {section==='personal'&&!search.trim()&&<div id="hub-workspace-calendar" data-kinetic-section="true"><WorkspaceCalendar calendar={calendar} signInLabel={signInLabel} authenticated={!!session?.authenticated} onSignIn={()=>void leaveFor(accountPath())}/></div>}
           {(section==='all'||section==='portfolio')&&!search.trim()&&(!cozyHome||cozyDirectoryOpen)&&<div className="hub-content"><HubArchive disabled={controlsDisabled} onLaunch={launch}/></div>}

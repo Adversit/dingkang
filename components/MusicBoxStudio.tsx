@@ -10,7 +10,7 @@ import {cuttingSvg, tones} from '@/lib/astra/music-box-score';
 import {useHydrated} from './use-hydrated';
 import styles from './MusicBoxStudio.module.css';
 
-type Props = {entrySearch:string; motion:boolean; onBack():void; onEdit?:(path:string)=>void};
+type Props = {entrySearch:string; motion:boolean; onBack():void; backLabel?:string; onEdit?:(path:string)=>void};
 const noteNames=['宫','商','角','徵','羽','高宫','高商','高角'];
 
 function download(blob:Blob,name:string) {
@@ -99,7 +99,7 @@ function Proof({lens,close}:{lens:Lens;close():void}) {
   </>;
 }
 
-export default function MusicBoxStudio({entrySearch,motion,onBack,onEdit}:Props) {
+export default function MusicBoxStudio({entrySearch,motion,onBack,backLabel='返回游戏与 Demo',onEdit}:Props) {
   const ready=useHydrated();
   const [original]=useState(()=>readMusicBox(new URLSearchParams(entrySearch)));
   const [lens,setLens]=useState(original.lens);
@@ -150,7 +150,7 @@ export default function MusicBoxStudio({entrySearch,motion,onBack,onEdit}:Props)
   const {muted,playing,unavailable,beat}=current;
   return <section className={styles.studio} aria-label="手摇八音盒" inert={!ready} data-playing={playing}>
     <header className={styles.head}>
-      <button onClick={onBack} aria-label="返回游戏与 Demo"><ArrowLeft size={20}/><span>返回</span></button>
+      <button onClick={onBack} aria-label={backLabel}><ArrowLeft size={20}/><span>返回</span></button>
       <h1>手摇八音盒</h1>
       <div>
         <button onClick={share} aria-label="分享旋律"><Share2 size={18}/><span>分享</span></button>

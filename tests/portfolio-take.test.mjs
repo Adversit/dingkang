@@ -30,6 +30,8 @@ test('the route sheet keeps the chosen lighting and delivers the full, unchanged
     assert.equal(html.includes('id="night" checked'),night);
     assert.match(html,/OpenStreetMap contributors · ODbL 1\.0/);
     assert.match(html,/不可用于导航/);
+    assert.match(html,/https:\/\/dingkang\.vercel\.app\/\?app=xilizhuang-koutou&amp;map=ride"/);
+    assert.match(html,/5\.32 公里/);
     assert.match(html,/xilizhuang-koutou\/compare\.html/);
     const route=files(html);
     assert.equal(route.length,1);

@@ -1,6 +1,7 @@
 'use client';
 
-import {Aperture, ArrowUpRight, BookOpenText, FileText, Landmark, MoveHorizontal, Share2, Workflow} from 'lucide-react';
+import {Aperture, ArrowUpRight, Bike, BookOpenText, FileText, Landmark, MoveHorizontal, Share2, Workflow} from 'lucide-react';
+import ScoreButtons from './PaperScore';
 import {useEffectEvent, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent} from 'react';
 import {OrbitSpin} from '../hub-scenes/kinetic-spin';
 import type {PresentationProps} from './types';
@@ -10,7 +11,7 @@ const symbols = {astra: Aperture, hometown: Landmark, research: BookOpenText, ag
 const tau = Math.PI * 2;
 
 export default function KineticPresentation({
-  work, works, shared, motion, disabled, preview, onSelect, onOpen, onBrief, onShare,
+  work, works, shared, motion, disabled, preview, activity, onSelect, onOpen, onBrief, onShare,
 }: PresentationProps) {
   const count = works.length;
   const selected = works.findIndex(item => item.id === work.id);
@@ -174,7 +175,7 @@ export default function KineticPresentation({
     </header>
     <div className={styles.stage}>
       <div className={styles.caption} aria-live="polite" aria-atomic="true">
-        <p className={styles.name}>{work.name}</p>
+        {work.id!=='hometown'&&<p className={styles.name}>{work.name}</p>}
         <h2>{work.title}</h2>
         <p className={styles.result}>{work.result}</p>
       </div>
@@ -207,11 +208,20 @@ export default function KineticPresentation({
           </div>
         </div>
       </div>
-      <div className={styles.actions}>
-        <button className={styles.primary} type="button" disabled={disabled} onClick={onOpen}>
-          {work.action}<ArrowUpRight size={19}/>
-        </button>
-        <button type="button" onClick={onBrief}><FileText size={17}/>产品方案</button>
+      <div className={styles.console}>
+        {activity&&<div className={styles.dials}>
+          {activity.kind==='ride'
+            ? <button data-enter="ride" type="button" disabled={disabled} onClick={activity.start}>
+                <span className={styles.pilot}/><Bike size={21}/>骑车赶集<small>5.32 公里</small>
+              </button>
+            : <ScoreButtons activity={activity} disabled={disabled}/>}
+        </div>}
+        <div className={styles.actions}>
+          <button className={styles.primary} type="button" disabled={disabled} onClick={onOpen}>
+            {work.action}<ArrowUpRight size={19}/>
+          </button>
+          <button type="button" onClick={onBrief}><FileText size={17}/>产品方案</button>
+        </div>
       </div>
     </div>
   </section>;

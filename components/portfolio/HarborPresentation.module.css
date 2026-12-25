@@ -92,6 +92,18 @@
   box-shadow: 0 4px 21px #bdec401c;
 }
 .gallery :is(.share,.brief,.open):focus-visible {outline: 3px solid var(--ivory);outline-offset: 3px}
+.trailer {display:flex;align-items:center;gap:1px;width:fit-content;max-width:100%;border:1px solid #ecbe7780;border-radius:8px;overflow:hidden;background:#8f6e40}
+.trailer button {
+  background:linear-gradient(#213432,#0b1f21);color:#ffdd9c;min-height:52px;
+  font-size:16px;font-weight:650;cursor:pointer;display:flex;justify-content:center;
+  padding:4px 13px;align-items:center;gap:8px;white-space:nowrap;
+}
+.trailer .still {width:56px;height:42px;display:inline-block;border-radius:4px;background:url('./rider.png') center 39% / cover;box-shadow:0 0 0 1px #665447}
+.trailer button[data-enter=ride] {padding-left:5px}
+.trailer small {font-size:14px;color:#fff5ce;font-weight:500;margin-left:8px}
+.trailer button:hover {background:#2d4945;color:#fff4d7}
+.trailer button:focus-visible {outline:3px solid var(--brass);outline-offset:-3px}
+.trailer [data-enter=box] svg {color:#ffd494}
 .projection {
   display: grid;
   grid-template-columns: minmax(0,1.41fr) minmax(282px,1fr);
@@ -272,6 +284,8 @@
   .gallery[data-motion=on] .open:enabled:hover svg {transform: translate(2px,-2px)}
 }
 @container (max-width: 920px) {
+  .trailer button {padding-inline:9px;gap:6px}
+  .trailer [data-enter=box] svg {width:48px}
   .gallery :is(.open,.brief) {padding-inline: 11px;gap: 5px}
   .actions {gap: 8px}
 }
@@ -289,6 +303,11 @@
   .description .name {font-size: 16px}
   .description h2 {font-size: clamp(22px,6.7cqw,30px);margin: 3px 0 4px}
   .description .result {font-size: 16px}
+  .description:has(.trailer) .name {display:none}
+  .trailer {margin-top:9px}
+  .trailer button {min-height:46px}
+  .trailer .still {height:36px}
+  .projection:has(.trailer) .actions {margin-top:clamp(8px,4svh,25px)}
   .screen {grid-area: auto}
   .preview {height: clamp(245px,min(76cqw,36svh),320px)}
   .actions {display: grid;grid-template-columns: 1.13fr 1fr;margin-top: clamp(30px,17svh - 70px,56px)}

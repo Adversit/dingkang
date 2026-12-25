@@ -13,14 +13,18 @@ import CozyPresentation from './CozyPresentation';
 import WorkPreview from './WorkPreview';
 import WorkBrief from './WorkBrief';
 import {usePreviewSession} from './PreviewSession';
+import type {PresentationProps} from './types';
+import box from '../MusicBoxStudio.module.css';
+
+type Panel={generation:number;content:'brief'|'loading'|'failed'|typeof import('../MusicBoxHum').default};
 
 const presentations={classic:ClassicPresentation,'night-harbor':HarborPresentation,kinetic:KineticPresentation,cozy:CozyPresentation};
 
 type Props={
   theme:HubThemeId;shared:boolean;motion:boolean;disabled:boolean;
   selectedWork:WorkId;onSelectWork:(work:WorkId)=>void;
-  onLaunch:(module:HubModule)=>void;
-  onInstrument:(pattern?:string)=>void;
+  onLaunch:(module:HubModule,request?:string)=>void;
+  onInstrument:(pattern?:string,destination?:'astra'|'music-box')=>void;
   onShare:()=>void;
 };
 
@@ -28,18 +32,42 @@ export default function Portfolio({theme,shared,motion,disabled,selectedWork,onS
   const work=workFor(selectedWork);
   const {trial,update,generation}=usePreviewSession();
   const lens=trial.lens??presets[0];
-  const [brief,setBrief]=useState(false);
+  const [panel,setPanel]=useState<Panel>();
+  const content=panel?.generation===generation?panel.content:undefined;
+  const MusicBoxHum=typeof content==='function'&&work.id==='astra'?content:null;
   const Presentation=presentations[theme];
   const hydrated=useHydrated();
   function open(){
     if(work.target==='astra'){onInstrument(lens===presets[0]?undefined:encodeLens(lens));return;}
     onLaunch(moduleById(work.target)!);
   }
+  async function hum(){
+    const pending:Panel={generation,content:'loading'};
+    setPanel(pending);
+    const content=await import('../MusicBoxHum').then(mod=>mod.default,()=>'failed' as const);
+    setPanel(current=>current===pending?{generation,content}:current);
+  }
+  const activity:PresentationProps['activity']=work.id==='hometown'
+    ? {kind:'ride',start:()=>onLaunch(moduleById(work.target)!,'骑行')}
+    : work.id==='astra'
+      ? {kind:'score',notes:lens.notes,start:()=>onInstrument(encodeLens(lens),'music-box'),hum,
+        status:content==='loading'||content==='failed'?content:undefined}
+      : undefined;
+  const moving=motion&&content!=='brief'&&!MusicBoxHum;
   return <div className="work-gallery" data-current-work={work.id} inert={!hydrated}>
-    <Presentation work={work} works={works} shared={shared} motion={motion&&!brief} disabled={disabled}
-      preview={<WorkPreview key={generation} work={work} theme={theme} shared={shared} motion={motion&&!brief}
+    <Presentation work={work} works={works} shared={shared} activity={activity} motion={moving} disabled={disabled}
+      preview={<WorkPreview key={generation} work={work} theme={theme} shared={shared} motion={moving}
         trial={trial} update={update} lens={lens} onTune={next=>update({lens:next})}/>}
-      onSelect={onSelectWork} onOpen={open} onBrief={()=>setBrief(true)} onShare={onShare}/>
-    {brief&&<WorkBrief work={work} theme={theme} onClose={()=>setBrief(false)}/>}
+      onSelect={id=>{setPanel(undefined);onSelectWork(id);}} onOpen={open}
+      onBrief={()=>setPanel({generation,content:'brief'})} onShare={onShare}/>
+    {content==='brief'&&<WorkBrief work={work} theme={theme} onClose={()=>setPanel(undefined)}/>}
+    {MusicBoxHum&&<div className={box.studio} style={{display:'contents'}}>
+      <MusicBoxHum onClose={()=>setPanel(undefined)} onApply={(notes,tempo)=>{
+        const next={...lens,notes,tempo};
+        setPanel(undefined);
+        update({lens:next});
+        onInstrument(encodeLens(next),'music-box');
+      }}/>
+    </div>}
   </div>;
 }

@@ -60,7 +60,16 @@ test('带走的方案包含验收与定制边界，客户文本独立编码且�
     assert.match(html,/default-src 'none'/);
     assert.doesNotMatch(html,/<script|<iframe|<form|<img/i);
     const links=Array.from(html.matchAll(/href="([^"]+)"/g),m=>m[1].replaceAll('&amp;','&'));
-    assert.deepEqual(links,[url]);
+    const destination = work.id==='hometown'?'?app=xilizhuang-koutou&map=ride'
+      :work.id==='astra'?'?space=play&demo=music-box':null;
+    assert.deepEqual(links,destination?['https://dingkang.vercel.app/'+destination,url]:[url]);
+    assert.throws(()=>productSheet(work,'','',url+'&owner=local'),/公开体验链接/);
+    assert.throws(()=>productSheet(work,'','',url+'#identity'),/公开体验链接/);
+    if(work.id==='hometown'){
+      assert.match(html,/5\.32 公里/);
+      assert.match(html,/不可用于导航/);
+      assert.match(html,/OpenStreetMap/);
+    }
     const blank=productSheet(work,'不适用','   ',url);
     assert.ok(blank.includes(work.scenarios[0]));
     assert.doesNotMatch(blank,/我的使用要求|不适用/);
