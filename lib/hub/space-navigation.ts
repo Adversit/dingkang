@@ -21,7 +21,7 @@ export function porcelainReturn(search: string) {
 }
 
 export function isShowcase(section?: string | null) {
-  return section === 'tide' || section === 'lantern' || section === 'bloom' || section === 'astra' || section === 'porcelain';
+  return section === 'tide' || section === 'lantern' || section === 'bloom' || section === 'astra' || section === 'porcelain' || section === 'music-box';
 }
 
 export function routeSection(space?: string | null, demo?: string | null, view?: string | null) {
@@ -45,7 +45,7 @@ export function sectionSearch(section: string, search: string) {
   if (section !== 'show' && section !== 'portfolio') params.delete('work');
   if (section === 'data' || section === 'favorites') params.set('view', section);
   if (section !== 'lantern') params.delete('beacon');
-  if (section !== 'astra' && section !== 'porcelain') params.delete('lens');
+  if (section !== 'astra' && section !== 'porcelain' && section !== 'music-box') params.delete('lens');
   if (section !== 'astra') params.delete('indigo');
   if (section !== 'porcelain') {
     params.delete('via');

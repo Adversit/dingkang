@@ -18,6 +18,7 @@ import GameHall from './GameHall';
 
 const Portfolio=lazy(()=>import('./portfolio/Portfolio'));
 const LanternGame=lazy(()=>import('./LanternGame'));
+const MusicBoxStudio = lazy(()=>import('./MusicBoxStudio'));
 const PorcelainStudio = lazy(()=>import('./porcelain/PorcelainStudio'));
 const AstraStudio = lazy(()=>import('./AstraStudio'));
 const BloomStudio = lazy(()=>import('./BloomStudio'));
@@ -48,7 +49,7 @@ type Props = {
   onSelectWork(id:WorkId):void;
   onShareWorks():Promise<void>;
   onInstrument(lens?:string):void;
-  onEditPorcelain(path:string):void;
+  onEditArtwork(path:string):void;
   onCloseInstrument():void;
   onShare(module?:HubModule):Promise<boolean>;
   onCloseDirectory(): void;
@@ -72,7 +73,7 @@ export function HubArchive({disabled,onLaunch}: Pick<Props,'disabled'|'onLaunch'
 
 export default function HubLaunchpad({
   theme, motion, section, search, searchRef, favorites, recents, disabled, hidden,
-  entrySearch, selectedWork, onSelectWork, onShareWorks, onInstrument, onEditPorcelain, onCloseInstrument, onCloseDirectory, onExplore, onSearch, onSection, onLaunch, onFavorite, onShare, authenticated,
+  entrySearch, selectedWork, onSelectWork, onShareWorks, onInstrument, onEditArtwork, onCloseInstrument, onCloseDirectory, onExplore, onSearch, onSection, onLaunch, onFavorite, onShare, authenticated,
 }: Props) {
   const query=search.trim();
   const exhibition=section==='show';
@@ -90,6 +91,7 @@ export default function HubLaunchpad({
   if(answer&&(answer.query!==query||!authenticated))setAnswer(undefined);
   const {suggestion,message,busy}=answer??{};
   const current=useRef<AbortController|null>(null);
+  const boxMatch=query&&!favoriteView&&matchesAction('music-box',query);
   const porcelainMatch=query&&!favoriteView&&matchesAction('porcelain',query);
   const astraMatch=query&&!favoriteView&&matchesAction('astra',query);
   const bloomMatch=query&&!favoriteView&&matchesAction('bloom',query);
@@ -132,10 +134,13 @@ export default function HubLaunchpad({
   if (section==='lantern') return <Suspense fallback={<p className="hub-content" role="status">正在进入灯港…</p>}>
     <LanternGame motion={motion} onBack={()=>onSection('play')} onShare={()=>onShare()}/>
   </Suspense>;
+  if (section==='music-box') return <Suspense fallback={<p className="hub-content" role="status">正在装入纸谱…</p>}>
+    <MusicBoxStudio entrySearch={entrySearch} motion={motion} onEdit={onEditArtwork} onBack={()=>onSection('play')}/>
+  </Suspense>;
   if (section==='porcelain') {
     const from=porcelainReturn(entrySearch);
     return <Suspense fallback={<p className="hub-content" role="status">正在取出瓷器…</p>}>
-      <PorcelainStudio entrySearch={entrySearch} motion={motion} onEdit={onEditPorcelain}
+      <PorcelainStudio entrySearch={entrySearch} motion={motion} onEdit={onEditArtwork}
         backLabel={from==='play'?'返回游戏与 Demo':'返回作品集'} onBack={()=>onSection(from)}/>
     </Suspense>;
   }
@@ -156,6 +161,7 @@ export default function HubLaunchpad({
               if(event.key!=='Enter'||event.nativeEvent.isComposing||disabled||!query)return;
               if(calendarMatch)onSection('personal');
               else if(lanternMatch&&!entries.length)onSection('lantern');
+              else if(boxMatch&&!entries.length)onSection('music-box');
               else if(porcelainMatch&&!entries.length)onSection('porcelain');
               else if(astraMatch&&!entries.length)onSection('astra');
               else if(bloomMatch&&!entries.length)onSection('bloom');
@@ -187,6 +193,7 @@ export default function HubLaunchpad({
       {suggestion&&<button className="hub-button primary" onClick={()=>onLaunch(suggestion)}>AI 推荐 · {suggestion.name}<ArrowRight size={16}/></button>}
       {lanternMatch&&<button className="hub-button" onClick={()=>onSection('lantern')}>进入潮汐灯港</button>}
       {calendarMatch&&<button className="hub-button" onClick={()=>onSection('personal')}>打开日历</button>}
+      {boxMatch&&<button className="hub-button" onClick={()=>onSection('music-box')}>打开手摇八音盒</button>}
       {porcelainMatch&&<button className="hub-button" onClick={()=>onSection('porcelain')}>做一件音乐瓷</button>}
       {astraMatch&&<button className="hub-button" onClick={()=>onSection('astra')}>打开万花琴</button>}
       {bloomMatch&&<button className="hub-button" onClick={()=>onSection('bloom')}>打开光蝶星云</button>}
@@ -215,7 +222,7 @@ export default function HubLaunchpad({
         </article>;
       })}
       {showHallLink&&<button className="hub-button" onClick={()=>onSection('play')}><Gamepad2 size={20}/>进入游戏大厅<ArrowRight size={18}/></button>}
-      {!entries.length&&!showHallLink&&!demoMatch&&!astraMatch&&!porcelainMatch&&!bloomMatch&&!lanternMatch&&!calendarMatch&&!suggestion&&<div className="hub-launch-empty" role="status">
+      {!entries.length&&!showHallLink&&!demoMatch&&!astraMatch&&!boxMatch&&!porcelainMatch&&!bloomMatch&&!lanternMatch&&!calendarMatch&&!suggestion&&<div className="hub-launch-empty" role="status">
         <h2>{query?'没有找到匹配的应用':'还没有收藏应用'}</h2>
         {!query&&<p>点应用上的星标，把它放到这里。</p>}
         <button className="hub-button" onClick={()=>query?onSearch(''):onSection('portfolio')}>{query?'清除搜索':'查看技术作品'}</button>

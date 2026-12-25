@@ -32,6 +32,7 @@ export function requestedMapPlace(search:string):MapPlace {
 
 export function matchesAction(section:string, query:string) {
   if(section==='personal')return /日历|日程|待办|安排今天|今日计划|今天的计划|明天的计划|记个计划/.test(query);
+  if(section==='music-box')return /八音盒|音乐盒|手摇|打孔谱|纸谱|孔带|music[ -]?box|demo/i.test(query);
   if(section==='porcelain')return /音乐瓷|瓷器|花瓶|陶艺|梅瓶|拉坯|打样|青花|三维模型|porcelain|glb|stl|demo/i.test(query);
   if(section==='astra')return /万花|光学|旋律|乐器|弹奏|演奏|语音|控制屏幕|持续模式|长任务|astra|chatgpt|gpt[ -]?6[.]3|skydive|persistent|新技能|demo/i.test(query);
   if(section==='bloom')return /光蝶|蝴蝶|星尘|星云|粒子|光绘|请柬|邀请函|光轨|bloom|demo|动画/i.test(query);

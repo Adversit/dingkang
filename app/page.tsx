@@ -261,10 +261,11 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     acceptedUrl.current=url;
     routeSearch.current=new URL(url,location.origin).search;
   }
-  function keepPorcelain(path:string){
-    if(navigationLock.current||section!=='porcelain')return;
+  function keepArtwork(path:string){
+    if(navigationLock.current||(section!=='porcelain'&&section!=='music-box'))return;
     const query=new URL(path,location.origin).searchParams;
-    const via=porcelainReturn(routeSearch.current);
+    if(query.get('demo')!==section)return;
+    const via=section==='porcelain'?porcelainReturn(routeSearch.current):'play';
     if(via!=='play')query.set('via',via);
     const url=moduleUrl(null,appearance.theme,query.toString());
     history.replaceState({...history.state,hubSection:section},'',url);
@@ -614,7 +615,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
           <HubLaunchpad theme={theme} entrySearch={routeSearch.current} motion={isShowcase(section)?appearance.motion&&!reducedMotion:moving} section={section} search={search} searchRef={searchRef} favorites={favorites.filter(id=>!moduleById(id)?.archived)} recents={recents}
             disabled={controlsDisabled} hidden={cozyHome&&!cozyDirectoryOpen} onCloseDirectory={()=>setCozyDirectoryOpen(false)} onExplore={exploreCatalog}
             selectedWork={selectedWork} onSelectWork={chooseWork} onShareWorks={shareCollection}
-            onEditPorcelain={keepPorcelain} onInstrument={tryInstrument} onCloseInstrument={()=>selectSection(astraReturn.current)}
+            onEditArtwork={keepArtwork} onInstrument={tryInstrument} onCloseInstrument={()=>selectSection(astraReturn.current)}
             onSearch={setSearch} onSection={selectSection} onLaunch={launch} onFavorite={toggleFavorite} onShare={share} authenticated={!!session?.authenticated}/>
           {section==='personal'&&!search.trim()&&<div id="hub-workspace-calendar" data-kinetic-section="true"><WorkspaceCalendar calendar={calendar} signInLabel={signInLabel} authenticated={!!session?.authenticated} onSignIn={()=>void leaveFor(accountPath())}/></div>}
           {(section==='all'||section==='portfolio')&&!search.trim()&&(!cozyHome||cozyDirectoryOpen)&&<div className="hub-content"><HubArchive disabled={controlsDisabled} onLaunch={launch}/></div>}

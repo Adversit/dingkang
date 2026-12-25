@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {modules,hubSpaces,lanternGame,tideDemo,bloomDemo,astraDemo,porcelainDemo} from '../lib/hub/catalog.ts';
+import {modules,hubSpaces,lanternGame,tideDemo,bloomDemo,astraDemo,porcelainDemo,musicBoxDemo} from '../lib/hub/catalog.ts';
 import {launchpadEntries, matchesAction, requestedMapPlace} from '../lib/hub/launchpad.ts';
 import {routeSection,sectionSearch,spaceFor,initialArtworkSearch,porcelainReturn} from '../lib/hub/space-navigation.ts';
 import {moduleNavigationAction} from '../lib/hub/module-navigation.ts';
@@ -18,14 +18,14 @@ test('each active app occurs once across spaces while historical aliases stay re
   assert.equal(modules.filter(m=>m.archived).length,7);
 });
 test('module, space, demo, theme and secondary views keep their own URL state',()=>{
-  for(const section of ['personal','portfolio','play','lantern','tide','bloom','astra','porcelain','data','favorites','all']){
+  for(const section of ['personal','portfolio','play','lantern','tide','bloom','astra','porcelain','music-box','data','favorites','all']){
     const url=new URL(buildHubUrl(null,'classic',sectionSearch(section,'?foo=ok&demo=old&view=data&app=old&style=gone')), 'https://site.test');
     const q=url.searchParams;
     assert.equal(routeSection(q.get('space'),q.get('demo'),q.get('view')),section);
     assert.equal(q.has('app'),false);assert.equal(q.get('style'),'classic');assert.equal(q.get('foo'),'ok');
     if(section!=='all')assert.equal(q.get('space'),spaceFor(section));
   }
-  for(const demo of [tideDemo,lanternGame,bloomDemo,astraDemo,porcelainDemo])assert.equal('/?'+sectionSearch(demo.id,''),demo.path);
+  for(const demo of [tideDemo,lanternGame,bloomDemo,astraDemo,porcelainDemo,musicBoxDemo])assert.equal('/?'+sectionSearch(demo.id,''),demo.path);
   assert.equal(new URLSearchParams(sectionSearch('astra','?lens=2.a.7')).get('lens'),'2.a.7');
   const cloth='?demo=astra&lens=2.a.7&indigo=20347';
   assert.equal(new URLSearchParams(sectionSearch('astra',cloth)).get('indigo'),'20347');
@@ -125,4 +125,16 @@ test('route requests have a bounded map destination and ordinary play keeps its 
     ['从西李庄到口头镇的路线','route'], ['西里庄到口头镇','route'], ['下载 KML','route'],
     ['Google Earth','route'], ['我想去赶集',null], ['西李庄到口头集',null], ['口头镇',null], ['', null],
   ])assert.equal(requestedMapPlace(q),dest);
+});
+
+test('music box keeps the public melody while editing and drops other workshop settings',()=>{
+  const tune='1.0.57.43.92.02354213';
+  const same=new URLSearchParams(sectionSearch('music-box','?demo=porcelain&lens='+tune+'&via=show&glaze=jade&shape=bowl&indigo=4&beacon=c01&work=astra'));
+  assert.equal(routeSection(same.get('space'),same.get('demo')),'music-box');
+  assert.deepEqual(Object.fromEntries(same),{space:'play',demo:'music-box',lens:tune});
+  assert.equal(new URLSearchParams(sectionSearch('play',same.toString())).has('lens'),false);
+  assert.deepEqual(new URLSearchParams(initialArtworkSearch({lens:['',tune],demo:'music-box',via:'show'})).getAll('lens'),['',tune]);
+  assert.equal(initialArtworkSearch({demo:'music-box',via:'show'}),'');
+  for(const q of ['试试手摇八音盒','音乐盒','孔带','打孔纸谱','Music Box','music-box'])assert.ok(matchesAction('music-box',q),q);
+  assert.equal(matchesAction('music-box','听风铃'),false);
 });

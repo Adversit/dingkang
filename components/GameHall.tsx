@@ -2,7 +2,7 @@
 
 import {useState} from 'react';
 import {BookOpen, Clock3, MapPin, Play, Share2, Star, Users} from 'lucide-react';
-import {astraDemo,bloomDemo,lanternGame,porcelainDemo,tideDemo,type HubModule} from '@/lib/hub/catalog';
+import {astraDemo,bloomDemo,lanternGame,musicBoxDemo,porcelainDemo,tideDemo,type HubModule} from '@/lib/hub/catalog';
 import type {HubThemeId} from '@/lib/hub/theme';
 import {featuredGames, type GameCatalogEntry} from '@/lib/hub/game-catalog';
 import styles from './GameHall.module.css';
@@ -27,6 +27,7 @@ const guides: Record<string,string> = {
 };
 
 const experiences=[
+  {app:musicBoxDemo,image:'/assets/music-box/cover.svg',action:'摇出旋律，打印纸谱'},
   {app:porcelainDemo,image:'/assets/porcelain/cover.svg',action:'八拍做一件瓷器'},
   {app:astraDemo,image:'/assets/astra/cover.webp',action:'用照片演奏'},
   {app:bloomDemo,image:'/assets/hub/bloom.webp',action:'画光轨做请柬'},

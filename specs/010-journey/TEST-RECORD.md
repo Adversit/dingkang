@@ -15,3 +15,5 @@
 2026-12-25 22:20 北京时间 · `python -X utf8 scripts/verify-hometown-reference.py http://127.0.0.1:49301 --out outputs/v8/ref2`。初次使用关闭监视的临时 Vite 服务缓存了旧资源目录，新 geo-compare.mjs 请求 404。启用正常的文件监视后，Chrome 模拟 320×568、1360×816、390×844、812×375 四组通过。访客进入、路口 0/57/126、打开与隔离新标签、原地跳转、平面平移、模型中心。出站由 Playwright 截获，外站在线画面未验。复看小屏后改进按钮换行，新增两个地名点。
 
 2026-12-25 22:22–22:23 北京时间 · 同一参考图脚本 `--out outputs/v8/ref3` 调整后四组 4/4，含地名点、模型平移后的实际中心。`pnpm exec eslint` 覆盖 geo-compare、geo-reference、geo-panel、geo、compare/view、build-hometown-earth、hometown-reference，退出 0。`node --experimental-strip-types --test` 运行全部 `tests/hometown*.test.mjs` 102/102，通过记录 outputs/v8/ref-{eslint,tests}.log。Google Maps 公开网页 22:07 提示异常流量，未通过人机核验。
+
+2026-12-25 22:25 北京时间 · 工作台已合入八音盒组件 616f659、知证与风铃。接入页面、搜索和分享后 `pnpm typecheck` 退出 0，`node --experimental-strip-types --test tests/hub-*.test.mjs tests/games-api.test.mjs tests/lantern-share-qr.test.mjs tests/music-box.test.mjs` 69/69。证据 outputs/v8/{type-integration,box-host}.log。

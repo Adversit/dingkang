@@ -113,6 +113,7 @@ test('the public workspace catalog preserves legacy deep links and does not vary
     {id:'bloom',name:'光蝶星云',space:'play',path:'/?space=play&demo=bloom'},
     {id:'astra',name:'Astra 万花琴',space:'play',path:'/?space=play&demo=astra'},
     {id:'porcelain',name:'音乐瓷',space:'play',path:'/?space=play&demo=porcelain'},
+    {id:'music-box',name:'手摇八音盒',space:'play',path:'/?space=play&demo=music-box'},
   ]);
   assert.deepEqual(data.spaces, [
     {id: 'personal', name: '个人管理'},

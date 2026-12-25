@@ -13,7 +13,8 @@ export const bloomDemo = {id:'bloom', name:'光蝶星云',space:'play',path:'/?s
 
 export const astraDemo = {id:'astra', name:'Astra 万花琴',space:'play',path:'/?space=play&demo=astra'} as const;
 export const porcelainDemo = {id:'porcelain',name:'音乐瓷',space:'play',path:'/?space=play&demo=porcelain'} as const;
-export const showcases = [lanternGame, tideDemo, bloomDemo, astraDemo, porcelainDemo] as const;
+export const musicBoxDemo = {id:'music-box',name:'手摇八音盒',space:'play',path:'/?space=play&demo=music-box'} as const;
+export const showcases = [lanternGame, tideDemo, bloomDemo, astraDemo, porcelainDemo, musicBoxDemo] as const;
 
 export type HubModule = {
   id: string;
