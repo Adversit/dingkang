@@ -13,7 +13,7 @@ a:hover,summary:hover{color:var(--red)}
 .skip{position:absolute;top:-100%;padding:15px;background:white;z-index:2}
 .skip:focus{top:0}
 .wrap{width:min(92vw,1380px);margin-inline:auto}
-.mast,.mast h1,.mast nav,footer,.actions,.button,.place,.name,.downloads,.route,.film figcaption{
+.mast,.mast h1,.mast nav,footer,.actions,.button,.place,.name,.downloads,.phone,.film figcaption{
  display:flex;align-items:center
 }
 .mast,footer,.film figcaption,.name{justify-content:space-between}
@@ -82,10 +82,11 @@ summary::before{content:"+";font-size:21px}
 details[open] summary::before{content:"−"}
 .strip img{width:100%;box-shadow:0 7px 20px #03140f55;border-radius:4px}
 .strip figcaption{text-align:center;color:#e0d8c7;font-size:14px;padding-top:10px}
-.route{justify-content:center;gap:clamp(20px,4vw,72px);padding:42px 0}
-.route svg{width:clamp(120px,19vw,260px)}
+.route{display:grid;align-items:center;grid-template-columns:16fr 43fr 37fr;gap:clamp(20px,3vw,46px);padding:42px 0}
+.route svg{width:100%}
 .route p{margin-top:7px}
-.route img{width:142px}
+.phone{gap:clamp(12px,2vw,32px)}
+.route img{width:clamp(112px,12vw,142px)}
 footer{border-top:1px solid var(--line);padding:19px 0;gap:12px;color:var(--softer)}
 .notes{max-width:810px;margin-block:32px 78px}
 .notes h1,.reading h1{font-size:clamp(38px,5vw,68px)}
@@ -105,6 +106,10 @@ footer{border-top:1px solid var(--line);padding:19px 0;gap:12px;color:var(--soft
 .reading section p{font:20px/2 var(--title);color:var(--ink)}
 .reading article .button{display:inline-flex;margin-top:14px}
 .end{text-align:center;font-size:28px;color:var(--red);margin:26px 0}
+@media(max-width:1080px){
+ .route{grid-template-columns:1fr 1fr}
+ .route svg{display:none}
+}
 @media(max-width:920px){
  .wrap{width:94vw}
  .hero{padding-inline:25px}
@@ -113,7 +118,6 @@ footer{border-top:1px solid var(--line);padding:19px 0;gap:12px;color:var(--soft
  .workshop{grid-template-columns:1fr .84fr}
  .collection{gap:18px}
  .name span{font-size:15px}
- .route svg{display:none}
 }
 @media(max-width:720px){
  .wrap{width:calc(100% - 32px)}
@@ -121,7 +125,7 @@ footer{border-top:1px solid var(--line);padding:19px 0;gap:12px;color:var(--soft
  .mast h1{font-size:22px;gap:8px}
  .mast svg{width:30px;height:34px}
  .mast nav{gap:14px}
- .mast nav a:first-child{display:none}
+ .mast nav a:first-child,.mast nav a span{display:none}
  .mast a{font-size:15px}
  .hero{display:grid;grid-template-columns:minmax(0,1fr) 36%;padding:22px 14px 14px;gap:15px 7px}
  .autumn{width:100%;object-position:43%;height:68%}
@@ -153,7 +157,8 @@ footer{border-top:1px solid var(--line);padding:19px 0;gap:12px;color:var(--soft
  .workshop{padding:23px 18px 18px}
  .workshop p br{display:none}
  .downloads{gap:2px 16px}
- .route{padding:28px 0;gap:12px}
+ .route{grid-template-columns:1fr;padding:28px 0;gap:16px}
+ .phone{border-top:1px solid var(--line);padding-top:24px}
  .route img{width:108px}
  .route h2{font-size:22px}
  footer{font-size:14px;flex-wrap:wrap;gap:5px}
