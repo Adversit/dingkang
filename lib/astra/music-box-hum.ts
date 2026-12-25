@@ -152,13 +152,15 @@ export function samplePhrase(){
   const pcm=new Float32Array(sampleRate*5);
   let offset=Math.round(sampleRate*.14);
   const lengths=[.55,.58,.47,.82,.62,.59,.69,.31];
+  const accents=[.96,.68,.82,1,.74,.63,.85,.57];
   [130.81,164.81,196,246.94,220,196,146.83,130.81].forEach((hz,i)=>{
     let angle=0;
     const count=Math.floor((lengths[i]-.08)*sampleRate);
     for(let j=0;j<count;j++){
       const seconds=j/sampleRate;
       angle+=Math.PI*2*hz*(1+.014*Math.sin(28*seconds))/sampleRate;
-      const envelope=Math.min(1,j/350,(count-j)/800);
+      const swell=.4+.6*Math.sin(Math.PI*(j/count)**.65)**2;
+      const envelope=accents[i]*swell*Math.min(1,j/350,(count-j)/800);
       pcm[offset+j]=(.26*Math.sin(angle)+.11*Math.sin(2*angle)+.039*Math.sin(3*angle))*envelope;
     }
     offset+=Math.round(lengths[i]*sampleRate);
