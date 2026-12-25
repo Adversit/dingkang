@@ -53,7 +53,7 @@ function begin(stream,types,width){
   throw failure('unsupported','此设备无法启动视频编码。可以返回保存明信片。');
 }
 
-export async function recordFilm(canvas,atlas,{signal,silent,onTime,webmOnly}){
+export async function recordFilm(canvas,atlas,{signal,silent,onTime,webmOnly,compose=composeShot}){
   const types=recordingTypes(globalThis.MediaRecorder,!silent,webmOnly);
   if(!types.length || !canvas.captureStream){
     if(!silent&&canvas.captureStream&&recordingTypes(globalThis.MediaRecorder,false).length){
@@ -82,7 +82,7 @@ export async function recordFilm(canvas,atlas,{signal,silent,onTime,webmOnly}){
     }
     signal.throwIfAborted();
     changedView=true;
-    composeShot(c,atlas,0,!silent);
+    compose(c,atlas,0,!silent);
     stream=canvas.captureStream(30);
     if(sink)stream.addTrack(sink.stream.getAudioTracks()[0]);
     recorder=begin(stream,types,canvas.width);
@@ -117,7 +117,7 @@ export async function recordFilm(canvas,atlas,{signal,silent,onTime,webmOnly}){
         const tick=Math.floor(t*24);
         try{
           if(tick!==painted){
-            composeShot(c,atlas,t,!silent);
+            compose(c,atlas,t,!silent);
             painted=tick;
             onTime(t);
           }

@@ -6,11 +6,11 @@ export function paperRide(canvas,world,path,layers) {
   const c=canvas.getContext('2d'),icons=[0,1,2].map(token);
   const wheel=new Path2D('M-12 -3a6 6 0 1 1 0 12a6 6 0 1 1 0 -12M12 -3a6 6 0 1 1 0 12a6 6 0 1 1 0 -12M-12 3l6-11h13L0 3H-12M0 3l-8-15m20 15-7-16h5');
   return {
-    draw({line,m,overview,pair,stop,side=0}) {
+    draw({line,m,overview,pair,stop,side=0,lens},format) {
       const {x,z,yaw}=line.pose(m);
-      const width=canvas.clientWidth,height=canvas.clientHeight;
+      const width=format?.width??canvas.clientWidth,height=format?.height??canvas.clientHeight;
       if(!width||!height)return;
-      const mpp=(overview?850:240)/Math.min(width,height);
+      const mpp=(lens?120+lens.high*17:overview?850:240)/Math.min(width,height);
       map.draw({x,z,mpp,width,height});
       c.save();c.scale(canvas.width/width,canvas.height/height);
       c.translate(width/2,height/2);

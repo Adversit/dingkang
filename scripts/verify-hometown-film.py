@@ -93,7 +93,7 @@ PROBE = """
 """
 
 
-def inspect_recording(path, width, silent):
+def inspect_recording(path, width, silent, *, target=QR, reduced=False):
     raw = path.read_bytes()
     webm = path.suffix == '.webm'
     assert raw[:4] == b'\x1aE\xdf\xa3' if webm else raw[4:8] == b'ftyp'
@@ -121,14 +121,22 @@ def inspect_recording(path, width, silent):
     for a, b in zip(images[0:8:2], images[1:8:2]):
         assert cv2.cvtColor(a[210:595, 45:-45], cv2.COLOR_BGR2GRAY).std() > 10
         diff = float(cv2.absdiff(a[210:590], b[210:590]).mean())
-        assert diff > 2, diff
+        if reduced:
+            # The final receipt enters during the last take. Check the scenery above it.
+            still = float(cv2.absdiff(a[160:340], b[160:340]).mean())
+            assert still < 1.5, still
+        else:
+            assert diff > 2, diff
         delta.append(round(diff, 2))
+    if reduced:
+        for a, b in zip(images[:6:2], images[2:8:2]):
+            assert cv2.absdiff(a[160:510], b[160:510]).mean() > 3
     readers = [cv2.QRCodeDetector(), cv2.QRCodeDetectorAruco()]
     for sample in [image, images[-1]]:
         found = [reader.detectAndDecode(sample)[0] for reader in readers]
-        assert QR in found and all(code in ('', QR) for code in found), found
+        assert target in found and all(code in ('', target) for code in found), found
     result = dict(bytes=len(raw), codec=video, width=width, frames=len(times), duration=round(times[-1], 3),
-                  frame95ms=round(np.percentile(gaps, 95)*1000, 2), sceneDelta=delta, qr=QR)
+                  frame95ms=round(np.percentile(gaps, 95)*1000, 2), sceneDelta=delta, qr=target)
     if not silent:
         with av.open(str(path)) as media:
             a = media.streams.audio[0]

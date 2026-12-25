@@ -81,6 +81,7 @@ export function dashboard() {
         <button type="button" data-ride="enlarge" aria-label="放大赶集票"></button>
         <div class="ride-finish">
           ${control('save','save','保存赶集票')}
+          ${control('film','film','做短片')}
           ${control('again','repeat','再来一趟')}
           ${control('market','market','去赶集')}
         </div>

@@ -72,8 +72,8 @@ export function rideScene(canvas,world,path,layers,models,print) {
   let width=0,height=0;
   const target=new T.Vector3();
   const p=player.group;
-  function draw({line,m,time,phase,offset=0,bank=0,count=0,orbit=0,overview=false,quiet=false,pair,stop,side,dusk=0},photo=false) {
-    const w=photo?980:canvas.clientWidth,h=photo?460:canvas.clientHeight;
+  function draw({line,m,time,phase,offset=0,bank=0,count=0,orbit=0,overview=false,quiet=false,pair,stop,side,dusk=0,lens:shot},format) {
+    const w=format?.width??canvas.clientWidth,h=format?.height??canvas.clientHeight;
     if(!w||!h)return;
     if(width!==w||height!==h){
       width=w;height=h;
@@ -92,21 +92,22 @@ export function rideScene(canvas,world,path,layers,models,print) {
     p.rotation.set(-Math.atan(slope),yaw,0,'YXZ');
     player.pose(m,time,phase,bank,count);
 
-    const heading=look+orbit+(overview?0:.115);
+    const heading=look+orbit+(overview||shot?0:.115);
     const sin=Math.sin(heading),cos=Math.cos(heading);
     const narrow=w/h<.79;
-    const reach=overview?14:narrow?5.58:6.28;
-    const high=overview?13:narrow?2.97:2.68;
+    const reach=shot?.reach??(overview?14:narrow?5.58:6.28);
+    const high=shot?.high??(overview?13:narrow?2.97:2.68);
     const cx=alongX-reach*sin,cz=alongZ-reach*cos;
-    camera.position.set(cx,Math.max(y+high,groundAt(cx,cz)+1.55),cz);
+    camera.position.set(cx,Math.max(y+high,groundAt(cx,cz)+(shot?.66:1.55)),cz);
     const rise=overview?0:Math.max(-.065,Math.min(.065,slope));
     camera.aspect=w/h;
-    camera.fov=overview?53:narrow?62:51;
+    camera.fov=shot?.fov??(overview?53:narrow?62:51);
     const baseline=Math.atan((camera.position.y-y)/reach);
     const delta=(narrow ? .394 : .484)*Math.tan(camera.fov*Math.PI/360);
     const pitch=baseline-Math.atan(delta)+(h<650&&narrow?.055:0);
     const ty=overview?y+1.1:camera.position.y-(reach+4)*Math.tan(pitch)+rise*2;
     target.set(alongX+sin*4,ty,alongZ+cos*4);
+    if(shot)target.set(alongX,y+shot.focus,alongZ);
     camera.lookAt(target);
     camera.updateProjectionMatrix();
     sun.target.position.set(x+sin*11,y,z+cos*11);

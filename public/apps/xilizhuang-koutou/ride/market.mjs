@@ -128,6 +128,86 @@ function fruitCrate(mat,id) {
   return b.mesh('赶集果摊',mat);
 }
 
+// A travelling fair is temporary scenery. Keep it outside the road and out of the map data.
+function booth(mat,lights,accent,fruit){
+  const root=new T.Group(),b=clay();
+  for(const s of [-1,1]){
+    b.tube(cedar,[s*1.25,-.56,0],[s*1.25,2.45,0],.063);
+    b.box(accent,s*1.30,1.23,-.15,.05,2.35,1.36);
+    b.box(amber,s*1.28,1.23,.55,.041,2.35,.042);
+    lantern(b,s*1.07,1.81,.83,.146);
+    lights.push([root,s*1.07,1.81,.83,.146]);
+    const basket=fruitCrate(mat,s<0?fruit:3-fruit);
+    basket.position.set(.61*s,.034,.58);
+    basket.scale.x=.86;
+    root.add(basket);
+  }
+  b.box(cedar,0,1.19,-.79,2.58,2.51,.1);
+  b.box(amber,0,1.81,-.724,2.52,.062,.074);
+  b.box(accent,0,.407,.176,2.5,1.27,.506);
+  for(let i=-4;i<=4;i++){
+    const x=i*.33,tone=(i%2?0xffdf9d:accent);
+    b.box(tone,x,2.385,.09,.334,.054,1.95,.226);
+    b.box(tone,x,2.066,1.045,.334,.229,.061);
+    b.box(amber,x,1.954,1.045,.334,.039,.071);
+    b.tube(0xffc98c,[x,2.28,-.37],[x,2.13,-.37],.011);
+    b.egg(i%3?0xffb521:0xe94812,x,2.036,-.37,.086,.138,.086);
+  }
+  b.box(amber,0,2.194,1.074,3.04,.073,.074);
+  root.add(b.mesh('果子棚',mat));
+  return root;
+}
+
+function paperKite(tone,mat) {
+  const b=clay();
+  const points=[[0,.71,0],[-.58,.08,.035],[0,-.88,0],[.58,.08,.035]];
+  for(let j=0;j<4;j++){
+    const a=points[j],c=points[(j+1)%4];
+    const wing=new T.BufferGeometry().setFromPoints([new T.Vector3(...a),new T.Vector3(...c),new T.Vector3(0,0,.17)]);
+    wing.computeVertexNormals();
+    b.put(wing,j%2?tone:0xffc962,0,0,0);
+    b.tube(0xffd87f,a,c,.016);
+    b.tube(cedar,a,[0,0,.18],.01);
+  }
+  b.egg(0xffdda4,0,.025,.176,.21,.21,.035);
+  b.egg(0xf44126,0,.025,.201,.127,.127,.02);
+  let prev=points[2];
+  for(let i=0;i<8;i++){
+    const next=[.13*Math.sin(i*.73),-.98-i*.143,.123*i];
+    b.tube(i%2?tone:amber,prev,next,.025);
+    if(i%2)for(const s of [-1,1])
+      b.tube(i===3?amber:tone,next,[next[0]+.14*s,next[1]-.061,next[2]],.017,.082,4);
+    prev=next;
+  }
+  return b.mesh('纸鸢',mat);
+}
+
+function closingFair(set,end,r,mat,lights){
+  for(const s of [-1,1]){
+    set(booth(mat,lights,s<0?jade:red,0),end,s*1.56,-s*.089,10.08);
+    for(let j=0;j<3;j++)
+      set(booth(mat,lights,j===1?jade:red,j),end,s*(r+1.47),-s*1.16,4.48-j*3.52);
+  }
+  const paper=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
+  const kites=[0xff5929,0x25a9ae,0xf25614,0x3994bb].map((tone,i)=>{
+    const group=new T.Group();
+    const kite=paperKite(tone,paper);
+    group.add(kite);
+    set(group,end,[-2.68,2.59,-.69,1.41][i],0,6.9+3.25*i);
+    kite.scale.setScalar(.78+.19*(i%3));
+    return kite;
+  });
+  return (m,time)=>{
+    if(end-m>156)return;
+    const rise=T.MathUtils.smoothstep(m,end-26,end);
+    for(const [i,k] of kites.entries()){
+      const beat=time*.93+i*2.41;
+      k.rotation.set(.20+.17*Math.sin(beat),.25*Math.sin(beat),.31*Math.cos(beat));
+      k.position.set(.43*Math.sin(beat*.72),6.42+i*1.16+rise*1.67+.247*Math.cos(beat),.2*Math.cos(beat));
+    }
+  };
+}
+
 export function festival(scene,path,ground,groundAt,stalls,print,lit) {
   const mat=new T.MeshLambertMaterial({vertexColors:true});
   const objects=[],people=[],lights=[];
@@ -135,7 +215,7 @@ export function festival(scene,path,ground,groundAt,stalls,print,lit) {
     shader.uniforms.lit=lit;
     shader.fragmentShader='uniform float lit;\n'+shader.fragmentShader.replace(
       '#include <emissivemap_fragment>',`
-        float fire=smoothstep(.61,.84,vColor.r)*step(vColor.g,.062)*step(vColor.b,.036);
+        float fire=smoothstep(.82,.87,vColor.r)*step(vColor.g,.034)*step(vColor.b,.036);
         totalEmissiveRadiance+=lit*(vec3(.89,.052,.007)*fire+vColor.rgb*.133);
       `);
   };
@@ -148,9 +228,9 @@ export function festival(scene,path,ground,groundAt,stalls,print,lit) {
     scene.add(object);
     objects.push({object,m});
   }
-  function local(role,m,across,angle) {
+  function local(role,m,across,angle,shift) {
     const npc=villager(scene,role,0,0,1.686);
-    set(npc.body,m,across,angle);
+    set(npc.body,m,across,angle,shift);
     npc.play('emote-yes');
     people.push({npc,m});
     return npc;
@@ -179,10 +259,17 @@ export function festival(scene,path,ground,groundAt,stalls,print,lit) {
   local('qing',409,ground.radiusAt(409)+.5,-.37);
   local('singer',4981,-ground.radiusAt(4981)-.34,.59);
   local('man',path.length-6,ground.radiusAt(path.length)+.47,-.43);
+  local('shun',path.length,-1.61,.07,10.01);
+  local('lan',path.length,1.56,-.12,10.03);
+  local('vendor',path.length,-ground.radiusAt(path.length)-1.55,1.23,1.13);
+  local('qing',path.length,ground.radiusAt(path.length)+1.45,-1.06,4.45);
+  local('singer',path.length,-ground.radiusAt(path.length)-.11,.65,2.67);
+  const fly=closingFair(set,path.length,ground.radiusAt(path.length),mat,lights);
   const lamps=lampRow(scene,lights,lit);
   let last=0;
   return (m,time,bearing)=>{
     lamps.visible=lit.value>.001;
+    fly(m,time);
     const dt=Math.min(.12,Math.max(0,time-last));last=time;
     for(const {object,m:where} of objects)object.visible=Math.abs(m-where)<156;
     for(const {npc,m:where} of people){

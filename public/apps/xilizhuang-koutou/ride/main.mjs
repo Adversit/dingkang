@@ -35,7 +35,7 @@ export function openRide(root,world,{reduced,loadAtlas,leave,print}) {
   let canvas=find('.ride-view'),visual,atlas,frame=0,last=0,time=0,phase=0;
   let still=reduced(),overview=false,orbit=0,started=false,sounding=false;
   let picture,ticket,drag,toastTimer,stillTimer,previousMetre=-1,lastStatus='';
-  let lightMode=0,finishTimer;
+  let lightMode=0,finishTimer,studio,preparing;
   const clock=action('light');
   let pace=still?'step':'auto';
 
@@ -146,7 +146,7 @@ export function openRide(root,world,{reduced,loadAtlas,leave,print}) {
   function draw(photo=false) {
     const view=pose();
     if(!picture||photo) {
-      visual.draw({...view,pair:null},true);
+      visual.draw({...view,pair:null},{width:980,height:460});
       picture=photograph(canvas);
     }
     visual.draw(view);
@@ -174,6 +174,37 @@ export function openRide(root,world,{reduced,loadAtlas,leave,print}) {
     clearTimeout(stillTimer);
     if(!frame&&started&&!signal.aborted&&!document.hidden)frame=requestAnimationFrame(run);
   }
+  async function loadFilm(){
+    const [{filmStudio},{composeRide}]=await Promise.all([
+      import('../fair/geo-film.mjs'),import('./film.mjs'),
+    ]);
+    if(signal.aborted)return;
+    studio=filmStudio(root,signal,{
+      compose:composeRide,title:'赶集短片',backTo:'赶集票',filename:'行唐-骑车去口头集',
+    });
+  }
+  function prepareFilm(){
+    if(!preparing)preparing=loadFilm().catch(error=>{
+      preparing=undefined;
+      if(!signal.aborted)console.warn('赶集短片未加载',error);
+    });
+    return preparing;
+  }
+  async function film(){
+    const control=action('film');
+    if(!studio) {
+      control.disabled=true;
+      await prepareFilm();
+      control.disabled=false;
+      if(signal.aborted||!play.finished)return;
+      if(!studio){message('短片未加载，请检查网络后重试。');return;}
+    }
+    studio.open({
+      flat:root.dataset.view==='paper',reduced:reduced(),monitor:sounding,source:canvas,
+      path,play,road,draw:visual.draw,missing:atlas.missing.join('、'),
+      restore(){if(!signal.aborted&&play.finished)draw();},
+    });
+  }
   function finish(){
     sound.delivered('finish');
     if(sounding)finishTimer=setTimeout(()=>sound.pause(),1660);
@@ -188,6 +219,7 @@ export function openRide(root,world,{reduced,loadAtlas,leave,print}) {
     const n=play.picks.length;
     if(n>before && n%3===0) {
       const gift=play.gifts.at(-1);
+      if(n===9)void prepareFilm();
       if(!play.finished){
         sound.delivered(gift.kind);
         message(gift.kind==='loose'?'这篮散装，也能送到':orders[gift.kind]+'成篮　+'+gift.score);
@@ -301,6 +333,7 @@ export function openRide(root,world,{reduced,loadAtlas,leave,print}) {
   function handleLoss(event) {
     event.preventDefault();
     if(root.dataset.view!=='three')return;
+    studio?.interrupt('三维画面已中断，请返回后用平面版重录。',true);
     enterPaper('三维画面中断');
     rest();wake();
   }
@@ -344,6 +377,7 @@ export function openRide(root,world,{reduced,loadAtlas,leave,print}) {
       case 'right':pick(1);break;
       case 'skip':nextStop();break;
       case 'again':again();break;
+      case 'film':void film();break;
       case 'enlarge':
         find('.ride-large img').src=ticket.toDataURL();
         large.showModal();large.scrollTop=0;

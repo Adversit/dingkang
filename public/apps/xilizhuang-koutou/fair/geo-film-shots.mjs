@@ -115,7 +115,8 @@ function caption(c,shot,path,reduced){
   type(c,sub,1,202,29,ink,sans);
   c.restore();
 }
-function credits(c,scale,alpha,score){
+export function credits(c,scale,alpha,score,rideScore){
+  const ride=rideScore!=null;
   // Keep the data notice and reusable public route code inside the video itself.
   c.save();
   c.globalAlpha=alpha;
@@ -124,9 +125,9 @@ function credits(c,scale,alpha,score){
   c.bezierCurveTo(210,614,440,759,720,661);
   c.lineTo(720,H);c.lineTo(0,H);c.fill();
   c.lineWidth=2;c.strokeStyle=gold;c.stroke();
-  type(c,'再游行唐',45,818,68,paper);
+  type(c,ride?'赶集到站':'再游行唐',45,818,68,paper);
   type(c,'西李庄村  ·  口头镇',48,883,33,gold);
-  type(c,'扫码看路线与资料',49,944,26,paper,sans,false);
+  type(c,ride?rideScore+' 分 · 扫码骑车赶集':'扫码看路线与资料',49,944,26,paper,sans,false);
   type(c,score?'原创配乐《风过枣林》':'行唐县 · 河北省石家庄市',49,987,24,paper,sans,false);
   c.fillStyle='#c5d8dc72';c.fillRect(48,1028,624,1);
   type(c,'公开路网推算 · 地形与村落为艺术示意 · 非导航',48,1072,24,paper,sans);
@@ -141,7 +142,7 @@ function credits(c,scale,alpha,score){
   sources.forEach((s,i)=>type(c,s,48,1105+i*23,18,'#deebe9','Arial,sans-serif',false));
   c.restore();
   // The shared stamp resets the canvas transform to keep each module pixel-aligned.
-  if(alpha>.92&&!drawPostmark(c,'route',Math.round(403*scale),Math.round(746*scale),Math.round(266*scale))){
+  if(alpha>.92&&!drawPostmark(c,ride?'ride':'route',Math.round(403*scale),Math.round(746*scale),Math.round(266*scale))){
     throw Error('路线邮戳无法绘制');
   }
 }

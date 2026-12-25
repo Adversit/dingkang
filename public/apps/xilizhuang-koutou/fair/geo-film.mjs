@@ -1,18 +1,21 @@
 import {filmDuration} from './geo-music.mjs';
 import {recordFilm,recordingTypes} from './geo-film-record.mjs';
 
-export function filmStudio(root,signal){
+export function filmStudio(root,signal,{
+  compose, title='家乡短片', backTo='明信片', filename='行唐-西李庄村到口头镇',
+}={}){
+  const backLabel='返回'+backTo;
   const dialog=document.createElement('dialog');
   dialog.className='geo-film';
   dialog.setAttribute('aria-labelledby','geo-film-title');
   dialog.innerHTML=`
     <header>
-      <h2 id="geo-film-title">家乡短片</h2>
+      <h2 id="geo-film-title">${title}</h2>
       <button type="button" data-film="back">取消录制</button>
     </header>
     <div class="geo-film-window">
-      <canvas hidden aria-label="家乡短片实时画面"></canvas>
-      <video hidden controls playsinline controlslist="nodownload" preload="auto" aria-label="预览家乡短片"></video>
+      <canvas hidden aria-label="${title}实时画面"></canvas>
+      <video hidden controls playsinline controlslist="nodownload" preload="auto" aria-label="预览${title}"></video>
       <span class="geo-film-wait">正在准备镜头…</span>
     </div>
     <footer>
@@ -55,11 +58,11 @@ export function filmStudio(root,signal){
   function failed(error){
     release();
     dialog.dataset.phase='error';
-    back.textContent='返回明信片';
+    back.textContent=backLabel;
     progress.hidden=clock.hidden=save.hidden=true;
     wait.hidden=false;
     wait.textContent=error.message;
-    status.textContent='原明信片和游览进度已保留。';
+    status.textContent=backTo==='明信片'?'原明信片和游览进度已保留。':'本次赶集票和得分已保留。';
     mute.hidden=error.kind!=='audio';
     retry.hidden=error.kind==='unsupported'||error.kind==='lost';
     if(error.kind==='mp4')preferWebm=!!recordingTypes(globalThis.MediaRecorder,!silentTake,true).length;
@@ -100,7 +103,7 @@ export function filmStudio(root,signal){
       if(clock.textContent!==seconds)clock.textContent=seconds;
     }
     try{
-      const result=await recordFilm(canvas,atlas,{signal:controller.signal,silent,onTime,webmOnly});
+      const result=await recordFilm(canvas,atlas,{signal:controller.signal,silent,onTime,webmOnly,compose});
       if(controller.signal.aborted)return;
       extension=result.extension;
       url=URL.createObjectURL(result.blob);
@@ -120,7 +123,7 @@ export function filmStudio(root,signal){
         dialog.dataset.phase='ready';
         canvas.hidden=progress.hidden=clock.hidden=true;
         video.hidden=save.hidden=false;
-        back.textContent='返回明信片';
+        back.textContent=backLabel;
         status.textContent=extension.toUpperCase()+' · '+video.videoWidth+' × '+video.videoHeight+
           (silent?' · 无声':' · 原创配乐')+' · '+(result.blob.size/1048576).toFixed(1)+' MB';
       };
@@ -143,7 +146,7 @@ export function filmStudio(root,signal){
     if(!url)return;
     const link=document.createElement('a');
     link.href=url;
-    link.download='行唐-西李庄村到口头镇.'+extension;
+    link.download=filename+'.'+extension;
     link.click();
   });
   dialog.addEventListener('cancel',event=>{event.preventDefault();close();});

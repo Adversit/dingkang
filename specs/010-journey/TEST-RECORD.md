@@ -47,3 +47,17 @@
 2026-12-25 23:18 北京时间 · `node --experimental-strip-types --test tests/hometown-ride.test.mjs` 6/6。以 4,083 个轮廓检查投影路线上每整数米及 12 个选货点，偏移和车道宽度均符合设定，实体视觉轮廓和车身没有相交，原始对象无变化。见 outputs/v8/road-clear.log。
 
 2026-12-25 23:16–23:20 北京时间 · 第三次同命令 `scripts/verify-hometown-road.py http://127.0.0.1:49301 outputs/v8/road3 --size 390x844` 更新镜头向右并逐位置记录。实测 233.018 秒，12 件 600 分，5322 米。S241 可见文本和车道检查通过。30,661 个浏览器回调间隔 p95 8.1 ms，p99 8.5 ms；唯一 >65 ms 在 0 m 第一次选货前（427.9 ms），已在行驶中的各段没有发现同类长间隔。该检查未分解初始 GPU、起音与截图耗时。见 outputs/v8/road3。
+
+2026-12-25 23:18–23:21 北京时间 · `node --experimental-strip-types --test tests/hometown-ride-film.test.mjs` 首轮缺少 film.mjs。加入后与 tests/hometown-film.test.mjs 同跑 6/6，通过时间轴边界、四段轻动态及原地图片头片尾逻辑。见 outputs/v8/film-start.log 与 film-trackA.log，实际成片另测。
+
+2026-12-25 23:21–23:22 北京时间 · `python -X utf8 -u work/v8/film.py clipA 390x844 1360x780` 两个 Chrome 使用真实结算画面保存。以既有 PyAV 检查器在独立进程中改用 map=ride 的公开目标，720×1280 446 帧 / 18.834 秒，1080×1920 453 帧 / 18.828 秒，两份 H264、AAC 48 kHz、末帧扫码命中。预览时观察到对临时 blob 的请求取消，成品可完整解码。首轮抽帧见 outputs/v8/clipA。第 1 镜村名重复，侧拍后轮略被裁切，第 4 镜片尾署名和货物在约 15.95 秒有重叠；需调整后重录。
+
+2026-12-25 23:26–23:27 北京时间 · `python -X utf8 -u work/v8/film.py clipB 390x844 1360x780` 及独立 PyAV、OpenCV 核对。第二版 720×1280 为 435 帧 18.835 秒，1080×1920 为 452 帧 18.824 秒，双份 H.264 与 AAC 48 kHz，末帧目标正确。outputs/v8/clipB 抽帧可见 3.7 秒门楼无遮挡、5.5 秒车轮全，8.7 秒前轮底部仍压在礼篮下方，15.95 秒礼篮与片尾已错开。下一版再留出轮胎空间并加入集市场景。
+
+2026-12-25 23:29–23:32 北京时间 · 临时取景器 `python -X utf8 -u work/v8/frame.py` 使用本机 Vite，浏览器内取同一 composeRide 帧。纸鸢第一版因几何参数顺序错误进入平面版，纠正后真实三维帧 outputs/v8/frame/{8.7,9.23,15.48,16.8,17.8,18.7,p5}.png 可见完整车轮、彩棚、果子、摊主和四只纸鸢。继续调整片尾牌匾与字幕位置，由正式录制验收。
+
+2026-12-25 23:32–23:35 北京时间 · `python -X utf8 -u scripts/verify-hometown-film.py --base http://127.0.0.1:49301 --out outputs/v8/atlas-film --cases desk partial`，原地图两项通过，1080p、448 帧、18.833 秒、AAC，片尾保留 map=route；缺地表明确标注。`python -X utf8 -u scripts/verify-hometown-ride-film.py --base http://127.0.0.1:49301 --out outputs/v8/ride-film --cases phone desktop` 与 `--cases faults module loss` 共 5 组通过。两次各走 12 次用户选货，确认 5322 m、600 分、四份礼篮、只录游戏画布、不请求摄像麦克风、未包含私有参数、关闭释放、离线预览、断网另存、横竖切换、新局清空。720×1280 445 帧 18.834 秒、1080×1920 447 帧 18.829 秒，H.264、AAC 双声道 48 kHz，原图和 405 像素视频帧二维码都指向 map=ride。检查 0.6/3.7/8.7/15.95/17.8 秒，门楼、车轮、纸鸢和货篮位置正常。无编码器、启动失败、绘图失败、音频挂起、MP4 改 WebM、Esc、中止、离焦、隐藏、暂停音频、动态模块失败、WebGL 丢失后平面重录及离开恢复均符合预期。独立下载结果见 outputs/v8/ride-film/{phone,desktop}.mp4、同目录 JSON 和截图，日志见 atlas-film、rideFilmHD、rideFilmFaults。浏览器为本机 Chrome，手机为触摸仿真。
+
+2026-12-25 23:36–23:37 北京时间 · 上述 `verify-hometown-ride-film.py` 分别执行 `--cases flat`、`silent`、`still`、`decode`，四组通过。禁用 WebGL 保存 720p VP9+Opus，音频失败经明确选择保存无声 H.264，减少动态效果时四段场景切换、各段景物差异 0.44/0.42/0.25/0.00。不可播放的 MP4 禁止保存，改用 WebM 可重开。记录与实物见 outputs/v8/ride-film/ 及 rideFilm-{flat,silent,still,decode}.log。此时累计九组完成。
+
+2026-12-25 23:38 北京时间 · `node --experimental-strip-types --test tests/hometown-film.test.mjs tests/hometown-ride.test.mjs tests/hometown-ride-film.test.mjs` 12/12。详见 outputs/v8/rideFilmUnit.log。

@@ -77,6 +77,12 @@ function jacket(material) {
   r.tube(denim,[0,1,-.128],[0,1.334,.034],.173,.181,12);
   r.tube(sky,[0,1.04,-.114],[0,1.071,-.098],.174,.174,12);
   r.egg(sky,0,1.322,.043,.213,.119,.147,14);
+  r.tube(0x599db9,[-.07,1.33,.213],[.09,1.21,.145],.008);
+  for(let i=0;i<3;i++){
+    const y=1.27-.081*i,z=.189-.04*i;
+    r.tube(sky,[-.043,y,z],[.043,y,z],.007);
+    r.egg(trim,.032,y,z+.006,.011,.009,.009);
+  }
   r.tube(face,[0,1.389,.058],[0,1.478,.082],.087);
   r.tube(red,[0,1.35,.04],[0,1.428,.071],.19,.145,14);
   for(const side of [-1,1]){
@@ -87,6 +93,9 @@ function jacket(material) {
     r.tube(white,[side*.216,1.045,.366],hand,.052,.048);
     r.egg(face,...hand,.049,.045,.043);
     r.tube(0x69341d,[side*.125,1.381,-.035],[side*.095,1.127,-.238],.019);
+    r.tube(russet,[side*.122,1.382,.043],[side*.14,1.327,.14],.014);
+    r.tube(russet,[side*.14,1.327,.14],[side*.147,1.164,.044],.013);
+    r.egg(gold,side*.144,1.266,.112,.015,.011,.014);
   }
   r.box(0x814429,0,1.216,-.195,.27,.222,.128,.37);
   r.box(0xbd662e,0,1.235,-.216,.258,.182,.136,.37);
@@ -97,11 +106,23 @@ function jacket(material) {
 
 function head(material) {
   const r=clay();
-  r.egg(face,0,0,.026,.155,.17,.151,16);
+  const eye=clay();
+  r.egg(face,0,0,.026,.155,.17,.151,24);
+  r.egg(0xfaa464,0,-.035,.173,.017,.014,.016);
+  let prior;
+  for(let i=-4;i<=4;i++){
+    const next=[i*.007,-.072+i*i*.00068,.165+.00028*i*i];
+    if(prior)r.tube(0x792618,prior,next,.0046);
+    prior=next;
+  }
   r.egg(hair,0,.035,-.029,.176,.179,.169,16);
   for(const side of [-1,1]) {
     r.egg(face,side*.156,-.011,.031,.027,.04,.032);
-    r.egg(ink,side*.062,-.001,.164,.011,.018,.011);
+    r.tube(hair,[side*.046,.035,.166],[side*.084,.039,.147],.006,.004);
+    eye.egg(ink,side*.062,0,.166,.013,.019,.011);
+    eye.egg(white,side*.061-.003,.008,.175,.005,.005,.004);
+    r.egg(0xf07b55,side*.165,-.014,.05,.015,.021,.017);
+    r.egg(gold,side*.17,-.044,.037,.009,.011,.01);
     r.egg(0xdb704d,side*.097,-.042,.141,.023,.011,.011);
     r.tube(hair,[side*.13,.094,.094],[side*.151,.014,.08],.034,.021);
     r.tube(0x83372a,[side*.172,.066,0],[side*.131,-.095,.052],.011);
@@ -114,11 +135,15 @@ function head(material) {
   for(const s of [-1,1]) {
     r.egg(0x672923,s*.083,.253,-.038,.023,.012,.059);
     r.egg(white,s*.097,.142,-.192,.029,.019,.012);
+    r.egg(white,s*.201,.135,.041,.007,.032,.039);
+    r.egg(red,s*.207,.14,.041,.005,.019,.024);
   }
   r.egg(gold,0,.163,-.208,.031,.03,.013);
   r.egg(hair,0,-.075,-.159,.077,.052,.059);
   r.egg(gold,0,-.086,-.2,.04,.04,.032);
-  return r.mesh('红盔',material);
+  const helmet=r.mesh('红盔',material),eyes=eye.mesh('眼睛',material);
+  helmet.add(eyes);
+  return {helmet,eyes};
 }
 
 function ribbon(material) {
@@ -167,7 +192,7 @@ function leg(s,material) {
 export function cyclist() {
   const material = new T.MeshLambertMaterial({vertexColors:true});
   const group=new T.Group(), wheels=[], legs=[];
-  const coat=jacket(material),faceMesh=head(material),scarf=ribbon(material);
+  const coat=jacket(material),{helmet:faceMesh,eyes}=head(material),scarf=ribbon(material);
   const lean=new T.Group();
   lean.add(coat,faceMesh,scarf,bicycle(material));
   group.add(lean);
@@ -195,7 +220,8 @@ export function cyclist() {
     lean.rotation.z=bank;
     const bob=.007*Math.cos(phase*2);
     faceMesh.position.set(.014*Math.sin(phase),1.569+bob,.097);
-    faceMesh.rotation.set(-.065,-bank*.91,.04*Math.sin(phase));
+    faceMesh.rotation.set(-.064+.026*Math.sin(time*2),-.079*Math.sin(time*1.43)-bank*.91,.04*Math.sin(phase));
+    eyes.scale.y=.06+.94*Math.min(1,Math.abs((time+.27)%3.82-1.45)/.087);
     coat.position.y=bob;
     scarf.position.y=.013*Math.sin(7*time)+bob;
     scarf.rotation.y=.12*Math.sin(4.5*time);
