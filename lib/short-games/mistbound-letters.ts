@@ -48,6 +48,20 @@ const courses: Course[] = [
   },
 ];
 const tau = Math.PI * 2;
+const bpm = 94;
+const beat = 60 / bpm;
+const coda = 5.5;
+
+// Retain just the sampled wake of a delivered letter. Index it by distance,
+// so a few large pointer moves replay at the same speed as many small ones.
+function crossing(points:Point[]) {
+  const distance=[0];
+  for(let i=1;i<points.length;i++) {
+    const a=points[i-1],b=points[i];
+    distance.push(distance[i-1]+Math.hypot(a.x-b.x,a.y-b.y));
+  }
+  return {points,distance};
+}
 
 // Project the circle onto the leg and return the first contact, in chart pixels.
 function contact(start: Point, ux: number, uy: number, center: Point, radius: number) {
@@ -67,7 +81,8 @@ function create(host: ShortHost): ShortRound {
   const buoys: Buoy[]=course.signals.map(([x,y,pitch])=>({x,y,pitch,lit:false}));
   const signals=()=>buoys.filter(b=>b.lit).length;
   let delivered = 0, hull = 3, ship = ports[0];
-  const crossings: Point[][] = [];
+  const crossings: ReturnType<typeof crossing>[] = [];
+  let phrase=coda;
   let wake = [ship], time = 0, heading = 2.1, splash = 0;
   let grip: {start:Point; origin:Point; sailing:boolean} | undefined;
   let message = index ? course.name : '从邮船起划';
@@ -111,19 +126,30 @@ function create(host: ShortHost): ShortRound {
     if(arrival<=distance) {
       ship = target;
       struck=undefined;
-      crossings.push([...wake,ship]);
+      crossings.push(crossing([...wake,ship]));
       delivered++;
       splash = .9;
       heading = delivered === 1 ? -1.15 : 1.16;
       round.score += 100 + hull*10 + (buoy?.lit ? 30 : 0);
       if (delivered === 3) {
-        message = '送信完成';
+        message = '';
         const first=hull===3?'三封信全部送达，邮船完好无损！':'三座灯塔都收到了信！';
         const lights=signals();
         const report=lights===3?'三盏灯都亮了，船号奏齐！':`点亮 ${lights} 盏金标，三封信已送达。`;
         round.result={won:true,text:index?report:first,nextVoyage:{index:next,name:courses[next].name}};
-        if(lights)host.signal?.([...buoys.map(b=>b.lit?b.pitch:0),76,81]);
-        else host.chime(69,73,76,81,85);
+        const chimes=[69,73,76,81,85];
+        const notes=buoys.length?[...buoys.map(b=>b.lit?b.pitch:0),76,81]:chimes;
+        round.voyageReplay={
+          get active(){return phrase<coda;},
+          finish(){phrase=coda;},
+          play(){
+            phrase=host.reducedMotion?coda:0;
+            host.voyageSong?.(notes,beat);
+            if(!lights)host.chime(...chimes);
+            else if(!host.voyageSong)host.signal?.(notes);
+          }
+        };
+        round.voyageReplay.play();
       } else {
         message = buoy?.lit?'金标 +30':'已送达，再起划';
         host.chime(69,76,81);
@@ -146,13 +172,13 @@ function create(host: ShortHost): ShortRound {
     score: 0,
     get progress() { return delivered / 3; },
     get instruction() {
-      if(!index)return;
+      if(!index)return round.result?.won ? course.name : undefined;
       if(round.result)return course.name+' · 金标 '+signals()+'/3';
       if(buoys[delivered].lit)return '驶向亮岛，送达多得 30 分。';
       return '绕红圈送到亮岛，金标 +30。';
     },
     get status() {
-      const hint = message || (grip ? '' : '接着拖邮船');
+      const hint = message || (grip || round.result ? '' : '接着拖邮船');
       return `送信 ${delivered}/3 · 船体 ${hull}/3` + (hint ? ' · '+hint : '');
     },
     pointer(type,x,y) {
@@ -189,21 +215,32 @@ function create(host: ShortHost): ShortRound {
       sail(ship.x+step[0],ship.y+step[1]);
     },
     tick(dt) {
-      if (!round.result && !host.reducedMotion) {
+      if(round.voyageReplay?.active) {
+        phrase=host.reducedMotion?coda:Math.min(coda,phrase+dt/beat);
+      } else if (!round.result && !host.reducedMotion) {
         time += dt;
         splash = Math.max(0, splash - dt);
       }
     },
     draw(c,snapshot=false) {
       const t = host.reducedMotion ? 0 : time;
+      const finale=round.voyageReplay&&!snapshot;
       c.save();
       c.lineCap = c.lineJoin = 'round';
       water(c,t,course.sea,index);
       const docked = ship === ports[delivered];
       const held = Boolean(grip);
       const modeled = host.drawHarbor?.({ ship, ports, reefs, buoys, delivered, heading, held, docked, time: t, reducedMotion: host.reducedMotion },snapshot);
-      if(round.result) {
-        for (const [i,route] of crossings.entries()) {
+      if(finale) {
+        c.fillStyle='#051f4b66';
+        c.fillRect(0,0,360,420);
+        crossings.forEach((route,i)=>trace(c,route,i,phrase-i));
+        ports.forEach((p,i)=>beacon(c,p,phrase-i,i===3));
+        buoys.forEach((b,i)=>{
+          if(b.lit)ripples(c,b,phrase-i-1,20,'#89ffdc');
+        });
+      } else if(round.result) {
+        for (const [i,{points:route}] of crossings.entries()) {
           c.beginPath();
           for(const p of route)c.lineTo(p.x,p.y);
           stroke(c,'#0b46699e',6);
@@ -216,8 +253,11 @@ function create(host: ShortHost): ShortRound {
         else island(c,p,i === delivered+1,t);
       });
       for (const reef of reefs) {
-        if (!modeled) rocks(c,reef,reef === struck);
-        else {
+        if (!modeled) rocks(c,reef,reef === struck,!!finale);
+        else if(finale) {
+          oval(c,reef.x,reef.y+2,reef.radius*.8,reef.radius*.62,'#02203b7f');
+          stroke(c,'#c9fff5a3',1.5);
+        } else {
           oval(c,reef.x,reef.y,reef.radius,reef.radius,reef===struck?'#fd563bcb':'#042c4487');
           stroke(c,'#80364d',3.4);
           c.setLineDash([5,4]);
@@ -258,7 +298,7 @@ function create(host: ShortHost): ShortRound {
           stroke(c,'#fffed5a6',1.8);
         }
       }
-      if (splash && !host.reducedMotion) {
+      if(!finale && splash && !host.reducedMotion) {
         const p = struck || ship;
         c.globalAlpha = splash;
         oval(c,p.x,p.y,39+(1-splash)*26,29+(1-splash)*20,'transparent');
@@ -291,6 +331,94 @@ function shape(c: Paint, color: string, ...coords: number[]) {
   c.closePath();
   c.fillStyle = color;
   c.fill();
+}
+
+function trace(c:Paint,{points,distance}:ReturnType<typeof crossing>,i:number,age:number) {
+  if(age<=0)return;
+  const end=distance[distance.length-1]*Math.min(1,age);
+  let {x,y}=points[0];
+  c.beginPath();
+  c.moveTo(x,y);
+  for(let j=1;j<points.length;j++) {
+    const target=points[j];
+    const fraction=distance[j]<=end?1:(end-distance[j-1])/(distance[j]-distance[j-1]);
+    x+=(target.x-x)*fraction;
+    y+=(target.y-y)*fraction;
+    c.lineTo(x,y);
+    if(distance[j]>=end)break;
+  }
+  const ink=['#ffcf60','#7bffed','#ffac93'][i];
+  stroke(c,'#0024499e',9);
+  stroke(c,ink+'55',7);
+  stroke(c,ink,3.2);
+  c.setLineDash([1,8]);
+  stroke(c,'#fffce4',3.5);
+  c.setLineDash([]);
+  if(age>=1)return;
+  // A tiny letter carries the light. It always stays upright on a switchback.
+  c.save();
+  c.translate(x,y);
+  const light=c.createRadialGradient(0,0,4,0,0,38);
+  light.addColorStop(0,'#ffffcb');
+  light.addColorStop(.42,ink+'b8');
+  light.addColorStop(1,ink+'00');
+  c.fillStyle=light;
+  c.fillRect(-38,-38,76,76);
+  c.rotate(-.16*Math.sin(age*tau));
+  shape(c,'#fffbe4',-13,-9,13,-9,13,9,-13,9);
+  stroke(c,'#7f391f',1.6);
+  c.beginPath();c.moveTo(-12,-8);c.lineTo(0,2);c.lineTo(12,-8);
+  stroke(c,'#bd5342',1.4);
+  oval(c,0,1,3.3,3.3,'#db4a34');
+  c.restore();
+}
+
+function ripples(c:Paint,p:Point,age:number,size:number,color:string) {
+  if(age<0 || age>=1.35)return;
+  c.save();
+  const progress=age/1.35;
+  c.globalAlpha=1-progress;
+  const r=size+progress*35;
+  oval(c,p.x,p.y,r,r*.87,'transparent');
+  stroke(c,color,3-progress*2);
+  c.translate(p.x,p.y);
+  for(let i=0;i<16;i++){
+    c.rotate(tau/16);
+    const d=r+progress*(12+14*Math.cos(i*5));
+    const w=(i%2?3:5)*(1-progress*.65);
+    shape(c,i%2?color:'#fffde4',d-w*1.7,0,d,-w*.45,d+w*1.7,0,d,w*.45);
+  }
+  c.restore();
+}
+
+function beacon(c:Paint,p:Point,age:number,home:boolean) {
+  if(age<0)return;
+  ripples(c,p,age,home?44:32,'#ffeb86');
+  if(home) {
+    ripples(c,p,age-.5,48,'#8affeb');
+    ripples(c,p,age-1,54,'#fff7cb');
+  }
+  c.save();
+  c.translate(p.x,p.y);
+  const lamp=c.createRadialGradient(0,-12,12,0,-12,80);
+  lamp.addColorStop(0,'#ffedaadc');
+  lamp.addColorStop(.47,'#ffb83e73');
+  lamp.addColorStop(1,'#ffcc5800');
+  c.fillStyle=lamp;
+  c.fillRect(-80,-92,160,160);
+  oval(c,0,0,home?43:36,home?43:31,'transparent');
+  stroke(c,'#fff2a2',2.2);
+  if(!home) {
+    c.translate(0,-23);
+    c.scale(p.x>180?-1:1,1);
+    c.rotate((p.y>210?-1:1)*(.28+.86*Math.max(0,1-age/1.55)**2));
+    const beam=c.createLinearGradient(0,0,155,0);
+    beam.addColorStop(0,'#fff8adf2');
+    beam.addColorStop(1,'#ffdd5a00');
+    c.beginPath();c.moveTo(0,-3);c.lineTo(155,-30);c.lineTo(155,30);c.lineTo(0,3);
+    c.fillStyle=beam;c.fill();
+  }
+  c.restore();
 }
 
 // Reflections stay behind the navigable layer. Soft flecks of light change
@@ -516,15 +644,17 @@ function shore(c: Paint,p: Point,lit: boolean,t: number) {
   c.restore();
 }
 
-function rocks(c: Paint,reef: Reef,hit: boolean) {
+function rocks(c: Paint,reef: Reef,hit: boolean,finished:boolean) {
   c.save();
   c.translate(reef.x,reef.y);
   const r = reef.radius;
-  oval(c,0,0,r,r,hit ? '#fa7350ad':'#0f455b94');
-  stroke(c,'#5d3747',3);
-  c.setLineDash([5,5]);
-  stroke(c,'#ff9371',3);
-  c.setLineDash([]);
+  if(!finished) {
+    oval(c,0,0,r,r,hit ? '#fa7350ad':'#0f455b94');
+    stroke(c,'#5d3747',3);
+    c.setLineDash([5,5]);
+    stroke(c,'#ff9371',3);
+    c.setLineDash([]);
+  }
   c.scale((reef.x<100 || reef.y>300 ? -1:1)*r/32,r/32);
   oval(c,0,7,24,11,'#a2e1dc');
   oval(c,0,6,22,10,'#264858');
@@ -608,7 +738,7 @@ function boat(c: Paint,p: Point,held: boolean,afloat: boolean,t: number) {
 export default {
   title:'灯塔邮航',
   instruction:'按住船拖动，绕开红圈到亮岛。',
-  accent:'#096274', background:'#e3f7f1', bpm:94,
+  accent:'#096274', background:'#e3f7f1', bpm,
   arrangement:'coast',
   melody:[
     69,73,76,0,78,76,71,68, 66,69,73,78,76,71,69,0,

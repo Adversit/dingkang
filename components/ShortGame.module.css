@@ -82,15 +82,6 @@
 .shade>div{width:88%;max-height:94%;overflow-y:auto;padding:22px 16px;text-align:center;background:#fffef5;border-radius:24px}
 .shade button,.shade button:hover{background:var(--accent);color:white;padding:10px 22px;border:0;border-radius:26px;margin-top:14px;font-size:16px;font-weight:bold}
 .shade .reset,.shade .reset:hover{display:flex;margin:6px auto 0;background:transparent;color:var(--accent);font-size:16px;border:1px solid #19565536}
-.shade .voyage{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding:18px 12px}
-.voyage :is(h2,p,.next){grid-column:1/-1}
-.voyage h2,.voyage p,.shade .voyage button{margin:0}
-.voyage p{line-height:1.4;text-wrap:balance}
-.shade .voyage button{padding:6px 1px;gap:4px}
-.voyage button svg{width:18px;height:18px;flex-shrink:0}
-@container (max-width:340px) {
-  .shade .voyage{width:94%;padding:14px 8px}
-}
 @container (max-height:590px) {
   .shade>div{padding:12px}
   .shade button,.shade button:hover{margin-top:5px;padding:6px 18px}
@@ -190,6 +181,49 @@
 }
 :global(.theme-cozy) .classic{border-radius:9px 9px 4px 4px;background:#fff9e7}
 :global(.theme-cozy) .board{border-radius:7px 16px;box-shadow:0 0 0 4px #fff6dc,0 8px 20px #5029104a}
+
+/* A clear view of the route, with all actions outside the water. */
+.layout[data-voyage] .stats{margin-top:5px;gap:4px;flex-wrap:wrap}
+.layout[data-voyage] .stats p{font-size:inherit;margin:0}
+.layout[data-voyage] .footer{
+  display:grid;
+  grid-template-columns:1fr 1.24fr;
+  gap:7px;
+  width:100%;
+  max-width:450px;
+}
+[data-voyage] .footer button{
+  gap:4px;
+  padding:0;
+  color:#164959;
+  background:#fffff7f5;
+  border-radius:18px;
+  border:1px solid #22444036;
+  box-shadow:0 3px 8px #00283b26;
+}
+[data-voyage] .footer .next{background:var(--accent);color:white}
+[data-voyage] .footer button:hover{filter:brightness(1.1)}
+:global(.theme-classic) [data-voyage] .footer button{border-radius:9px}
+:global(.theme-night-harbor) [data-voyage] .footer button{background:#0e3048;color:#e1fffa;border-color:#a3ebf565}
+:global(.theme-night-harbor) [data-voyage] .footer .next{background:#ffdf93;color:#0b3440}
+:global(.theme-night-harbor) [data-voyage] .footer button:focus-visible{outline-color:#ffec9b}
+:global(.theme-kinetic) [data-voyage] .footer button{color:#3b43b2;border-radius:26px}
+:global(.theme-kinetic) [data-voyage] .footer .next{background:#443bb7;color:white}
+:global(.theme-cozy) [data-voyage] .footer button{border-radius:7px 16px;background:#fff9e7;color:#5e321c}
+:global(.theme-cozy) [data-voyage] .footer .next{background:#803b20;color:white}
+@container (max-height:725px) or (max-width:390px) {
+  .layout[data-voyage] .row{gap:4px}
+  .layout[data-voyage] h2{font-size:20px;white-space:nowrap}
+  .layout[data-voyage] .score{font-size:19px}
+  .layout[data-voyage] .stats{font-size:14px}
+  .layout[data-voyage] .summary{padding:6px 10px 8px}
+  .layout[data-voyage] .footer{gap:6px}
+  [data-voyage] .footer svg{width:17px;height:17px}
+}
+@container (max-height:615px) and (max-aspect-ratio:6/5) {
+  .layout[data-voyage]{width:min(100%,340px);gap:10px}
+  .layout[data-voyage] .board{width:min(100%,max(190px,calc((100cqh - 215px)*.857)));justify-self:center}
+}
 
 /* Interactive companions sit at the same centres in the live art and print. */
 .board .resident,.board .resident:hover,.board .resident:active{

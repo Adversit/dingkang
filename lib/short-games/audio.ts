@@ -32,6 +32,18 @@ export function soundtrack(game:ShortDefinition, unavailable:()=>void) {
   const coast=game.arrangement==='coast';
   const mallet=game.arrangement==='grove';
   const bassLine=mallet?[0,2,-7,-5]:[0,-3,-7,-5];
+  // Suspended audio keeps scheduled notes. Release them before switching
+  // between sailing and the final phrase, or an old horn may resume later.
+  const atSea=new Set<AudioScheduledSourceNode>();
+  function track(source:AudioScheduledSourceNode) {
+    if(!coast)return;
+    atSea.add(source);
+    source.onended=()=>atSea.delete(source);
+  }
+  function quietSea() {
+    for(const source of atSea)source.stop();
+    atSea.clear();
+  }
   function wave(start:number,duration:number) {
     if(!ctx)return;
     const source=ctx.createBufferSource(),gain=ctx.createGain();
@@ -41,6 +53,7 @@ export function soundtrack(game:ShortDefinition, unavailable:()=>void) {
     gain.gain.linearRampToValueAtTime(.052,start+duration*.42);
     gain.gain.linearRampToValueAtTime(0,start+duration);
     source.connect(gain).connect(ctx.destination);
+    track(source);
     source.start(start);
     source.stop(start+duration);
   }
@@ -53,8 +66,16 @@ export function soundtrack(game:ShortDefinition, unavailable:()=>void) {
     gain.gain.linearRampToValueAtTime(volume,time+.012);
     gain.gain.exponentialRampToValueAtTime(.0001,time+duration);
     source.connect(gain).connect(ctx.destination);
+    track(source);
     source.start(time);
     source.stop(time+duration+.01);
+  }
+  function horn(key:number,t:number,step:number) {
+    if(!key)return;
+    // Two gently detuned pipes above the hull's lower resonance.
+    tone(key-12,t,.065,step*2.5,'triangle');
+    tone(key,t+.026,.105,step*2.2,'sine');
+    tone(key,t+.054,.044,step*1.9,'sine',1.006);
   }
   function fail() {
     enabled=false;
@@ -73,6 +94,8 @@ export function soundtrack(game:ShortDefinition, unavailable:()=>void) {
     },
     pause() {
       stopSong();
+      quietSea();
+      if(coast)next=0;
       if(ctx?.state==='running')void ctx.suspend();
     },
     stopSong,
@@ -149,13 +172,23 @@ export function soundtrack(game:ShortDefinition, unavailable:()=>void) {
     signal(notes:readonly number[]) {
       if(!ctx || !enabled)return;
       const start=ctx.currentTime, step=30/game.bpm;
-      notes.forEach((key,i)=>{
-        if(!key)return;
-        const t=start+step*i;
-        // A pair of gently detuned pipes above the hull's lower resonance.
-        tone(key-12,t,.065,step*2.5,'triangle');
-        tone(key,t+.026,.105,step*2.2,'sine');
-        tone(key,t+.054,.044,step*1.9,'sine',1.006);
+      notes.forEach((key,i)=>horn(key,start+step*i,step));
+    },
+    voyageSong(notes:readonly number[],beat:number) {
+      if(!ctx || !enabled)return;
+      quietSea();
+      const start=ctx.currentTime;
+      // A soft answering bass keeps time through the unlit marks. Each
+      // lighthouse replies on arrival, then the last port gives a double call.
+      [45,49,50,52,45].forEach((bass,i)=>{
+        const t=start+beat*i;
+        tone(bass,t,.073,beat*1.7,'sine');
+        tone(bass+7,t+beat*.5,.037,beat*.8,'triangle');
+      });
+      [1,2,3,3.5,4].forEach((at,i)=>{
+        const t=start+beat*at;
+        horn(notes[i],t,beat*.5);
+        if(notes[i])tone(notes[i]+12,t+.013,.026,beat*1.2,'sine');
       });
     },
     chime(...notes:number[]) {
@@ -170,6 +203,7 @@ export function soundtrack(game:ShortDefinition, unavailable:()=>void) {
     },
     dispose() {
       stopSong();
+      atSea.clear();
       if(ctx)void ctx.close();
       ctx=undefined;
       sea=undefined;

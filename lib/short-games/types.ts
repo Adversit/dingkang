@@ -38,6 +38,7 @@ export type ShortHost = {
   random: () => number;
   readonly voyage?: number;
   signal?(notes: readonly number[]): void;
+  voyageSong?(notes: readonly number[], beat: number): void;
   chime: (...notes: number[]) => void;
   readonly reducedMotion: boolean;
   drawIsland?(ctx: CanvasRenderingContext2D, view: IslandView): void;
@@ -49,6 +50,7 @@ export type ShortRound = {
   status: string;
   readonly instruction?: string;
   readonly home?: RescueHome;
+  voyageReplay?: {readonly active: boolean; play(): void; finish(): void};
   readonly progress?: number;
   result?: {won: boolean; text: string; nextVoyage?: {index: number; name: string}};
   draw(ctx: CanvasRenderingContext2D, snapshot?: boolean): void;
