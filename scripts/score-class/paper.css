@@ -1,0 +1,87 @@
+@page{size:A4 portrait;margin:0}
+*{box-sizing:border-box}
+:root{--ink:#163d3f;--clay:#a53920;--teal:#125556;--line:#94b0aa}
+body{margin:0;background:#e3e8e6;color:var(--ink);font:11.2pt/1.48 "Noto Sans SC","Microsoft YaHei",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+main{margin:0 auto;width:210mm;height:296mm;padding:9mm 13mm 9mm;background:white;display:flex;flex-direction:column;justify-content:space-between;gap:2.5mm}
+main>*{flex:none}
+h1,h2,p{margin:0}
+header,footer div,.heading,.meta{display:flex;align-items:center}
+header,footer div{justify-content:space-between}
+header{position:relative;border-bottom:2px solid var(--teal);padding-bottom:3.4mm}
+.device{width:63mm;height:35mm}
+.meta{font-size:11pt;font-weight:600;gap:3mm;color:var(--teal);letter-spacing:.05em}
+.meta b{color:white;background:var(--teal);padding:.6mm 3mm;border-radius:1.1mm}
+.teacher .meta b{background:var(--clay)}
+h1{font:bold 30pt/1.23 "Noto Serif SC","Songti SC",SimSun,serif;letter-spacing:.08em;margin:1.5mm 0}
+.brief{font-size:10.8pt;letter-spacing:.03em}
+.heading{gap:2.5mm;margin-bottom:2.4mm}
+.heading b{font:bold 16pt Georgia,serif;color:var(--clay);font-variant-numeric:tabular-nums}
+h2{font-size:14.6pt;line-height:1.35;font-weight:700}
+em{font-style:normal;color:var(--clay);font-size:10.8pt;font-weight:600;margin-left:auto}
+strong{font-weight:700;color:var(--clay)}
+.melody{display:block;width:100%;height:auto;text-anchor:middle;font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;margin:0 0 2.4mm}
+u{display:inline-block;width:10mm;border-bottom:.3mm solid var(--ink)}
+u.long{width:67mm}
+.answer{margin-top:3.3mm}
+.row{display:grid;grid-template-columns:repeat(8,1fr);text-align:center}
+.row span{border-left:.25mm solid var(--line);padding:1.6mm 0;line-height:1.24;font:700 12.1pt/1.2 Arial,sans-serif}
+.row span:first-child{border-left:0}
+.spoken{display:none}
+.row small{display:block;margin-top:1mm;font:10.7pt/1.15 "Noto Sans SC","Microsoft YaHei",sans-serif}
+.scale{background:#eef6f0;border-radius:2mm;margin:2.6mm 0}
+.empty{border:.35mm solid var(--teal);border-radius:2mm;margin-top:2mm;height:17mm}
+.empty small{color:var(--teal);margin:0}
+.reading{background:#fff1d8;border-radius:2mm;margin:2mm 0}
+.reading span{padding:2.8mm 0;font-size:11.4pt;color:#643313;border-color:#bda783}
+.demo,.key{display:flex;border-radius:2mm;padding:2.7mm 4mm;background:#fff1d8;margin:2.4mm 0}
+.demo{align-items:center;font-size:11.6pt;font-weight:650;white-space:pre}
+.demo b{margin-right:8mm}
+.key{justify-content:space-around;text-align:center;padding-inline:0}
+.key div{width:33.333%;line-height:1.5}
+.key div+div{border-left:1px solid #b99c6a}
+.key b{display:block;color:#85381d}
+footer{border-top:.35mm solid var(--teal);padding-top:2.3mm;font-size:10.5pt}
+footer p{font-weight:600}
+footer div{font-size:10pt;margin-top:1.1mm;color:#395557}
+@media print{body{background:white}}
+@media screen{body{font-size:16px}main{min-height:296mm;height:auto;gap:7mm;box-shadow:0 1mm 5mm #132b3424;margin:3vh auto}}
+@media screen and (max-width:793px){
+ main{width:100%;height:auto;gap:6mm;margin:0;padding:5vw}
+ .teacher br{display:none}
+ .meta,.heading,footer div{flex-wrap:wrap}
+ footer div{gap:1mm}
+ .device{width:min(24vw,110px);height:auto;position:absolute;right:0;top:0}
+ .meta{max-width:66vw;font-size:10pt}
+ h1{font-size:6.5vw}
+ .brief{font-size:9.2pt}
+ .heading{gap:1.5mm}
+ h2{font-size:13pt}
+ .heading em{margin-left:0}
+ .demo{display:block;white-space:normal}
+ .row span{font-size:10pt}
+ .row small{font-size:9.6pt}
+ .reading span{font-size:9pt;align-self:center}
+ .key div{padding:0 1mm}
+ .melody{height:auto}
+}
+@media screen and (max-width:600px){
+ .melody{clip-path:inset(0 0 27% 0);margin-bottom:-6.1vw}
+ .melody circle{r:15px}
+ .melody text{font-size:24px}
+ .melody>text{display:none}
+ .heading{column-gap:2mm}
+ .heading em{font-weight:500}
+ .key{display:block;padding:1.5mm 3mm}
+ .key div{width:auto;text-align:left;padding:1.5mm 0}
+ .key div+div{border-left:0;border-top:1px solid #b99c6a}
+ .key b{display:inline-block;width:50%}
+ .melody text[y="154"],.melody text[y="175"]{display:none}
+ .spoken{display:grid;margin-bottom:2.5mm}
+ .row span{font-size:14px}
+ .row small{font-size:14px}
+ .empty{height:15mm}
+ .reading span{font-size:14px;overflow-wrap:anywhere}
+ .demo{font-size:15px}
+ .demo b{display:block;margin:0 0 1mm}
+ u.long{width:43mm}
+}
