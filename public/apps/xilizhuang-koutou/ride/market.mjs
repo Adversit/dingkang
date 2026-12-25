@@ -58,7 +58,7 @@ function arch(name,r,mat,lights) {
   return root;
 }
 
-function lanternString(w,mat,palette,lights) {
+function lanternString(w,mat,palette) {
   const bulbs=[];
   const b=clay();
   for(const s of [-1,1]) {
@@ -81,9 +81,7 @@ function lanternString(w,mat,palette,lights) {
       b.box(saffron,mid,sag(mid)-.38,.018,step*.80,.024,.027,.12,0,.19*mid/w);
     }
   }
-  const row=b.mesh('灯彩',mat);
-  for(const bulb of bulbs)lights.push([row,...bulb]);
-  return row;
+  return {row:b.mesh('灯彩',mat),bulbs};
 }
 
 function yard(mat,print) {
@@ -129,7 +127,7 @@ function fruitCrate(mat,id) {
 }
 
 // A travelling fair is temporary scenery. Keep it outside the road and out of the map data.
-function booth(mat,lights,accent,fruit){
+function booth(mat,lights,crates,accent,fruit){
   const root=new T.Group(),b=clay();
   for(const s of [-1,1]){
     b.tube(cedar,[s*1.25,-.56,0],[s*1.25,2.45,0],.063);
@@ -137,7 +135,7 @@ function booth(mat,lights,accent,fruit){
     b.box(amber,s*1.28,1.23,.55,.041,2.35,.042);
     lantern(b,s*1.07,1.81,.83,.146);
     lights.push([root,s*1.07,1.81,.83,.146]);
-    const basket=fruitCrate(mat,s<0?fruit:3-fruit);
+    const basket=crates[s<0?fruit:3-fruit].clone();
     basket.position.set(.61*s,.034,.58);
     basket.scale.x=.86;
     root.add(basket);
@@ -182,11 +180,11 @@ function paperKite(tone,mat) {
   return b.mesh('纸鸢',mat);
 }
 
-function closingFair(set,end,r,mat,lights){
+function closingFair(set,end,r,mat,lights,crates){
   for(const s of [-1,1]){
-    set(booth(mat,lights,s<0?jade:red,0),end,s*1.56,-s*.089,10.08);
+    set(booth(mat,lights,crates,s<0?jade:red,0),end,s*1.56,-s*.089,10.08);
     for(let j=0;j<3;j++)
-      set(booth(mat,lights,j===1?jade:red,j),end,s*(r+1.47),-s*1.16,4.48-j*3.52);
+      set(booth(mat,lights,crates,j===1?jade:red,j),end,s*(r+1.47),-s*1.16,4.48-j*3.52);
   }
   const paper=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
   const kites=[0xff5929,0x25a9ae,0xf25614,0x3994bb].map((tone,i)=>{
@@ -238,20 +236,30 @@ export function festival(scene,path,ground,groundAt,stalls,print,lit) {
   set(arch('西李庄村',ground.radiusAt(13)+.97,mat,lights),13);
   set(arch('口头集',ground.radiusAt(path.length)+1.09,mat,lights),path.length,0,0,7.6);
   const palette=[red,saffron,0x166692,0xe96225,jade];
+  const banners=new Map();
+  const crates=[0,1,2,3].map(i=>fruitCrate(mat,i));
+  let courtyard;
   for(const at of [31,61,89,145,463,507,837,2416,2662,2703,4522,4863,5090,5120,5165,5198,5237,5266,5304]){
-    set(lanternString(ground.radiusAt(at)+.86,mat,palette,lights),at);
+    const w=ground.radiusAt(at)+.86;
+    if(!banners.has(w))banners.set(w,lanternString(w,mat,palette));
+    const {row,bulbs}=banners.get(w);
+    const copy=row.clone();
+    set(copy,at);
+    for(const bulb of bulbs)lights.push([copy,...bulb]);
   }
   for(const [m,s] of [[18,-1],[68,1],[259,-1],[797,1],[2392,1],[2825,-1],[4680,1],[5133,-1]]) {
     const {x,z,heading}=path.locate(m);
     const across=s*(ground.radiusAt(m)+3.92);
-    if(ground.free(x-Math.cos(heading)*across,z+Math.sin(heading)*across,2.12))
-      set(yard(mat,print),m,across,-s*Math.PI/2);
+    if(ground.free(x-Math.cos(heading)*across,z+Math.sin(heading)*across,2.12)){
+      courtyard??=yard(mat,print);
+      set(courtyard.clone(),m,across,-s*Math.PI/2);
+    }
   }
   for(const [i,p] of stalls.entries()) {
     const where=path.locate(p.m);
     const side=(p.x-where.x)*Math.cos(where.heading)-(p.z-where.z)*Math.sin(where.heading)>0?-1:1;
     const across=side*(ground.radiusAt(p.m)+1.05);
-    set(fruitCrate(mat,i%4),p.m,across,-side*Math.PI/2);
+    set(crates[i%4].clone(),p.m,across,-side*Math.PI/2);
     if(i%2===1)local(i%3?'vendor':'man',p.m+1.09,across,.4*-side);
   }
   local('lan',9,-ground.radiusAt(9)-.32,.33);
@@ -264,7 +272,7 @@ export function festival(scene,path,ground,groundAt,stalls,print,lit) {
   local('vendor',path.length,-ground.radiusAt(path.length)-1.55,1.23,1.13);
   local('qing',path.length,ground.radiusAt(path.length)+1.45,-1.06,4.45);
   local('singer',path.length,-ground.radiusAt(path.length)-.11,.65,2.67);
-  const fly=closingFair(set,path.length,ground.radiusAt(path.length),mat,lights);
+  const fly=closingFair(set,path.length,ground.radiusAt(path.length),mat,lights,crates);
   const lamps=lampRow(scene,lights,lit);
   let last=0;
   return (m,time,bearing)=>{

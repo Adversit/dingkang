@@ -22,8 +22,8 @@ export function openRide(root,world,{reduced,loadAtlas,leave,print}) {
   }
   let gameSeed=seed(),play=rideGame(path,gameSeed,road);
   const sound=rideSong();
-  const buttons=[0,1,2].map(id=>token(id).toDataURL());
-  root.innerHTML=dashboard();
+  let buttons;
+  root.innerHTML=dashboard(path);
   const find=q=>root.querySelector(q), action=k=>find('[data-ride="'+k+'"]');
   const panels=['loading','order','controls','rest','lap','results','meta','choice','cruise','toast','level'];
   const ui=Object.fromEntries(panels.map(key=>[key,find('.ride-'+key)]));
@@ -91,6 +91,7 @@ export function openRide(root,world,{reduced,loadAtlas,leave,print}) {
     ui.cruise.hidden=play.choosing;
     updateButtons();
     if(play.finished)return;
+    buttons??=goods.map((_,i)=>token(i).toDataURL());
     const basket=play.basket();
     const index=play.gifts.length;
     const order=play.order;
@@ -429,6 +430,24 @@ export function openRide(root,world,{reduced,loadAtlas,leave,print}) {
   observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-hub-motion']});
   signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
 
+  // Let each built layer paint before starting the next one. Closing, even from
+  // a hidden tab, immediately releases a pending frame and its partly built scene.
+  const messageLine=ui.loading.querySelector('span');
+  function stage(text) {
+    signal.throwIfAborted();
+    if(text)messageLine.textContent=text+'…';
+    return new Promise((resolve,reject)=>{
+      const cancel=()=>{
+        cancelAnimationFrame(id);
+        reject(signal.reason);
+      };
+      const id=requestAnimationFrame(()=>{
+        signal.removeEventListener('abort',cancel);
+        resolve();
+      });
+      signal.addEventListener('abort',cancel,{once:true});
+    });
+  }
   async function load() {
     root.dataset.view='loading';
     const art=Promise.all([import('./scene.mjs'),import('./verge.mjs').then(module=>module.loadProps())])
@@ -439,13 +458,15 @@ export function openRide(root,world,{reduced,loadAtlas,leave,print}) {
     if(model&&atlas.terrain&&atlas.cover) {
       try{
         if(canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})) {
-          visual=model[0].rideScene(canvas,world,path,atlas,model[1],print);
+          visual=await model[0].rideScene(canvas,world,path,atlas,model[1],print,stage);
+          if(signal.aborted){visual.dispose();return;}
           root.dataset.view='three';
           ui.level.textContent='路网推算 · 非导航';
           canvas.addEventListener('webglcontextlost',handleLoss,{signal});
           draw();
         }
       }catch(error){
+        if(signal.aborted)return;
         console.warn('骑行三维初始化失败',error);
         enterPaper('三维画面未能绘制');
       }

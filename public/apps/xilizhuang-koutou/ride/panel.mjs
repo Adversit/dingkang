@@ -5,7 +5,36 @@ function control(key,icon,text,hide=false){
     badge(icon,21)+(hide?'':'<span>'+text+'</span>')+'</button>';
 }
 
-export function dashboard() {
+// North-up view of the actual trip, drawn from the same stops as the receipt.
+function depart(path) {
+  const origin=path.stops[0], last=path.stops.at(-1);
+  const scale=292/(Math.max(...path.stops.map(p=>p.x))-origin.x);
+  const x=p=>(31+(p.x-origin.x)*scale).toFixed(2);
+  const y=p=>(145+(p.z-origin.z)*scale).toFixed(2);
+  const points=path.stops.map(p=>x(p)+','+y(p)).join(' ');
+  const at=path.locate(path.length*.48);
+  return '<div class="ride-loading"><b>骑车赶集</b>'+
+    '<svg class="ride-postmark" viewBox="0 0 352 183" role="img" aria-label="西李庄村到口头镇，'+
+      (path.length/1000).toFixed(2)+' 公里候选路线">'+
+      '<circle cx="89" cy="62" r="29" fill="#ef9354"/>'+
+      '<path fill="#dfbc79" d="M9 91 51 54 64 59 76 56 101 73 135 36 153 49 165 44 239 103 319 102 351 151 2 151Z"/>'+
+      '<path fill="#a3b28d" d="M2 104 78 78 84 82 144 62 191 92 206 82 226 86 277 71 350 108 350 166 2 166Z"/>'+
+      '<path fill="#5e906f" d="M1 123Q83 82 174 106T351 129V178H1Z"/>'+
+      '<path fill="#347661" d="M1 145Q77 128 160 131T351 107V178H1Z"/>'+
+      '<g stroke-linejoin="round" stroke-linecap="round" stroke="#164b40" fill="none">'+
+        '<polyline stroke-width="9" points="'+points+'"/>'+
+        '<polyline stroke-width="4.5" stroke="#ffdc8a" points="'+points+'"/>'+
+      '</g>'+
+      [origin,last].map(p=>'<circle cx="'+x(p)+'" cy="'+y(p)+'" r="7" fill="#ac3216" stroke="#fff0c7" stroke-width="3"/>').join('')+
+      '<text x="15" y="126" fill="#fff9df" stroke="#225643" stroke-width="3.5" paint-order="stroke">西李庄村</text>'+
+      '<text x="'+x(last)+'" y="36" text-anchor="middle" fill="#13473e">口头镇</text>'+
+      '<g transform="translate('+x(at)+' '+y(at)+')"><circle r="23" fill="#fff7d9" stroke="#1c594b" stroke-width="2.5"/>'+
+        '<g transform="translate(-15 -15)" color="#9e341c">'+badge('bike',30)+'</g></g>'+
+    '</svg><span role="status">正在准备行唐的街巷…</span>'+
+    '<small>© OpenStreetMap contributors · 非导航</small></div>';
+}
+
+export function dashboard(path) {
   return `<canvas class="ride-view" aria-label="西李庄村到口头镇，骑车赶集。左右键选货，空格暂停。" tabindex="0"></canvas>
     <header class="ride-head">
       ${control('exit','back','回村')}
@@ -19,7 +48,7 @@ export function dashboard() {
         ${control('pause','pause','停车看景',true)}
       </div>
     </header>
-    <div class="ride-loading" role="status"><b>骑车赶集</b><span>正在铺开西李庄的街巷…</span></div>
+    ${depart(path)}
     <div class="ride-toast" role="status" hidden></div>
     <section class="ride-lap" hidden>
       <div class="ride-choice">

@@ -28,7 +28,13 @@
   position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:8px;pointer-events:none;background:linear-gradient(160deg,#ffebbc,#fffae5 49%,#d7e5d1);
 }
-.ride-loading b {font-size:32px;font-family:var(--xk-font-serif)}
+.ride-loading b {font-size:clamp(32px,7vmin,46px);font-family:var(--xk-font-serif)}
+.ride-loading small {font-size:14px;color:#354e41}
+.ride-postmark {width:min(91vw,65vh,486px);margin:8px 0 14px;font:700 21px var(--xk-font-serif)}
+@media(max-height:469px) {
+  .ride-postmark {width:max(235px,70vh);margin:0}
+  .ride-loading {gap:4px}
+}
 .ride-head,.ride-meta,.ride-lap,.ride-rest {pointer-events:none}
 #ride :is(button,a) {pointer-events:auto}
 .ride-head {

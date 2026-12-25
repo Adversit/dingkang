@@ -25,7 +25,7 @@ function discard(scene,renderer,resources) {
   renderer.dispose();
 }
 
-export function rideScene(canvas,world,path,layers,models,print) {
+export async function rideScene(canvas,world,path,layers,models,print,stage) {
   const {buildings,terrain:{groundAt,elevation},cover}=layers;
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
   const scene=new T.Scene(),resources=new Set();
@@ -54,16 +54,28 @@ export function rideScene(canvas,world,path,layers,models,print) {
     scene.add(sky.dome);
     resources.add(sky.ridges);
     const ground=corridor(world,buildings);
+    await stage();
     fields=terrainMesh(world,cover,elevation);
     scene.add(fields.base);
     resources.add(fields.texture);
     scene.add(streets(ground,groundAt));
+    await stage('正在铺开沿途的道路');
     const homes=createBuildings(ground.footprints,groundAt,165);
     scene.add(homes);
     lighting=daylight(scene,player.lean,homes,sun,ambient);
+    // Compile the shared road, building and rider shaders while the groves are planted.
+    const ready=renderer.compileAsync(scene,camera);
+    await stage();
     scene.add(orchard(world,ground.footprints,groundAt,cover,(x,z)=>ground.roadside(x,z,18)));
+    await stage();
     foliage=verges(scene,models,path,ground,groundAt,cover);
+    await stage('正在挂起口头集的灯笼');
     show=festival(scene,path,ground,groundAt,foliage.stalls,print,lighting.lit);
+    await stage();
+    await ready;
+    await renderer.compileAsync(scene,camera);
+    await stage();
+    if(renderer.getContext().isContextLost())throw Error('三维画面中断');
   }catch(error) {
     dispose();
     throw error;
