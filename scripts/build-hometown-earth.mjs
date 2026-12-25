@@ -53,7 +53,7 @@ function line(id, title, label, details, points, metadata) {
     </Folder>`;
 }
 
-export function buildEarth(roads) {
+export function roadLayers(roads) {
   requireMap(roads?.version === 'hebei-20261201-v1' && roads.pbfMd5 === '9631928ef6b22693dbb5baaa88f0ff57'
     && roads.origin?.[0] === origin[0] && roads.origin[1] === origin[1], '快照或投影原点改变，请重新核对。');
   const {places: {village, town}, reservoir, route} = roads;
@@ -81,24 +81,13 @@ export function buildEarth(roads) {
     && shore[0].join() === shore.at(-1).join(), '口头水库外岸线缺失或未闭合。');
   const gap = (position, point) => Math.round(Math.hypot(position[0]-point[0], position[1]-point[1]));
   const start = road[0], end = road.at(-1);
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<kml xmlns="http://www.opengis.net/kml/2.2">
-  <Document>
-    <name>西李庄村到口头镇 · 河北行唐</name>
-    <open>1</open>
-    <description>橙线为根据公开路网推算的候选路线，约 5.32 公里。蓝线为口头水库外岸线。地名点与道路端点分别标记。
-道路快照 ${snapshot} · Geofabrik 河北 · WGS84。原始局部坐标舍入至 0.1 米，实际位置与通行情况待实地核对，不可用于导航。
-${credit}。本文件按相同许可提供。
-https://www.openstreetmap.org/copyright
-https://opendatacommons.org/licenses/odbl/1-0/
-地名核对 · GeoNames 8562082、1804712 · CC BY 4.0
-https://creativecommons.org/licenses/by/4.0/</description>
-    ${lookAt([...road,...shore])}
-    <Style id="route-line"><LineStyle><color>ff007aff</color><width>5</width></LineStyle></Style>
+  return {
+    view:lookAt([...road,...shore]),
+    styles:`<Style id="route-line"><LineStyle><color>ff007aff</color><width>5</width></LineStyle></Style>
     <Style id="lake-line"><LineStyle><color>ffffcf26</color><width>3</width></LineStyle></Style>
     <Style id="place"><IconStyle><scale>0.96</scale></IconStyle><LabelStyle><scale>1.18</scale></LabelStyle></Style>
-    <Style id="terminal"><IconStyle><color>ff51afff</color><scale>0.52</scale></IconStyle><LabelStyle><scale>0</scale></LabelStyle></Style>
-${line('route', '行唐乡路', '西李庄村 → 口头镇 · 候选路线 5.32 公里',
+    <Style id="terminal"><IconStyle><color>ff51afff</color><scale>0.52</scale></IconStyle><LabelStyle><scale>0</scale></LabelStyle></Style>`,
+    folders:`${line('route', '行唐乡路', '西李庄村 → 口头镇 · 候选路线 5.32 公里',
     '从两地地名点附近的道路节点出发，按相连道路推算。127 个节点，126 段，途经 S241 路段。通行条件待核，不可用于导航。',
     road, {osm_ways:[...ways].join(', '), nodes:road.length, local_metres:metres.toFixed(2)})}
     <Folder>
@@ -113,7 +102,27 @@ ${pin('start', '起点 · 西李庄村附近', start, route[0], '候选路线的
 ${pin('end', '终点 · 口头镇附近', end, route.at(-1), '候选路线的末个道路节点。', 'terminal')}
     </Folder>
 ${line('lake', '水库岸线', '口头水库 · 外岸线', 'OSM 关系 3009608。沿快照的外环绘制，不含岛屿内环，水位变化会影响实际岸线。',
-    shore, {osm_relation:reservoir.osmRelation})}
+    shore, {osm_relation:reservoir.osmRelation})}`,
+  };
+}
+
+export function buildEarth(roads) {
+  const {view,styles,folders} = roadLayers(roads);
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>西李庄村到口头镇 · 河北行唐</name>
+    <open>1</open>
+    <description>橙线为根据公开路网推算的候选路线，约 5.32 公里。蓝线为口头水库外岸线。地名点与道路端点分别标记。
+道路快照 ${snapshot} · Geofabrik 河北 · WGS84。原始局部坐标舍入至 0.1 米，实际位置与通行情况待实地核对，不可用于导航。
+${credit}。本文件按相同许可提供。
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+地名核对 · GeoNames 8562082、1804712 · CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/</description>
+    ${view}
+    ${styles}
+${folders}
   </Document>
 </kml>
 `;

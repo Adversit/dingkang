@@ -226,6 +226,23 @@ function lowPatch(batch, ring, terrain, color) {
   for (const tri of triangles(ring)) fitTriangle(tri, terrain, .08, add);
 }
 
+// The diorama and the Earth overlay use the same review rules. The neutral
+// relief is only a visual aid for the diorama, never an observed height.
+export function buildingProfile(f) {
+  const ring = f.points.map(([x, z]) => ({x, z}));
+  const value = f.heightM ?? f.estimatedHeightM;
+  const schematic = value == null && f.source === 'supplement';
+  const height = schematic ? relief : value;
+  if (f.waterOverlap) return {ring, review: 'water'};
+  if (f.roadOverlap) return {ring, review: 'road'};
+  if (!(height > 0)) return {ring, review: 'missing'};
+  const mixed = Math.imul(f.id ^ (f.part ?? 1), 0x9e3779b1);
+  const seed = (mixed ^ (mixed >>> 16)) >>> 0;
+  const frame = roofFrame(ring, height, seed);
+  if (!frame) return {ring, review: 'thin'};
+  return {ring, frame, height, seed, schematic};
+}
+
 export function createBuildings(buildings, groundAt, tileSize = 2200) {
   const group = new T.Group();
   group.name = 'Settlement outlines';
@@ -243,26 +260,11 @@ export function createBuildings(buildings, groundAt, tileSize = 2200) {
   const regions = new Map();
   const pads = new Batch();
   for (const f of buildings) {
-    const ring = f.points.map(([x, z]) => ({x, z}));
-    const value = f.heightM ?? f.estimatedHeightM;
-    const schematic = value == null && f.source === 'supplement';
-    // A small neutral relief identifies a known outline with no height record.
-    const height = schematic ? relief : value;
-    if (f.waterOverlap || f.roadOverlap || !(height > 0)) {
-      lowPatch(pads, ring, terrain, f.waterOverlap ? water : f.roadOverlap ? road : unknown);
-      if (f.waterOverlap) review.water++;
-      else if (f.roadOverlap) review.road++;
-      else review.missing++;
+    const {ring, frame, height, seed, schematic, review: reason} = buildingProfile(f);
+    if (reason) {
+      lowPatch(pads, ring, terrain, reason === 'water' ? water : reason === 'road' ? road : unknown);
+      review[reason]++;
       stats.low++;
-      continue;
-    }
-    const mixed = Math.imul(f.id ^ (f.part ?? 1), 0x9e3779b1);
-    const seed = (mixed ^ (mixed >>> 16)) >>> 0;
-    const frame = roofFrame(ring, height, seed);
-    if (!frame) {
-      lowPatch(pads, ring, terrain, unknown);
-      stats.low++;
-      review.thin++;
       continue;
     }
     if (schematic) review.schematic++;

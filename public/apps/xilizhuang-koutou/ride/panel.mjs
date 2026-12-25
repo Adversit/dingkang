@@ -103,6 +103,7 @@ export function dashboard(path) {
       <p>© OpenStreetMap contributors · ODbL 1.0，GeoNames，Che 等 3D-GloBFP v4、Shi 等东亚建筑、Overture Maps、ESA WorldCover 2021、Copernicus DEM GLO-30。部分模型由 Quaternius 与 Kenney 以 CC0 发布。</p>
       <nav>${[['道路与地名','data/SOURCES.txt'],['建筑','data/FOOTPRINTS.txt'],['地表','data/COVER.txt'],['高程','data/TERRAIN.txt'],['模型','fair/models/SOURCES.txt']].map(([label,url])=>'<a href="'+asset(url)+'" target="_blank" rel="noopener noreferrer">'+label+' ↗</a>').join('')}</nav>
       ${takeHome}
+      <a href="${asset('data/atlas.kmz')}" download="行唐-西李庄村到口头镇-村镇图层.kmz">保存 Google Earth 村镇图层和导览</a>
       <a href="${asset('data/route.kml')}" download="西李庄村到口头镇.kml">保存 Google Earth 路线</a>
       <button class="ride-return" type="button" data-ride="dismiss">知道了</button>
     </dialog>

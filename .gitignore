@@ -74,3 +74,5 @@ yarn-error.log*
 # Rebuilt from checked-in game, models and public map files by build-hometown-kiosk.mjs.
 /public/downloads/xingtang.zip
 /public/downloads/xingtang.zip.*.tmp
+/public/apps/xilizhuang-koutou/data/atlas.kmz
+/public/apps/xilizhuang-koutou/data/atlas.kmz.*.tmp

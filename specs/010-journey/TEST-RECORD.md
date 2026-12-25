@@ -130,3 +130,12 @@ GitHub Adversit/dingkang 非强制推送，git ls-remote origin refs/heads/main 
 - `scripts/verify-hometown-ride-film.py --cases phone desktop faults loss` 在本地 49301 通过（outputs/v8/rideMovieH.log、movieH/）。Chrome 实录 MP4 手机视口 720×1280，446 帧 18.835 s，桌面 1080×1920，445 帧 18.825 s，H.264 + AAC 48 kHz。尾码均解到公开骑行地址。故障覆盖无录制能力、启动、绘制、挂起、WebM、取消、失焦与音频中断等十条，另有 WebGL 丢失转纸上、pagehide。桌面 Chrome 模拟视口，未接真实手机。
 
 - `scripts/verify-hometown-latency.py http://127.0.0.1:49301 outputs/v8/net-h.json --repeat 4` 冷上下文，Chrome 390×844、140 ms 延迟、下行 2,000,000 B/s。直达骑行到第一个可选站 4477、4420、4419、4426 ms，中位 4423 ms。原版三次中位 5646 ms，少 1223 ms（21.7%）。会话挂起时已有 11 个公共模型，视图和 ready 未提前赋值，放行后模型及四份数据分别只加载一次。普通地图不加载骑行模型。该数字是本地固定网络模拟。 `scripts/verify-hometown-reference.py` 的 320、1360、390、812 四组 Google Maps 对照地址、相机、节点 0/57/126、弹窗隔离、平面图和双 GLB 中心均通过（ref-h.log），与外部服务实际返回分开。
+
+### 2026-12-26 00:50–01:00 北京 · T07C / T07D / T09C
+
+- [沿路走](walk-sign.md) 的手持竖横屏、桌面、旧档和断网首页样本五组证据位于 outputs/v8/walk-sign/verified/。首张图延迟时按钮从跳动 108 CSS 像素到无位移。[知证文件入口](return-entry-test.md) 合入 6ce9258，独立分支记录 42 项 Node、四套主题 14 组本地浏览器交付。H 展演成品及复验见 [展演说明](showcase-test.md)，后续用包含 KMZ 的新版替换。
+- `node scripts/build-hometown-earth.mjs --check` 保持 57,410 B。图层测试先因模块缺失和未接下载入口失败（outputs/v8/atlas-red.tap、atlas-before-link.tap）。A 版经独立 GIS 读取，单面均有效，复合面六对来自原始资料的相交致无效。新增分组断言先失败（atlas-red2.tap）。按投影后的包围盒分组后，`node --test tests/hometown-atlas.test.mjs tests/hometown-earth.test.mjs tests/hometown-footprints-render.test.mjs` 为 22/22（atlas-green.tap）。
+- B 版地球展台 `atlas-b.kmz` 225,289 B，SHA-256 cbd0a55f43d8f8b2895d66daf8fa4e1116a06428dc4d32f30fde3decced2917a。独立 XML、GDAL 与 GEOS 见 本机 outputs/v8/earth-proof/CHECK.md。地理文件包含 891 段、2,671 个估高、1,120 个缺高、292 个待核轮廓，全部留在原坐标，12 个镜头沿候选线路由村到镇。Google Earth 网页能查看口头镇影像和「文件 → 打开本地 KML 文件」，当前内置浏览器以菜单与快捷键两种方式未收到文件选择器。实际客户端导入、Pro 导览播放、手机实机与实地核对未验证。未向云盘上传。
+- K 版展台包含 17 项。Windows `node scripts/build-hometown-kiosk.mjs --check`、WSL Linux 同参数重建均与本机 SHA-256 9f3d43824ed0ab242bbbd79a3496727ac8692079feed5bee40b7a04e94bb8f49 一致（6,184,162 字节，outputs/v8/kiosk-build-kc.log、linux-kiosk-k.log）。本次 132/132 项家乡 Node 测试通过（hometown-k.tap）。
+
+- `scripts/verify-hometown-atlas.py --direct` 本地 14 组，含桌面、手机、窄竖屏、横屏、交接、平面、慢网、数据损坏与恢复、图形丢失、选点。新附件与原 KML 下载核对通过。新版 `verify-hometown-ride.py` 8 组与主站四主题交接 4 组通过，classic 案例在同一局切换了四个主题。正式包 `verify-hometown-kiosk.py` Chrome 7 组及 Edge 4 组通过，`verify-hometown-sign.py --case kiosk` 通过。日志 outputs/v8/atlas-k.log、rideK.log、rideHostK.log、kt-k.log、kt-edge-k.log、sign-k.log。未借用账户。

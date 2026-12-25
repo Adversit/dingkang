@@ -360,6 +360,12 @@ def info(v):
     expect(dialog.locator('a[href$="/roads.json"][download]')).to_have_count(1)
     assert dialog.evaluate('d=>d.scrollWidth<=d.clientWidth+1')
     v.shot('sources')
+    layers = dialog.get_by_role('link', name='下载村镇图层 KMZ')
+    expect(layers).to_have_attribute('href', './data/atlas.kmz')
+    with v.page.expect_download(timeout=30000) as archive:
+        layers.tap() if v.mobile else layers.click()
+    assert archive.value.suggested_filename == '行唐-西李庄村到口头镇-村镇图层.kmz'
+    assert archive.value.path().read_bytes() == (DATA / 'atlas.kmz').read_bytes()
     earth = dialog.get_by_role('link', name='下载路线 KML')
     expect(earth).to_have_attribute('href', './data/route.kml')
     with v.page.expect_download(timeout=30000) as ticket:

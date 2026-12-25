@@ -119,8 +119,9 @@ export function mapPanel(){
           <a href="./compare.html"${external}>并排看村镇 · 保存三维模型 ↗</a>
           ${takeHome}
         </nav>
-        <p>把路线文件导入 Google Earth 等支持 KML 的地图，照着橘线找村口、街巷和水库。也可以在高德地图查地名。</p>
+        <p>用 Google Earth Pro 打开 KMZ 可分层看街巷和屋顶，双击「随乡路到口头镇」看导览。只看路线和水库可选 KML。</p>
         <nav class="geo-links" aria-label="地图与路线">
+          <a href="${asset('data/atlas.kmz')}" download="行唐-西李庄村到口头镇-村镇图层.kmz">${badge('download')}下载村镇图层 KMZ</a>
           <a href="${asset('data/route.kml')}" download="西李庄村到口头镇-行唐-20261201.kml">${badge('download')}下载路线 KML</a>
           ${search('西李庄村')}${search('口头镇')}${search('口头水库')}
         </nav>
@@ -128,7 +129,7 @@ export function mapPanel(){
         <p data-geo-summary></p>
         <p>村镇地名点和橘线端点相隔约 30 米和 59 米。街巷、道路通行条件及当前岸线有待当地核对。此图用于游戏导览。</p>
         <p>遥感轮廓按公开估高或低屋面绘制。浅灰屋面缺少高度，临水、压路和异常细小的轮廓按薄面示意。卫星资料无法反映近期变化，门窗、屋瓦、树木与田垄为美术表现。</p>
-        <p>道路及水库 © OpenStreetMap contributors · ODbL 1.0。2026 年 12 月 1 日快照，12 月 18 日复核。地名参考 GeoNames。</p>
+        <p>道路及水库 © OpenStreetMap contributors · ODbL 1.0。2026 年 12 月 1 日快照，12 月 24 日复核。地名参考 GeoNames。</p>
         <p>建筑来自 Che 等的 3D-GloBFP v4 与 Overture Maps Foundation，含 Shi 等的东亚数据（CC BY 4.0 / ODbL 1.0）。地表为 ESA WorldCover 2021，高程为 Copernicus DEM GLO-30。各图层许可与改编说明见下方。</p>
         <nav class="geo-links">
           ${['SOURCES','FOOTPRINTS','COVER','TERRAIN'].map((file,i)=>'<a href="'+asset('data/'+file+'.txt')+'"'+external+'>'+['道路与地名','建筑','地表','高程'][i]+' ↗</a>').join('')}

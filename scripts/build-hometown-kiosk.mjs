@@ -3,19 +3,21 @@ import {readFile,writeFile,rename,mkdir} from 'node:fs/promises';
 import {dirname,extname,join,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {build} from 'vite';
+import {buildAtlas} from './build-hometown-atlas.mjs';
 import {zipSync,unzipSync} from 'three/addons/libs/fflate.module.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const site=join(root,'public'), home=join(site,'apps/xilizhuang-koutou');
 const vendor=join(site,'apps/yourwar-battle-forge/assets/vendor');
 const target=join(site,'downloads/xingtang.zip');
+const atlas='data/atlas.kmz';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 // ZIPs made from an autocrlf checkout must match the LF sources shipped on Linux.
 const text=async path=>(await readFile(path,'utf8')).replaceAll('\r\n','\n');
 const readText=name=>text(join(home,name));
 const mime={'.mjs':'text/javascript','.json':'application/json','.bin':'application/octet-stream',
   '.txt':'text/plain;charset=utf-8','.png':'image/png','.glb':'model/gltf-binary',
-  '.kml':'application/vnd.google-earth.kml+xml'};
+  '.kml':'application/vnd.google-earth.kml+xml','.kmz':'application/vnd.google-earth.kmz'};
 const sources=['SOURCES','FOOTPRINTS','TERRAIN','COVER'].map(name=>'data/'+name+'.txt');
 const maps=['data/route.kml','data/roads.json','data/footprints.json','data/footprints-extra.json'];
 const policy="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob: data:; worker-src blob:; connect-src blob: data:; media-src blob:; base-uri 'none'; form-action 'none'";
@@ -86,10 +88,12 @@ export async function kioskFiles() {
     if(models.has(file)&&hash(bytes)!==models.get(file))throw Error('模型校验失败 '+file);
     body.set(file,bytes);
   }
+  const json=name=>JSON.parse(body.get('data/'+name+'.json').toString('utf8'));
+  body.set(atlas,buildAtlas(json('roads'),json('footprints'),json('footprints-extra')));
   const book=new Map();
-  book.set('index.html',await page('index.html','game.mjs',village,body));
+  book.set('index.html',await page('index.html','game.mjs',[...village,atlas],body));
   book.set('compare.html',await page('compare.html','compare/view.mjs',compare,body));
-  for(const name of common)book.set(name,body.get(name));
+  for(const name of [...common,atlas])book.set(name,body.get(name));
   book.set('START.txt',Buffer.from(await text(join(root,'scripts/hometown-kiosk/START.txt'))));
   book.set('credits/Three.txt',Buffer.from(await text(join(vendor,'THREE-LICENSE.txt'))));
   const art=await text(join(site,'assets/xilizhuang-koutou/CREDITS.md'));
@@ -109,13 +113,15 @@ export async function buildKiosk({check=false}={}) {
   const result=Buffer.from(zipSync(Object.fromEntries(files),{mtime:new Date(1980,0,1),level:6}));
   const unpacked=unzipSync(result);
   for(const [name,data] of files)if(!data.equals(unpacked[name]))throw Error('展台原件校验失败 '+name);
-  if(check) {
-    if(!result.equals(await readFile(target)))throw Error('展台发布包已变化，请重新构建');
-  }else {
-    await mkdir(dirname(target),{recursive:true});
-    const tmp=target+'.'+process.pid+'.tmp';
-    await writeFile(tmp,result,{flag:'wx'});
-    await rename(tmp,target);
+  for(const [file,bytes] of [[join(home,atlas),files.get(atlas)],[target,result]]) {
+    if(check) {
+      if(!bytes.equals(await readFile(file)))throw Error('发布包已变化，请重新构建 '+file);
+    }else {
+      await mkdir(dirname(file),{recursive:true});
+      const tmp=file+'.'+process.pid+'.tmp';
+      await writeFile(tmp,bytes,{flag:'wx'});
+      await rename(tmp,file);
+    }
   }
   console.log('Xingtang · '+files.size+' files · '+result.length+' bytes · SHA-256 '+hash(result));
 }

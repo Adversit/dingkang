@@ -33,7 +33,7 @@ def extract(archive, folder):
         entries=z.namelist()
         allowed={'index.html','compare.html','START.txt','SHA256SUMS.txt','credits/Three.txt',
                  'credits/illustrations.md','credits/QR.txt','fair/models/SOURCES.txt',
-                 'data/route.kml','data/roads.json','data/footprints.json','data/footprints-extra.json',
+                 'data/atlas.kmz','data/route.kml','data/roads.json','data/footprints.json','data/footprints-extra.json',
                  'data/SOURCES.txt','data/FOOTPRINTS.txt','data/TERRAIN.txt','data/COVER.txt'}
         assert set(entries)==allowed and len(entries)==len(allowed)
         manifest=z.read('SHA256SUMS.txt').decode().splitlines()
@@ -42,7 +42,8 @@ def extract(archive, folder):
             name=row[66:]
             assert hashlib.sha256(z.read(name)).hexdigest()==row[:64]
             if name.startswith(('data/','fair/')):
-                assert z.read(name)==(HOME/name).read_bytes().replace(b'\r\n',b'\n'),name
+                source=(HOME/name).read_bytes()
+                assert z.read(name)==(source if name.endswith('.kmz') else source.replace(b'\r\n',b'\n')),name
         assert 'OpenStreetMap' in z.read('START.txt').decode()
         assert '../' not in z.read('credits/illustrations.md').decode()
         for file in ['index.html','compare.html']:
@@ -114,6 +115,7 @@ def atlas(page,out):
     root.get_by_role('button',name='Google Maps 对照、地图来源与说明',exact=True).click()
     expect(root.locator('.geo-info')).to_be_visible()
     assert download(page,root.locator('a[download$=".kml"]')) == (HOME/'data/route.kml').read_bytes().replace(b'\r\n',b'\n')
+    assert download(page,root.locator('a[download$=".kmz"]')) == (HOME/'data/atlas.kmz').read_bytes()
     for name in ['roads','footprints','footprints-extra']:
         source=root.locator('a[download$="'+name+'.json"]')
         assert download(page,source)==(HOME/('data/'+name+'.json')).read_bytes().replace(b'\r\n',b'\n')
