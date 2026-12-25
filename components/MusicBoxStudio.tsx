@@ -5,6 +5,7 @@ import {focusStudioTitle} from './StudioFocus';
 import {useEffect, useRef, useState, type CSSProperties} from 'react';
 import {ArrowLeft, ArrowUpRight, AudioLines, Download, FileDown, Layers, Pause, Play, RotateCcw, RotateCw, ScanLine, Scissors, Share2, Shuffle, Volume2, VolumeX, X} from 'lucide-react';
 import MusicBoxHum from './MusicBoxHum';
+import MusicBoxFilm from './MusicBoxFilm';
 import {presets, type Lens} from '@/lib/astra/instrument';
 import {musicBoxPath, readMusicBox} from '@/lib/astra/music-box-link';
 import {makePlayer, silence} from '@/lib/astra/music-box-player';
@@ -236,7 +237,10 @@ export default function MusicBoxStudio({entrySearch,motion,onBack,backLabel='返
             onChange={e=>edit({...lens,tempo:e.currentTarget.valueAsNumber})}/>
           <output>{lens.tempo} 拍/分</output>
         </label>
-        <button className={styles.restore} onClick={()=>edit(original.lens)}>还原初始旋律</button>
+        <div className={styles.finish}>
+          <button className={styles.restore} onClick={()=>edit(original.lens)}>还原初始旋律</button>
+          <MusicBoxFilm lens={lens} motion={motion} muted={muted} onStart={()=>{dismiss();player.current?.halt();}}/>
+        </div>
       </div>
     </div>
     {notice&&<aside className={styles.notice} role="status">
