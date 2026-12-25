@@ -29,6 +29,7 @@ function pad() {
     '@/lib/astra/instrument':instrument, '@/lib/astra/music':{Chimes}, '@/lib/astra/optics':{},
     '@/lib/hub/workspace-calendar':calendar, './WorkPreview.module.css':{default:{}},
     '@/modules/zhizheng-research/lib/reading-notes.json':{default:[]},
+    './Takeaway':{Takeaway:'button'},
   };
   const exports = {};
   compile(exports, key=>imports[key], {addEventListener:(type,fn)=>listeners.set(type,fn)});

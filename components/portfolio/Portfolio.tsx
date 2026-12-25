@@ -12,6 +12,7 @@ import KineticPresentation from './KineticPresentation';
 import CozyPresentation from './CozyPresentation';
 import WorkPreview from './WorkPreview';
 import WorkBrief from './WorkBrief';
+import {usePreviewSession} from './PreviewSession';
 
 const presentations={classic:ClassicPresentation,'night-harbor':HarborPresentation,kinetic:KineticPresentation,cozy:CozyPresentation};
 
@@ -25,7 +26,8 @@ type Props={
 
 export default function Portfolio({theme,shared,motion,disabled,selectedWork,onSelectWork,onLaunch,onInstrument,onShare}:Props){
   const work=workFor(selectedWork);
-  const [lens,setLens]=useState(presets[0]);
+  const {trial,update,generation}=usePreviewSession();
+  const lens=trial.lens??presets[0];
   const [brief,setBrief]=useState(false);
   const Presentation=presentations[theme];
   const hydrated=useHydrated();
@@ -35,7 +37,8 @@ export default function Portfolio({theme,shared,motion,disabled,selectedWork,onS
   }
   return <div className="work-gallery" data-current-work={work.id} inert={!hydrated}>
     <Presentation work={work} works={works} shared={shared} motion={motion&&!brief} disabled={disabled}
-      preview={<WorkPreview work={work} theme={theme} shared={shared} motion={motion&&!brief} lens={lens} onTune={setLens}/>}
+      preview={<WorkPreview key={generation} work={work} theme={theme} shared={shared} motion={motion&&!brief}
+        trial={trial} update={update} lens={lens} onTune={next=>update({lens:next})}/>}
       onSelect={onSelectWork} onOpen={open} onBrief={()=>setBrief(true)} onShare={onShare}/>
     {brief&&<WorkBrief work={work} theme={theme} onClose={()=>setBrief(false)}/>}
   </div>;
