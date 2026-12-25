@@ -21,3 +21,20 @@ test('the public course shelf contains just the two pairs of reviewed printable 
   }
   assert.equal(hashes.size,4);
 });
+
+test('the production CDN keeps teacher and student sheets distinct across both lessons',()=>{
+  const config=JSON.parse(readFileSync(new URL('../vercel.json',import.meta.url),'utf8'));
+  for(const [lesson,title] of [['field','行唐读图课'],['score','八拍里的星光']]){
+    for(const [role,who] of [['student','学生页'],['teacher','教师页']]){
+      const source='/assets/lessons/'+lesson+'/'+role+'.pdf';
+      const matches=config.headers.filter(item=>item.source===source);
+      assert.equal(matches.length,1,source);
+      const values=matches[0].headers.filter(h=>h.key.toLowerCase()==='content-disposition');
+      assert.equal(values.length,1,source);
+      const [mode,fallback,localized]=values[0].value.split('; ');
+      assert.equal(mode,'attachment');
+      assert.equal(fallback,'filename="'+lesson+'-'+role+'.pdf"');
+      assert.equal(decodeURIComponent(localized),"filename*=UTF-8''"+title+'-'+who+'.pdf');
+    }
+  }
+});

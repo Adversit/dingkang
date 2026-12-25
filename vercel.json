@@ -25,6 +25,42 @@
           "value": "attachment; filename=\"xilizhuang-koutou-20261201.kml\"; filename*=UTF-8''%E8%A5%BF%E6%9D%8E%E5%BA%84%E6%9D%91%E5%88%B0%E5%8F%A3%E5%A4%B4%E9%95%87-%E8%A1%8C%E5%94%90-20261201.kml"
         }
       ]
+    },
+    {
+      "source": "/assets/lessons/field/student.pdf",
+      "headers": [
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"field-student.pdf\"; filename*=UTF-8''%E8%A1%8C%E5%94%90%E8%AF%BB%E5%9B%BE%E8%AF%BE-%E5%AD%A6%E7%94%9F%E9%A1%B5.pdf"
+        }
+      ]
+    },
+    {
+      "source": "/assets/lessons/field/teacher.pdf",
+      "headers": [
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"field-teacher.pdf\"; filename*=UTF-8''%E8%A1%8C%E5%94%90%E8%AF%BB%E5%9B%BE%E8%AF%BE-%E6%95%99%E5%B8%88%E9%A1%B5.pdf"
+        }
+      ]
+    },
+    {
+      "source": "/assets/lessons/score/student.pdf",
+      "headers": [
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"score-student.pdf\"; filename*=UTF-8''%E5%85%AB%E6%8B%8D%E9%87%8C%E7%9A%84%E6%98%9F%E5%85%89-%E5%AD%A6%E7%94%9F%E9%A1%B5.pdf"
+        }
+      ]
+    },
+    {
+      "source": "/assets/lessons/score/teacher.pdf",
+      "headers": [
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"score-teacher.pdf\"; filename*=UTF-8''%E5%85%AB%E6%8B%8D%E9%87%8C%E7%9A%84%E6%98%9F%E5%85%89-%E6%95%99%E5%B8%88%E9%A1%B5.pdf"
+        }
+      ]
     }
   ]
 }

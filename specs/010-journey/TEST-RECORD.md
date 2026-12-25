@@ -223,3 +223,9 @@ GitHub Adversit/dingkang 非强制推送，git ls-remote origin refs/heads/main 
 - python -B -X utf8 scripts/verify-lesson-brief.py，四主题 × 320、1440 为 8/8，16 份固定原件和 8 份带备注方案。研学活动显示下载，换场景时消失，未主动取件。断网尚未载入二维码模块时保留普通链接，见 lesson-brief/CHECK.md。初次自动操作和截图检查后改为按词组平衡标题，复跑见 lesson-brief-final.log、lesson-brief/classic-320.png。以上浏览器用本地模拟触控与桌面键盘，生产访问和用户手验单列。
 
 - 02:12 北京。最终应用代码 pnpm build:vercel、pnpm build 均退出 0，见 outputs/v8/vercel-s.log、vinext-s.log。两次均保留原行唐 ZIP 版本，vinext 提示动态路由静态分类不全。
+
+### 21a546e · 正式站第四批
+
+- 02:15 北京，GitHub main、Vercel production dpl_u5f1Wh8s1ybGHq9f1X2nniASfbb5 为 21a546ee7bf772ebfb221c0dbcfc18f38a0cf155，READY，构建 94.553 秒。Supabase ACTIVE_HEALTHY。见 outputs/v8/release-s.json。
+- 02:15–02:17，匿名 HTTPS 139/139，s-http.json。Chrome 真站检查键盘 6 次回焦、骑行 12 站 600 分、三份文件下载、390 和 1440 双尺度点选，见 focus-production.log、live-ride-s.log 和 pick-public-s.log。10 项工作流首轮 9/10，score 在控件仍 inert 时发键，未改动音高。改为等页面允许交互后操作，再单跑成功，读到改后音高、两份 PDF 与原件同字节。见 visitor-s 和 visitor-s2。
+- 四个 PDF 真站名均被平台默认 inline 文件名覆盖成 student.pdf 或 teacher.pdf。按 [命名规则](online-sheets.md) 在 vercel.json 添加四条路径专属响应头，不变更应用、原件和 API。新回归先失败，修改后 node --experimental-strip-types --test tests/lesson-papers.test.mjs tests/hometown-atlas.test.mjs tests/hometown-earth.test.mjs 15/15，变更用例 ESLint 与 pnpm typecheck 退出 0。见 headers-before.log、headers-after.log、headers-lint.log、type-u.log。四个文件的真实下载名在下一版核对，见 outputs/v8/RELEASE.md。
