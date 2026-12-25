@@ -147,3 +147,14 @@ GitHub Adversit/dingkang 非强制推送，git ls-remote origin refs/heads/main 
 - 展演 K 版由 86d1d34 生成，outputs/v8/showcase/20261226-k/Dingkang-Showcase.zip 共 43 个文件，31,411,806 字节，SHA-256 de06223d0a69e8a3070ced1b4c4a3c249bcd0b5949a861f2728d9b1c398e912d。手摇八音盒、星屿大营救、行唐乡集和晚灯样书的 Chrome/Edge 断网操作见 [专项](showcase-test.md) 和同层 CHECK.md。
 
 - `pnpm build:vercel`（Next.js 16.3.4）与 `pnpm build`（vinext）成功。两份构建日志 outputs/v8/{vercel-k,vinext-k}.log 均重新生成并输出同一 K 版摘要。vinext 的静态分析对部分路径显示 ?，以实际请求另验。核对从 df4c803 至 42d057f 的 105 项变动，不含凭据、用户记录、本机证据或构建包，`git diff --check` 通过。
+
+### 686cee6 · 生产托管
+
+GitHub Adversit/dingkang 非强制推送，git ls-remote origin refs/heads/main 确认 686cee601fd5711db5903432042a0a6bea4f6f77，本地 main 与 origin/main 相同。Vercel 管理接口 2026-12-25 17:07:09 UTC，dpl_5p1eSNwVAZFHBZGaa3DVWQ1QpDdX 生产 READY，Git SHA 匹配，别名 dingkang.vercel.app，构建 128.02 秒。Supabase 管理接口 2026-12-25 17:07:09 UTC，dingkang-workspace 状态 ACTIVE_HEALTHY。托管状态回执 outputs/v8/release-k.json。无数据库迁移、身份供应商配置或账户操作。实际网页和用户验收另记。
+
+- 首次实站抽检 `work/v8/production-ride.py k` Chrome 390×844 匿名点击取得三个附件，见 outputs/v8/live-ride-k.log。KMZ 225,289 B、KML 57,410 B、ZIP 6,184,162 B 与本地逐字节一致，保存在 outputs/v8/live-ride-k/published.*。下载后点「关闭」回到暂停面板，脚本漏点「继续赶集」而停在 paused。修正实站抽验顺序，保留状态断言。另一份匿名浏览器 `work/v8/first-visit.py tcp-k --disable-quic --no-proxy-server` 在 3.797 s 文档到达，5.672 s 八音盒可用，7.125 s 会话响应，8.219 s 打开八音盒（first-tcp-k.log），单次公网观察。
+
+- 2026-12-26 01:13 北京时间，生产 686cee6 网页复核。work/v8/live.py 串行复核 133/133，outputs/v8/k-http.json 和 production-k.log。由真实浏览器取得的 published.zip 用离线按键和触控走完 atlas、phone、wide、paper 四用例，零外联、页面错误或写入，见 k-live-pack.log。
+- work/v8/live-products.py 无会话替身的访客实站操作。390 像素下村路首站从 56 m 到 0 m 点路牌完成 1/3，八音盒修改第四音、听修正前后，导出的 edited.mid 核验新音符。晚灯导出三章样书并检查正文和封面。知证复开只读报告首次因两处 alert 选择器冲突中断，缩窄至只读报告提示后重跑通过。见 outputs/v8/visitor-k.log、visitor-k2.log和 visitor-k、visitor-k2。四项均无脚本异常及非 GET/HEAD 请求。walk-story.png 记录到路牌弹出时网络插画尚未就绪，纳入下一批。生产复骑 k2 在首次导航发生 ERR_TIMED_OUT，独立记录，与已取得的原始文件分开。
+
+- 2026-12-26 01:14 北京时间，work/v8/production-ride.py k3 在 Chrome 390×844 匿名实站完成。主站进入骑行，11.854 s 页面可玩，KMZ、KML、ZIP 三个浏览器下载均逐字节相同，ZIP 下载完成时刻为 67.674 s。关闭面板、继续赶集，逐站点选并核对 12 次计数，600 分 5,322 m，行票解码返回原分享地址。退出至夜航大厅，零页面异常与写请求，离开时已卸载 iframe 的 explore.mjs 和 geo-print.mjs 请求被取消。输出 live-ride-k3.log、live-ride-k3/。减动态逐站模式，手机尺寸模拟。
