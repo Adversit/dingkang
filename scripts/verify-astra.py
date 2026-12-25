@@ -15,6 +15,7 @@ parser.add_argument('--case', choices=('desktop', 'touch', 'fallback', 'exhibit'
                     help='themes requires the integrated workbench and runs separately from all')
 parser.add_argument('--cover', action='store_true')
 parser.add_argument('--out', type=Path, help='Write browser evidence to an isolated output directory')
+parser.add_argument('--software-canvas', action='store_true', help='Use CPU raster for exact pixel assertions across canvas readback')
 parser.add_argument('--external-check', action='store_true', help='Check decoded downloads with PyAV as well as Chrome')
 args = parser.parse_args()
 base = args.url.rstrip('/')
@@ -658,7 +659,10 @@ def cover(browser):
 
 
 with sync_playwright() as playwright:
-    chrome = playwright.chromium.launch(channel='chrome', args=['--disable-webgl'])
+    flags=['--disable-webgl']
+    if args.software_canvas:
+        flags.append('--disable-accelerated-2d-canvas')
+    chrome = playwright.chromium.launch(channel='chrome', args=flags)
     print('Chrome', chrome.version, 'WebGL disabled', flush=True)
     if args.cover:
         cover(chrome)

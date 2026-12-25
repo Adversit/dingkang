@@ -3,7 +3,11 @@ export const strip = {length: 180, width: 41, lead: 48, step: 12, margin: 6.5, t
 export const tracks = ['C4','D4','E4','F4','G4','A4','B4','C5','D5','E5','F5','G5','A5','B5','C6'];
 export const rows = [0, 1, 2, 4, 5, 7, 8, 9];
 export const tones = rows.map(row => tracks[row]);
-export const frequencies = [0, 2, 4, 7, 9, 12, 14, 16].map(n => 440 * 2 ** ((n - 9) / 12));
+export function trackFrequency(row:number) {
+  const semitones=12*Math.floor(row/7)+[0,2,4,5,7,9,11][row%7];
+  return 440*2**((semitones-9)/12);
+}
+export const frequencies = rows.map(trackFrequency);
 
 export function trackY(row: number) {
   return strip.width - strip.margin - strip.track * row;
