@@ -68,20 +68,30 @@ export type CalendarLine = DayTitle & {
   start:number;
   end:number;
   problem?:string;
+  context?:boolean;
   duplicate?:'existing'|'draft';
 };
 
-type Preview = {rows:CalendarLine[]; assisted:boolean; problem?:string};
+export type CalendarPreview = {rows:CalendarLine[]; assisted:boolean; problem?:string};
 
-const boundary = new RegExp('[\\r\\n；;]+|[，,、]\\s*(?='+dateToken.source+'|'+unclearDay.source+'|'+period.source+'|'+shorthand.source+'|(?:\\d{1,2}[:：]\\d{1,2}|[一二三四五六七八九十两零\\d]+点))','g');
+const boundary = new RegExp('[\\r\\n；;]+|[，,、。]\\s*(?='+dateToken.source+'|'+unclearDay.source+'|'+period.source+'|'+shorthand.source+'|(?:\\d{1,2}[:：]\\d{1,2}|[一二三四五六七八九十两零\\d]+点))','g');
 const bareDay = new RegExp('^(?:'+dateToken.source+')$');
+const heading = new RegExp('^('+dateToken.source+')(?:\\s*(?:会议)?(?:议程|安排|排期))?[：:]?$');
+const weekday = new RegExp('^('+dateToken.source+')\\s*[(（](?:周|星期)([一二三四五六日天])[)）]\\s*');
+const speaker = new RegExp('^(?:\\[\\d{1,2}[:：]\\d{2}\\]\\s*)?[^\\s:：\\d]{1,12}[：:]\\s*(?='+
+  dateToken.source+'|'+period.source+'|'+shorthand.source+'|\\d{1,2}(?:[:：]|点))');
+const banner = /^(?:【(?:[^】]{0,10}通知|日程安排|议程|排期|群公告)】|(?:会议通知|紧急通知|日程安排|议程|排期|群公告)[：:])\s*/;
+const noteLine = /^(?:地点|地址|会议地点|会议室|链接|参会人|参会人员|主持人|备注|联系人|注意事项)\s*[：:]|(?:会议号|会议\s*ID|会议链接|入会码|邀请码|密码|口令)\s*[：:=＝]|https?:\/\//i;
+const topicField = /^(?:会议主题|会议名称|主题|事项|活动名称)[：:]\s*(.+)/;
+const timeField = /^(?:会议时间|活动时间|时间|日期)[：:]\s*(.+)/;
+const uncertainTime = /^(?:待定|未定|待确认|另行通知|暂未确定|未确定)/;
 const repeat = new RegExp('^从?('+dateToken.source+')(?:开始|起)?\\s*连续\\s*([一二三四五六七八九十两零\\d]+)\\s*天\\s*(.*)$');
 const counts = ['零','一','二','三','四','五','六','七','八','九','十','十一','十二'];
 const tooMany = '每次最多安排 12 项，请分几次添加。';
 const fingerprint = (item:DayTitle) => item.date+' '+item.title.trim().replace(/\s+/g,' ').toLowerCase();
 
 /** Keep offsets into the original text so a selection can go straight back to its clause. */
-export function parseCalendarNote(raw:string, today:string, selected:string, existing:readonly DayTitle[]=[]):Preview {
+export function parseCalendarNote(raw:string, today:string, selected:string, existing:readonly DayTitle[]=[]):CalendarPreview {
   if (!raw.trim()) return {rows:[],assisted:false};
   if (raw.length>2000) return {rows:[],assisted:true,problem:'一次最多输入 2,000 个字符，请分段处理。'};
   const rows:CalendarLine[]=[];
@@ -93,13 +103,50 @@ export function parseCalendarNote(raw:string, today:string, selected:string, exi
 
   function append(end:number) {
     const segment=raw.slice(cursor,end);
-    const source=segment.trim().replace(/^(?:[-*•]|\d{1,2}[.、])\s+/,'');
+    const original=segment.trim();
+    let source=original.replace(/^(?:[-*•]\s+|\d{1,2}(?:\.(?!\d)|、)|[(（]\d{1,2}[)）])\s*/,'')
+      .replace(banner,'');
+    const fields=source.split(/[\r\n；;]+/).map(s=>s.trim());
+    if (fields.length===2) {
+      const [topic,when]=topicField.test(fields[0])?fields:[fields[1],fields[0]];
+      source=when.replace(timeField,'$1')+' '+topic.replace(topicField,'$1');
+    }
+    if (source.search(dateToken)!==0 && source.search(shorthand)!==0 && source.search(period)!==0 &&
+        !noteLine.test(source)) source=source.replace(speaker,'');
     if (!source) return;
-    const span={start:cursor+segment.indexOf(source),end:cursor+segment.trimEnd().length};
+    const span={start:cursor+segment.indexOf(original),end:cursor+segment.trimEnd().length};
+    if (uncertainTime.test(source)) {
+      rows.push({...span,key:'uncertain:'+span.start,date:'',title:original,problem:'时间待定，请先确定日期。'});
+      assisted=true;
+      inherited='';
+      return;
+    }
+    const day=source.match(weekday);
+    if (day) {
+      const date=calendarDay(day[1],today);
+      if (!date||new Date(date+'T00:00:00Z').getUTCDay()!==('日一二三四五六'.indexOf(day[2].replace('天','日')))) {
+        rows.push({...span,key:'weekday:'+span.start,date:'',title:original,problem:'日期与星期不符，请核对。'});
+        inherited='';
+        assisted=true;
+        return;
+      }
+      source=day[1]+' '+source.slice(day[0].length);
+      source=source.trim();
+    }
+    const header=source.match(heading);
+    if (header&&end<raw.length&&raw.slice(end+1).trim()) {
+      const date=calendarDay(header[1],today);
+      if (date) {
+        inherited=date;
+        assisted=true;
+        return;
+      }
+    }
+    const context=noteLine.test(source);
     const daily=instruction(source).match(repeat);
     const times=daily ? Number(daily[2]) || counts.indexOf(daily[2].replace('两','二')) : 1;
     const intent=parseCalendarIntent(daily ? daily[1]+' '+daily[3] : source,today);
-    if (intent || daily || source!==segment.trim()) assisted=true;
+    if (intent || daily || context || source!==original) assisted=true;
     const title=intent && 'title' in intent ? intent.title : source;
     const base=intent && 'date' in intent ? intent.date : inherited;
     const problem=times<1 || times>limit ? '连续天数应在 1 至 12 天之间。'
@@ -116,12 +163,19 @@ export function parseCalendarNote(raw:string, today:string, selected:string, exi
       const index=occurrences.get(token)??0;
       const duplicate=stored.has(token) ? 'existing' : index ? 'draft' : undefined;
       occurrences.set(token,index+1);
-      rows.push({...span,key:token+':'+index,date,title,duplicate});
+      rows.push({...span,key:token+':'+index,date,title,duplicate,context});
       inherited=date;
     }
   }
 
   for (const divider of raw.matchAll(boundary)) {
+    if (/^[\r\n；;]/.test(divider[0])) {
+      const left=raw.slice(cursor,divider.index).trim().replace(banner,'');
+      const right=raw.slice(divider.index+divider[0].length).trimStart();
+      if (!/[\r\n；;]/.test(left)&&((topicField.test(left)&&timeField.test(right))||
+          (timeField.test(left)&&topicField.test(right)))) continue;
+    }
+    if (divider[0].startsWith('、') && /^\s*\d{1,2}$/.test(raw.slice(cursor,divider.index))) continue;
     if (/^[，,、]/.test(divider[0]) && bareDay.test(instruction(raw.slice(cursor,divider.index)))) continue;
     assisted=true;
     append(divider.index);

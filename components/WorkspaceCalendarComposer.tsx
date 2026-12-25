@@ -1,8 +1,9 @@
 'use client';
 
-import {useRef, type FormEvent} from 'react';
-import {Check, Download, Edit3, LogIn, Plus, SlidersHorizontal, X} from 'lucide-react';
-import {parseCalendarNote, type CalendarLine} from '@/lib/hub/calendar-intent';
+import {useRef, useState, type FormEvent} from 'react';
+import {Check, Clock3, Download, Edit3, LogIn, Plus, SlidersHorizontal, X} from 'lucide-react';
+import {parseCalendarNote} from '@/lib/hub/calendar-intent';
+import {calendarEntry, reviewCalendar, type CalendarEdit, type ReviewedLine} from '@/lib/hub/calendar-review';
 import {calendarFile} from '@/lib/hub/calendar-file';
 import {createEntryId, formatDateHeading, type PlanStatus} from '@/lib/hub/workspace-calendar';
 import type {CalendarDraft, useWorkspaceCalendar} from '@/lib/hub/use-workspace-calendar';
@@ -14,7 +15,7 @@ type Entry = {date:string; title:string};
 export const statusText = {todo:'待办',in_progress:'进行中',done:'已完成'};
 
 export function downloadCalendar(items:readonly Entry[]) {
-  const body=calendarFile(items,createEntryId('plan'));
+  const body=calendarFile(items.map(calendarEntry),createEntryId('plan'));
   const link=document.createElement('a');
   link.href=URL.createObjectURL(new Blob([body],{type:'text/calendar;charset=utf-8'}));
   link.download='日程-'+items[0].date+'.ics';
@@ -44,19 +45,81 @@ function Sending({calendar}:{calendar:Controller}) {
   const {series,today}=calendar;
   if (!series) return null;
   return <section className={styles.sending} aria-label="本次保存">
-    <p role="status">已保存 {series.index} / {series.plans.length} 项</p>
-    <ol>{series.plans.map((plan,i)=><li key={plan.id} data-received={i<series.index}>
+    <p role="status">{calendar.saving?'正在保存':'待核对'} {series.plans.length} 项计划</p>
+    <ol>{series.plans.map(plan=><li key={plan.id}>
       <span>{fieldsDate(plan.date,today)}</span><strong>{plan.title}</strong>
-      <small>{i<series.index?'已保存':i===series.index&&calendar.saving?'正在保存':'待保存'}</small>
     </li>)}</ol>
     {!calendar.saving&&<div className={styles.actions}>
-      {!calendar.conflict&&<button type="button" disabled={calendar.loading} onClick={()=>void calendar.reviewRemaining()}>核对后修改剩余项</button>}
-      <button type="button" onClick={()=>downloadCalendar(series.plans.slice(series.index))}><Download/>下载未保存项</button>
+      {!calendar.conflict&&<button type="button" disabled={calendar.loading} onClick={()=>void calendar.reviewSaved()}>核对云端与清单</button>}
+      <button type="button" onClick={()=>downloadCalendar(series.plans)}><Download/>下载本次清单</button>
       {!calendar.conflict&&<button type="button" disabled={calendar.loading} onClick={()=>{
-        if (confirm('停止这次排期并清空待处理内容？已经保存的日程会保留。')) calendar.stopSeries();
+        if (confirm('停止这次排期并清空本页草稿？如果云端已经保存，日程会保留。')) calendar.stopSeries();
       }}>停止排期</button>}
     </div>}
   </section>;
+}
+
+type ReviewProps = {
+  rows:ReviewedLine[];
+  today:string;
+  blocked:boolean;
+  draft:CalendarDraft;
+  setDraft:Controller['setDraft'];
+  selectSource:(row:ReviewedLine, focus:boolean)=>void;
+};
+
+function ReviewList({rows,today,blocked,draft,setDraft,selectSource}:ReviewProps) {
+  const [editing,setEditing]=useState('');
+  function revise(row:ReviewedLine,edit?:CalendarEdit) {
+    const edits={...draft.edits};
+    if (edit) edits[row.key]=edit;
+    else delete edits[row.key];
+    setDraft({...draft,edits,downloaded:false});
+  }
+
+  return <ol>{rows.map((row,index)=>{
+    const label='第'+(index+1)+'项';
+    const active=row.key===editing;
+    const {edit,suggested,slot}=row;
+    return <li key={row.key} data-invalid={!!row.problem} data-chosen={row.checked} data-line={index+1}>
+      <label>
+        <input type="checkbox" aria-label={'选择'+label} checked={row.checked} disabled={blocked}
+          onChange={e=>setDraft({...draft,choices:{...draft.choices,[row.key]:e.target.checked},downloaded:false})}/>
+        <span>
+          {row.date&&<time dateTime={row.date}>{fieldsDate(row.date,today)}</time>}
+          {slot&&<b className={styles.clock}>{slot.start}{slot.end&&'–'+slot.end}</b>}
+          <strong>{slot?.title??row.title}</strong>
+          {row.duplicate&&<small>{row.duplicate==='existing'?'当天已有此计划':'清单中已出现'}</small>}
+          {row.context&&!row.checked&&<small>通知说明，默认不加入</small>}
+          {row.problem&&<small role="alert">{row.problem}</small>}
+        </span>
+      </label>
+      <button type="button" aria-label={'修改'+label} aria-expanded={active} disabled={blocked}
+        onClick={()=>{selectSource(row,false);setEditing(active?'':row.key);}}><Edit3/></button>
+      {row.collision&&<div className={styles.collision}>
+        <span><Clock3 aria-hidden="true"/>{row.collision}</span>
+        {suggested&&<button type="button" disabled={blocked} onClick={()=>revise(row,suggested)}>
+          顺延至 {suggested.start}–{suggested.end}
+        </button>}
+      </div>}
+      {active&&<fieldset className={styles.lineEditor} disabled={blocked}>
+        <legend>调整{label}</legend>
+        <label>事项<input autoFocus value={edit.title} maxLength={120}
+          onChange={e=>revise(row,{...edit,title:e.target.value})}/></label>
+        <label>日期<input type="date" value={edit.date}
+          onChange={e=>revise(row,{...edit,date:e.target.value})}/></label>
+        <label>开始<input type="time" value={edit.start}
+          onChange={e=>revise(row,{...edit,start:e.target.value})}/></label>
+        <label>结束<input type="time" value={edit.end}
+          onChange={e=>revise(row,{...edit,end:e.target.value})}/></label>
+        <div className={styles.actions}>
+          <button type="button" onClick={()=>selectSource(row,true)}>查看原文</button>
+          {draft.edits?.[row.key]&&<button type="button" onClick={()=>revise(row)}>还原</button>}
+          <button type="button" className={styles.outline} onClick={()=>setEditing('')}>收起</button>
+        </div>
+      </fieldset>}
+    </li>;
+  })}</ol>;
 }
 
 type Props = {
@@ -78,11 +141,13 @@ export default function WorkspaceCalendarComposer({calendar,authenticated,existi
   const hasDetails=!!draft && (draft.date!==selectedDate || !!draft.note.trim() ||
     (draft.kind==='plan'&&draft.status!=='todo'));
   const quick=kind==='plan'&&!manual&&!hasDetails;
-  const preview=quick ? parseCalendarNote(text,today,draft?.date||selectedDate,existing) : null;
+  const preview=quick ? reviewCalendar(parseCalendarNote(text,today,draft?.date||selectedDate),
+    existing,draft?.choices,draft?.edits) : null;
   const showPreview=!!(preview && (preview.assisted||(!authenticated&&text.trim())));
-  const checked=(row:CalendarLine)=>draft?.choices?.[row.key] ?? !row.duplicate;
-  const chosen=preview?.rows.filter(checked)??[];
+  const chosen=preview?.chosen??[];
   const canUse=!!chosen.length&&!preview?.problem&&chosen.every(row=>!row.problem);
+  const overlaps=chosen.filter(row=>row.collision).length;
+  const timed=chosen.filter(row=>row.slot).length;
   const first=preview?.rows[0];
 
   function begin(next:CalendarDraft['kind']) {
@@ -107,13 +172,13 @@ export default function WorkspaceCalendarComposer({calendar,authenticated,existi
       if (!current) return null;
       if (current.manual) return {...current,manual:false};
       const line=first && !first.problem ? {date:first.date,title:first.title} : {};
-      return {...current,...line,manual:true,choices:undefined};
+      return {...current,...line,manual:true,choices:undefined,edits:undefined};
     });
   }
 
-  function selectSource(row:CalendarLine) {
+  function selectSource(row:ReviewedLine, focus:boolean) {
     const field=input.current!;
-    field.focus();
+    if (focus) field.focus();
     field.setSelectionRange(row.start,row.end);
   }
 
@@ -147,7 +212,7 @@ export default function WorkspaceCalendarComposer({calendar,authenticated,existi
     <textarea ref={input} rows={quick?2:1} required autoComplete="off"
       data-calendar-quick-add aria-label={authenticated?'快速新增标题':'试填日程'}
       aria-describedby={showPreview?'calendar-preview':'calendar-tip'}
-      placeholder={quick?'例如，明天开会，后天交稿':kind==='record'?'记下今天做了什么':'写下计划标题'}
+      placeholder={quick?'粘贴通知，或写「明天 9:00–10:00 评审」':kind==='record'?'记下今天做了什么':'写下计划标题'}
       value={text} disabled={blocked} onFocus={()=>begin(kind)} onChange={e=>change(e.target.value)}
       onKeyDown={event=>{
         if (event.key!=='Enter' || event.nativeEvent.isComposing || event.shiftKey || !authenticated || showPreview) return;
@@ -158,20 +223,13 @@ export default function WorkspaceCalendarComposer({calendar,authenticated,existi
     {showPreview&&preview&&draft?<div className={styles.preview}>
       <div id="calendar-preview" role="status">
         {preview.problem || '本机识别 · 已选 '+chosen.length+' / '+preview.rows.length+' 项'}
+        {!!overlaps&&<span className={styles.conflicts}> · {overlaps} 项时间重叠</span>}
       </div>
-      <ol>{preview.rows.map((row,index)=><li key={row.key} data-invalid={!!row.problem} data-chosen={checked(row)}>
-        <label>
-          <input type="checkbox" aria-label={'选择第'+(index+1)+'项'} checked={checked(row)} disabled={blocked}
-            onChange={e=>calendar.setDraft({...draft,choices:{...draft.choices,[row.key]:e.target.checked},downloaded:false})}/>
-          <span>{row.date && <time dateTime={row.date}>{fieldsDate(row.date,today)}</time>}
-            <strong>{row.title}</strong>
-            {row.duplicate&&<small>{row.duplicate==='existing'?'当天已有此计划':'清单中已出现'}</small>}
-            {row.problem&&<small>{row.problem}</small>}
-          </span>
-        </label>
-        <button type="button" aria-label={'修改第'+(index+1)+'项'} onClick={()=>selectSource(row)} disabled={blocked}><Edit3/></button>
-      </li>)}</ol>
-      {canUse&&<p className={styles.tip}>按全天日程导出，时刻保留在标题里。</p>}
+      <ReviewList rows={preview.rows} today={today} blocked={blocked} draft={draft}
+        setDraft={calendar.setDraft} selectSource={selectSource}/>
+      {canUse&&<p className={styles.tip}>{timed
+        ? '按北京时间导出 '+timed+' 项定时日程'+(timed===chosen.length?'。':'，其余按全天。')
+        : '未指定时刻，按全天日程导出。'}</p>}
       {!canUse&&preview.rows.length>1&&<p className={styles.tip}>
         {chosen.length?'请修改或取消勾选有问题的事项。':'请至少选一项。'}
       </p>}
@@ -189,12 +247,12 @@ export default function WorkspaceCalendarComposer({calendar,authenticated,existi
       {draft.downloaded&&<p className={styles.tip} role="status">已生成日历文件，可导入常用日历。</p>}
     </div>:<div className={styles.composeFoot}>
       <p id="calendar-tip" className={styles.tip}>{!authenticated?'只在本页试排，可下载日历文件。':
-        quick?'分号分隔多件事，普通标题回车保存。':hasDetails&&draft&&!manual?'保存到 '+formatDateHeading(draft.date):'回车保存，日期和备注可手动调整。'}</p>
+        quick?'换行或分号分隔，普通标题回车保存。':hasDetails&&draft&&!manual?'保存到 '+formatDateHeading(draft.date):'回车保存，日期和备注可手动调整。'}</p>
       <div className={styles.actions}>
         {authenticated?<>{text&&<button type="button" onClick={cancel} disabled={blocked} aria-label="取消新增"><X/></button>}
           <button type="submit" className={styles.primary} disabled={blocked||readOnly||!text.trim()}><Plus/>添加</button>
         </>:<button type="button" disabled={blocked} className={styles.primary}
-          onClick={()=>change('明天上午开会，下午写周报；后天跑步')}>填入示例</button>}
+          onClick={()=>change('明天 09:00–10:00 产品评审，09:40–10:10 拍摄；后天交稿')}>填入示例</button>}
       </div>
     </div>}
   </form>;

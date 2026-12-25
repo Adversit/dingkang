@@ -98,9 +98,10 @@ function Feedback({calendar}:{calendar:Controller}) {
     <p>{error}</p>
     <div className={styles.actions}>
       {conflict?<><button type="button" className={styles.outline} disabled={saving||loading}
-        onClick={calendar.resolveConflictAdoptCloud}>{series?'载入云端，重新核对剩余项':'重新载入云端'}</button>
-        <button type="button" className={styles.primary} disabled={saving||loading}
-          onClick={()=>void calendar.resolveConflictOverwrite()}>在最新版上重新应用本次修改</button>
+        onClick={calendar.resolveConflictAdoptCloud}>{series?'载入云端，重新核对清单':'重新载入云端'}</button>
+        {calendar.resolveConflictOverwrite?<button type="button" className={styles.primary} disabled={saving||loading}
+          onClick={()=>void calendar.resolveConflictOverwrite?.()}>在最新版上重新应用本次修改</button>
+          :<p>部分计划已在别处改动，先对照最新内容。</p>}
       </>:calendar.retryFailedOperation&&<button type="button" className={styles.outline} disabled={saving||loading}
         onClick={()=>void calendar.retryFailedOperation?.()}>重试</button>}
     </div>
@@ -233,7 +234,7 @@ export default function WorkspaceCalendar({calendar,authenticated,onSignIn,signI
           onClick={()=>setHistoryOpen(!historyOpen)}>{historyOpen?<X/>:<History/>}历史总览</button>}
       </div>
     </header>
-    {authenticated&&historyOpen&&<Timeline key={calendar.ownerKey} calendar={calendar} go={visit}
+    {authenticated&&historyOpen&&!readError&&<Timeline key={calendar.ownerKey} calendar={calendar} go={visit}
       close={()=>{setHistoryOpen(false);historyRef.current?.focus();}}/>}
     <div className={styles.grid} data-personal={authenticated}>
       <div className={styles.rail}>
@@ -264,7 +265,7 @@ export default function WorkspaceCalendar({calendar,authenticated,onSignIn,signI
           {hasDay?<><Entries calendar={calendar} locked={locked} kind="plan"/>
             <Entries calendar={calendar} locked={locked} kind="record"/>
             {!!day.plans.length&&<button type="button" className={styles.exportDay}
-              title="下载本日计划的标题与日期，按全天事项导入" onClick={()=>downloadCalendar(day.plans)}>
+              title="下载本日计划，识别出的时刻按北京时间导入" onClick={()=>downloadCalendar(day.plans)}>
               <Download/>下载当天计划</button>}
           </>:<p className={styles.tip}>{other.length?'当天没有安排，可从其他待办跳到对应日期。':'当天没有安排。'}</p>}
         </div>}
