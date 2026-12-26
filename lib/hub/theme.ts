@@ -90,7 +90,7 @@ export const mapWelcome={
   route:'村镇全程',village:'西李庄村',town:'口头镇',lake:'口头水库',ride:'骑车赶集',
   sandbox:'全程三维沙盘',flight:'沿路飞览',kite:'纸鸢同行',
   pool:'村口台球',cards:'口头纸牌',ridge:'山径闯关',guardian:'石兽守关',
-  indigo:'蓝印对花',echo:'山谷合奏',ferry:'枣舟过河',
+  indigo:'蓝印对花',echo:'山谷合奏',ferry:'枣舟过河',touhu:'灯下投壶',
 } as const;
 export type MapPlace = keyof typeof mapWelcome | null;
 export function parseMapPlace(value:unknown):MapPlace {

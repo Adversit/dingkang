@@ -107,8 +107,36 @@ async function travel(page,result){
   await tap(key('sandbox'));
   await at('sandbox');
   await tap(key('games'));
-  const list=table.locator('.cr-list');
-  assert.equal(await list.locator('[data-visit]').count(),7);
+  const list=table.locator('.cr-games[open]');
+  assert.equal(await list.locator('.cr-list [data-visit]').count(),7);
+  assert.equal(await list.locator('[data-visit]').count(),8);
+  assert.equal(await list.locator('.cr-night[data-visit=touhu]').isVisible(),true);
+  const previous=await list.locator('.cr-awards span').innerText();
+  assert.equal(previous,'0 / 8 枚印');
+  result.step='touhu';
+  await tap(list.locator('[data-visit=touhu]'));
+  const court=game.locator('.xt-touhu');
+  await game.locator('.xt-touhu[data-renderer]').waitFor();
+  result.court=await court.getAttribute('data-renderer');
+  assert.ok(['flat','three'].includes(result.court));
+  for(const [turn,bowl] of ['lotus','plum'].entries()){
+    await tap(court.locator('[data-bowl='+bowl+']'));
+    await game.locator('.xt-touhu[data-phase=ready][data-turn="'+(turn+1)+'"]').waitFor();
+  }
+  for(let i=0;i<5;i++)await tap(court.locator('[data-action=east]'));
+  await tap(court.locator('[data-action=cast]'));
+  await court.locator('.th-result h2').waitFor();
+  assert.equal(await court.locator('.th-result h2').innerText(),'三灯齐明');
+  await screenshot(page,result.name+'-touhu');
+  await tap(court.locator('[data-action=return]'));
+  await at('sandbox');
+  const card=table.locator('.cr-album[open]');
+  await card.locator('a[download]').waitFor();
+  await tap(card.locator('[data-cr=close]'));
+  await tap(key('games'));
+  assert.equal(await list.locator('.cr-night span').innerText(),'已点灯');
+  assert.equal(await list.locator('.cr-awards span').innerText(),previous);
+  result.step='indigo';
   await tap(list.locator('[data-visit=indigo]'));
   const stop=game.locator('[data-action=hint]');
   await tap(stop);

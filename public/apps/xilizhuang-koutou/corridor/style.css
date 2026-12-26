@@ -102,6 +102,14 @@
 .cr-popup .cr-links {flex-wrap:wrap;gap:5px}
 .cr-popup .cr-links :is(a,button) {background:#dfebe2;color:#123f3c;font-size:14px}
 .cr-share input {width:100%;padding:10px}
+.cr-popup .cr-night {width:100%;justify-content:flex-start;gap:12px;padding:11px 12px;margin:0 0 8px;text-align:left;
+  color:#fff6d4;background:radial-gradient(ellipse at 3% 12%,#80433c,transparent 56%),linear-gradient(112deg,#34233f,#102839)}
+.cr-night>svg,.cr-night>span {color:#ffcf82;flex-shrink:0}
+.cr-night small {display:block;font-size:14px;font-weight:400;line-height:1.4;margin-top:3px;color:#fff2cc}
+.cr-night>:last-child {margin-left:auto}
+.cr-night>span {font-size:14px}
+.cr-night:hover {outline:2px solid #eaa858;outline-offset:-3px}
+@media(max-width:370px){.cr-popup .cr-night {gap:7px;padding-inline:9px}}
 .cr-list {display:grid;gap:7px}
 .cr-list button {justify-content:flex-start;text-align:left;gap:13px;min-height:65px;border:1px solid #135b4a2b;background:#eaf0df}
 .cr-list button:nth-child(2) {background:#fce5bc}
@@ -121,6 +129,14 @@
 }
 .cr-list small {display:block;font-weight:400;margin-top:5px}
 .cr-list em {font-style:normal;color:#165641}
+@media(max-height:910px) {
+  .cr-popup.cr-games {max-height:95%}
+  .cr-games header {position:sticky;top:-14px;padding:4px 0;background:#fffaef;z-index:1}
+  .cr-popup.cr-games p {margin:9px 0 0;line-height:1.45}
+  .cr-list {gap:5px}
+  .cr-list button {min-height:56px;padding-block:6px}
+  .cr-list small {margin-top:3px}
+}
 .cr-list button:hover,.cr-popup .cr-links :is(a,button):hover {outline:2px solid #165641;outline-offset:-2px}
 
 .cr-table[data-sky=yes] {background:linear-gradient(#8bc9d1,#ffeac2 16%,#ffeac2 78%,#eed49c)}

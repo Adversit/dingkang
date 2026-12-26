@@ -64,7 +64,7 @@ def fly(table, out):
     return {'scores': scores, 'seals': seals.all_text_contents()}
 
 
-def save_card(table, out, studio):
+def save_card(table, out, studio, stem="passport"):
     table.locator('.cr-games .cr-awards').tap()
     panel = table.locator('.cr-album[open]')
     expect(panel.locator('h2')).to_have_text('乡路纪念卡')
@@ -77,10 +77,10 @@ def save_card(table, out, studio):
     src = preview.get_attribute('src')
     assert src.startswith('blob:') and link.get_attribute('href') == src
     page = table.page
-    page.screenshot(path=out/'preview.png')
+    page.screenshot(path=out/('preview.png' if stem=='passport' else stem+'-preview.png'))
     with page.expect_download(timeout=20000) as download:
         link.tap()
-    filename = out/'passport.png'
+    filename = out/(stem+'.png')
     download.value.save_as(filename)
     data = filename.read_bytes()
     assert data.startswith(b'\x89PNG\r\n\x1a\n')
@@ -221,8 +221,28 @@ def play(browser, args, report):
             table.locator('[data-cr=games]').tap()
             record(key, result)
         report['active'] = 'download'
-        report['card'] = save_card(table, args.out, args.studio)
+        report['card'] = save_card(table, args.out, args.studio and not args.lantern)
         check_list(7)
+        if args.lantern:
+            from runpy import run_path
+            module = Path(__file__).with_name('verify-trip-touhu.py')
+            earn = run_path(str(module))['earn']
+            report['drivers']['touhu'] = hashlib.sha256(module.read_bytes()).hexdigest()
+            report['active'] = 'touhu'
+            menu.locator('.cr-night').tap()
+            report['night'] = earn(page, snap=lambda stage: page.screenshot(path=args.out/f'touhu-{stage}.png'))
+            ready('sandbox')
+            table.locator('[data-cr=games]').tap()
+            check_list(7)
+            expect(menu.locator('.cr-night span')).to_have_text('已点灯')
+            report['lantern'] = save_card(table, args.out, args.studio, 'lantern')
+            images = [cv2.imdecode(np.frombuffer((args.out/f'{name}.png').read_bytes(), np.uint8),cv2.IMREAD_COLOR)
+                      for name in ('passport', 'lantern')]
+            difference = cv2.absdiff(*images)
+            assert not np.any(difference[370:]) and not np.any(difference[:,:700])
+            assert np.sum(np.any(difference[:370,700:]>30, axis=2))>9500
+            report['changedPixels'] = int(np.sum(np.any(difference>0,axis=2)))
+            check_list(7)
         menu.locator('[data-cr=close]').tap()
         ready('sandbox')
         expect(table.locator('[data-cr=games]')).to_be_enabled()
@@ -243,6 +263,7 @@ def main():
     parser.add_argument('--base', default='http://127.0.0.1:49411')
     parser.add_argument('--out', type=Path, default=Path('outputs/v9/passport'))
     parser.add_argument('--studio', action='store_true')
+    parser.add_argument('--lantern', action='store_true',help='Also win the independent lamp, without changing the stamp count')
     args = parser.parse_args()
     base = args.base.rstrip('/')
     if base not in ('http://127.0.0.1:49411', 'http://localhost:49411', 'http://127.0.0.1:49412', 'https://dingkang.vercel.app'):

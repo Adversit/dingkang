@@ -1,8 +1,9 @@
 import {icon} from '../fair/guide.mjs';
 import {asset} from '../files.mjs';
-import {games} from './route.mjs';
+import {games,stampProgress} from './route.mjs';
 
 const paths={
+  lamp:'M9 2h6M8 4h8M8 17h8M8 4Q-2 10 8 17h8q10-7 0-13ZM10 4q-5 7 0 13m4-13q5 7 0 13M12 17v5m-3-2h6',
   cue:'M4 20 20 4 M18 15a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0M9 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   peak:'M2 19 9 5l4 8 3-6 6 12ZM6 11l3 2 2-3',
   mask:'M5 6 2 3l1 7 3 1-1 4 4 5h6l4-5-1-4 3-1 1-7-4 4-6-2-6 2 M7 11l3 2m7-2-3 2m-4 3h4',
@@ -100,11 +101,12 @@ export function shell({points,path,stops},stamps){
     </footer>
     <dialog class="cr-popup cr-games" aria-labelledby="cr-games-head">
       <header><h2 id="cr-games-head">沿途游戏</h2>${tool('close','close','关闭')}</header>
-      <button class="cr-awards" data-cr="souvenir">${mark('diary')}乡路纪念卡 <span>${stamps.size} / ${games.length+1} 枚印</span>${mark('next')}</button>
+      <button class="cr-awards" data-cr="souvenir">${mark('diary')}乡路纪念卡 <span>${stampProgress(stamps)} 枚印</span>${mark('next')}</button>
+      ${games.filter(g=>g.extra).map(g=>`<button class="cr-night" data-visit="${g.id}">${mark(g.icon,29)}<div><b>${g.label}</b><small>${g.hint}</small></div>${stamps.has(g.id)?'<span>已点灯</span>':mark('next')}</button>`).join('')}
       <div class="cr-list">
-        ${games.map(g=>`<button data-visit="${g.id}">${mark(g.icon,27)}<div><b>${g.label}</b><small>${g.hint}</small></div>${stamps.has(g.id)?'<em>已盖印</em>':mark('next')}</button>`).join('')}
+        ${games.filter(g=>!g.extra).map(g=>`<button data-visit="${g.id}">${mark(g.icon,27)}<div><b>${g.label}</b><small>${g.hint}</small></div>${stamps.has(g.id)?'<em>已盖印</em>':mark('next')}</button>`).join('')}
       </div>
-      <p>游戏地点为艺术创作。完成纸鸢和沿途挑战可集印，印记在本次游玩期间保留。</p>
+      <p>游戏地点为艺术创作。纸鸢和七站集八枚印，投壶为纪念卡添花灯。本次旅程内保留。</p>
     </dialog>
     <dialog class="cr-popup cr-info" aria-labelledby="cr-info-head">
       <header><h2 id="cr-info-head">看一看这里</h2>${tool('close','close','关闭')}</header>

@@ -74,6 +74,9 @@ test('空卡、零分、重复结算、未知项和八枚全收集均按已取�
     stamps.set(ids[i],98765);
   }
   verify(stamps,labels);
+  stamps.set('touhu',16);
+  verify(stamps,labels);
+  verify(new Map([['touhu',6]]),[]);
 });
 
 test('无法使用 2D 时抛出明确错误',()=>{

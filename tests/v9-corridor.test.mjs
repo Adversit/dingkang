@@ -32,7 +32,8 @@ test('shared deep links enter only their permitted place, including a repeated i
     assert.equal(mapEntry(),null);
   }
   assert.deepEqual([...corridorPlaces],['sandbox','flight','kite',...games.map(g=>g.id)]);
-  assert.equal(games.length,7);
+  assert.deepEqual(games.filter(g=>!g.extra).map(g=>g.id),['pool','ridge','guardian','cards','indigo','echo','ferry']);
+  assert.deepEqual(games.filter(g=>g.extra).map(g=>g.id),['touhu']);
   for(const {id,label,load} of games){
     assert.equal(mapWelcome[id],label);
     assert.equal((await load()).openStop,(await import(new URL('stops/'+id+'/main.mjs',home))).openStop);

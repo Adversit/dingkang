@@ -351,7 +351,7 @@ def try_game(page, game, out, record):
     expect(dialog).to_have_count(0)
     root = page.locator('#corridor .xt-'+name)
     expect(root).to_be_visible(timeout=14000)
-    if name in ('indigo','ferry'):
+    if name in ('indigo','ferry','touhu'):
         sound = root.locator('[data-action=sound]')
         activate(sound)
         expect(sound).to_have_attribute('aria-pressed', 'true')
@@ -394,6 +394,16 @@ def try_game(page, game, out, record):
         activate(root.locator('[data-note][data-cue]').first)
         expect(root.locator('.token[data-step=hit]')).to_have_count(1)
         back = root.locator('[data-exit]')
+    elif name == 'touhu':
+        expect(root).to_have_attribute('data-renderer','three')
+        for key, n in [('lotus', 1), ('plum', 2)]:
+            activate(root.locator('[data-bowl='+key+']'))
+            expect(root.locator('.th-lit strong')).to_have_text(f'{n} / 3')
+        for _ in range(5):
+            activate(root.locator('[data-action=east]'))
+        activate(root.locator('[data-action=cast]'))
+        expect(root.locator('.th-result h2')).to_have_text('三灯齐明')
+        back = root.locator('[data-action=exit]')
     elif name == 'ferry':
         expect(root).to_have_attribute('data-phase','ready')
         activate(root.locator('[data-action=team]'))
@@ -409,6 +419,13 @@ def try_game(page, game, out, record):
     activate(back)
     expect(root).to_have_count(0)
     table = corridor(page, 'sandbox', False)
+    if name == 'touhu':
+        activate(table.locator('[data-cr=games]'))
+        expect(table.locator('.cr-night span')).to_have_text('已点灯')
+        awards = table.locator('.cr-games [data-cr=souvenir]')
+        expect(awards).to_contain_text('0 / 8')
+        save_album(table, awards, out, 'touhu-card', record, [])
+        activate(table.locator('.cr-games [data-cr=close]'))
     if name == 'indigo':
         activate(table.locator('[data-cr=games]'))
         stamp = table.locator('.cr-list [data-visit=indigo] em')

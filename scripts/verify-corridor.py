@@ -15,6 +15,7 @@ STOPS = {
     'indigo': ('[data-action=hint]', '[data-action=exit]'),
     'echo': ('[data-start]', '[data-exit]'),
     'ferry': ('[data-action=row]', '[data-action=exit]'),
+    'touhu': ('[data-bowl=lotus]', '[data-action=exit]'),
 }
 
 
@@ -148,19 +149,21 @@ def route(browser, args, width):
 
     def visit_games():
         for name, (play, leave) in STOPS.items():
-            if touch or name in ('indigo', 'echo', 'ferry'):
+            if touch or name in ('indigo', 'echo', 'ferry', 'touhu'):
                 click('games')
-                activate(table.locator(f'.cr-list [data-visit={name}]'))
+                activate(table.locator(f'.cr-games [data-visit={name}]'))
             else:
                 activate(table.locator(f'.cr-spots [data-visit={name}]'))
             part = frame.locator('.xt-'+name)
             expect(part).to_be_visible()
             address(name)
-            if name in ('indigo', 'ferry'):
+            if name in ('indigo', 'ferry', 'touhu'):
                 sound = part.locator('[data-action=sound]')
                 activate(sound)
                 expect(sound).to_have_attribute('aria-pressed', 'true')
             activate(part.locator(play).first)
+            if name=='touhu':
+                expect(part.locator('.th-lit strong')).to_have_text('1 / 3')
             snap(name)
             activate(part.locator(leave).first)
             ready('sandbox')
@@ -231,6 +234,7 @@ def route(browser, args, width):
         ready('sandbox')
         click('games')
         expect(table.locator('.cr-list [data-visit]')).to_have_count(7)
+        expect(table.locator('.cr-night[data-visit=touhu]')).to_be_visible()
         snap('games')
         if not stepped:
             activate(table.locator('.cr-games [data-cr=souvenir]'))

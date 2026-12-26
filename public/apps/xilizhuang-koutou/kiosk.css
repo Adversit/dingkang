@@ -128,7 +128,8 @@ body:has(.show-home[open]) #hometown > :not(.fair-view,.fair-wait) {opacity:0}
   .show-actions button{min-height:46px}
   .show-actions button:first-child{min-height:52px;font-size:21px;padding:9px 16px}
   .show-credit{margin-top:12px}
-  .show-list button{padding-block:7px}
+  .show-list button{padding-block:5px;line-height:1.28}
+  .show-list small{line-height:1.28;margin-top:2px}
 }
 @media(max-height:680px){
   .show-content figure{display:none}
@@ -137,7 +138,7 @@ body:has(.show-home[open]) #hometown > :not(.fair-view,.fair-wait) {opacity:0}
   .show-actions button:first-child{min-height:48px;font-size:20px;padding:7px 16px}
   .show-qr canvas{width:112px;height:112px}
   .show-list{gap:6px}
-  .show-list button{min-height:52px;padding-block:4px}
+  .show-list button{min-height:50px;padding-block:3px}
 }
 @media(max-height:460px) and (orientation:landscape){
   .show-home{--edge:14px}
@@ -197,7 +198,7 @@ body:has(.show-home[open]) #hometown > :not(.fair-view,.fair-wait) {opacity:0}
   .show-list b{font-size:16px}
   .show-stops p{margin-top:10px}
 }
-@media(min-width:540px) and (max-height:600px){
+@media(min-width:540px) and (max-height:630px){
   .show-stops{width:min(800px,100%)}
   .show-list{grid-template-columns:repeat(2,minmax(0,1fr))}
 }

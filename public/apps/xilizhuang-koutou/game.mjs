@@ -742,16 +742,16 @@ async function startRide() {
 
 const travelStamps = new Map();
 
-async function showCorridor(place) {
+async function showCorridor(place, revealCard) {
   const root = document.querySelector('#corridor');
   publish(place);
   root.hidden = false;
   root.innerHTML = '<div class="cr-wait" role="status">正在展开家乡沙盘…</div>';
-  function leave(destination) {
+  function leave(destination, card = false) {
     root.hidden = true;
     root.replaceChildren();
     if (destination) {
-      showGeography(destination);
+      showGeography(destination, card);
       return;
     }
     publish(null);
@@ -760,7 +760,7 @@ async function showCorridor(place) {
   }
   try {
     const { openCorridor } = await import('./corridor/main.mjs');
-    openCorridor(root, world, { place, reduced, loadAtlas, leave, publish, stamps: travelStamps });
+    openCorridor(root, world, { place, revealCard, reduced, loadAtlas, leave, publish, stamps: travelStamps });
   } catch (error) {
     console.error('家乡沙盘未能打开', error);
     leave();
@@ -768,10 +768,10 @@ async function showCorridor(place) {
   }
 }
 
-function showGeography(place = 'route') {
+function showGeography(place = 'route', revealCard = false) {
   fair.hide();
   if (corridorPlaces.has(place)) {
-    void showCorridor(place);
+    void showCorridor(place, revealCard);
     return;
   }
   if (place === 'ride') {

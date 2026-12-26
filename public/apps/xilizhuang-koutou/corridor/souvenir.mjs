@@ -1,9 +1,5 @@
 import {sandboxCode} from './souvenir-qr.mjs';
-
-const stampsInOrder = [
-  ['kite','纸鸢同行'], ['pool','村口台球'], ['ridge','山径闯关'], ['guardian','石兽守关'],
-  ['cards','口头纸牌'], ['indigo','蓝印对花'], ['echo','山谷合奏'], ['ferry','枣舟过河'],
-];
+import {stampsInOrder,stampProgress} from './route.mjs';
 
 const ink='#133d53', paper='#fff1cb', red='#ba3721', gold='#f9bd55', pine='#175459';
 const script='"STXingkai","Xingkai SC","STKaiti","KaiTi","Kaiti SC",serif';
@@ -94,6 +90,25 @@ export function drawSouvenir(canvas,stamps){
     text('口头镇',412,264,46,ink,type,'left');
     shape('M284 264H389L376 256',null,red,3);
     dot(284,264,6,red);
+    if(stamps.has('touhu')){
+      for(const [x,y,s,color] of [[758,114,.67,'#22665d'],[861,184,1,red],[978,100,.76,'#243d62']]){
+        rect(x-2,0,4,y,ink);
+        at(x,y,s,0,()=>{
+          dot(0,0,54,paper,68);
+          dot(0,0,50,color,64);
+          shape('M-14 -59Q-64 0-14 59M14 -59Q64 0 14 59M0 -59V59',null,gold,3);
+          for(const dy of [-63,54]){
+            rect(-23,dy,46,10,ink);rect(-20,dy+4,40,2,gold);
+          }
+          dot(0,0,28,paper);
+          petals(0,0,22,color,gold);
+          rect(-2,63,4,25,ink);
+          dot(0,79,8,red);
+          shape('M-2 84L-9 119H9L2 84Z',color);
+          rect(-7,113,14,3,gold);
+        });
+      }
+    }
   }
 
   function hills(){
@@ -437,14 +452,12 @@ export function drawSouvenir(canvas,stamps){
     print(719,923,.69,.4);
     print(651,924,.51,0);
     print(582,937,.41,.1);
-    let count=0;
     stampsInOrder.forEach(([id,label],i)=>{
       const earned=stamps.has(id);
-      if(earned)count++;
       stamp(id,label,119+(i%4)*170,[994,1024,1033,1009,1220,1234,1243,1226][i],[-.18,.11,-.09,.14,.075,-.12,.05,-.08][i],earned);
     });
     text('乡路印记',805,960,37,paper,type);
-    text(count+' / 8',964,957,58,gold,'Cambria,serif');
+    text(stampProgress(stamps),964,957,58,gold,'Cambria,serif');
     text('扫码游行唐',885,1352,36,paper,type);
   }
 

@@ -3,7 +3,7 @@ import {bindTravel} from '../fair/geo-controls.mjs';
 import {clamp,magnify} from '../fair/geo-camera.mjs';
 import {mapsUrl,earthUrl,coordinates} from '../fair/geo-reference.mjs';
 import {travelMusic} from '../fair/geo-music.mjs';
-import {games,roadbook,overview,focus,limit,nearestPin,passed} from './route.mjs';
+import {games,stampProgress,roadbook,overview,focus,limit,nearestPin,passed} from './route.mjs';
 import {flight,airspeed,laneName} from './flight.mjs';
 import {makeInk} from './ink.mjs';
 import {shell,mark} from './shell.mjs';
@@ -14,11 +14,11 @@ async function visit(root,options,game){
   publish(place);
   root.innerHTML='<div class="cr-wait" role="status">正在布置游戏…<button>返回沙盘</button></div>';
   let closed=false,cleanup;
-  function exit(){
+  function exit(intent){
     if(closed)return;
     closed=true;
     cleanup?.();
-    leave('sandbox');
+    leave('sandbox',intent==='card'&&game.extra===true&&stamps.has(place));
   }
   root.querySelector('button').onclick=exit;
   try{
@@ -62,6 +62,13 @@ export function openCorridor(root,world,options){
   let reducedMotion=reduced();
   const spots=[...root.querySelectorAll('.cr-spots button')];
   const showAlbum=album(one('.cr-album'),signal);
+  function showCard(){
+    playback(false);
+    void showAlbum('乡路纪念卡',async canvas=>{
+      const {drawSouvenir}=await import('./souvenir.mjs');
+      if(!signal.aborted)drawSouvenir(canvas,stamps);
+    },'card');
+  }
   let evening=false,high=false;
   let hunt,preparing,resumeFlight=false;
   function shootingMusic(on,seconds){
@@ -196,7 +203,7 @@ export function openCorridor(root,world,options){
     if(run.state.done){
       const s=run.state;
       stamps.set('kite',Math.max(s.score,stamps.get('kite')||0));
-      one('.cr-awards span').textContent=stamps.size+' / '+(games.length+1)+' 枚印';
+      one('.cr-awards span').textContent=stampProgress(stamps)+' 枚印';
       one('.cr-result strong').textContent=s.score+' 分';
       one('.cr-result p').textContent='穿过 '+s.hits+' 组风圈 · 最长 '+s.high+' 连穿';
       const medals=one('.cr-seals');
@@ -450,14 +457,7 @@ export function openCorridor(root,world,options){
     if(visit){close(visit);return;}
     if(cr==='info'||cr==='locate'){inspect();return;}
     if(cr==='share'){void share();return;}
-    if(cr==='souvenir'){
-      playback(false);
-      void showAlbum('乡路纪念卡',async canvas=>{
-        const {drawSouvenir}=await import('./souvenir.mjs');
-        if(!signal.aborted)drawSouvenir(canvas,stamps);
-      },'card');
-      return;
-    }
+    if(cr==='souvenir'){showCard();return;}
     if(cr==='hunt'&&scene){void startHunt();return;}
     if(cr==='cancel-hunt'){endHunt(true);return;}
     if(cr==='photo'&&scene){
@@ -558,4 +558,5 @@ export function openCorridor(root,world,options){
     busy.textContent='沙盘未能打开，点右上角地图说明可重试。';
     warn('沙盘未能打开');
   });
+  if(options.revealCard)showCard();
 }

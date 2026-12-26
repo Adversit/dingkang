@@ -14,7 +14,14 @@ export const games=[
   {id:'indigo',label:'蓝印对花',icon:'dye',hint:'对齐纹样，印一块花布',load:()=>import('../stops/indigo/main.mjs')},
   {id:'echo',label:'山谷合奏',icon:'song',hint:'跟灯奏曲，可双人合拍',load:()=>import('../stops/echo/main.mjs')},
   {id:'ferry',label:'枣舟过河',icon:'skiff',hint:'迎水摆渡，可双人划桨',load:()=>import('../stops/ferry/main.mjs')},
+  {id:'touhu',label:'灯下投壶',icon:'lamp',extra:true,hint:'三壶点灯，单人或双人轮流',load:()=>import('../stops/touhu/main.mjs')},
 ];
+
+export const stampsInOrder=[['kite','纸鸢同行'],...games.filter(g=>!g.extra).map(g=>[g.id,g.label])];
+export function stampProgress(stamps){
+  const n=stampsInOrder.filter(([id])=>stamps.has(id)).length;
+  return n+' / '+stampsInOrder.length;
+}
 
 export function roadbook(world){
   const path=journey(world);
