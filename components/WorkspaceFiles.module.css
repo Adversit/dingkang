@@ -17,6 +17,8 @@
 .picker p{font-size:14px;color:var(--hub-muted)}
 .picker button{min-height:44px;padding:5px 10px;color:var(--hub-accent);font-size:15px;font-weight:600;border:1px solid var(--hub-line);border-radius:7px}
 .row.row{padding-block:7px}
+.row .notice{grid-column:1/-1;margin-block:6px;font-size:15px}
+.picker button:disabled{opacity:.65;cursor:not-allowed}
 .row[data-chosen=true]{background:color-mix(in srgb,var(--hub-accent) 9%,transparent)}
 .row label{gap:12px;min-height:44px;cursor:pointer;min-width:0;width:100%;padding-inline:7px}
 .row label input{width:19px;height:19px;flex:none;cursor:pointer;accent-color:var(--hub-accent)}

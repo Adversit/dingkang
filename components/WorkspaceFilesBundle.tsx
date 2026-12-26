@@ -14,7 +14,14 @@ export function sizeLabel(size:number) {
   return (size/1024/1024).toFixed(1)+' MiB';
 }
 
-export async function readOwnedFile(file:FileChoice,{owner,onExpired}:Account,signal:AbortSignal) {
+export function fileReadIssue(cause:unknown) {
+  if (cause instanceof Error && cause.name==='TimeoutError') return '读取文件超时，请检查网络后重试。';
+  if (cause instanceof Error && cause.name==='Error') return cause.message;
+  return '读取文件中断，请检查来源后重试。';
+}
+
+export async function readOwnedFile(file:FileChoice,{owner,onExpired}:Account,stop:AbortSignal) {
+  const signal=AbortSignal.any([stop,AbortSignal.timeout(90_000)]);
   const response=await fetch('/api/hub/files/'+encodeURIComponent(file.id),{
     cache:'no-store',headers:{'X-Hub-User-Id':owner},signal,
   });
@@ -26,7 +33,10 @@ export async function readOwnedFile(file:FileChoice,{owner,onExpired}:Account,si
   if (!response.ok||response.headers.get('content-type')?.split(';')[0]!=='application/octet-stream') {
     throw Error('未能读取「'+file.name+'」，请重试或移除这一份。');
   }
-  return response.blob();
+  const blob=await response.blob();
+  signal.throwIfAborted();
+  if (blob.size!==file.size) throw Error('「'+file.name+'」大小与清单不符，请刷新后重试。');
+  return blob;
 }
 
 function saveZip(bytes:Uint8Array,name:string) {
@@ -86,8 +96,7 @@ export function useFileBundle(account?:Account) {
       saveZip(zip,name);
       setNotice('已生成「'+name+'」，包含 '+items.length+' 份文件。');
     } catch (cause) {
-      if (!controller.signal.aborted) setIssue(cause instanceof Error&&cause.name==='Error'?
-        cause.message:'打包中断，未生成文件。请检查来源后重试。');
+      if (!controller.signal.aborted) setIssue(fileReadIssue(cause));
     } finally {
       if (!controller.signal.aborted) {
         pending.current=null;

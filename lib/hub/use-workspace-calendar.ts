@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   WORKSPACE_CALENDAR_MODULE_ID,
   batchStatus,
@@ -78,6 +78,8 @@ type PendingChange = {
 
 type ConflictState = PendingChange & {latest: Snapshot};
 
+const calendarDeadline = 20_000;
+
 export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean) {
   const today = getTodayDate();
   const [selectedDate, setSelectedDate] = useState<string>(today);
@@ -92,13 +94,16 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
   const [draft, setDraft] = useState<CalendarDraft | null>(null);
   const [failedChange, setFailedChange] = useState<PendingChange | null>(null);
   const [conflict, setConflict] = useState<ConflictState | null>(null);
+  const [checkNumber,setCheckNumber] = useState(0);
+  const [checkIssue,setCheckIssue] = useState('');
   const [timelineTab, setTimelineTab] = useState<'upcoming' | 'done' | 'recent'>('upcoming');
 
   const ownerRef = useRef<string | undefined>(undefined);
-  const savingRequestRef = useRef<symbol | null>(null);
+  const peers = useRef<BroadcastChannel | null>(null);
+  const savingRequestRef = useRef<AbortController | null>(null);
+  const loadingRequest = useRef<AbortController | null>(null);
   const revisionRef = useRef<number>(0);
   const editBase = useRef<{ id: string; revision: number } | null>(null);
-  const loadSeqRef = useRef(0);
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const flashNotice = useCallback((message: string) => {
@@ -115,6 +120,8 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
     setSaving(false);
     setReadError('');
     setTimelineTab('upcoming');
+    setCheckNumber(0);
+    setCheckIssue('');
     setSeries(null);
     setFailedChange(null);
     setMonths({});
@@ -127,7 +134,8 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
   }
 
   const expireSession = useCallback(()=>{
-    ++loadSeqRef.current;
+    loadingRequest.current?.abort();
+    savingRequestRef.current?.abort();
     savingRequestRef.current=null;
     revisionRef.current=0;
     editBase.current=null;
@@ -135,6 +143,8 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
     setMonths({});
     setLoading(false);
     setTimelineTab('upcoming');
+    setCheckNumber(0);
+    setCheckIssue('');
     setSelectedDate(today);
     setCurrentMonth(monthKeyOf(today));
     setDraft(null);
@@ -148,38 +158,53 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
 
   const loadCalendar = useCallback(() => {
     if (!userId) return Promise.resolve();
-    const seq = ++loadSeqRef.current;
+    loadingRequest.current?.abort();
+    const request = new AbortController();
+    loadingRequest.current = request;
+    const signal=AbortSignal.any([request.signal,AbortSignal.timeout(calendarDeadline)]);
+    const current=()=>!request.signal.aborted && ownerRef.current===userId;
     return fetch(`/api/hub/state/${WORKSPACE_CALENDAR_MODULE_ID}`, {
         cache: 'no-store',
+        signal,
         headers: { 'X-Hub-User-Id': userId },
     }).then(async response => {
-      const body = await response.json().catch(()=>null) as CalendarReply;
-      if (seq !== loadSeqRef.current || ownerRef.current !== userId) return;
+      if (!current()) return;
       if (response.status===401) return expireSession();
+      const body = await response.json().catch(()=>null) as CalendarReply;
+      if (!current()) return;
+      signal.throwIfAborted();
       if (!response.ok) {
         throw new Error(typeof body?.error === 'string' ? body.error : '暂时无法读取工作台日历。');
       }
       const latest = snapshot(body);
+      if (latest.revision < revisionRef.current) throw new Error('云端日历版本暂时落后，请稍后重新读取。');
       revisionRef.current = latest.revision;
       setReadError('');
+      setCheckIssue('');
       setMonths(latest.months);
       // A same-owner refresh updates the conflict target and leaves the choice to the user.
       setConflict(previous => previous && {...previous,latest});
       return latest;
     }).catch(cause => {
-      if (seq === loadSeqRef.current && ownerRef.current === userId) {
-        setReadError(cause instanceof Error ? cause.message : '暂时无法读取工作台日历。');
+      if (current()) {
+        setReadError(signal.aborted?'读取日历超时，请检查网络后重试。':
+          cause instanceof Error && !(cause instanceof TypeError)?cause.message:'暂时无法读取工作台日历。');
       }
       return false as const;
     }).finally(() => {
-      if (seq === loadSeqRef.current && ownerRef.current === userId) setLoading(false);
+      if (current()) {
+        loadingRequest.current=null;
+        setLoading(false);
+      }
     });
   }, [userId,expireSession]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     ownerRef.current = userId;
     return () => {
       ownerRef.current = undefined;
+      loadingRequest.current?.abort();
+      savingRequestRef.current?.abort();
       savingRequestRef.current = null;
       editBase.current = null;
       revisionRef.current = 0;
@@ -190,6 +215,62 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
   useEffect(() => {
     if (hubReady && userId) void loadCalendar();
   }, [hubReady, userId, loadCalendar]);
+
+  const checkUpdates = useCallback(()=>{
+    setCheckIssue('');
+    setCheckNumber(id=>id+1);
+  },[]);
+
+  useLayoutEffect(()=>{
+    if (!userId || typeof BroadcastChannel!=='function') return;
+    const channel=new BroadcastChannel('hub:calendar');
+    peers.current=channel;
+    // The other page supplies no contents, owner or revision. Verify with our own session.
+    channel.onmessage=event=>{if(event.data==='changed') checkUpdates();};
+    return ()=>{
+      channel.close();
+      peers.current=null;
+    };
+  },[userId,checkUpdates]);
+
+  // Keep an editor attached to its original row even if another tab moves or deletes it.
+  const canCheck=hubReady && !!userId && !loading && !saving && !series && !conflict &&
+    !readError && draft?.mode!=='edit';
+  const checking=!!checkNumber && canCheck;
+  useLayoutEffect(()=>{
+    if (!checking || !userId) return;
+    const base=revisionRef.current;
+    const request=new AbortController();
+    const signal=AbortSignal.any([request.signal,AbortSignal.timeout(calendarDeadline)]);
+    const current=()=>!request.signal.aborted && ownerRef.current===userId && !savingRequestRef.current &&
+      revisionRef.current===base;
+    async function verify() {
+      try {
+        const response=await fetch('/api/hub/calendar',{
+          cache:'no-store',signal,
+          headers:{'X-Hub-User-Id':userId!,'X-Hub-Calendar-Revision':String(base)},
+        });
+        if (!current()) return;
+        if (response.status===401) return expireSession();
+        if (response.status===204) flashNotice('日历已是最新');
+        else {
+          if (!response.ok) throw Error();
+          const latest=snapshot(await response.json());
+          if (!current()) return;
+          if (latest.revision<=base) throw Error();
+          revisionRef.current=latest.revision;
+          setMonths(latest.months);
+          flashNotice('已载入最新日历');
+        }
+      } catch {
+        if (!current()) return;
+        setCheckIssue(signal.aborted?'核对超时，暂时保留本页日历。':'未能核对最新安排，暂时保留本页日历。');
+      }
+      setCheckNumber(id=>id===checkNumber?0:id);
+    }
+    void verify();
+    return ()=>request.abort();
+  },[checking,checkNumber,userId,expireSession,flashNotice]);
 
   const unsaved = !!(saving || conflict || series ||
     (draft && (userId || !draft.downloaded) && (draft.title.trim() || draft.note.trim())));
@@ -216,8 +297,10 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
         return false;
       }
       if (savingRequestRef.current || !hubReady || loading || readError) return false;
-      const requestId = Symbol();
-      savingRequestRef.current = requestId;
+      const request = new AbortController();
+      const signal=AbortSignal.any([request.signal,AbortSignal.timeout(calendarDeadline)]);
+      savingRequestRef.current = request;
+      const retrying=failedChange?.operation===operation && failedChange.expectedRevision===expectedRevision;
       setSaving(true);
       setSaveNotice('');
       setFailedChange(null);
@@ -225,22 +308,28 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
       try {
         const response = await fetch('/api/hub/calendar', {
           method: 'PATCH',
+          signal,
           headers: { 'Content-Type': 'application/json', 'X-Hub-User-Id': userId },
           body: JSON.stringify({ expectedRevision, operation }),
         });
-        const body = await response.json().catch(()=>null) as CalendarReply;
-        if (savingRequestRef.current !== requestId || ownerRef.current !== userId) return false;
+        if (request.signal.aborted || ownerRef.current !== userId) return false;
         if (response.status===401) {
           expireSession();
           return false;
         }
+        const body = await response.json().catch(()=>null) as CalendarReply;
+        if (request.signal.aborted || ownerRef.current !== userId) return false;
+        signal.throwIfAborted();
         const stale = response.status===409;
         if (!response.ok&&!stale) {
           throw new Error(typeof body?.error==='string'?body.error:'保存失败，请保留当前输入后重试。');
         }
         const latest = snapshot(stale?body?.current:body);
         const applied=matchesCalendarChange(latest.months,operation);
-        if (stale && !(operation.type==='create-plans'&&applied)) {
+        if (latest.revision<revisionRef.current || (stale && latest.revision<=expectedRevision)) {
+          throw new Error('回执版本不一致，请先核对云端内容。');
+        }
+        if (stale && !((operation.type==='create-plans'||retrying)&&applied)) {
           setConflict({latest,expectedRevision,operation,sourceDraft});
           setError('另一处更新了日历数据，已保留你的当前输入。请确认如何处理。');
           return false;
@@ -248,30 +337,33 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
         if (!applied || latest.revision<expectedRevision || (!stale&&latest.revision>expectedRevision+1)) {
           throw new Error('回执与本次安排不一致，请先核对云端内容。');
         }
-        ++loadSeqRef.current;
+        loadingRequest.current?.abort();
         setLoading(false);
         revisionRef.current = latest.revision;
         if (sourceDraft?.mode === 'edit' && editBase.current?.id === sourceDraft.id) {
           editBase.current.revision = latest.revision;
         }
         setMonths(latest.months);
+        setCheckIssue('');
         setConflict(null);
-        flashNotice('已保存到云端');
+        peers.current?.postMessage('changed');
+        flashNotice(stale?'已核对云端记录':'已保存到云端');
         return true;
       } catch (cause) {
-        if (savingRequestRef.current === requestId && ownerRef.current === userId) {
+        if (!request.signal.aborted && ownerRef.current === userId) {
           setFailedChange({ operation, sourceDraft, expectedRevision });
-          setError(cause instanceof Error ? cause.message : '保存失败，请重试。');
+          setError(signal.aborted?'等待保存回执超时，重试将核对原提交。':
+            cause instanceof Error && !(cause instanceof TypeError)?cause.message:'未能确认保存，请保留当前输入后重试。');
         }
         return false;
       } finally {
-        if (savingRequestRef.current === requestId) {
+        if (savingRequestRef.current === request) {
           savingRequestRef.current = null;
           setSaving(false);
         }
       }
     },
-    [flashNotice, hubReady, loading, readError, userId,expireSession],
+    [flashNotice, hubReady, loading, readError, userId,expireSession,failedChange],
   );
 
   const selectDate = useCallback((date: string) => {
@@ -467,6 +559,11 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
     error,
     readError,
     series,
+    checkUpdates,
+    canCheck,
+    checking,
+    checkIssue,
+    delayedCheck:!!checkNumber && draft?.mode==='edit',
     submitPlans,
     stopSeries() {
       if (!series || loading || conflict || savingRequestRef.current) return;
@@ -502,6 +599,9 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
     resolveConflictOverwrite,
     resolveConflictAdoptCloud,
     reload,
-    reloadAfterImport:reload,
+    reloadAfterImport() {
+      peers.current?.postMessage('changed');
+      return reload();
+    },
   };
 }

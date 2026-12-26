@@ -55,7 +55,7 @@ test('session proxy allows anonymous access only for absent or expired credentia
 
 test('a verifier outage must not look like logout to calendar, storage, game and file clients', async () => {
   for (const [method, path] of [
-    ['GET','/api/hub/health'], ['PATCH','/api/hub/calendar'], ['GET','/api/hub/state/hub-workspace-calendar'],
+    ['GET','/api/hub/health'], ['GET','/api/hub/calendar'], ['PATCH','/api/hub/calendar'], ['GET','/api/hub/state/hub-workspace-calendar'],
     ['PUT','/api/hub/state/hub-preferences'], ['POST','/api/hub/import'], ['GET','/api/hub/export'],
     ['GET','/api/hub/files'], ['DELETE','/api/hub/files/8d4a1d78-c552-461b-9548-836420103570'],
     ['PUT','/api/games/cloudrush-runner/state'], ['GET','/api/m/wandeng-evening/state'], ['POST','/api/m/wandeng-evening/action'],
@@ -130,7 +130,7 @@ function access(user, path, method, config = members) {
 test('member identity follows the verified account across personal routes and stops when the switch is off', async () => {
   for (const user of [member(1), member(2)]) {
     for (const [method, path] of [
-      ['GET','/api/hub/session'], ['GET','/api/hub/health'], ['PATCH','/api/hub/calendar'],
+      ['GET','/api/hub/session'], ['GET','/api/hub/health'], ['GET','/api/hub/calendar'], ['PATCH','/api/hub/calendar'],
       ['GET','/api/hub/state/hub-workspace-calendar?history=1'], ['PUT','/api/hub/state/hub-preferences'],
       ['GET','/api/games/pocket-arcade-ten/state'], ['PUT','/api/games/cloudrush-runner/state'],
       ['GET','/api/hub/files'], ['DELETE','/api/hub/files/8d4a1d78-c552-461b-9548-836420103570'],

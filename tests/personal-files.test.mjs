@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {unzipSync} from 'three/addons/libs/fflate.module.js';
-import {archiveNames,archiveTitle,packFiles,checkBundle,maxBytes} from '../components/WorkspaceFilesArchive.ts';
+import {archiveNames,archiveTitle,packFiles,checkBundle,maxBytes,fittingCount} from '../components/WorkspaceFilesArchive.ts';
 
 const names=['简报.pdf','简报.pdf','NOTE.txt','Note.TXT','CON.txt','..\\a/b?.txt','__proto__','../','A\u202eexe.doc','阅读'.repeat(100)+'.pdf'];
 const rows=names.map((name,i)=>({id:'file-'+i,name,size:2}));
@@ -40,6 +40,18 @@ test('every file survives independently and the package contains no source ids',
   assert.equal(progress.at(-1),rows.length);
   for (const [index,bytes] of Object.values(entries).entries())assert.deepEqual([...bytes],[index,255]);
   assert.doesNotMatch(Buffer.from(zip).toString('utf8'),/file-\d/);
+});
+
+test('bulk selection is an explicit contiguous prefix within both remaining limits',()=>{
+  const page=Array.from({length:200},()=>({size:512}));
+  assert.equal(fittingCount([],page),50);
+  assert.equal(fittingCount(page.slice(0,47),page),3);
+  assert.equal(fittingCount([{size:maxBytes-1536}],page),3);
+  assert.equal(fittingCount([{size:maxBytes-1023}],page),1);
+  assert.equal(fittingCount([{size:maxBytes-1}],page),0);
+  assert.equal(fittingCount([],[{size:maxBytes-10},{size:11},{size:1}]),1);
+  assert.equal(fittingCount([],[]),0);
+  assert.equal(fittingCount([],rows),rows.length);
 });
 
 test('interrupted, short and failed reads cannot create partial or stale downloads',async()=>{

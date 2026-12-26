@@ -1,9 +1,9 @@
 'use client';
 
-import {useRef, useState, type CSSProperties, type KeyboardEvent} from 'react';
+import {useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent} from 'react';
 import {CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Circle, Clock3, Download,
-  History, Pencil, Search, Trash2, X} from 'lucide-react';
-import {buildMonthGrid, formatDateHeading, formatMonthHeading, getAllPlans, getAllRecords,
+  History, Pencil, RefreshCw, Search, Trash2, X} from 'lucide-react';
+import {buildMonthGrid, calendarTarget, formatDateHeading, formatMonthHeading, getAllPlans, getAllRecords,
   getDayItems, monthKeyOf, type CalendarCell, type WorkPlan} from '@/lib/hub/workspace-calendar';
 import type {useWorkspaceCalendar} from '@/lib/hub/use-workspace-calendar';
 import WorkspaceCalendarComposer, {CalendarFields,composerReview,downloadCalendar,statusText} from './WorkspaceCalendarComposer';
@@ -88,15 +88,50 @@ function Dates({calendar,choose,locked}:DatesProps) {
   </div>;
 }
 
+function CalendarComparison({conflict}:{conflict:NonNullable<Controller['conflict']>}) {
+  const {operation,latest,sourceDraft}=conflict;
+  if (operation.type==='create-plans') return null;
+  const remote=calendarTarget(latest.months,operation);
+  const proposed='input' in operation?operation.input:undefined;
+  const editing=sourceDraft?.mode==='edit'||(operation.type==='upsert-plan'&&operation.input.sourceDate);
+  if (!remote&&proposed&&!editing) return null;
+
+  function version(label:string,value:Pick<WorkPlan,'date'|'title'|'note'>&Partial<Pick<WorkPlan,'status'>>|undefined,empty:string) {
+    return <div>
+      <dt>{label}</dt>
+      <dd>{value?<><strong>{value.title}</strong>
+        <small><time dateTime={value.date}>{value.date}</time>{value.status?' · '+statusText[value.status]:''}</small>
+        {value.note&&<details><summary>备注</summary><p>{value.note}</p></details>}
+      </>:empty}</dd>
+    </div>;
+  }
+  return <dl className={styles.versions} aria-label="冲突内容">
+    {version('云端',remote,proposed?'这条安排已删除，重新应用会恢复它。':'这条安排已删除。')}
+    {version('本次',proposed,'删除这条安排')}
+  </dl>;
+}
+
 function Feedback({calendar}:{calendar:Controller}) {
   const {error,conflict,readError,series,saving,loading}=calendar;
+  const decision=useRef<HTMLDivElement>(null);
+  useLayoutEffect(()=>{
+    if (!conflict) return;
+    decision.current?.focus({preventScroll:true});
+    decision.current?.scrollIntoView({block:'nearest'});
+  },[conflict]);
   if (readError) return <div role="alert" className={styles.alert}>
     <p>{readError}</p>
     <button type="button" disabled={loading||saving} className={styles.outline} onClick={()=>void calendar.reload()}>重新读取日历</button>
   </div>;
+  if (!error && calendar.delayedCheck) return <p className={styles.tip} role="status">另一页有更新，结束编辑后将核对日历。</p>;
+  if (!error && calendar.checkIssue) return <div role="alert" className={styles.alert}>
+    <p>{calendar.checkIssue}</p>
+    <button className={styles.outline} type="button" disabled={!calendar.canCheck} onClick={calendar.checkUpdates}>重新核对</button>
+  </div>;
   if (!error) return null;
-  return <div role="alert" className={styles.alert}>
+  return <div role="alert" className={styles.alert} ref={decision} tabIndex={-1}>
     <p>{error}</p>
+    {conflict&&<CalendarComparison conflict={conflict}/>}
     <div className={styles.actions}>
       {conflict?<><button type="button" className={styles.outline} disabled={saving||loading}
         onClick={calendar.resolveConflictAdoptCloud}>{series?'载入云端，重新核对清单':'重新载入云端'}</button>
@@ -113,28 +148,32 @@ function Entries({calendar,locked,kind}: {calendar:Controller;locked:boolean;kin
   const {draft,selectedDate}=calendar;
   const data=getDayItems(calendar.months,selectedDate);
   const entries=kind==='plan'?data.plans:data.records;
-  if (!entries.length) return null;
+  const editing=draft?.mode==='edit'&&draft.kind===kind?draft:null;
+  if (!entries.length&&!editing) return null;
   const done=data.plans.filter(item=>item.status==='done').length;
+  const detached=editing&&!entries.some(item=>item.id===editing.id);
+  const editor=editing&&<li key={editing.id}>
+    {detached&&<p className={styles.tip}>原条目已改期或删除，仍保留你的编辑。</p>}
+    <form className={styles.edit} onSubmit={e=>{e.preventDefault();if (!locked) void calendar.submitDraft();}}>
+      <fieldset disabled={locked}>
+        <label>标题<input autoFocus data-calendar-quick-add required maxLength={120} value={editing.title}
+          onChange={e=>calendar.setDraft({...editing,title:e.target.value})}/></label>
+        <CalendarFields draft={editing} calendar={calendar}/>
+        <div className={styles.actions}>
+          <button type="button" onClick={()=>{calendar.setDraft(null);calendar.setError('');}}>取消</button>
+          <button className={styles.primary} type="submit">保存</button>
+        </div>
+      </fieldset>
+    </form>
+  </li>;
 
   return <section className={styles.items}>
     <h4>{kind==='plan'?'工作计划':'工作记录'}
       <small>{kind==='plan'?'已完成 '+done+' / '+entries.length:entries.length+' 条'}</small>
     </h4>
-    <ul>{entries.map(item=>{
+    <ul>{detached&&editor}{entries.map(item=>{
       const plan=kind==='plan'?item as WorkPlan:null;
-      if (draft?.mode==='edit' && draft.id===item.id && draft.kind===kind) return <li key={item.id}>
-        <form className={styles.edit} onSubmit={e=>{e.preventDefault();if (!locked) void calendar.submitDraft();}}>
-          <fieldset disabled={locked}>
-            <label>标题<input autoFocus data-calendar-quick-add required maxLength={120} value={draft.title}
-              onChange={e=>calendar.setDraft({...draft,title:e.target.value})}/></label>
-            <CalendarFields draft={draft} calendar={calendar}/>
-            <div className={styles.actions}>
-              <button type="button" onClick={()=>{calendar.setDraft(null);calendar.setError('');}}>取消</button>
-              <button className={styles.primary} type="submit">保存</button>
-            </div>
-          </fieldset>
-        </form>
-      </li>;
+      if (editing?.id===item.id) return editor;
 
       const completed=plan?.status==='done';
       return <li className={styles.entry} key={item.id}>
@@ -164,23 +203,41 @@ function Entries({calendar,locked,kind}: {calendar:Controller;locked:boolean;kin
   </section>;
 }
 
-function Timeline({calendar,go,close}:{calendar:Controller;go:(date:string)=>void;close:()=>void}) {
+const pageSize=40;
+
+function Timeline({calendar,plans,go,close}:{calendar:Controller;plans:WorkPlan[];go:(date:string)=>void;close:()=>void}) {
   const [filter,setFilter]=useState('');
+  const [page,setPage]=useState(0);
   const query=filter.trim().toLowerCase();
   const {timelineTab:tab,months}=calendar;
-  const list=tab==='recent'?getAllRecords(months):getAllPlans(months).filter(item=>tab==='done'?item.status==='done':item.status!=='done');
-  const filtered=list.filter(item=>!query||[item.date,item.title,item.note].some(text=>text.toLowerCase().includes(query)));
+  const list=useMemo(()=>tab==='recent'?getAllRecords(months):
+    plans.filter(item=>tab==='done'?item.status==='done':item.status!=='done'),[tab,months,plans]);
+  const filtered=useMemo(()=>query?list.filter(item=>
+    [item.date,item.title,item.note].some(text=>text.toLowerCase().includes(query))):list,[list,query]);
+  const pages=Math.ceil(filtered.length/pageSize);
+  const current=Math.min(page,Math.max(0,pages-1));
+  const start=current*pageSize;
 
   return <section id="calendar-history" className={styles.history} data-calendar-surface="true">
     <div className={styles.historyHead}>
       <div className={styles.tabs} role="group" aria-label="历史筛选">
         {(['upcoming','done','recent'] as const).map((id,index)=><button type="button" key={id}
-          aria-pressed={tab===id} onClick={()=>calendar.setTimelineTab(id)}>{['待完成','已完成','工作记录'][index]}</button>)}
+          aria-pressed={tab===id} onClick={()=>{setPage(0);calendar.setTimelineTab(id);}}>{['待完成','已完成','工作记录'][index]}</button>)}
       </div>
       <label className={styles.search}><Search/><input type="search" autoFocus onKeyDown={e=>{if(e.key==='Escape'&&!filter) close();}}
-        placeholder="查标题、备注或日期" aria-label="搜索日历" value={filter} onChange={e=>setFilter(e.target.value)}/></label>
+        placeholder="查标题、备注或日期" aria-label="搜索日历" value={filter} onChange={e=>{setFilter(e.target.value);setPage(0);}}/></label>
     </div>
-    {filtered.length?<ul>{filtered.map(item=><li key={item.id}><button type="button"
+    <div className={styles.results}>
+      <span aria-live="polite">{pages>1?(start+1)+'–'+Math.min(start+pageSize,filtered.length)+' / ':''}{filtered.length} 项</span>
+      {pages>1&&<>
+        <button type="button" aria-label="历史上一页" disabled={!current} onClick={()=>setPage(current-1)}><ChevronLeft/></button>
+        <button type="button" aria-label="历史下一页" disabled={current+1>=pages} onClick={()=>setPage(current+1)}><ChevronRight/></button>
+      </>}
+      <button type="button" disabled={!calendar.canCheck||calendar.checking} onClick={calendar.checkUpdates}>
+        <RefreshCw/>{calendar.checking?'核对中':'核对云端'}
+      </button>
+    </div>
+    {filtered.length?<ul key={tab+':'+current+':'+query}>{filtered.slice(start,start+pageSize).map(item=><li key={item.id}><button type="button"
       onClick={()=>go(item.date)}><time dateTime={item.date}>{item.date}</time><span>{item.title}</span><ChevronRight/></button></li>)}</ul>:
       <p className={styles.tip}>{query?'没有匹配的日程，试试更短的词。':'这里还没有条目。'}</p>}
   </section>;
@@ -198,11 +255,13 @@ export default function WorkspaceCalendar({calendar,authenticated,onSignIn,signI
   const {selectedDate,today,months,draft,saving,loading,saveNotice,conflict,series,readError}=calendar;
   const locked=!!(saving||loading||conflict||series);
   const day=getDayItems(months,selectedDate);
-  const all=getAllPlans(months);
+  const all=useMemo(()=>getAllPlans(months),[months]);
   const review=composerReview(calendar,all);
-  const waiting=all.filter(p=>p.status!=='done'&&p.date!==selectedDate);
-  const other=[...waiting.filter(p=>p.date>=today),...waiting.filter(p=>p.date<today).reverse()].slice(0,3);
-  const hasDay=day.records.length||day.plans.length;
+  const other=useMemo(()=>{
+    const waiting=all.filter(p=>p.status!=='done'&&p.date!==selectedDate);
+    return [...waiting.filter(p=>p.date>=today),...waiting.filter(p=>p.date<today).reverse()].slice(0,3);
+  },[all,selectedDate,today]);
+  const hasDay=day.records.length||day.plans.length||draft?.mode==='edit';
 
   function choose(date:string) {
     if (locked) return false;
@@ -234,12 +293,13 @@ export default function WorkspaceCalendar({calendar,authenticated,onSignIn,signI
         <button type="button" disabled={locked} onClick={()=>choose(today)}>今天</button>
         <WorkspaceCalendarOpenings key={calendar.ownerKey} existing={all} preview={review.preview}
           authenticated={authenticated} selectedDate={selectedDate}
+          checking={calendar.checking} checkIssue={calendar.checkIssue} checkUpdates={calendar.checkUpdates}
           blocked={locked||!!readError||draft?.mode==='edit'||(review.kind==='plan'&&!review.quick&&!!review.text.trim())}/>
         {authenticated&&<button ref={historyRef} type="button" aria-expanded={historyOpen} aria-controls="calendar-history"
           onClick={()=>setHistoryOpen(!historyOpen)}>{historyOpen?<X/>:<History/>}历史总览</button>}
       </div>
     </header>
-    {authenticated&&historyOpen&&!readError&&<Timeline key={calendar.ownerKey} calendar={calendar} go={visit}
+    {authenticated&&historyOpen&&!readError&&<Timeline key={calendar.ownerKey} calendar={calendar} plans={all} go={visit}
       close={()=>{setHistoryOpen(false);historyRef.current?.focus();}}/>}
     <div className={styles.grid} data-personal={authenticated}>
       <div className={styles.rail}>
@@ -261,7 +321,7 @@ export default function WorkspaceCalendar({calendar,authenticated,onSignIn,signI
         <div className={styles.compose} data-calendar-surface="true">
           <div className={styles.dateHead}>
             <h3 tabIndex={-1} ref={agendaRef}><time dateTime={selectedDate}>{formatDateHeading(selectedDate)}</time></h3>
-            <span role="status" className={styles.status}>{loading?'正在读取…':saving?'保存中…':saveNotice||'北京时间'}</span>
+            <span role="status" className={styles.status}>{loading?'正在读取…':saving?'保存中…':calendar.checking?'核对中…':saveNotice||'北京时间'}</span>
           </div>
           <Feedback calendar={calendar}/>
           <WorkspaceCalendarComposer calendar={calendar} authenticated={authenticated} review={review} onSignIn={onSignIn} signInLabel={signInLabel}/>
