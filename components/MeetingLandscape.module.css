@@ -1,0 +1,22 @@
+.scene{position:absolute;inset:0;width:100%;height:100%}
+.scene stop{transition:stop-color .8s ease}
+.scene path,.scene circle,.scene g{transition:fill .85s ease}
+.scene .sun{transition:transform .9s cubic-bezier(.22,.61,.36,1)}
+.boat{animation:sway 5s ease-in-out infinite}
+.flock{animation:flight 17s ease-in-out infinite}
+.sparkle{animation:pulse 3s ease-in-out infinite alternate}
+[data-still] .scene *{animation-play-state:paused}
+@keyframes sway{50%{transform:translate(3px,-2px) rotate(2deg)}}
+@keyframes flight{50%{transform:translate(30px,-10px)}}
+@keyframes pulse{to{opacity:.51;transform:translateX(4px)}}
+@media(max-width:735px){
+  .scene{top:-2%;height:119%}
+  .ship{transform:translateX(124px)}
+}
+@media(max-height:510px) and (min-width:565px){
+  .scene{top:0;height:100%}
+  .ship{transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .scene *, .scene .sun{transition:none;animation:none}
+}

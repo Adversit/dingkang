@@ -1,12 +1,12 @@
 'use client';
 
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
-import {CalendarClock, Check, ChevronLeft, ChevronRight, Copy, Download, RefreshCw, X} from 'lucide-react';
+import {CalendarClock, Check, ChevronLeft, ChevronRight, Copy, Download, ImageDown, Link2, RefreshCw, X} from 'lucide-react';
 import {availableDays, meetingDay, meetingText, selectSuggestions, type MeetingPeriod, type MeetingSlot} from '@/lib/hub/calendar-openings';
 import {calendarEntry, type reviewCalendar} from '@/lib/hub/calendar-review';
-import {calendarFile} from '@/lib/hub/calendar-file';
-import {createEntryId} from '@/lib/hub/workspace-calendar';
-import {saveCalendarFile} from './WorkspaceCalendarComposer';
+import {downloadMeeting} from '@/lib/hub/calendar-download';
+import {meetingHash} from '@/lib/hub/meeting-card';
+import MeetingLandscape from './MeetingLandscape';
 import s from './WorkspaceCalendarOpenings.module.css';
 
 type Props={
@@ -40,9 +40,40 @@ function DayBar({day,selected}:{day:Day;selected:MeetingSlot[]}) {
   </span>;
 }
 
-function downloadMeeting(slot:MeetingSlot) {
-  const body=calendarFile([{date:slot.date,title:'待确认会面',slot}],createEntryId('plan'));
-  saveCalendarFile(body,'待确认会面-'+slot.date);
+function selectLink(input:HTMLInputElement|null) {
+  input?.focus();
+  input?.select();
+}
+
+function Poster({selection,expired,notify}:{
+  selection:MeetingSlot[];expired:()=>boolean;notify:(message:string)=>void;
+}) {
+  const scene=useRef<SVGSVGElement>(null);
+  const [saving,setSaving]=useState(false);
+  async function save() {
+    if (expired()) return;
+    setSaving(true);
+    try {
+      const {meetingPoster}=await import('@/lib/hub/meeting-poster');
+      if (!scene.current) return;
+      const blob=await meetingPoster(scene.current,selection);
+      if (!scene.current||expired()) return;
+      const file=document.createElement('a');
+      file.download='会面邀请-'+selection[0].date+'.png';
+      file.href=URL.createObjectURL(blob);
+      file.click();
+      setTimeout(()=>URL.revokeObjectURL(file.href),30000);
+      notify('已生成邀请图，扫码即可选时间。');
+    } catch {
+      if (scene.current) notify('邀请图生成失败，请重试或复制卡片链接。');
+    } finally {
+      setSaving(false);
+    }
+  }
+  return <>
+    <button className={s.poster} type="button" onClick={save} disabled={saving}><ImageDown/>{saving?'生成中…':'保存邀请图'}</button>
+    <div hidden><MeetingLandscape ref={scene} slot={selection[0]}/></div>
+  </>;
 }
 
 function Planner({existing,preview,selectedDate,authenticated,checking,checkIssue,checkUpdates,close}:Props&{close:()=>void}) {
@@ -57,13 +88,13 @@ function Planner({existing,preview,selectedDate,authenticated,checking,checkIssu
   const [week,setWeek]=useState(0);
   const [shift,setShift]=useState(0);
   const [picked,setPicked]=useState<string[]>();
-  const [notice,setNotice]=useState<{invitation:string;message:string}>();
+  const [notice,setNotice]=useState<{invitation:string;message:string;link?:string}>();
   const chosen=preview?.chosen??[];
   const first=meetingDay(from,7*week);
   const last=meetingDay(first,6);
   const previous=meetingDay(first,-1);
   const plans=existing.filter(item=>item.date>=previous&&item.date<=last).map(calendarEntry);
-  const days=availableDays([...plans,...chosen],{first,now,duration,period,weekends,shift});
+  const days=availableDays([...plans,...chosen],{first,now,duration,period,weekends,shift,futureOnly:true});
   const suggestions=selectSuggestions(days);
   const selection=picked?days.flatMap(d=>d.choices.filter(c=>picked.includes(id(c)))):suggestions;
   const invitation=checking||checkIssue?'':meetingText(selection);
@@ -90,20 +121,33 @@ function Planner({existing,preview,selectedDate,authenticated,checking,checkIssu
     setNotice(undefined);
     setShift(nextShift);
   }
-  async function copy() {
+  function refreshIfExpired() {
+    const current=nowInBeijing();
+    if (selection[0].date+'T'+selection[0].start>current) return false;
+    setNow(current);
+    setNotice(undefined);
+    return true;
+  }
+  async function copy(asLink:boolean) {
+    if (refreshIfExpired()) return;
+    const link=asLink?location.origin+'/meet'+meetingHash(selection):undefined;
     try {
-      await navigator.clipboard.writeText(invitation);
-      setNotice({invitation,message:'已复制，可粘贴到聊天中。'});
+      await navigator.clipboard.writeText(link??invitation);
+      setNotice({invitation,message:link?'已复制卡片链接，发给对方选时间。':'已复制，可粘贴到聊天中。'});
     } catch {
-      text.current?.focus();
-      text.current?.select();
-      setNotice({invitation,message:'浏览器无法复制，请手动复制上面的文字。'});
+      if (!link) {
+        text.current?.focus();
+        text.current?.select();
+      }
+      setNotice({invitation,link,message:link?'请手动复制下方链接。':'浏览器无法复制，请手动复制上面的文字。'});
     }
   }
   return <dialog className={s.planner} ref={dialog} aria-labelledby="meeting-heading"
     onCancel={e=>{e.preventDefault();close();}}>
     <div className={s.title}>
       <h3 id="meeting-heading"><CalendarClock/>找空档</h3>
+      {invitation&&<Poster key={invitation} selection={selection} expired={refreshIfExpired}
+        notify={message=>setNotice({invitation,message})}/>}
       <button type="button" aria-label="关闭找空档" onClick={close}><X/></button>
     </div>
     <div className={s.contents}>
@@ -161,6 +205,9 @@ function Planner({existing,preview,selectedDate,authenticated,checking,checkIssu
       </div>
       <div className={s.tools}>
         <button type="button" disabled={!days.some(d=>d.alternate)} onClick={()=>reset(shift+1)}><RefreshCw/>换一组</button>
+        {invitation&&selection.length===1&&<button type="button" onClick={()=>{if(!refreshIfExpired()) downloadMeeting(selection[0]);}}>
+          <Download/>下载 ICS
+        </button>}
         <button type="button" disabled={!suggestions.length} onClick={()=>{setPicked(selection.length?[]:undefined);setNotice(undefined);}}>
           {selection.length?'清空选择':'选推荐时间'}
         </button>
@@ -175,11 +222,12 @@ function Planner({existing,preview,selectedDate,authenticated,checking,checkIssu
       {checking?<p className={s.tip} role="status">正在核对最新安排…</p>:checkIssue?<><p className={s.tip} role="alert">{checkIssue}</p>
         <button className={s.copy} type="button" onClick={checkUpdates}>重新核对</button>
       </>:<>
-      {selection.length===1?<button className={s.download} onClick={()=>downloadMeeting(selection[0])} type="button">
-        <Download/>下载 ICS
-      </button>:<span>选中一段可下载日历</span>}
-      <button className={s.copy} onClick={copy} disabled={!selection.length} type="button"><Copy/>复制邀请{selection.length?' · '+selection.length:''}</button>
-      {notice?.invitation===invitation&&<p className={s.tip} role="status">{notice.message}</p>}
+      <button className={s.download} onClick={()=>copy(false)} disabled={!invitation} type="button"><Copy/>复制邀请{selection.length?' · '+selection.length:''}</button>
+      <button className={s.copy} onClick={()=>copy(true)} disabled={!invitation} type="button"><Link2/>复制卡片链接</button>
+      {notice?.invitation===invitation?<p className={s.tip} role="status">
+        {notice.message}
+        {notice.link&&<input type="text" readOnly ref={selectLink} value={notice.link} aria-label="卡片链接"/>}
+      </p>:<p className={s.tip}>{selection.length?'链接只含所选时间，可转发。':'选中一段可下载日历。'}</p>}
       </>}
     </div>
   </dialog>;

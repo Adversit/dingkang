@@ -4,6 +4,7 @@ import {useRef, useState, type FormEvent} from 'react';
 import {Check, Clock3, Download, Edit3, LogIn, Plus, SlidersHorizontal, X} from 'lucide-react';
 import {parseCalendarNote} from '@/lib/hub/calendar-intent';
 import {calendarEntry, reviewCalendar, type CalendarEdit, type ReviewedLine} from '@/lib/hub/calendar-review';
+import {saveCalendarFile} from '@/lib/hub/calendar-download';
 import {calendarFile} from '@/lib/hub/calendar-file';
 import {createEntryId, formatDateHeading, type PlanStatus} from '@/lib/hub/workspace-calendar';
 import type {CalendarDraft, useWorkspaceCalendar} from '@/lib/hub/use-workspace-calendar';
@@ -17,14 +18,6 @@ export const statusText = {todo:'待办',in_progress:'进行中',done:'已完成
 export function downloadCalendar(items:readonly Entry[]) {
   const body=calendarFile(items.map(calendarEntry),createEntryId('plan'));
   saveCalendarFile(body,'日程-'+items[0].date);
-}
-
-export function saveCalendarFile(body:string,name:string) {
-  const link=document.createElement('a');
-  link.href=URL.createObjectURL(new Blob([body],{type:'text/calendar;charset=utf-8'}));
-  link.download=name+'.ics';
-  link.click();
-  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
 
 function fieldsDate(date:string, today:string) {

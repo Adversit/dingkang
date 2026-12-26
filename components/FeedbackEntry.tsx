@@ -66,7 +66,7 @@ export function FeedbackTrigger() {
 }
 
 const subscribe=()=>()=>{};
-const hasOuterPage=()=>window.top===window.self&&!window.location.pathname.startsWith('/feedback');
+const hasOuterPage=()=>window.top===window.self&&window.location.pathname!=='/meet'&&!window.location.pathname.startsWith('/feedback');
 const hiddenOnServer=()=>false;
 
 export default function FeedbackEntry({children}:{children:ReactNode}){

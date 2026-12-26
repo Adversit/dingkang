@@ -45,8 +45,10 @@ export async function proxy(request: NextRequest) {
   );
   const { pathname, searchParams } = request.nextUrl;
   const sessionProbe = pathname === '/api/hub/session';
-  const publicDisplay = pathname === '/' && searchParams.get('space') === 'portfolio' &&
-    searchParams.get('view') === 'show' && !searchParams.has('app');
+  const publicDisplay = pathname === '/meet' || (
+    pathname === '/' && searchParams.get('space') === 'portfolio' &&
+    searchParams.get('view') === 'show' && !searchParams.has('app')
+  );
   let denied = false;
   const authRoute = pathname.startsWith('/auth/workspace') || pathname === '/signin-with-chatgpt' || pathname === '/signout-with-chatgpt';
   if (hasSession && !authRoute && !publicDisplay) {

@@ -1,6 +1,7 @@
 import {musicBoxPath, readMusicBox} from '../astra/music-box-link';
 import {porcelainPath, readRecipe} from '../porcelain/recipe';
 import {Ecc, QrCode, QrSegment} from './vendor/qrcodegen';
+import {readMeeting} from './meeting-card';
 import {hometownId,parseMapPlace} from './theme';
 
 const styles = new Set(['classic', 'kinetic', 'cozy', 'night-harbor']);
@@ -25,7 +26,9 @@ function shareTarget(href: string | URL) {
 
   let target: URL;
   try { target = new URL(href, location.origin); } catch { return null; }
-  if (target.origin !== location.origin || target.username || target.password || target.pathname !== '/' || target.hash) return null;
+  if (target.origin !== location.origin || target.username || target.password) return null;
+  if (target.pathname === '/meet' && !target.search && readMeeting(target.hash)) return target.origin + '/meet' + target.hash;
+  if (target.pathname !== '/' || target.hash) return null;
   const query = target.searchParams;
   const keys = [...query.keys()];
   if (new Set(keys).size !== keys.length) return null;

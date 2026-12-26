@@ -6,6 +6,7 @@ import {runInNewContext} from 'node:vm';
 import ts from 'typescript';
 import {build} from 'vite';
 import * as instrument from '../lib/astra/instrument.ts';
+import * as meetingCard from '../lib/hub/meeting-card.ts';
 import * as theme from '../lib/hub/theme.ts';
 import {portfolioPath,works} from '../lib/hub/portfolio.ts';
 
@@ -63,6 +64,7 @@ function painter(origin=production) {
     if(key==='../porcelain/recipe')return recipe;
     if(key==='../astra/music-box-link')return musicBox;
     if(key==='./theme')return theme;
+    if(key==='./meeting-card')return meetingCard;
     assert.equal(key,'./vendor/qrcodegen');
     return vendor;
   }});
@@ -250,4 +252,18 @@ test('a paper roll shares just its one canonical public lens and no player state
       .map(end=>prefix+'&lens='+code+end),
   ]) assert.equal(draw(path),false,path);
   assert.equal(tiles.length,before);
+});
+
+test('only reviewed meet fragments with exact times can appear on invitation images',()=>{
+  const {draw,links,tiles}=painter();
+  const href='/meet#1-20261231-60-00900-01400-11015';
+  assert.equal(draw(href),true);
+  assert.deepEqual(links,[production+href]);
+  const used=tiles.length;
+  for(const path of ['/meet','/meet#1-20260230-60-00900','/meet#1-20261231-60-00900-00915',
+    '/meet#1-20261231-60-00900-61900-71900','/meet#1-20261231-60-00900%0A',
+    href+'&id=private',href.replace('/meet','/meet?note=private'),href.replace('/meet','/?space=personal'),
+    'https://elsewhere.example'+href,'https://a:b@dingkang.vercel.app'+href]) assert.equal(draw(path),false,path);
+  assert.equal(tiles.length,used);
+  assert.equal(painter('https://elsewhere.example').draw(href),false);
 });

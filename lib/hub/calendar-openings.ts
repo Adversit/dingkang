@@ -4,7 +4,7 @@ import type {CalendarTime} from './calendar-review';
 export type MeetingSlot={date:string;start:string;end:string};
 export type MeetingPeriod='day'|'am'|'pm'|'evening';
 type Commitment={date:string;slot?:CalendarTime};
-type Options={first:string;now:string;duration:number;period:MeetingPeriod;weekends:boolean;shift?:number};
+type Options={first:string;now:string;duration:number;period:MeetingPeriod;weekends:boolean;shift?:number;futureOnly?:boolean};
 type Range={start:number;end:number};
 
 const minutes=(t:string)=>Number(t.slice(0,2))*60+Number(t.slice(3,5));
@@ -59,7 +59,7 @@ export function availableDays(plans:readonly Commitment[],options:Options) {
     const date=meetingDay(first,i);
     const weekday=new Date(date+'T00:00Z').getUTCDay();
     if (!weekends&&(weekday===0||weekday===6)) continue;
-    const earliest=date===today?minutes(now.slice(11))+(Number(now.slice(17,19))>0?1:0):0;
+    const earliest=date===today?minutes(now.slice(11))+(options.futureOnly||Number(now.slice(17,19))>0?1:0):0;
     const busy=times.get(date)??[];
     busy.sort((a,b)=>a.start-b.start);
     const intervals=ranges.map(range=>starts(range,busy,earliest,duration));

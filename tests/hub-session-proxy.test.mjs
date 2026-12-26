@@ -193,3 +193,17 @@ test('the public display skips the account lookup only for the bare exhibition d
   }
   assert.equal(calls,4);
 });
+
+test('a meeting invitation skips identity lookup without changing any calendar or nested route',async()=>{
+  const cookie='workspace-auth.0=part';
+  const res=await sessionProbe(()=>assert.fail('invitation contacted Supabase'),cookie,'/meet');
+  assert.equal(res.status,200);
+  for (const header of ['x-middleware-request-oai-authenticated-user-id','x-middleware-request-oai-authenticated-user-email','set-cookie']) {
+    assert.equal(res.headers.has(header),false,header);
+  }
+  let calls=0;
+  for(const path of ['/meet/other','/api/hub/calendar?from=/meet','/?space=personal']) {
+    await sessionProbe(()=>{calls++;return {data:{user:null},error:null};},cookie,path);
+  }
+  assert.equal(calls,3);
+});

@@ -30,6 +30,8 @@ dialog.planner {
 .title{border-bottom:1px solid var(--rule)}
 .title h3{font-size:22px;letter-spacing:-.025em}
 .title button,.navigation button{min-width:44px;padding:0}
+.title .poster{min-height:44px;padding:5px 10px;color:var(--accent);font-size:15px;margin-left:auto}
+.title .poster svg{width:18px;height:18px}
 .title svg,.navigation svg{width:22px;height:22px}
 .title h3 svg{color:var(--accent)}
 .contents{padding:16px 24px 20px;overflow:auto;overscroll-behavior:contain;scroll-padding:8px}
@@ -68,7 +70,10 @@ dialog.planner {
 .message textarea[readonly]{margin-top:4px;resize:none;field-sizing:fixed;background:var(--raised);font-size:16px;line-height:1.55}
 .planner .tip{margin-bottom:8px}
 .footer{border-top:1px solid var(--rule);flex-wrap:wrap;background:var(--paper)}
-.footer .copy{padding-inline:18px}
+.footer button{flex:1;min-height:46px;white-space:nowrap}
+.footer .copy{padding-inline:14px}
+.footer .tip{text-align:center;text-wrap:pretty}
+.footer .tip input{width:100%;display:block;padding:6px 9px;margin-top:6px;font:16px/1.5 monospace}
 .footer .download{border:1px solid var(--edge)}
 .footer .tip{width:100%;margin:0}
 :global(.theme-kinetic) .planner{border-radius:30px;box-shadow:0 22px 92px #455ac443,inset 0 0 0 4px #fff}
@@ -116,7 +121,8 @@ dialog.planner {
   .footer{gap:3px}
   .footer button{font-size:15px}
   .footer .copy{padding-inline:8px}
-  .footer span{max-width:46%;text-wrap:balance}
+  .footer .tip{line-height:1.35;margin-top:3px}
+  .footer button{gap:4px;padding-inline:5px}
 }
 @media (max-width:353px) {
   .filters label select{font-size:15px}
@@ -124,7 +130,12 @@ dialog.planner {
   .slots button{font-size:14px}
   .title,.footer,.contents{padding-inline:10px}
   .slots button svg{left:3px}
+  .title{gap:4px}
+  .title .poster{padding-inline:3px}
+  .title h3{gap:5px}
   .legend{gap:4px}
+  .footer button svg{display:none}
+  .tools button{font-size:14px;gap:3px}
   .legend span{gap:3px}
 }
 @media (max-height:490px) {
