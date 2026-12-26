@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {ArrowUpRight,Hand,Smile,Pause,Play,Volume2,VolumeX,X,RotateCcw,Maximize2,Minimize2} from 'lucide-react';
+import {useRain} from './rain';
 import {EXPRESSION_LABELS,expressionFor,type AvatarMode} from '../lib/avatar';
 
 const ATLAS='/assets/wandeng-evening/characters/wandeng-expressions.webp';
@@ -8,17 +9,18 @@ type Props={busy:boolean;partial:boolean;typing:boolean;mode:AvatarMode;reply:st
 export default function AvatarStage({busy,partial,typing,mode,reply,quiet,onQuiet}:Props){
  const repaint=useRef<() => void>(()=>{});
  const canvas=useRef<HTMLCanvasElement>(null),pointer=useRef({x:0,y:0}),runtime=useRef({frame:0,moving:true,speaking:false});
- const [manual,setManual]=useState<number|null>(9),[gallery,setGallery]=useState(false),[motion,setMotion]=useState(true),[reduced,setReduced]=useState(false),[visible,setVisible]=useState(true),[ready,setReady]=useState(false),[failed,setFailed]=useState(false),[retry,setRetry]=useState(0),[rain,setRain]=useState(false),[soundError,setSoundError]=useState('');
- const audio=useRef<AudioContext|null>(null),gestureTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ const [manual,setManual]=useState<number|null>(9),[gallery,setGallery]=useState(false),[motion,setMotion]=useState(true),[reduced,setReduced]=useState(false),[visible,setVisible]=useState(true),[ready,setReady]=useState(false),[failed,setFailed]=useState(false),[retry,setRetry]=useState(0);
+ const {rain, toggleRain, soundError}=useRain();
+ const gestureTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const automatic=expressionFor({busy,partial,typing,mode,reply}),frame=manual??automatic;
  runtime.current={frame,moving:motion&&!reduced&&visible,speaking:busy&&partial&&manual===null};
  useEffect(()=>{
   const media=matchMedia('(prefers-reduced-motion: reduce)');const changed=()=>setReduced(media.matches || document.documentElement.dataset.hubMotion==='off');changed();
   const hubMotion=new MutationObserver(changed);hubMotion.observe(document.documentElement,{attributes:true,attributeFilter:['data-hub-motion']});media.addEventListener('change',changed);
   try{const saved=localStorage.getItem('wandeng-visual-motion');if(saved==='off')setMotion(false);}catch{}
-  const hidden=()=>{setVisible(!document.hidden);if(document.hidden){audio.current?.close().catch(()=>{});audio.current=null;setRain(false);}};document.addEventListener('visibilitychange',hidden);
+  const hidden=()=>setVisible(!document.hidden);document.addEventListener('visibilitychange',hidden);
   gestureTimer.current=setTimeout(()=>setManual(null),2200);
-  return()=>{hubMotion.disconnect();media.removeEventListener('change',changed);document.removeEventListener('visibilitychange',hidden);if(gestureTimer.current)clearTimeout(gestureTimer.current);audio.current?.close().catch(()=>{});};
+  return()=>{hubMotion.disconnect();media.removeEventListener('change',changed);document.removeEventListener('visibilitychange',hidden);if(gestureTimer.current)clearTimeout(gestureTimer.current);};
  },[]);
  useEffect(()=>{if(busy||typing){setManual(null);if(gestureTimer.current)clearTimeout(gestureTimer.current);}},[busy,typing]);
  useEffect(()=>{
@@ -58,14 +60,6 @@ export default function AvatarStage({busy,partial,typing,mode,reply,quiet,onQuie
  useEffect(()=>{repaint.current();},[frame,motion,reduced,visible,busy,partial]);
  function react(next:number){if(gestureTimer.current)clearTimeout(gestureTimer.current);setManual(next);gestureTimer.current=setTimeout(()=>setManual(null),5000);}
  function toggleMotion(){setMotion(v=>{try{localStorage.setItem('wandeng-visual-motion',v?'off':'on');}catch{}return!v;});}
- async function toggleRain(){
-  setSoundError('');if(audio.current){await audio.current.close();audio.current=null;setRain(false);return;}
-  try{
-   const ctx=new AudioContext();audio.current=ctx;await ctx.resume();const buffer=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),data=buffer.getChannelData(0);let previous=0;
-   for(let i=0;i<data.length;i++){previous=(previous+(Math.random()*2-1)*.02)/1.02;data[i]=previous*3.5;}
-   const source=ctx.createBufferSource();source.buffer=buffer;source.loop=true;const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=1600;const gain=ctx.createGain();gain.gain.value=.23;source.connect(filter);filter.connect(gain);gain.connect(ctx.destination);source.start();setRain(true);
-  }catch{audio.current?.close().catch(()=>{});audio.current=null;setRain(false);setSoundError('这个浏览器暂时无法播放环境声。');}
- }
  return <section className={'avatar-stage '+(quiet?'quiet':'')} aria-label="晚灯数字角色" data-expression={EXPRESSION_LABELS[frame]} data-motion={motion&&!reduced?'on':'off'} onPointerMove={e=>{if(e.pointerType==='touch')return;const r=e.currentTarget.getBoundingClientRect();pointer.current={x:Math.max(-1,Math.min(1,(e.clientX-r.left)/r.width*2-1)),y:Math.max(-1,Math.min(1,(e.clientY-r.top)/r.height*2-1))};}} onPointerLeave={()=>{pointer.current={x:0,y:0};}}>
   <div className="room-art"/>
   <div className="room-shade"/>

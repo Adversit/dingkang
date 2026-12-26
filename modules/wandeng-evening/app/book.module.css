@@ -1,5 +1,5 @@
 .launch {
-  position:absolute;left:16px;bottom:14px;z-index:1;padding:4px 14px 4px 7px;
+  padding:4px 14px 4px 7px;
   border:1px solid #fff2ce96;border-radius:5px 18px 18px 5px;
   background:linear-gradient(125deg,#fff5cd,#ffe4aa);color:#402712;
   box-shadow:0 3px 0 #9a6943,0 6px 15px #020c1e6b;
@@ -157,7 +157,7 @@
   .fields label:last-child {gap:4px}
 }
 @media(max-width:570px) {
-  .launch {left:8px;bottom:9px;padding:2px 10px 2px 6px}
+  .launch {padding:2px 10px 2px 6px}
   .mini {height:32px;width:24px;margin:0}
 }
 @media(max-width:359px) {

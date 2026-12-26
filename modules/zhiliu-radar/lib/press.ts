@@ -178,14 +178,23 @@ function escapeMarkdown(value: string) {
   return redact(value).replaceAll('\\','\\\\').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('[','\\[');
 }
 
-export function pressMarkdown(title: string, selected: Clip[], demo = false) {
+export function filterClips(rows:Clip[], query:string, site:string, missingSummary:boolean, editing='') {
+  const term = query.trim().toLowerCase();
+  return rows.map((item,i)=>({item,i})).filter(({item})=>
+    item.key===editing || (!missingSummary || !item.summary?.trim()) &&
+    (!site || (site==='-' ? !item.sources.length : item.sources.some(url=>new URL(url).hostname===site))) &&
+    (!term || [item.title,item.summary,...item.sources].join(' ').toLowerCase().includes(term)));
+}
+
+export function pressMarkdown(title: string, selected: Clip[], demo = false, lead = '') {
   if (!selected.length) return '';
   const articles = selected.map((clip,i) => [
     '## ' + (i + 1) + '. ' + escapeMarkdown(clip.title),
     clip.summary && escapeMarkdown(clip.summary),
     ...clip.sources.map(url => '来源 ' + url),
   ].filter(Boolean).join('\n\n'));
-  return ['# ' + escapeMarkdown(title.trim() || '知流选读'), ...(demo ? ['示例素材'] : []), ...articles].join('\n\n') + '\n';
+  const intro = lead.trim() ? escapeMarkdown(lead.trim()).replace(/^/gm,'> ') : '';
+  return ['# ' + escapeMarkdown(title.trim() || '知流选读'), demo && '示例素材', intro, ...articles].filter(Boolean).join('\n\n') + '\n';
 }
 
 export function materialLimit(name:string) {
@@ -203,17 +212,19 @@ function reopen(html:string) {
   try { data = JSON.parse(payload); } catch { throw invalid; }
   if (typeof data?.title !== 'string' || typeof data.sample !== 'boolean' ||
       !Array.isArray(data.rows) || data.rows.length > 300) throw invalid;
+  if (data.lead!==undefined && (typeof data.lead!=='string' || data.lead.length>500)) throw invalid;
   const lines = ['标题\t摘要\t链接'];
   for (const row of data.rows) {
     if (typeof row?.title !== 'string' || typeof row.summary !== 'string' ||
         !Array.isArray(row.sources) || !row.sources.every((source:unknown)=>typeof source==='string' && !!webSource(source))) throw invalid;
     lines.push([row.title, row.summary, row.sources.join(' ')].map(v => '"'+v.replaceAll('"','""')+'"').join('\t'));
   }
-  return {material:lines.join('\n'), title:redact(data.title), sample:data.sample};
+  return {material:lines.join('\n'), title:redact(data.title), lead:redact(data.lead || ''), sample:data.sample};
 }
 
 export function loadMaterial(name:string, input:string) {
-  const file = materialLimit(name) === 8 ? reopen(input) : {material:input,title:'',sample:false};
+  const edition = materialLimit(name) === 8;
+  const file = edition ? reopen(input) : {material:input,title:'',lead:'',sample:false};
   if (!readPress(file.material).clips.length) throw new Error('没有可选编的材料，请检查文件内容。');
-  return file;
+  return {...file,edition};
 }

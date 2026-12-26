@@ -22,8 +22,24 @@
     ['promptSources','提示词资料库','prompt-library.html'],
     ['settings','模型设置','model-settings.html']
   ];
-  function shell({active='canvas',content='',title='',actions='',status=''}={}) {
-    return `<div class="studio-shell"><a class="studio-skip" href="#studio-content">跳到主要内容</a><aside class="studio-sidebar"><a class="studio-brand" href="canvas.html" data-studio-nav><span class="studio-brand-mark" aria-hidden="true">${icon('write')}</span><span>AI 小说创作</span></a><nav class="studio-nav" aria-label="小说创作导航">${links.map(([id,label,href])=>`<a href="${href}" data-studio-nav class="studio-nav-link${id===active?' is-active':''}"${id===active?' aria-current="page"':''}>${icon(id)}<span>${label}</span></a>`).join('')}</nav><div class="studio-sidebar-bottom"><a href="/" target="_top" class="studio-hub-link" data-studio-hub data-studio-action="hub">${icon('hub')}<span>工作空间</span></a></div></aside><div class="studio-main"><header class="studio-topbar"><span class="studio-page-name">${escape(title || links.find(x=>x[0]===active)?.[1] || '')}</span><div class="studio-topbar-actions">${status}${actions}</div></header><main id="studio-content" class="studio-content" tabindex="-1">${content}</main></div></div>`;
+  function shell({active='canvas',content='',title='',actions='',status='',compact=false}={}) {
+    const navigation = `<nav class="studio-nav" aria-label="小说创作导航">${links.map(([id,label,href])=>`<a href="${href}" data-studio-nav class="studio-nav-link${id===active?' is-active':''}"${id===active?' aria-current="page"':''}>${icon(id)}<span>${label}</span></a>`).join('')}</nav>`;
+    const workspace = `<a href="/" target="_top" class="studio-hub-link" data-studio-hub data-studio-action="hub">${icon('hub')}<span>工作空间</span></a>`;
+    if (compact) {
+      return `<div class="studio-shell nv-studio">
+        <a class="studio-skip" href="#studio-content">跳到主要内容</a>
+        <header class="nv-mast">
+          ${workspace}
+          <button type="button" class="nv-switcher" popovertarget="nv-menu" aria-label="小说创作导航">
+            ${icon('library')}<span>${escape(title)}</span><span aria-hidden="true">▾</span>
+          </button>
+          <div id="nv-menu" popover>${navigation}</div>
+          ${status}${actions}
+        </header>
+        <main id="studio-content" class="studio-content" tabindex="-1">${content}</main>
+      </div>`;
+    }
+    return `<div class="studio-shell"><a class="studio-skip" href="#studio-content">跳到主要内容</a><aside class="studio-sidebar"><a class="studio-brand" href="canvas.html" data-studio-nav><span class="studio-brand-mark" aria-hidden="true">${icon('write')}</span><span>AI 小说创作</span></a>${navigation}<div class="studio-sidebar-bottom">${workspace}</div></aside><div class="studio-main"><header class="studio-topbar"><span class="studio-page-name">${escape(title || links.find(x=>x[0]===active)?.[1] || '')}</span><div class="studio-topbar-actions">${status}${actions}</div></header><main id="studio-content" class="studio-content" tabindex="-1">${content}</main></div></div>`;
   }
   document.addEventListener('click', event => {
     const hub = event.target.closest?.('[data-studio-hub]');

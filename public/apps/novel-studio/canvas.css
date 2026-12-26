@@ -1,12 +1,15 @@
 :root {
-  --nv-bg: #f6f6f2;
-  --nv-surface: #ffffff;
-  --nv-surface-soft: #efefe9;
-  --nv-ink: #1f1f1c;
-  --nv-muted: #62625a;
-  --nv-line: #deded6;
-  --nv-primary: #262622;
-  --nv-primary-soft: #e8e8e2;
+  --nv-bg: #e9eeec;
+  --nv-surface: #fffef9;
+  --nv-surface-soft: #eef2ef;
+  --nv-ink: #172e36;
+  --nv-muted: #516568;
+  --nv-line: #d1dbd6;
+  --nv-primary: #124953;
+  --nv-primary-soft: #d9e9e7;
+  --nv-rust: #ae492b;
+  --nv-rule: #eae9df;
+  --nv-night: #102e37;
   --nv-green: #206040;
   --nv-green-soft: #e3f2e9;
   --nv-amber: #8a5a18;
@@ -33,24 +36,11 @@
   border-radius: 999px;
 }
 
-.nv-top-link {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--nv-ink);
-  text-decoration: none;
-  padding: 6px 10px;
-  border-radius: 8px;
-}
-
-.nv-top-link:hover {
-  background: var(--nv-surface-soft);
-}
-
 /* 3-Column Novel Workbench */
 .nv-workbench {
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr) 360px;
-  min-height: calc(100dvh - 56px);
+  grid-template-columns: clamp(240px,19vw,310px) minmax(0,1fr) clamp(310px,23vw,360px);
+  min-height: calc(100dvh - 68px);
   background: var(--nv-bg);
 }
 
@@ -67,7 +57,7 @@
 .nv-col-center {
   display: flex;
   flex-direction: column;
-  padding: 24px clamp(20px, 4vw, 56px);
+  padding: 16px clamp(14px, 1.65vw, 32px) 24px;
   min-width: 0;
 }
 
@@ -134,11 +124,11 @@
 .nv-field input,
 .nv-field textarea {
   width: 100%;
-  background: #ffffff;
+  background: var(--nv-surface);
   border: 1px solid var(--nv-line);
   border-radius: 9px;
   padding: 9px 12px;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--nv-ink);
   outline: none;
 }
@@ -177,7 +167,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .nv-chapter-list {
@@ -192,9 +182,9 @@
   align-items: flex-start;
   gap: 4px;
   padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--nv-line);
-  background: #fafaf8;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
   text-align: left;
   cursor: pointer;
   width: 100%;
@@ -202,12 +192,12 @@
 }
 
 .nv-chapter-item:hover {
-  border-color: var(--nv-primary);
-  background: #ffffff;
+  border-color: var(--nv-line);
+  background: var(--nv-surface);
 }
 
 .nv-chapter-item.is-active {
-  border-color: var(--nv-primary);
+  box-shadow: inset 3px 0 var(--nv-primary);
   background: var(--nv-primary-soft);
 }
 
@@ -225,35 +215,11 @@
 }
 
 .nv-chapter-item strong {
-  font-size: 15px;
+  font-size: 16px;
   color: var(--nv-ink);
 }
 
 /* Center Editor */
-.nv-editor-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-  background: var(--nv-surface);
-  border: 1px solid var(--nv-line);
-  border-radius: var(--nv-radius);
-  padding: 14px 20px;
-  margin-bottom: 16px;
-}
-
-.nv-title-input {
-  flex: 1;
-  min-width: 220px;
-  border: 0;
-  background: transparent;
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--nv-ink);
-  outline: none;
-}
-
 .nv-editor-actions {
   display: flex;
   align-items: center;
@@ -451,46 +417,8 @@
 
 .nv-node-inspector p {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--nv-muted);
-}
-
-.nv-version-badge {
-  font-size: 14px;
-  font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 999px;
-}
-
-.nv-version-badge.is-synced {
-  background: var(--nv-green-soft);
-  color: var(--nv-green);
-}
-
-.nv-version-badge.is-draft {
-  background: var(--nv-amber-soft);
-  color: var(--nv-amber);
-}
-
-.nv-body-textarea {
-  flex: 1;
-  width: 100%;
-  min-height: clamp(320px, 47dvh, 680px);
-  background: var(--nv-surface);
-  border: 1px solid var(--nv-line);
-  border-radius: var(--nv-radius);
-  padding: 32px clamp(24px, 4vw, 48px);
-  font-family: var(--nv-serif);
-  font-size: 18px;
-  line-height: 2;
-  color: var(--nv-ink);
-  resize: none;
-  outline: none;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
-}
-
-.nv-body-textarea:focus {
-  border-color: #a8a89e;
 }
 
 /* Right Column */
@@ -609,7 +537,7 @@
 
 .nv-fact-card p {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .nv-fact-card blockquote {
@@ -742,10 +670,9 @@
   }
 }
 
-.nv-workbench{color:var(--nv-ink);background:#f6f2e9}
-.nv-body-textarea{background:#fffdf7;color:var(--nv-ink);font-family:var(--nv-serif);font-size:17px;line-height:1.85}
-.nv-workbench.is-focused{display:block}.nv-workbench.is-focused>.nv-col-left,.nv-workbench.is-focused>.nv-col-right{display:none}
-.nv-workbench.is-focused>.nv-col-center{width:min(100%,780px);margin:auto;min-height:76vh}
+.nv-workbench.is-focused {display:block}
+.nv-workbench.is-focused > :is(.nv-col-left,.nv-col-right) {display:none}
+.nv-workbench.is-focused > .nv-col-center {width:min(100%,960px);margin:auto;min-height:calc(100dvh - 68px)}
 .nv-candidate-head,.nv-canvas-bar,.nv-editor-actions,.nv-node-inspector-head{flex-wrap:wrap}.nv-candidate-head strong{width:100%}
 .nv-col-center,.nv-canvas-panel,.nv-graph-viewport{min-width:0}.nv-modal{max-height:90dvh;overflow:auto}
 .nv-graph-node.is-selected{outline:2px solid var(--nv-green);outline-offset:2px}
@@ -772,148 +699,448 @@
 .nv-graph-viewport { display: block; }
 .nv-graph-size { margin-inline: auto; }
 
-
-/* A chapter, with the cover on the left and the writing surface on the right. */
-.nv-folio {
-  min-height:100dvh;
-  padding:0 clamp(16px,5vw,84px) 44px;
-  color-scheme:light;color:#28372e;
-  background:radial-gradient(ellipse at 80% 10%,#faf8ee 0%,transparent 63%),#d8decf;
+/* The story desk. Only the canvas uses this compact masthead. */
+.nv-folio, .nv-studio, .nv-trial {
+  color-scheme: light;
+  color: var(--nv-ink);
+  font-family: var(--nv-font);
 }
-.nv-folio>header,.nv-book {width:min(1220px,100%);margin-inline:auto}
-.nv-folio>header,.nv-paper-toolbar,.nv-downloads,.nv-opening>div {
-  display:flex;align-items:center;justify-content:space-between;gap:12px;
+.nv-folio, .nv-studio {
+  min-height: 100dvh;
+  background: linear-gradient(138deg,#dfe9e7,transparent 55%),linear-gradient(27deg,#e8edeb,#faf5ea);
 }
-.nv-folio>header {min-height:84px;font-size:14px}
-.nv-folio>header h1 {font:700 24px/1.3 var(--nv-serif);letter-spacing:.12em;margin:0}
-.nv-folio>header a {color:#354d3f;text-underline-offset:5px}
-.nv-local-heading{display:flex;align-items:center;gap:10px}
-.nv-local-heading a{display:grid;place-items:center;border-radius:50%;background:#f5f6efa8;width:42px;height:42px}
-.nv-local-heading a:hover{background:white}
+.nv-folio {padding: 0 clamp(20px,5vw,86px) 42px}
+.nv-mast, .nv-paper-toolbar, .nv-tools, .nv-downloads, .nv-opening > div,
+.nv-trial header, .nv-trial footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.nv-mast {min-height: 68px; font-size: 14px}
+.nv-mast > a {color: var(--nv-primary); text-underline-offset: 5px}
+.nv-mast > [data-studio-hub], .nv-studio .nv-mast > [data-studio-hub] {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  color: var(--nv-primary);
+  border-radius: 8px;
+  padding: 0;
+}
+.nv-mast > [data-studio-hub]:hover {background: var(--nv-primary-soft)}
+.nv-mast > [data-studio-hub] svg {width: 21px; height: 21px}
+.nv-folio .nv-mast {min-height: clamp(76px,10.5dvh,116px)}
+.nv-mast h1, .nv-mast .nv-switcher {
+  margin: 0 auto 0 0;
+  font: 700 25px/1.25 var(--nv-serif);
+  letter-spacing: .075em;
+}
+.nv-mast h1 {padding-left: 16px; border-left: 1px solid #74888977}
+.nv-mast > span {color: var(--nv-muted)}
+.nv-mast .nv-top-status {padding: 0; background: none; font-variant-numeric: tabular-nums}
+.nv-mast button, .nv-tools button, .nv-downloads button, .nv-cover button, .nv-trial button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 8px 12px;
+  font: 500 14px/1.4 var(--nv-font);
+  color: inherit;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  cursor: pointer;
+  background: transparent;
+  white-space: nowrap;
+}
+.nv-mast button:hover, .nv-tools button:hover:not(:disabled), .nv-tools button[aria-pressed=true],
+.nv-downloads button:hover:not(:disabled), .nv-trial button:hover {
+  color: var(--nv-primary);
+  background: var(--nv-primary-soft);
+}
+.nv-mast button[data-nv-act=focus-writing] {
+  margin-left: 8px;
+  border-color: #8ba29d75;
+  color: var(--nv-primary);
+}
+.nv-mast button[aria-pressed=true] {background: var(--nv-surface)}
+.nv-folio > header, .nv-book {width: min(1264px,100%); margin-inline: auto}
 .nv-book {
-  display:grid;grid-template-columns:minmax(0,36fr) minmax(0,64fr);
-  min-height:clamp(530px,78dvh,940px);
-  background:#fffdf6;border-radius:7px 14px 14px 7px;
-  box-shadow:0 4px #f1ecda,0 5px #c3b9a399,0 8px #f2f1e7,0 30px 64px -15px #2b392e4a;
+  display: grid;
+  grid-template-columns: 30.5% minmax(0,1fr);
+  min-height: clamp(605px,80dvh,996px);
+  background: var(--nv-surface);
+  border-radius: 10px;
+  box-shadow: 0 1px 1px #233b392b,0 4px #f9f8f1,0 5px #1d343522,0 8px #f3f3eb,0 23px 48px -16px #1f494e38;
 }
+.nv-folio.is-focused .nv-book {display: block; width: min(920px,100%)}
+.nv-folio.is-focused .nv-cover {display: none}
+.nv-folio.is-focused .nv-paper {min-height: inherit}
 .nv-cover {
-  background:linear-gradient(transparent 52%,#1a413998 72%,#18372ef7 96%),url("river.svg") center 42%/cover;
-  border-radius:7px 0 0 7px;display:flex;align-items:flex-end;padding:clamp(22px,3vw,50px);color:#fff9ec;
-  box-shadow: inset 16px 0 20px -20px #162c19a6,inset -18px 0 25px -25px #102f23;
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px 0 0 10px;
+  background: var(--nv-night);
+  color: #fff8e8;
+  overflow: hidden;
 }
-.nv-opening {width:100%}
-.nv-opening h2 {font-weight:500;font-size:16px;margin:0}
-.nv-opening p {font:600 clamp(19px,1.65vw,24px)/1.7 var(--nv-serif);text-wrap:pretty;margin:9px 0 18px}
-.nv-folio button,.nv-downloads button {
-  font:600 14px/1.5 var(--nv-font);border:0;cursor:pointer;padding:9px 13px;
-  min-height:40px;border-radius:6px;color:inherit;background:transparent;
+.nv-night {
+  flex: 1;
+  min-height: 280px;
+  background: linear-gradient(transparent 86%,var(--nv-night)),url("night-ferry.svg") center 55%/cover;
 }
-.nv-opening>button {background:#fff7e755;border:1px solid #fff8dc99}
-.nv-opening>div button {text-decoration:underline;text-underline-offset:4px}
-.nv-opening button:hover {background:#ffffff36}
+.nv-opening {
+  position: relative;
+  padding: 0 clamp(24px,2.45vw,42px) clamp(28px,4.8dvh,58px);
+}
+.nv-opening > div {justify-content: space-between}
+.nv-opening h2 {
+  color: #ffd49b;
+  font: 500 16px/1.5 var(--nv-font);
+  letter-spacing: .08em;
+  margin: 0;
+}
+.nv-opening > div button {padding-inline: 6px; color: #dfedea}
+.nv-opening p {
+  font: 600 clamp(19px,1.6vw,24px)/1.73 var(--nv-serif);
+  letter-spacing: .025em;
+  min-height: 3.46em;
+  text-wrap: pretty;
+  margin: 8px 0 22px;
+}
+.nv-opening > button {border-color: #f3d5a780; padding-inline: 16px; gap: 14px}
+.nv-opening button:hover {color: #fff3cf; background: #ffffff17}
+.nv-opening button:focus-visible {outline-color: #ffe2a3}
 .nv-paper {
-  background:linear-gradient(90deg,#d5d0be57,transparent 5%),#fffdf6;
-  display:flex;flex-direction:column;gap:20px;min-width:0;border-radius:0 14px 14px 0;
-  padding:clamp(20px,3.3vw,50px) clamp(24px,4vw,58px);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  border-radius: inherit;
+  padding: clamp(24px,4.7dvh,56px) clamp(26px,4.1vw,64px);
+  background: var(--nv-surface);
+  container-type: inline-size;
 }
-.nv-paper-toolbar {font-size:14px;color:#696b59}
-.nv-paper-toolbar button {background:#edf0e7;flex:none;color:#36594a}
-.nv-paper-toolbar button:hover,.nv-downloads button:first-of-type:hover {background:#dfe8dc}
-.nv-paper :is(input,textarea) {
-  border:0;background:transparent;width:100%;padding:0;margin:0;min-width:0;
-  font-family:var(--nv-serif);color:#282f29;caret-color:#be4e2d;
+.nv-paper-toolbar {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--nv-line);
+  padding-bottom: 15px;
+  font-size: 14px;
 }
-.nv-paper :is(input,textarea):focus-visible {outline:2px solid #acbca9;outline-offset:6px}
-.nv-paper input,.nv-read h2 {font-size:clamp(24px,2.5vw,38px);font-weight:700;line-height:1.5;margin:0}
-.nv-paper textarea,.nv-read p {
-  background:repeating-linear-gradient(transparent 0 38px,#e8e8da 38px 39px);
-  font-size:19px;line-height:39px;letter-spacing:.025em;resize:none;flex:auto;min-height:245px;
+.nv-local-note,.nv-version-badge {display: inline-flex; align-items: center; gap: 8px; color: var(--nv-muted)}
+.nv-paper-toolbar > span svg {fill: var(--nv-rust); color: var(--nv-rust); flex: none}
+.nv-tools {gap: 2px; color: var(--nv-primary)}
+.nv-tools button {padding-inline: 10px}
+.nv-tools button:disabled, .nv-downloads button:disabled, .nv-trial button:disabled {
+  opacity: .57;
+  cursor: not-allowed;
 }
-.nv-paper :is(textarea,input)::placeholder {opacity:1;color:#858476}
-.nv-read {flex:auto;max-height:68dvh;overflow:auto;font-family:var(--nv-serif);overflow-wrap:anywhere}
-.nv-read p {white-space:pre-wrap;background:none}
-.nv-downloads {justify-content:flex-end;flex-wrap:wrap;gap:10px;color:#314c42}
-.nv-count {margin-right:auto;font:14px/1.6 var(--nv-font);font-variant-numeric:tabular-nums;color:#636751}
-.nv-downloads button {border:1px solid #c7cfbf}
-.nv-downloads button:last-child {background:#264d40;color:#fff;border-color:#264d40}
-.nv-downloads button:last-child:hover {background:#183d32}
-.nv-downloads button:disabled {opacity:.52;cursor:not-allowed}
-.nv-col-center .nv-downloads {margin-top:15px}
-.nv-col-center:has(>.nv-empty-editor) {
-  background:linear-gradient(#f6f3e2cc,#fbf9eda1),url("river.svg") center 53%/cover;
+.nv-paper > :is(input,textarea) {
+  border: 0;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border-radius: 0;
+  font-family: var(--nv-serif);
+  color: var(--nv-ink);
+  caret-color: var(--nv-rust);
+  background: none;
 }
-.nv-empty-editor {min-height:44dvh}
-.nv-editor-header {border-radius:8px;border:0;border-bottom:1px solid #dedccf;background:#fffdf7}
-.nv-title-input {font:700 26px/1.6 var(--nv-serif)}
-.nv-workbench .nv-btn.is-primary {background:#264d40;color:white;border-color:#264d40}
-.nv-workbench .nv-body-textarea {font-size:18px;line-height:2.1}
-.nv-workbench[data-view="editor"] .nv-col-center {padding:clamp(14px,1.75vw,30px)}
-.nv-workbench :is(.nv-title-input,.nv-mode-toggle,.nv-col-center) {max-width:100%;min-width:0}
-.nv-workbench .nv-title-input {flex-basis:100%}
+.nv-paper > :is(input,textarea)::placeholder {color: #778481; opacity: 1}
+.nv-paper > input:not(:focus) {text-overflow: ellipsis}
+.nv-paper > :is(input,textarea):focus-visible {
+  outline: none;
+  box-shadow: -2px 0 #bd6a4799;
+  padding-inline-start: 6px;
+  margin-inline-start: -6px;
+  width: calc(100% + 6px);
+}
+.nv-paper > input, .nv-read h2, .nv-first > h2 {
+  margin: 0;
+  font: 700 clamp(26px,4.8cqi,38px)/1.55 var(--nv-serif);
+  letter-spacing: .045em;
+}
+.nv-paper > textarea, .nv-read p {
+  resize: none;
+  font-size: 19px;
+  letter-spacing: .025em;
+  line-height: 39px;
+  flex: 1;
+  min-height: 240px;
+}
+.nv-paper > textarea {
+  background: repeating-linear-gradient(transparent 0 38px,var(--nv-rule) 38px 39px) local;
+  scrollbar-color: var(--nv-line) transparent;
+  scrollbar-width: thin;
+}
+.nv-read {
+  flex: 1;
+  min-height: 240px;
+  overflow: auto;
+  font-family: var(--nv-serif);
+  overflow-wrap: anywhere;
+}
+.nv-read p {margin: 14px 0; white-space: pre-wrap}
+.nv-downloads {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  border-top: 1px solid var(--nv-line);
+  padding-top: 19px;
+  color: var(--nv-primary);
+}
+.nv-count {margin-right: auto; font: 14px/1.6 var(--nv-font); font-variant-numeric: tabular-nums; color: var(--nv-muted)}
+.nv-downloads button,.nv-trial button {border-color: var(--nv-line)}
+.nv-downloads button[hidden] {display: none}
+.nv-downloads button[data-nv-act="undo-trial"] {color: var(--nv-rust); border-color: transparent}
+button.nv-solid {border-color: var(--nv-primary); background: var(--nv-primary); color: white; padding-inline: 19px}
+button.nv-solid:hover:not(:disabled) {background: #09353e; color: white}
+.nv-proof {
+  padding: 12px 14px;
+  border-left: 3px solid var(--nv-rust);
+  background: var(--nv-amber-soft);
+  max-height: 23dvh;
+  overflow: auto;
+}
+.nv-proof p {font-size: 16px; line-height: 1.6; margin: 0}
+.nv-proof button {
+  display: block;
+  text-align: left;
+  background: none;
+  color: #5b3f17;
+  font-size: 16px;
+  padding: 6px 0;
+  border: none;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.nv-proof span {font-size: 14px}
 
-@media(max-width:860px) {
-  .nv-book {grid-template-columns:minmax(0,1fr);min-height:auto}
-  .nv-cover {
-    background:linear-gradient(90deg,#15362ded,#18372e95 62%,#12342515),url("river.svg") right 46%/cover;
-    border-radius:8px 8px 0 0;padding:14px 18px;
+/* Author navigation and chapter directory */
+.nv-studio .nv-mast {padding: 0 20px; background: var(--nv-surface); border-bottom: 1px solid var(--nv-line)}
+.nv-studio .nv-mast .studio-hub-link span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.nv-mast .nv-switcher {min-width: 0; padding-inline: 8px; font-size: 21px}
+.nv-mast .nv-switcher span:first-of-type {white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0}
+.nv-mast .nv-switcher svg {flex: none; color: var(--nv-primary)}
+#nv-menu {
+  inset: 60px auto auto 72px;
+  margin: 0;
+  padding: 10px;
+  border-radius: 10px;
+  color: var(--nv-ink);
+  background: var(--nv-surface);
+  border: 1px solid var(--nv-line);
+  box-shadow: 0 10px 36px #19383724;
+  max-height: calc(100dvh - 80px);
+}
+#nv-menu .studio-nav {flex-direction: column; gap: 1px; padding: 0}
+#nv-menu .studio-nav-link {
+  flex: auto;
+  flex-direction: row;
+  min-height: 42px;
+  margin-top: 0;
+  padding: 8px 16px;
+  color: var(--nv-ink);
+  font-size: 16px;
+}
+#nv-menu .studio-nav-link:is(:hover,.is-active) {background: var(--nv-primary-soft)}
+.nv-studio .studio-content {color: var(--nv-ink)}
+.nv-studio .studio-content:has(.nv-start) {padding: 30px clamp(18px,4vw,80px)}
+.nv-start {width: min(1040px,100%); grid-template-columns: 36% minmax(0,1fr); min-height: clamp(604px,77dvh,860px)}
+.nv-first > h2 {font-size: clamp(25px,5cqi,32px)}
+.nv-first .nv-field:last-of-type {flex: 1}
+.nv-first textarea {flex: 1; font: 18px/1.95 var(--nv-serif); resize: vertical}
+.nv-first .nv-modal-actions {border: 0; padding: 0}
+.nv-jacket {background: url("night-ferry.svg") center 56%/cover; min-height: 150px; margin: -18px -16px 0}
+.nv-chapter-item strong {overflow-wrap: anywhere}
+.nv-editor-actions {margin-bottom: 14px}
+.nv-mode-toggle {margin-right: auto}
+.nv-col-center .nv-paper {
+  flex: 1;
+  border-radius: 9px;
+  padding: clamp(20px,2.45vw,40px);
+  gap: 16px;
+  box-shadow: 0 2px 4px #163e4012,0 10px 30px -20px #163e403b;
+}
+.nv-col-center .nv-paper-toolbar {padding-bottom: 12px}
+.nv-col-center .nv-downloads {padding-top: 14px}
+.nv-jump, .is-focused .nv-jump {display: none}
+.nv-right-tabs {background: var(--nv-night); padding: 9px}
+.nv-right-tabs button {color: #f8f5ea; padding-inline: 4px}
+.nv-right-tabs button.is-active {color: var(--nv-primary); background: var(--nv-surface)}
+.nv-col-right {background: #f7f8f4}
+.nv-right-body input,.nv-right-body textarea,.nv-right-body select {background: white}
+.nv-workbench .nv-col-left {background: #f3f6f3}
+.nv-chapter-list {gap: 3px}
+.nv-workbench :is(.nv-col-left,.nv-col-right,.nv-col-center):focus-visible {outline-offset: -3px}
+.nv-col-left .nv-jump, .nv-col-right .nv-jump {align-self: flex-start; text-decoration: underline; text-underline-offset: 4px}
+.nv-recovery {margin-block: 0}
+.nv-recovery p {margin: 0 0 8px}
+@media (min-width:1181px) {
+  .nv-workbench[data-view=editor] > :is(.nv-col-left,.nv-col-right) {max-height: max(640px,calc(100dvh - 68px))}
+}
+@media (max-width:1180px) {
+  .nv-workbench:not(.is-focused) .nv-jump[href="#nv-assistant"], .nv-col-right .nv-jump {display: inline-flex}
+  .nv-col-right .nv-jump {margin-inline-start: 12px}
+  .nv-workbench .nv-col-center {min-height: max(600px,calc(100dvh - 68px))}
+  .nv-workbench .nv-col-left {max-height: max(600px,calc(100dvh - 68px))}
+}
+.nv-jump {
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  min-height: 40px;
+  text-decoration: none;
+  color: var(--nv-primary);
+  font: 600 14px/1.4 var(--nv-font);
+}
+
+/* Local side-by-side rewrite. The modal lives outside the editor render tree. */
+.nv-trial {
+  width: min(940px,93vw);
+  max-width: none;
+  max-height: 92dvh;
+  border: none;
+  border-radius: 12px;
+  padding: clamp(18px,3vw,38px);
+  background: var(--nv-surface);
+  box-shadow: 0 24px 80px #091c2861;
+}
+.nv-trial::backdrop {background: #0a27309c; backdrop-filter: blur(4px)}
+.nv-trial header {justify-content: space-between; flex-wrap: wrap}
+.nv-trial h2 {font: 700 27px/1.5 var(--nv-serif); margin: 0}
+.nv-trial span {font-size: 14px; color: var(--nv-muted)}
+.nv-versions {display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; margin: 24px 0}
+.nv-versions h3,.nv-versions label {font: 600 16px/1.6 var(--nv-font); margin: 0}
+.nv-versions p, .nv-versions textarea {
+  display: block;
+  height: clamp(200px,38dvh,390px);
+  width: 100%;
+  margin: 8px 0 0;
+  padding: 17px;
+  overflow: auto;
+  font: 400 18px/1.9 var(--nv-serif);
+  border: 1px solid var(--nv-line);
+  border-radius: 7px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--nv-ink);
+  resize: none;
+}
+.nv-versions p {background: var(--nv-surface-soft); border-color: transparent}
+.nv-versions mark {background: #ffdcab; color: #753e22}
+.nv-versions mark:empty {border-left: 2px solid var(--nv-rust)}
+.nv-versions textarea:focus {outline: 2px solid var(--nv-primary); outline-offset: 1px}
+.nv-trial footer {justify-content: flex-end; flex-wrap: wrap}
+.nv-trial footer span {margin-right: auto}
+@container (max-width: 590px) {
+  .nv-local-note + .nv-tools {justify-content: space-between; width: 100%}
+  .nv-paper-toolbar:has(.nv-local-note) {flex-direction: column; gap: 6px; align-items: flex-start; padding-bottom: 7px}
+  .nv-tools button {padding-inline: 5px}
+  .nv-downloads {gap: 6px; padding-top: 12px}
+  .nv-downloads button {padding-inline: 9px}
+  .nv-downloads:has([data-nv-act="undo-trial"]:not([hidden])) .nv-count {flex-basis: 54%}
+}
+@container (max-width: 436px) {
+  .nv-paper-toolbar .nv-version-badge {display: none}
+  .nv-tools {justify-content: space-between; width: 100%}
+  .nv-tools button {gap: 4px}
+  .nv-downloads {justify-content: space-between}
+  .nv-downloads .nv-count {flex-basis: 100%}
+  .nv-downloads button:not([data-nv-act=undo-trial]) {flex: 1 0 auto}
+  .nv-downloads button.nv-solid {padding-inline: 12px}
+  .nv-paper > textarea, .nv-read p {font-size: 18px}
+}
+@container (max-width: 310px) {
+  .nv-tools svg, .nv-downloads svg {display: none}
+  .nv-downloads {gap: 4px}
+  .nv-downloads button, .nv-downloads button.nv-solid {padding-inline: 5px}
+}
+@media (max-width: 960px) {
+  .nv-book {grid-template-columns: 32% minmax(0,1fr)}
+  .nv-opening {padding-inline: 19px}
+  .nv-folio {padding-inline: 20px}
+}
+@media (max-width: 800px) {
+  .nv-folio {padding: 0 16px 32px}
+  .nv-folio .nv-mast {min-height: 68px}
+  .nv-book {grid-template-columns: minmax(0,1fr); min-height: calc(100dvh - 102px); grid-template-rows: auto 1fr}
+  .nv-cover {border-radius: 10px 10px 0 0; flex-direction: row; min-height: 168px}
+  .nv-night {
+    min-height: 0;
+    flex: none;
+    width: min(36%,230px);
+    background: linear-gradient(90deg,transparent 75%,var(--nv-night)),url("night-ferry.svg") center 52%/cover;
   }
-  .nv-opening {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center}
-  .nv-opening>div {grid-column:1/-1}
-  .nv-opening h2 {font-size:14px}
-  .nv-opening p {font-size:17px;margin:0;font-weight:600;line-height:1.6}
-  .nv-opening button {padding:6px 9px}
-  .nv-opening>button {background:#214339e8;border:1px solid #fff8dc77}
-  .nv-paper {gap:12px;border-radius:0 0 9px 9px;background:#fffdf6}
-  .nv-paper textarea {min-height:clamp(240px,39dvh,440px)}
-  .nv-folio>header {min-height:68px}
-  .nv-folio>header h1 {font-size:21px}
-  .nv-workbench[data-view="editor"]>.nv-col-center {grid-row:1}
-  .nv-workbench .nv-editor-actions {gap:7px}
-  .nv-editor-header {padding:10px 12px;gap:8px}
-  .nv-workbench .nv-body-textarea {padding:16px}
-
+  .nv-opening {align-self: center; flex: 1; padding: 10px 18px 16px 4px}
+  .nv-opening h2 {font-size: 14px}
+  .nv-opening > div button {padding-inline: 2px}
+  .nv-opening p {font-size: 18px; margin: 0 0 8px; min-height: 0; line-height: 1.58}
+  .nv-opening > button {padding: 6px 12px; gap: 8px}
+  .nv-paper {padding: 20px 24px; gap: 12px}
+  .nv-paper > textarea, .nv-read {min-height: 252px}
+  .nv-studio .studio-content:has(.nv-start) {padding: 10px 12px 30px}
 }
-@media(max-width:560px) {
-  .nv-folio {padding-inline:10px;padding-bottom:30px}
-  .nv-folio>header {padding-inline:6px}
-  .nv-folio>header span {max-width:118px;text-align:right}
-  .nv-paper {padding:16px}
-  .nv-paper-toolbar {gap:7px}
-  .nv-paper-toolbar button,.nv-downloads button {padding:8px}
-  .nv-downloads {gap:6px}
-  .nv-paper textarea,.nv-read p {font-size:18px}
+@media (max-width: 760px) {
+  .nv-workbench .nv-col-center {order: -1; min-height: max(550px,calc(100dvh - 97px)); padding: 12px}
+  .nv-workbench:not(.is-focused) .nv-jump[href="#nv-chapters"], .nv-col-left .nv-jump {display: inline-flex}
+  .nv-jacket {display: none}
+  .nv-studio .nv-mast {padding-inline: 12px; gap: 8px}
+  .nv-col-center .nv-paper {gap: 12px}
+  .nv-workbench .nv-col-left {max-height: 50dvh}
+  .nv-top-status {white-space: nowrap}
+  .nv-mode-btn {padding: 7px}
+  .nv-editor-actions {gap: 4px}
+  .nv-editor-actions .nv-btn.is-small {padding-inline: 8px; min-height: 40px}
+  .nv-versions {grid-template-columns: minmax(0,1fr); margin: 14px 0; gap: 14px}
+  .nv-versions p {height: auto; max-height: 20dvh}
+  .nv-versions textarea {height: max(130px,26dvh)}
+  .nv-trial footer span {width: 100%}
 }
-@media(prefers-reduced-motion:no-preference) {
-  html:not([data-hub-motion=off]) .nv-book {animation:nv-turn .55s ease both}
-  @keyframes nv-turn {from{opacity:.45;transform:translateY(9px)}}
+@media (max-width: 560px) {
+  .nv-folio {padding: 0 10px 30px}
+  .nv-folio .nv-mast {min-height: 62px}
+  .nv-mast {gap: 6px}
+  .nv-mast h1 {font-size: 20px; letter-spacing: 0; padding-left: 9px; white-space: nowrap}
+  .nv-mast button[data-nv-act=focus-writing] {padding: 7px; gap: 4px; margin-left: 0}
+  .nv-folio .nv-mast > span {max-width: 116px; line-height: 1.35; text-align: right}
+  .nv-studio .nv-mast {flex-wrap: wrap; padding-block: 8px; row-gap: 1px; min-height: 58px}
+  .nv-mast .nv-switcher {font-size: 19px; max-width: calc(100% - 160px); padding-left: 0}
+  .nv-mast:not(:has([data-nv-act=focus-writing])) .nv-switcher {max-width: calc(100% - 58px)}
+  .nv-top-status {order: 1; width: 100%; text-align: right}
+  #nv-menu {inset: 52px auto auto 20px}
+  .nv-editor-actions {justify-content: space-between; margin-bottom: 10px; gap: 2px}
+  .nv-editor-actions .nv-mode-toggle {gap: 0; padding: 2px; margin-right: 0}
+  .nv-mode-btn {padding-inline: 6px}
+  .nv-jump {padding-inline: 4px}
+  .nv-editor-actions .nv-btn.is-small {padding-inline: 6px}
+  .nv-paper, .nv-col-center .nv-paper {padding: 16px 18px}
+  .nv-night {width: 35%}
+  .nv-opening {padding: 8px 14px 12px 5px}
+  .nv-opening p {font-size: 17px}
+  .nv-opening > div {gap: 5px}
+  .nv-tools {gap: 0}
+  .nv-book {min-height: calc(100dvh - 92px)}
+  .nv-proof {padding: 8px 10px}
+  .nv-proof button {padding: 8px 0}
+  .nv-mast > [data-studio-hub] {width: 36px}
+  .nv-trial h2 {font-size: 24px}
 }
-
-/* Chapters, working pages and the proof sheet share the same manuscript. */
-.nv-workbench .nv-col-left {background:#edf1e6}
-.nv-jacket {background:url("river.svg") center 52%/cover;min-height:112px;margin:-18px -16px 0;border-bottom:3px solid #be9f70}
-.nv-workbench .nv-col-left .nv-select {color:#253d31;background:#fffff5;border:1px solid #b9c7b7}
-.nv-workbench .nv-col-right {background:#f8f8f0}
-.nv-workbench .nv-editor-header {background:none;border:0;padding:0 1px 14px}
-.nv-workbench .nv-editor-actions {row-gap:8px}
-.nv-workbench .nv-right-tabs {background:#193d33;color:white;padding:9px}
-.nv-workbench .nv-right-tabs button {color:#ebf2e6}
-.nv-workbench .nv-right-tabs button.is-active {color:#173f32;background:#f9fcf1}
-.nv-workbench .nv-read {padding:clamp(15px,3vw,46px);border-radius:10px;background:#fffdf4;color:#2b2a23}
-.nv-workbench .nv-read p {margin-top:14px}
-.nv-workbench .nv-read h2 {font-family:"Songti SC","STSong","SimSun",serif}
-.nv-workbench .nv-body-textarea {background:#fffef8;color:#26261e}
-.nv-proof {padding:12px 14px;border-left:3px solid #927241;background:#ece6d1;max-height:30dvh;overflow:auto}
-.nv-proof p {font-size:16px;line-height:1.6;margin:0}
-.nv-proof button {display:block;text-align:left;background:none;color:#5b3f17;
-  font-size:16px;padding:6px 0;border:none;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
-.nv-proof span {font-size:14px}
-.nv-downloads button[aria-pressed=true] {background:#e5ebdf;color:#284231}
-.nv-workbench .nv-downloads {gap:7px}
-.nv-workbench .nv-downloads button {font-size:14px;padding-inline:10px}
-@media(max-width:540px) {
-  .nv-proof {padding:8px 10px}
-  .nv-workbench .nv-downloads {justify-content:flex-start;gap:6px}
-  .nv-workbench .nv-downloads button {padding-inline:7px}
-  .nv-workbench .nv-downloads .nv-count {width:100%}
-  .nv-jacket {margin:0;min-height:84px}
+@media (max-width: 370px) {
+  .nv-mast > button[data-nv-act=focus-writing] svg, .nv-opening button svg {display: none}
+  .nv-studio .nv-mast {gap: 3px}
+  .nv-editor-actions .nv-btn.is-small, .nv-editor-actions .nv-mode-btn {padding-inline: 4px}
+  .nv-editor-actions {flex-wrap: wrap; justify-content: flex-start}
+  .nv-mast h1 {font-size: 18px}
 }
+.nv-paper ::selection,.nv-versions ::selection {color: #11343c; background: #c4e4de}
+html:has(.nv-trial[open]) {overflow: hidden}

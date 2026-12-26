@@ -9,12 +9,36 @@
   <link rel="stylesheet" href="canvas.css">
   <link rel="stylesheet" href="/apps/hub-workbench-unified.css">
   <link rel="stylesheet" href="edition.css">
+  <link rel="preload" href="night-ferry.svg" as="image">
   <link rel="modulepreload" href="edition.mjs">
   <link rel="modulepreload" href="edition-book.mjs">
   <link rel="modulepreload" href="edition-cover.mjs">
+  <link rel="modulepreload" href="trial.mjs">
 </head>
 <body>
   <div id="root"><div class="loading" role="status">正在打开创作画布…</div></div>
+  <dialog class="nv-trial" id="nv-trial" aria-labelledby="nv-trial-title">
+    <form method="dialog">
+      <header>
+        <h2 id="nv-trial-title">选段试写</h2>
+        <span id="nv-trial-scope"></span>
+      </header>
+      <div class="nv-versions">
+        <section>
+          <h3>原文</h3>
+          <p tabindex="0" id="nv-trial-original"></p>
+        </section>
+        <label>新版
+          <textarea autofocus id="nv-trial-draft" spellcheck="false" autocomplete="off"></textarea>
+        </label>
+      </div>
+      <footer>
+        <span id="nv-trial-hint" role="status"></span>
+        <button type="submit" value="cancel">取消</button>
+        <button type="submit" value="apply" class="nv-solid" title="Ctrl / ⌘ + Enter" aria-keyshortcuts="Control+Enter Meta+Enter" disabled>采用新版</button>
+      </footer>
+    </form>
+  </dialog>
   <template id="nv-edition-template">
     <dialog class="nv-edition" aria-labelledby="ed-heading">
       <header class="ed-head">

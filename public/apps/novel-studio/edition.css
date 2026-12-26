@@ -1,13 +1,3 @@
-.nv-downloads {container:nv-export / inline-size}
-.nv-downloads [data-nv-act=edition] {display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
-@container nv-export (max-width:540px) {
-  .nv-downloads .nv-count {flex-basis:calc(100% - 114px)}
-  .nv-workbench .nv-downloads .nv-count {flex-basis:calc(100% - 185px)}
-  .nv-downloads [data-nv-act=edition] {flex:auto}
-}
-@container nv-export (max-width:285px) {
-  .nv-downloads [data-nv-act=edition] svg {display:none}
-}
 html:has(.nv-edition[open]) {overflow:hidden}
 .nv-edition {
   --ink:#183e33;--paper:#fffdf5;--line:#d7d6c5;

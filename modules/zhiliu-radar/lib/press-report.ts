@@ -43,6 +43,7 @@ article:target{background:#fff5cc}
 article>b{font:italic 32px/1.2 Georgia,serif;color:var(--red)}
 h2{font-size:clamp(22px,2.3vw,30px)}
 p{margin:9px 0 0;white-space:pre-wrap}
+.lead{font:600 18px/1.8 var(--serif);padding:4px 0 4px 18px;border-left:3px solid var(--red);margin:0 0 24px}
 a,article small{display:block;font-size:14px;line-height:1.6;margin-top:10px}
 a{color:#235949;text-decoration-thickness:1px;text-underline-offset:3px}
 footer{margin-top:22px}
@@ -59,7 +60,7 @@ footer{margin-top:22px}
 }`;
 
 /** A standalone, script-free edition. Only the final visible selection travels with the file. */
-export function pressReport(title:string, clips:Clip[], sample=false) {
+export function pressReport(title:string, clips:Clip[], sample=false, lead='') {
   const rows = clips.map(({title,summary,sources})=>({title,summary:summary || '',sources:sources.filter(link=>{
     if (!URL.canParse(link)) return false;
     const u = new URL(link);
@@ -87,7 +88,7 @@ export function pressReport(title:string, clips:Clip[], sample=false) {
     ...[...sites.values()].map(id=>'main:has(option[value="'+id+'"]:checked) article:not(.'+id+'){display:none}'),
     ...rows.map((_,i)=>'main:has(option[value="a'+i+'"]:checked) article:not(#story-'+(i+1)+'){display:none}'),
   ];
-  const payload = JSON.stringify({title, sample, rows}).replaceAll('<','\\u003c').replaceAll('>','\\u003e').replaceAll('&','\\u0026');
+  const payload = JSON.stringify({title, sample, rows, lead:lead || undefined}).replaceAll('<','\\u003c').replaceAll('>','\\u003e').replaceAll('&','\\u0026');
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
@@ -98,6 +99,7 @@ export function pressReport(title:string, clips:Clip[], sample=false) {
 <div class="hero"><div><h1>${escape(title)}</h1>
 <aside><span>${rows.length} 条选读</span><span>${sites.size-Number(!!missing)} 个来源站点</span>${missing?'<span>'+missing+' 条未附链接</span>':''}</aside></div>
 <figure><figcaption>站点覆盖 · 篇数${counts.length>4?'前四':''}</figcaption>${chart}</figure></div>
+${lead.trim()?'<p class="lead">'+escape(lead.trim())+'</p>':''}
 <nav><label for="scope">回看</label><select id="scope"><option value="all">全部选读 · 按来源或篇目筛看</option>
 <optgroup label="按来源">${options}</optgroup>
 <optgroup label="按篇目">${rows.map((row,i)=>'<option value="a'+i+'">'+number(i)+' · '+escape(row.title)+'</option>').join('')}</optgroup>

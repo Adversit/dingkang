@@ -9,17 +9,21 @@ import {compareFiles, readExcerpts} from './local-pdf';
 import {MatchDialog,OriginalPage} from './local-reader';
 import styles from './local-review.module.css';
 import {ExcerptDesk} from './local-excerpts';
+import {ReadingLamp} from './reading-lamp';
+import {demoFiles} from '../lib/demo';
 import {readArchive, restoreExcerpts, textLimits, type Desk, type ExcerptArchive} from '../lib/local-excerpts';
 
 type Change = (review:Desk|null)=>void;
 const isArchive=(file:File)=>/\.html?$/i.test(file.name)||file.type==='text/html';
 const archiveTypes='.html,.htm,text/html';
 const excerptTypes='.pdf,.txt,.md,application/pdf,text/plain,text/markdown,'+archiveTypes;
+const example=demoFiles[0];
+const examplePath='/assets/zhizheng-research/'+encodeURIComponent(example.name);
 export const deskDirty=(desk:Desk)=>'source' in desk ? desk.edited : reviewDirty(desk);
 
 /** Separate input from the library attachment picker. This path never opens a server project. */
-export function LocalPicker({onReview,current,onBusy,children,singleOnly=false}:{
-  onReview:Change;current?:Desk;onBusy?:(status:boolean)=>void;children?:ReactNode;singleOnly?:boolean;
+export function LocalPicker({onReview,current,onBusy,children,singleOnly=false,study=false}:{
+  onReview:Change;current?:Desk;onBusy?:(status:boolean)=>void;children?:ReactNode;singleOnly?:boolean;study?:boolean;
 }) {
   const input=useRef<HTMLInputElement>(null);
   const single=useRef<HTMLInputElement>(null);
@@ -43,10 +47,10 @@ export function LocalPicker({onReview,current,onBusy,children,singleOnly=false}:
     onBusy?.(false);
   }
 
-  async function choose(files:File[],one=false) {
-    if (!files.length||job.current) return;
+  async function choose(files:File[],mode:'pair'|'single'|'example'='pair') {
+    if ((!files.length&&mode!=='example')||job.current) return;
     setError('');
-    if (!one) {
+    if (mode==='pair') {
       if (first) files.unshift(first);
       if (files.length>2) {setError('每次对读两份 PDF。请重新选择两份。');return;}
       try {
@@ -57,7 +61,7 @@ export function LocalPicker({onReview,current,onBusy,children,singleOnly=false}:
       }
       if (files.length===1) {setFirst(files[0]);return;}
     }
-    const reports=one?files.filter(isArchive):[];
+    const reports=mode==='single'?files.filter(isArchive):[];
     const needsCheck=!!reports.length||!!pending;
     const canReplace=()=>!current||!deskDirty(current)||confirm('替换后会清空这次选择和未导出的批注。继续吗？');
     if (!needsCheck&&!canReplace()) return;
@@ -67,25 +71,34 @@ export function LocalPicker({onReview,current,onBusy,children,singleOnly=false}:
     onBusy?.(true);
     try {
       const {signal}=controller;
-      if (!one) {
+      if (mode==='pair') {
         const review=await compareFiles(files[0],files[1],setProgress,signal);
         if (!signal.aborted) onReview(review);
         return;
       }
       if (files.length-reports.length>1||reports.length>1)
         throw new Error('请选择一份原件，或同时选中一份原件和一份 HTML 摘录单。');
-      const original=files.find(f=>f!==reports[0]);
+      let original=files.find(f=>f!==reports[0]);
+      if (mode==='example') {
+        setProgress('正在打开示例 PDF…');
+        const response=await fetch(examplePath,{signal,credentials:'omit',mode:'same-origin'});
+        if (!response.ok) throw new Error();
+        original=new File([await response.arrayBuffer()],example.name,{type:'application/pdf'});
+      }
       if (reports.length) setProgress('正在核对摘录单…');
       const packet=reports.length?await readArchive(reports[0]):pending;
       signal.throwIfAborted();
       const sheet=original?await readExcerpts(original,setProgress,signal)
         :current&&'source' in current?current:null;
+      signal.throwIfAborted();
       if (!sheet) {setPending(packet);return;}
+      if (mode==='example'&&sheet.source.hash!==example.hash) throw new Error();
       const next=packet?restoreExcerpts(sheet.source,packet):sheet;
       if (packet&&!canReplace()) return;
       onReview(next);
     } catch(reason) {
-      if(!controller.signal.aborted) setError((reason as Error).message||'暂时无法读取文件，请重选或粘贴原文。');
+      if(!controller.signal.aborted) setError(mode==='example'?'示例 PDF 暂时无法验证或读取。请重试，或使用自己的资料。':
+        (reason as Error).message||'暂时无法读取文件，请重选或粘贴原文。');
     } finally {
       if(job.current===controller) {
         job.current=null;
@@ -96,13 +109,21 @@ export function LocalPicker({onReview,current,onBusy,children,singleOnly=false}:
   }
 
   const sourceAction=current?'更换资料':first?'摘录这一份':pending?'选择原件':'制作摘录单';
-  return <div className={styles.filePicker} data-compact={!!current} data-reopening={!!pending}>
+  return <div className={styles.filePicker} data-compact={!!current} data-reopening={!!pending} data-study={study}>
+    {study&&<div className={styles.intro}>
+      <ReadingLamp/>
+      <h2>{first?'再选一份资料':pending?'核对原件':'打开资料，摘录原文'}</h2>
+      <p>文件在本机读取。导出批注时附上出处和页码或行号。</p>
+      {!first&&!pending&&<button type="button" disabled={!!progress} onClick={()=>void choose([],'example')}>
+        试读示例 PDF <ChevronRight size={18}/>
+      </button>}
+    </div>}
     {(!current||singleOnly)&&<>
       <input ref={single} type="file" multiple accept={excerptTypes} hidden
         aria-label="本机摘录文件" data-local-single
-        onChange={e=>{const files=Array.from(e.target.files??[]);e.target.value='';void choose(files,true);}}/>
+        onChange={e=>{const files=Array.from(e.target.files??[]);e.target.value='';void choose(files,'single');}}/>
       <button type="button" ref={chooseOriginal} className={styles.pickFiles+' '+styles.single} title={limitsText+textLimits}
-        onClick={()=>{if(first) void choose([first],true);else single.current?.click();}}
+        onClick={()=>{if(first) void choose([first],'single');else single.current?.click();}}
         disabled={!!progress} aria-label={sourceAction}>
         <BookOpen size={20}/><span>{sourceAction}
           {!current&&!first&&!pending&&<small>PDF · TXT · MD</small>}</span>
@@ -112,7 +133,7 @@ export function LocalPicker({onReview,current,onBusy,children,singleOnly=false}:
         onChange={e=>{
           const files=Array.from(e.target.files??[]);e.target.value='';
           if (!files.length) return;
-          if (files.some(isArchive)) void choose(files,true);
+          if (files.some(isArchive)) void choose(files,'single');
           else setError(current?'请选择与当前原件配套的 HTML 摘录单。':
             '重开需要「下载摘录单」生成的 HTML。只有原件时，点「制作摘录单」开始摘录。');
         }}/>
@@ -184,6 +205,7 @@ export function LocalReview({review,onReview}:{review:Desk;onReview:Change}) {
   const [busy,setBusy]=useState(false);
   const [edition,setEdition]=useState(0);
   if ('source' in review) return <ExcerptDesk key={edition} sheet={review} busy={busy} onChange={onReview}>
+    {review.source.hash===example.hash&&<a className={styles.original} href={examplePath} download={example.name}>下载示例原件</a>}
     <LocalPicker current={review} onReview={next=>{setEdition(i=>i+1);onReview(next);}} onBusy={setBusy} singleOnly/>
   </ExcerptDesk>;
   return <PDFReview review={review} onReview={onReview}/>;

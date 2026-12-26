@@ -98,6 +98,7 @@
   function syncDraftFromScene() {
     reading = false;
     proofing = false;
+    lastTrial = null;
     const p = getProject();
     if (p && p.id !== projectId) projectId = p.id;
     const s = getScene();
@@ -395,9 +396,9 @@
     }
   }
 
-  function chapterStatus() {
+  function chapterStatus(characters = countCharacters(draftBody)) {
     const state = busy ? '正在同步…' : pending ? '保存待确认' : conflict ? '云端版本待核对' : dirty ? '有未保存修改' : '已同步';
-    return `${state} · 本章 ${countCharacters(draftBody).toLocaleString('zh-CN')} 字`;
+    return `${state} · 本章 ${characters.toLocaleString('zh-CN')} 字`;
   }
 
   function candidateCurrent() {
@@ -415,23 +416,39 @@
     </section>`;
   }
 
+  const marks = {
+    workspace: '<path d="M3 5h18M3 12h18M3 19h18"/>',
+    passage: '<path d="M9 4H4v14h5M15 6h5v14h-5M8 9h7M8 13h4"/>',
+    focus: '<path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M9 12h6"/>',
+    eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+    pen: '<path d="m16 3 5 5-10 10-7 2 2-7Zm-7 12-5 5m9-14 5 5"/>',
+    shuffle: '<path d="M21 5v5h-5M3 19v-5h5M5 9a8 8 0 0 1 15-1l1 2M3 14l1 2a8 8 0 0 0 15-1"/>',
+    insert: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
+    proof: '<path d="M4 6h15M4 12h8M4 18h4m4-2 3 3 6-7"/>',
+    book: '<path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>',
+    page: '<path d="M5 3h14v18l-7-5-7 5Z"/>',
+  };
+
+  function mark(name) {
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="18" height="18">${marks[name]}</svg>`;
+  }
+
+  function focusButton() {
+    return `<button type="button" data-nv-act="focus-writing" aria-pressed="${focusWriting}">
+      ${mark('focus')}<span>${focusWriting ? '退出专注' : '专注写作'}</span></button>`;
+  }
+
   function studioShell(content) {
     const p = getProject();
     const s = getScene();
-    const statusHtml = account && archive && s
-      ? `<span class="nv-top-status">${chapterStatus()}</span>`
-      : '';
-    const actionsHtml = `
-      ${p ? `<button type="button" class="nv-btn" data-nv-act="focus-writing" aria-pressed="${focusWriting}">${focusWriting ? '退出专注' : '专注写作'}</button>` : ''}
-
-    `;
     return window.NovelStudio?.shell
       ? window.NovelStudio.shell({
-          active: 'canvas',
-          title: p ? `${p.name} · ${s?.title || '创作工作台'}` : 'AI 小说工坊',
+          active: 'canvas', compact: true,
+          title: p ? p.name : 'AI 小说工坊',
           content,
-          status: statusHtml,
-          actions: actionsHtml,
+          status: s ? `<span class="nv-top-status">${chapterStatus()}</span>` : '',
+          actions: s ? focusButton() : '',
         })
       : `<main>${content}</main>`;
   }
@@ -446,14 +463,58 @@
   let reading = false;
   let proofing = false;
   let writingCursor = 0;
+  let writingScroll = 0;
+  let lastTrial = null;
   let exportedDraft = '';
+
+  function canUndoTrial() {
+    return lastTrial && lastTrial.after === draftBody;
+  }
+
+  function replacePassage(field, text, start, end) {
+    field.focus({preventScroll:true});
+    field.setRangeText(text, start, end, 'select');
+    field.dispatchEvent(new Event('input', {bubbles:true}));
+  }
+
+  async function openTrial(button) {
+    const field = root.querySelector('#nv-draft-body');
+    const text = field.value;
+    const start = field.selectionStart;
+    const end = field.selectionEnd;
+    const scene = sceneId;
+    const project = projectId;
+    // The model list can finish loading and replace the DOM while the dialog is open.
+    const current = () => project === projectId && scene === sceneId &&
+      root.querySelector('#nv-draft-body')?.value === text;
+    button.disabled = true;
+    try {
+      const tools = await import('./trial.mjs').catch(() => null);
+      if (!tools) return showToast('试写工具未能打开，请继续在正文中编辑。');
+      if (!current()) return showToast('正文已变动，请重新选择。');
+      const part = tools.passage(text, start, end);
+      if (!part) return showToast('请选择含有正文的段落。');
+      const revision = await tools.tryPassage(part, countCharacters);
+      if (!current()) return showToast('正文已变动，已保留当前内容。');
+      const editor = root.querySelector('#nv-draft-body');
+      if (revision === null) {
+        editor.focus({preventScroll:true});
+        editor.setSelectionRange(start, end);
+        return;
+      }
+      replacePassage(editor, revision, part.start, part.end);
+      lastTrial = {after:draftBody, start:part.start, end:part.start + revision.length, original:part.original};
+      root.querySelector('[data-nv-act="undo-trial"]').hidden = false;
+    } finally {
+      button.disabled = !draftBody.trim();
+    }
+  }
 
   function countCharacters(text) {
     return Array.from(text.replace(/\s/g, '')).length;
   }
 
-  function manuscriptStats() {
-    const characters = countCharacters(draftBody);
+  function manuscriptStats(characters = countCharacters(draftBody)) {
     const paragraphs = draftBody.split(/\n/).filter(row => row.trim()).length;
     return characters + ' 字 · ' + paragraphs + ' 段';
   }
@@ -494,19 +555,32 @@
       '</h2><p>'+(E(draftBody)||'回到写作，写下第一句。')+'</p></div>';
   }
 
-  function exportButtons() {
-    const disabled = !draftTitle.trim() && !draftBody.trim() ? 'disabled' : '';
-    return `${proofing ? proofread() : ''}<div class="nv-downloads">
-      <span class="nv-count">${manuscriptStats()}</span>
-      ${!localMode ? '<button type="button" data-nv-act="read-chapter" aria-pressed="'+reading+'">'+(reading?'继续写作':'阅读预览')+'</button>' : ''}
-      <button type="button" data-nv-act="proofread" aria-pressed="${proofing}" ${draftBody.trim()?'':'disabled'}>${proofing?'收起校对':'本地校对'}</button>
-      <button type="button" data-nv-act="download-md" ${disabled}>下载 MD</button>
-      <button type="button" data-nv-act="download-txt" title="Ctrl / ⌘ + S" ${disabled}>下载 TXT</button>
-      <button type="button" data-nv-act="edition" aria-haspopup="dialog">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true" width="19" height="19"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
-        一稿成书
-      </button>
+  function writingTools() {
+    return `<div class="nv-tools">
+      <button type="button" data-nv-act="read-chapter" aria-pressed="${reading}">
+        ${mark(reading ? 'pen' : 'eye')}${reading ? '继续写作' : '阅读预览'}</button>
+      ${reading ? '' : `<button type="button" data-nv-act="trial" aria-keyshortcuts="Control+Enter Meta+Enter"
+        title="试写选中文字，未选择时取当前段落（Ctrl / ⌘ + Enter）"
+        aria-haspopup="dialog" ${draftBody.trim() ? '' : 'disabled'}>${mark('passage')}选段试写</button>`}
+      <button type="button" data-nv-act="proofread" aria-pressed="${proofing}" ${draftBody.trim() ? '' : 'disabled'}>
+        ${mark('proof')}<span>${proofing ? '收起校对' : '本地校对'}</span></button>
     </div>`;
+  }
+
+  function manuscript() {
+    const disabled = !draftTitle.trim() && !draftBody.trim() ? 'disabled' : '';
+    return `${reading ? readingPage() : `<input id="nv-draft-title" maxlength="100" autocomplete="off"
+      aria-label="章节标题" placeholder="章节标题" value="${E(draftTitle)}">
+      <textarea id="nv-draft-body" aria-label="章节正文" autocomplete="off" spellcheck="false"
+        placeholder="写下第一句…">\n${E(draftBody)}</textarea>`}
+      ${proofing ? proofread() : ''}
+      <div class="nv-downloads">
+        <span class="nv-count">${manuscriptStats()}</span>
+        <button type="button" data-nv-act="undo-trial" ${!reading && canUndoTrial() ? '' : 'hidden'}>撤回试写</button>
+        <button type="button" data-nv-act="download-md" ${disabled}>下载 MD</button>
+        <button type="button" data-nv-act="download-txt" title="Ctrl / ⌘ + S" ${disabled}>下载 TXT</button>
+        <button type="button" class="nv-solid" data-nv-act="edition" aria-haspopup="dialog">${mark('book')}一稿成书</button>
+      </div>`;
   }
 
   function downloadChapter(markdown) {
@@ -527,38 +601,58 @@
     showToast('已请求下载当前章节');
   }
 
+  function inspiration() {
+    return `<aside class="nv-cover" aria-label="开篇灵感">
+      <div class="nv-night" aria-hidden="true"></div>
+      <div class="nv-opening">
+        <div><h2>开篇灵感</h2>
+          <button type="button" data-nv-act="next-opening">${mark('shuffle')}换一句</button></div>
+        <p id="nv-opening-text" aria-live="polite">${openings[opening]}</p>
+        <button type="button" data-nv-act="use-opening">插入正文${mark('insert')}</button>
+      </div>
+    </aside>`;
+  }
+
   function localEditor() {
-    return `<main class="nv-folio">
-      <header>
-        <div class="nv-local-heading"><a href="/" target="_top" data-studio-hub aria-label="工作空间" title="工作空间">
-          <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        </a><h1>小说工坊</h1></div>
+    return `<main class="nv-folio${focusWriting ? ' is-focused' : ''}">
+      <header class="nv-mast">
+        <a href="/" target="_top" data-studio-hub aria-label="工作空间" title="工作空间">${mark('workspace')}</a>
+        <h1>小说工坊</h1>
         ${localMode === 'member' ? '<span>云端作品仅对站主开放</span>' :
           '<a href="/signin-with-chatgpt?return_to=%2F%3Fapp%3Dnovel-studio" target="_top">登录工作空间</a>'}
+        ${focusButton()}
       </header>
       <article class="nv-book">
-        <aside class="nv-cover" aria-label="开篇灵感">
-          <div class="nv-opening">
-            <div><h2>开篇灵感</h2><button type="button" data-nv-act="next-opening">换一句</button></div>
-            <p id="nv-opening-text" aria-live="polite">${openings[opening]}</p>
-            <button type="button" data-nv-act="use-opening">插入正文</button>
-          </div>
-        </aside>
+        ${inspiration()}
         <section class="nv-paper" aria-label="章节写作">
           <div class="nv-paper-toolbar">
-            <span>草稿只留在此页，离开前请下载。</span>
-            <button type="button" data-nv-act="read-chapter" aria-pressed="${reading}">
-              ${reading ? '继续写作' : '阅读预览'}
-            </button>
+            <span class="nv-local-note">${mark('page')}草稿只留在此页，离开前请下载。</span>
+            ${writingTools()}
           </div>
-          ${reading ? readingPage() : `<input id="nv-draft-title" maxlength="100" autocomplete="off" aria-label="章节标题"
-            placeholder="章节标题" value="${E(draftTitle)}">
-          <textarea id="nv-draft-body" aria-label="章节正文" autocomplete="off" spellcheck="false"
-            placeholder="写下第一句…">\n${E(draftBody)}</textarea>`}
-          ${exportButtons()}
+          ${manuscript()}
         </section>
       </article>
     </main>`;
+  }
+
+  function projectForm(first) {
+    return `<form id="nv-form-new-project" class="nv-form${first ? ' nv-paper nv-first' : ''}">
+      ${first ? '<h2>写下第一章</h2>' : ''}
+      <label class="nv-field"><span>小说名称</span>
+        <input id="nv-new-name" name="name" required maxlength="100" placeholder="为故事取个名字" />
+      </label>
+      <label class="nv-field"><span>首章标题</span>
+        <input id="nv-new-title" name="sceneTitle" required maxlength="100" value="第一章 序幕" />
+      </label>
+      <label class="nv-field"><span>开篇正文</span>
+        <textarea id="nv-new-body" name="body" required maxlength="500000" rows="5"
+          placeholder="${first ? '写下第一句，或试试开篇灵感。' : '从一个细节写起…'}"></textarea>
+      </label>
+      <div class="nv-modal-actions">
+        ${first ? '' : '<button type="button" class="nv-btn" data-nv-act="close-modal">取消</button>'}
+        <button type="submit" class="nv-btn is-primary" ${writesLocked() ? 'disabled' : ''}>创建作品</button>
+      </div>
+    </form>`;
   }
 
   function renderView() {
@@ -583,12 +677,19 @@
     const rev = getRevision();
     const isRevisionSynced = !!rev && rev.body === draftBody && rev.title === draftTitle;
 
+    if (!p) {
+      return studioShell(`${recoveryControls()}<article class="nv-book nv-start">
+        ${inspiration()}${projectForm(true)}
+      </article>`);
+    }
+
     return studioShell(`
       ${modal ? '' : recoveryControls()}
       <div data-view="${centerMode}" class="nv-workbench${focusWriting ? ' is-focused' : ''}">
         <!-- Column 1: Works & Chapters Directory -->
-        <aside class="nv-col-left" aria-label="作品与章节目录">
+        <aside id="nv-chapters" class="nv-col-left" aria-label="作品与章节目录" tabindex="-1">
           <div class="nv-jacket" aria-hidden="true"></div>
+          <a class="nv-jump" href="#nv-center">返回正文</a>
           <div class="nv-panel-block">
             <div class="nv-block-head">
               <strong>当前作品</strong>
@@ -597,53 +698,31 @@
               </button>
             </div>
             <select id="nv-project-select" class="nv-select" aria-label="切换小说作品">
-              ${
-                projects.length
-                  ? projects
-                      .map(
-                        (item) =>
-                          `<option value="${E(item.id)}" ${item.id === p?.id ? 'selected' : ''}>${E(
-                            item.name
-                          )} (${item.scenes?.length || 0}章)</option>`
-                      )
-                      .join('')
-                  : '<option value="">尚无作品，请点击右上角新建</option>'
-              }
+              ${projects.map(item => `<option value="${E(item.id)}" ${item.id === p.id ? 'selected' : ''}>
+                ${E(item.name)} (${item.scenes?.length || 0}章)</option>`).join('')}
             </select>
           </div>
 
           <div class="nv-panel-block nv-chapters-block">
             <div class="nv-block-head">
               <strong>章节目录 (${scenes.length})</strong>
-              ${
-                p
-                  ? '<button class="nv-btn is-small" type="button" data-nv-act="open-modal" data-modal="new-scene">+ 新建章节</button>'
-                  : ''
-              }
+              ${s ? '<button class="nv-btn is-small" type="button" data-nv-act="open-modal" data-modal="new-scene">+ 新建章节</button>' : ''}
             </div>
-
             ${
               scenes.length === 0
-                ? `<div class="nv-empty-small">
-                    <p>这部作品还没有章节。</p>
-                    ${
-                      p
-                        ? '<button class="nv-btn is-small is-primary" type="button" data-nv-act="open-modal" data-modal="new-scene">创建第一章</button>'
-                        : '<button class="nv-btn is-small is-primary" type="button" data-nv-act="open-modal" data-modal="new-project">创建第一部小说</button>'
-                    }
-                  </div>`
+                ? ''
                 : `<div class="nv-chapter-list">
                     ${scenes
                       .map((item, idx) => {
                         const active = item.id === s?.id;
-                        const chars = countCharacters(item.draft || item.revisions?.at(-1)?.body || '');
+                        const chars = countCharacters(active ? draftBody : item.draft ?? item.revisions?.at(-1)?.body ?? '');
                         return `
                           <button type="button" class="nv-chapter-item ${active ? 'is-active' : ''}" data-nv-act="select-scene" data-scene-id="${E(item.id)}">
                             <div class="nv-chapter-item-top">
                               <span class="nv-chapter-num">第 ${idx + 1} 章</span>
                               <span class="nv-chapter-words">${chars} 字</span>
                             </div>
-                            <strong>${E(item.title || '未命名章节')}</strong>
+                            <strong>${E((active ? draftTitle : item.title) || '未命名章节')}</strong>
                           </button>
                         `;
                       })
@@ -654,85 +733,37 @@
         </aside>
 
         <!-- Column 2: Immersive Distraction-Free Chapter Editor -->
-        <section class="nv-col-center" aria-label="沉浸式正文编辑器">
-          ${
-            !p || !s
-              ? `<div class="nv-empty-editor">
-                  <h2>${p ? '写下第一章' : '新建作品'}</h2>
-                  <button class="nv-btn is-primary" type="button" data-nv-act="open-modal" data-modal="${
-                    p ? 'new-scene' : 'new-project'
-                  }">
-                    ${p ? '+ 创建第一章' : '+ 创建新小说作品'}
-                  </button>
-                </div>`
-              : `
-                <div class="nv-editor-header">
-                  <input
-                    id="nv-draft-title" aria-label="章节标题"
-                    class="nv-title-input"
-                    value="${E(draftTitle)}"
-                    placeholder="输入章节标题，如：第一章 雨夜来信"
-                    maxlength="100"
-                  />
-                  <div class="nv-editor-actions">
-                    <div class="nv-mode-toggle" role="tablist" aria-label="创作视图切换">
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected="${centerMode === 'editor'}"
-                        class="nv-mode-btn ${centerMode === 'editor' ? 'is-active' : ''}"
-                        data-nv-act="center-mode"
-                        data-mode="editor"
-                      >
-                        沉浸正文
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected="${centerMode === 'canvas'}"
-                        class="nv-mode-btn ${centerMode === 'canvas' ? 'is-active' : ''}"
-                        data-nv-act="center-mode"
-                        data-mode="canvas"
-                      >
-                        执行流程画布
-                      </button>
-                    </div>
-                    <span class="nv-version-badge ${isRevisionSynced ? 'is-synced' : 'is-draft'}">
-                      ${
-                        isRevisionSynced
-                          ? `已定稿 v${s.revisions?.length || 1}`
-                          : dirty
-                            ? '编辑中（未保存）'
-                            : '草稿待定稿'
-                      }
-                    </span>
-                    <button class="nv-btn is-small" type="button" data-nv-act="save-draft" ${writesLocked() ? 'disabled' : ''}>
-                      保存草稿
-                    </button>
-                    <button class="nv-btn is-small is-primary" type="button" data-nv-act="save-revision" ${writesLocked() ? 'disabled' : ''}>
-                      保存并定稿
-                    </button>
-                  </div>
+        <section id="nv-center" class="nv-col-center" aria-label="沉浸式正文编辑器" tabindex="-1">
+          <div class="nv-editor-actions">
+            <a class="nv-jump" href="#nv-chapters">目录</a>
+            ${s ? `
+              <div class="nv-mode-toggle" role="group" aria-label="创作视图切换">
+                <button type="button" class="nv-mode-btn ${centerMode === 'editor' ? 'is-active' : ''}"
+                  aria-pressed="${centerMode === 'editor'}" data-nv-act="center-mode" data-mode="editor">正文</button>
+                <button type="button" class="nv-mode-btn ${centerMode === 'canvas' ? 'is-active' : ''}"
+                  aria-pressed="${centerMode === 'canvas'}" data-nv-act="center-mode" data-mode="canvas">流程画布</button>
+              </div>
+              <button class="nv-btn is-small" type="button" data-nv-act="save-draft" ${writesLocked() ? 'disabled' : ''}>保存草稿</button>
+              <button class="nv-btn is-small is-primary" type="button" data-nv-act="save-revision" ${writesLocked() ? 'disabled' : ''}>保存并定稿</button>
+              <a class="nv-jump" href="#nv-assistant">助手</a>` : ''}
+          </div>
+          ${!s ? `<div class="nv-empty-editor">
+              <h2>${E(p.name)}</h2>
+              <button class="nv-btn is-primary" type="button" data-nv-act="open-modal" data-modal="new-scene">写下第一章</button>
+            </div>` : centerMode === 'canvas'
+              ? renderExecutionCanvas(p, s, facts, isRevisionSynced)
+              : `<div class="nv-paper">
+                <div class="nv-paper-toolbar">
+                  <span class="nv-version-badge">${mark('page')}<span>${isRevisionSynced ? '已定稿 v' + s.revisions.length : '草稿'}</span></span>
+                  ${writingTools()}
                 </div>
-
-                ${
-                  centerMode === 'canvas'
-                    ? renderExecutionCanvas(p, s, facts, isRevisionSynced)
-                    : `
-                      ${reading ? readingPage() : `<textarea
-                        id="nv-draft-body" aria-label="章节正文"
-                        class="nv-body-textarea"
-                        placeholder="写下第一句…"
-                      >\n${E(draftBody)}</textarea>`}
-                      ${exportButtons()}
-                    `
-                }
-              `
-          }
+                ${manuscript()}
+              </div>`}
         </section>
 
         <!-- Column 3: AI Co-Pilot & Worldbuilding Canon -->
-        <aside class="nv-col-right" aria-label="AI 创作助手与设定集">
+        <aside id="nv-assistant" class="nv-col-right" aria-label="AI 创作助手与设定集" tabindex="-1">
+          <a class="nv-jump" href="#nv-center">返回正文</a>
           <div class="nv-right-tabs">
             <button
               type="button"
@@ -785,7 +816,7 @@
                     <textarea
                       id="nv-ai-instruction"
                       rows="4"
-                      placeholder="告诉 AI 接下来这一幕发生什么：例如“主角推开旧祠堂的木门，发现铜铃内侧刻着第二道暗纹”…"
+                      placeholder="接下来发生什么？例如，船靠岸时，码头上的人忽然消失了。"
                     >${E(aiInstruction)}</textarea>
                   </label>
 
@@ -797,7 +828,7 @@
                       data-nv-act="ai-draft"
                       ${writesLocked() || !p || !s ? 'disabled' : ''}
                     >
-                      ${aiStage ? 'AI 思考中…' : '✨ AI 生成续写段落'}
+                      ${aiStage ? 'AI 思考中…' : '生成续写段落'}
                     </button>
                     <button
                       type="button"
@@ -1073,24 +1104,7 @@
               <h3>新建小说作品</h3>
               <button type="button" data-nv-act="close-modal">×</button>
             </header>
-            <form id="nv-form-new-project" class="nv-form">
-              <label class="nv-field">
-                <span>小说名称</span>
-                <input name="name" required maxlength="100" placeholder="如：长夜余火 / 雾港纪事" autofocus />
-              </label>
-              <label class="nv-field">
-                <span>首章标题</span>
-                <input name="sceneTitle" required maxlength="100" defaultValue="第一章 序幕" value="第一章 序幕" />
-              </label>
-              <label class="nv-field">
-                <span>故事一句话简介或开篇草稿（可选）</span>
-                <textarea name="body" rows="4" placeholder="写下开篇第一段或核心故事设定…"></textarea>
-              </label>
-              <div class="nv-modal-actions">
-                <button type="button" class="nv-btn" data-nv-act="close-modal">取消</button>
-                <button type="submit" class="nv-btn is-primary" ${writesLocked() ? 'disabled' : ''}>创建作品</button>
-              </div>
-            </form>
+            ${projectForm(false)}
           </section>
         </div>
       `;
@@ -1166,13 +1180,20 @@
     const viewport = root.querySelector?.('.nv-graph-viewport');
     const scroll = viewport ? [viewport.scrollLeft, viewport.scrollTop] : null;
     const oldControl = activeEl?.closest('[data-nv-act]');
-    const previousForm = root.querySelector?.('.nv-modal form');
+    const previousEditor = root.querySelector?.('#nv-draft-body');
+    const scrollTop = previousEditor?.scrollTop;
+    const previousForm = root.querySelector?.('.nv-modal form, .nv-first');
     const fields = previousForm ? new FormData(previousForm) : null;
     root.innerHTML = renderView();
-    const currentForm = root.querySelector?.('.nv-modal form');
-    if (currentForm && (saveNotice || pending || conflict)) currentForm.insertAdjacentHTML('afterbegin', recoveryControls());
+    const currentForm = root.querySelector?.('.nv-modal form, .nv-first');
+    if (modal && currentForm && (saveNotice || pending || conflict)) currentForm.insertAdjacentHTML('afterbegin', recoveryControls());
     if (fields && currentForm?.id === previousForm.id) {
       for (const [key, value] of fields) currentForm.elements.namedItem(key).value = value;
+    }
+    const editor = root.querySelector?.('#nv-draft-body');
+    if (editor && previousEditor && editor.value === previousEditor.value) {
+      editor.setSelectionRange(previousEditor.selectionStart, previousEditor.selectionEnd);
+      editor.scrollTop = scrollTop;
     }
     const nextViewport = root.querySelector?.('.nv-graph-viewport');
     if (scroll && nextViewport) nextViewport.scrollTo(...scroll);
@@ -1207,39 +1228,55 @@
   root.addEventListener('input', (e) => {
     const t = e.target;
     if (t.id === 'nv-draft-title') {
+      if (draftTitle === t.value) return;
       draftTitle = t.value;
-      dirty = true;
     } else if (t.id === 'nv-draft-body') {
+      // Chrome can emit hundreds of input events with the same text for one multiline paste.
+      if (draftBody === t.value) return;
       draftBody = t.value;
-      dirty = true;
+      lastTrial = null;
     } else if (t.id === 'nv-ai-instruction') {
       aiInstruction = t.value;
     } else if (t.id === 'nv-ai-model') {
       aiModel = t.value.trim();
     }
+    if (t.form?.id === 'nv-form-new-project') approvedLeave = false;
     if (t.id === 'nv-draft-title' || t.id === 'nv-draft-body') {
       approvedLeave = false;
+      const characters = countCharacters(draftBody);
       const count = root.querySelector?.('.nv-count');
-      if (count) count.textContent = manuscriptStats();
-      const empty = !draftTitle.trim() && !draftBody.trim();
-      for (const button of root.querySelectorAll?.('.nv-downloads button') || []) {
+      if (count) count.textContent = manuscriptStats(characters);
+      const empty = !draftTitle.trim() && !characters;
+      for (const button of root.querySelectorAll?.('.nv-downloads button, .nv-tools button') || []) {
         if (button.dataset.nvAct==='proofread') {
-          button.disabled=!draftBody.trim();
+          button.disabled=!characters;
           if (proofing) {
             proofing=false;
             root.querySelector('.nv-proof')?.remove();
             button.setAttribute('aria-pressed','false');
-            button.textContent='本地校对';
+            button.querySelector('span').textContent='本地校对';
           }
-        } else if (button.dataset.nvAct.startsWith('download-')) button.disabled = empty;
+        } else if (button.dataset.nvAct === 'trial') button.disabled = !characters;
+        else if (button.dataset.nvAct === 'undo-trial') button.hidden = !canUndoTrial();
+        else if (button.dataset.nvAct.startsWith('download-')) button.disabled = empty;
       }
       if (localMode) {
         dirty = !empty && exportedDraft !== JSON.stringify([draftTitle, draftBody]);
         return;
       }
+      const scene = getScene();
+      dirty = !!writesLocked() || draftTitle !== scene.title || draftBody !== (scene.draft ?? getRevision()?.body ?? '');
       rememberEditor();
       const status = root.querySelector?.('.nv-top-status');
-      if (status) status.textContent = chapterStatus();
+      if (status) status.textContent = chapterStatus(characters);
+      const words = root.querySelector?.('.nv-chapter-item.is-active .nv-chapter-words');
+      if (words) words.textContent = characters + ' 字';
+      const title = root.querySelector?.('.nv-chapter-item.is-active strong');
+      if (title) title.textContent = draftTitle || '未命名章节';
+      const badge = root.querySelector?.('.nv-version-badge span');
+      const rev = getRevision();
+      if (badge) badge.textContent = rev && rev.title === draftTitle && rev.body === draftBody
+        ? '已定稿 v' + getScene().revisions.length : '草稿';
       for (const name of ['append-candidate','replace-selection']) {
         const button = root.querySelector?.(`[data-nv-act="${name}"]`);
         if (button) button.disabled = !candidateCurrent() || (name === 'replace-selection' && !selection);
@@ -1272,6 +1309,20 @@
     if (!btn) return;
     const act = btn.dataset.nvAct;
 
+    if (act === 'trial') return openTrial(btn);
+    if (act === 'undo-trial') {
+      if (canUndoTrial()) {
+        replacePassage(root.querySelector('#nv-draft-body'), lastTrial.original, lastTrial.start, lastTrial.end);
+      }
+      return;
+    }
+    if (act === 'focus-writing') {
+      focusWriting = !focusWriting;
+      root.querySelector('.nv-folio, .nv-workbench').classList.toggle('is-focused',focusWriting);
+      btn.setAttribute('aria-pressed', String(focusWriting));
+      btn.querySelector('span').textContent = focusWriting ? '退出专注' : '专注写作';
+      return;
+    }
     if (act === 'edition') {
       if (busy) return showToast('请等当前操作完成后再制作样书。');
       const project = getProject();
@@ -1298,13 +1349,20 @@
       return;
     }
     if (act==='read-chapter') {
-      if (!reading) writingCursor=root.querySelector('#nv-draft-body')?.selectionEnd || 0;
+      if (!reading) {
+        const field = root.querySelector('#nv-draft-body');
+        writingCursor = field.selectionEnd;
+        writingScroll = field.scrollTop;
+      }
       reading=!reading;
       proofing=false;
       render();
       const field=root.querySelector(reading ? '.nv-read' : '#nv-draft-body');
       field.focus();
-      if (!reading) field.setSelectionRange(writingCursor,writingCursor);
+      if (!reading) {
+        field.setSelectionRange(writingCursor,writingCursor);
+        field.scrollTop = writingScroll;
+      }
       return;
     }
     if (act==='proofread') {
@@ -1320,21 +1378,22 @@
       field.setSelectionRange(Number(btn.dataset.begin),Number(btn.dataset.end));
       return;
     }
-    if (localMode) {
-      if (act === 'next-opening') {
-        opening = (opening + 1) % openings.length;
-        root.querySelector('#nv-opening-text').textContent = openings[opening];
-      } else if (act === 'use-opening') {
-        const wasReading=reading;
-        if (reading) { reading = false; render(); }
-        const field = root.querySelector('#nv-draft-body');
-        field.focus();
-        const cursor = wasReading ? writingCursor : field.selectionEnd;
-        field.setRangeText(openings[opening], cursor, cursor, 'end');
-        field.dispatchEvent(new Event('input', {bubbles:true}));
-      }
+    if (act === 'next-opening') {
+      opening = (opening + 1) % openings.length;
+      root.querySelector('#nv-opening-text').textContent = openings[opening];
       return;
     }
+    if (act === 'use-opening') {
+      const wasReading = reading;
+      if (reading) { reading = false; render(); }
+      const field = root.querySelector('#nv-draft-body, #nv-new-body');
+      field.focus();
+      const cursor = wasReading ? writingCursor : field.selectionEnd;
+      field.setRangeText(openings[opening], cursor, cursor, 'end');
+      field.dispatchEvent(new Event('input', {bubbles:true}));
+      return;
+    }
+    if (localMode) return;
     if (act === 'refresh-models') { await loadModels(); return; }
     if (act === 'retry-command') {
       const command = pending?.command;
@@ -1395,12 +1454,18 @@
     if (act === 'select-scene') {
       if (busy || pending || conflict) return;
       const nextId = btn.dataset.sceneId;
-      if (nextId === sceneId) return;
-      if (dirty && !confirm('当前章节尚未写入云端。继续切换章节？')) return;
-      sceneId = nextId;
-      syncDraftFromScene();
-      rememberEditor();
-      render();
+      if (nextId !== sceneId) {
+        if (dirty && !confirm('当前章节尚未写入云端。继续切换章节？')) return;
+        sceneId = nextId;
+        syncDraftFromScene();
+        rememberEditor();
+        render();
+      }
+      if (root.querySelector('#nv-chapters .nv-jump')?.offsetWidth) {
+        const center = root.querySelector('#nv-center');
+        center.focus({preventScroll:true});
+        center.scrollIntoView({block:'start'});
+      }
       return;
     }
     if (act === 'right-tab') {
@@ -1442,11 +1507,6 @@
       await handleRunAIAssistant('review');
       return;
     }
-    if (act === 'focus-writing') {
-      focusWriting = !focusWriting;
-      render();
-      return;
-    }
     if (act === 'replace-selection') {
       if (!aiCandidate || !selection || !candidateCurrent()) return;
       draftBody = draftBody.slice(0,selection[0]) + aiCandidate + draftBody.slice(selection[1]);
@@ -1478,7 +1538,8 @@
       const fd = new FormData(formEl);
       const name = String(fd.get('name') || '').trim();
       const sceneTitle = String(fd.get('sceneTitle') || '第一章 序幕').trim();
-      const body = String(fd.get('body') || '（在此开始撰写第一章正文…）').trim() || '（在此开始撰写第一章正文…）';
+      const body = String(fd.get('body') || '').trim();
+      if (!name || !sceneTitle || !body) return showToast('请填写小说名称、首章标题和开篇正文。');
       const newPid = crypto.randomUUID();
       const newSid = crypto.randomUUID();
       const ok = await sendCanonCommand(
@@ -1496,6 +1557,7 @@
         sceneId = newSid;
         modal = '';
         syncDraftFromScene();
+        rememberEditor();
         render();
       }
     } else if (formEl.id === 'nv-form-new-scene') {
@@ -1567,7 +1629,13 @@
   });
 
   root.addEventListener('keydown', event => {
-    if (!localMode || event.isComposing || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;
+    if (event.isComposing || !(event.ctrlKey || event.metaKey)) return;
+    if (event.key === 'Enter' && event.target.id === 'nv-draft-body') {
+      event.preventDefault();
+      root.querySelector('[data-nv-act="trial"]').click();
+      return;
+    }
+    if (!localMode || event.key.toLowerCase() !== 's') return;
     event.preventDefault();
     downloadChapter(false);
   });
@@ -1575,7 +1643,11 @@
   // Hub Leave Guards
   let approvedLeave = false;
   function hasUnsavedResults() {
-    return !!(busy || dirty || aiCandidate || pending || conflict);
+    const form = root.querySelector?.('#nv-form-new-project');
+    return !!(busy || dirty || aiCandidate || pending || conflict ||
+      document.querySelector('#nv-trial[open]') || (form && Array.from(form.elements).some(
+        field => field.name && field.value !== field.defaultValue
+      )));
   }
   window.HubBeforeLeave = async () => {
     if (

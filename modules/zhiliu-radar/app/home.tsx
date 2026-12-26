@@ -29,7 +29,7 @@ import {
 } from '@/modules/zhiliu-radar/lib/domain';
 
 import {downloadText, useDraftGuard} from '@/components/tool-draft';
-import {Press, PressActions, PressInput, PressMark, usePressDesk} from './press';
+import {Press, PressActions, PressInput, PressLead, PressMark, usePressDesk} from './press';
 import {clipEvent, digestInfo, pressMarkdown, type DigestRow} from '../lib/press';
 
 type View = 'feed' | 'digests' | 'sources';
@@ -251,7 +251,7 @@ export default function Home() {
   const selectedArticles = desk.selected;
   const headline = desk.title.trim() || '知流选读 · '+today;
   const undelivered = !!desk.error || (!!selectedArticles.length &&
-    pressMarkdown(headline,selectedArticles,desk.sample)!==delivered);
+    pressMarkdown(headline,selectedArticles,desk.sample,desk.lead)!==delivered);
 
   function clearSelection() {
     if (undelivered && (desk.modified || desk.material) &&
@@ -404,6 +404,7 @@ export default function Home() {
                 <summary>调整顺序与摘要</summary>
                 <label>简报标题<input value={desk.title} placeholder={headline} maxLength={80}
                   onChange={e=>desk.setTitle(e.target.value)}/></label>
+                <PressLead desk={desk}/>
                 {selectedArticles.map((item,i)=><section key={item.key}>
                   <strong>{i+1}. {item.title}</strong>
                   <div className="zl-sort">
@@ -424,7 +425,7 @@ export default function Home() {
                 <p>调整仅用于本次导出，保留原始情报。</p>
                 <button type="button" className="zl-btn" onClick={clearSelection}>清空选择</button>
               </details>
-              <PressActions title={headline} selected={desk.error?[]:selectedArticles} sample={desk.sample} onDelivered={setDelivered}/>
+              <PressActions title={headline} lead={desk.lead} selected={desk.error?[]:selectedArticles} sample={desk.sample} onDelivered={setDelivered}/>
             </section>}
             <details className="zl-toolbar-card"><summary>搜索与筛选</summary>
               <div className="zl-category-pills" role="tablist" aria-label="情报分类">

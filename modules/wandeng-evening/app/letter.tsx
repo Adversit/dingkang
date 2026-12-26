@@ -2,10 +2,12 @@
 
 import Image from 'next/image';
 import {useEffect, useRef, useState} from 'react';
-import {ArrowLeft, ArrowRight, Cloud, CloudRain, Download, FileDown, FolderOpen, ImageDown, LampDesk, Moon, RefreshCw, Sun, Wind, X} from 'lucide-react';
+import {ArrowLeft, ArrowRight, Cloud, CloudRain, Download, FileDown, FolderOpen, ImageDown, LampDesk, Feather, List, Moon, RefreshCw, Sun, Wind, X} from 'lucide-react';
 import {moduleSignInPath} from '@/lib/hub/auth-path';
 import {downloadText, useToolExport} from '@/components/tool-draft';
-import {compose, paintLake, paintSheet} from './letter-art';
+import {compose, paintSheet} from './letter-art';
+import {assemble, lineNames, questionsFor, type Lines} from './night-note';
+import {WindowSeat} from './window-seat';
 import {BookButton} from './book-app';
 import type {EveningState} from './evening-state';
 import {feelings, localDay, manuscript, maxBody, printBook, readLetter, validDay, type Entry} from './letter-paper';
@@ -22,11 +24,14 @@ const prompts = ['今天，有哪一刻想留住？', '想给明早的自己留�
 const empty = (): Entry => ({body: '', mood: '', date: localDay()});
 
 export function useLetter() {
-  const [entry, setEntry] = useState(empty);
+  const [base, setBase] = useState(empty);
+  const [lines, setLines] = useState<Lines>(['','','']);
+  const [guided, setGuided] = useState(false);
   const id = useRef('');
-  const {body, mood, date} = entry;
-  const content = manuscript(entry);
-  const {download, message} = useToolExport('晚灯-' + date + '.md', content, !!body.trim());
+  const {mood, date} = base;
+  const body = assemble(base.body, lines);
+  const entry = {...base, body};
+  const {download, message} = useToolExport('晚灯-' + date + '.md', manuscript(entry), !!body.trim());
 
   function payload() {
     id.current ||= crypto.randomUUID();
@@ -38,19 +43,25 @@ export function useLetter() {
   }
   function replace(next: Entry) {
     id.current = '';
-    setEntry(next);
+    setBase(next);
+    setLines(['','','']);
+    setGuided(false);
   }
-  return {entry, body, download, message, payload, replace, clear: () => replace(empty()),
-    edit: (fields: Partial<Entry>) => setEntry(old => ({...old, ...fields}))};
-}
+  function edit(fields: Partial<Entry>) {
+    // Changing the full text supersedes the structured lines. A view switch alone never does.
+    if (fields.body !== undefined) setLines(['','','']);
+    setBase(old => ({...old, ...fields}));
+  }
+  function answer(index: number, value: string) {
+    const next: Lines = [...lines];
+    next[index] = value;
+    if (assemble(base.body, next).length > maxBody) return false;
+    setLines(next);
+    return true;
+  }
 
-function Lake({date, mood}: Pick<Entry, 'date' | 'mood'>) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const c = canvas.current;
-    if (c?.getContext('2d')) paintLake(c, date, mood);
-  }, [date, mood]);
-  return <canvas className="wd-panorama" width={1500} height={510} ref={canvas} aria-hidden="true"/>;
+  return {entry, body, download, message, payload, replace, clear: () => replace(empty()),
+    edit, answer, lines, guided, setGuided, prefixLength: base.body.length};
 }
 
 function PaperDialog({entry, onClose}: {entry: Entry; onClose: () => void}) {
@@ -173,6 +184,8 @@ export function Letter({draft, onSave, historyEnabled, saving, saved}: LetterPro
   const [issue, setIssue] = useState('');
   const [feedback, setFeedback] = useState('');
   const file = useRef<HTMLInputElement>(null);
+  const diary = useRef<HTMLTextAreaElement>(null);
+  const fields = useRef<(HTMLInputElement | null)[]>([]);
   const {date, body, mood} = draft.entry;
   const prompt = index ? prompts[index] : moods[feelings.findIndex(choice => choice === mood)]?.prompt || prompts[0];
   const busy = saving || reading;
@@ -205,16 +218,41 @@ export function Letter({draft, onSave, historyEnabled, saving, saved}: LetterPro
     }
   }
 
+  const {guided, lines, prefixLength} = draft;
+  const questions = questionsFor(mood);
+  const lights = Math.min(3, body.split('\n').filter(s => s.trim()).length);
+
+  function write() {
+    if (guided) {
+      const first = lines.findIndex(text => !text.trim());
+      fields.current[first === -1 ? 0 : first]?.focus();
+    } else {
+      diary.current?.focus();
+    }
+  }
+
+  function switchMode(next: boolean) {
+    draft.setGuided(next);
+    setIssue('');
+    if (next) {
+      requestAnimationFrame(() => fields.current[0]?.focus());
+    } else {
+      requestAnimationFrame(() => {
+        const area = diary.current;
+        if (!area) return;
+        area.focus();
+        area.setSelectionRange(area.value.length, area.value.length);
+        area.scrollTop = area.scrollHeight;
+      });
+    }
+  }
+
   return <div className={'wd-room' + (lit ? '' : ' is-dim')}>
     <section className="wd-letter" aria-label="今天的手账">
-      <div className="wd-picture">
-        <Lake date={date} mood={mood}/>
+      <WindowSeat date={date} mood={mood} lit={lit} toggleLight={() => setLit(!lit)} lights={lights} write={write}>
         <BookButton key={online?'account':'local'} saved={online?saved:undefined} entry={draft.entry}
           disabled={!!busy} onError={setIssue}/>
-        <button type="button" className="wd-lamp" aria-pressed={lit} onClick={() => setLit(!lit)}>
-          <LampDesk size={17}/>{lit ? '调暗灯光' : '调亮灯光'}
-        </button>
-      </div>
+      </WindowSeat>
       <div className="wd-writing">
         <header>
           <h1>写一页手账</h1>
@@ -225,15 +263,47 @@ export function Letter({draft, onSave, historyEnabled, saving, saved}: LetterPro
           {moods.map(({face: Icon}, i) => <button type="button" key={feelings[i]}
             aria-pressed={mood === feelings[i]} disabled={busy}
             onClick={() => {edit({mood: mood === feelings[i] ? '' : feelings[i]}); setIndex(0);}}>
-            <Icon size={21}/>{feelings[i]}
+            <Icon size={25} aria-hidden="true"/>{feelings[i]}
           </button>)}
         </div>
-        <div className="wd-prompt">
-          <label htmlFor="wd-diary" aria-live="polite">{prompt}</label>
-          <button type="button" onClick={() => setIndex(i => (i+1) % prompts.length)}><RefreshCw size={15}/>换一句</button>
+        <div className="wd-mode" role="group" aria-label="写法">
+          <button type="button" disabled={busy} aria-pressed={!guided} onClick={() => switchMode(false)}>
+            <Feather size={18}/>随手写
+          </button>
+          <button type="button" disabled={busy} aria-pressed={guided} onClick={() => switchMode(true)}>
+            <List size={19}/>三句小记
+          </button>
         </div>
-        <textarea id="wd-diary" placeholder="从这里写起…" maxLength={maxBody} disabled={busy} value={body}
-          onChange={e => edit({body: e.target.value})} aria-label="手账正文" autoComplete="off" spellCheck="false"/>
+        {guided ? <>
+          <p className="wd-guidance">{prefixLength
+            ? '保留前文 ' + prefixLength + ' 字，小记接在后面。'
+            : '挑一句想写的就好，空着的不会写进手账。'}</p>
+          <div className="wd-lines">
+            {lineNames.map((name,i) => <label key={name}>
+              <span>{name}</span>
+              <input ref={el => {fields.current[i]=el;}} type="text" value={lines[i]} disabled={busy}
+                placeholder={questions[i]} autoComplete="off" spellCheck="false"
+                enterKeyHint={i < 2 ? 'next' : 'done'}
+                onChange={e => {
+                  setFeedback('');
+                  setIssue(draft.answer(i,e.target.value) ? '' : '加上行名和前文超过了 12000 字。请缩短这一句或先精简前文。');
+                }}
+                onKeyDown={e => {
+                  if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+                  e.preventDefault();
+                  if (i < 2) fields.current[i+1]?.focus();
+                  else switchMode(false);
+                }}/>
+            </label>)}
+          </div>
+        </> : <>
+          <div className="wd-prompt">
+            <label htmlFor="wd-diary" aria-live="polite">{prompt}</label>
+            <button type="button" disabled={busy} onClick={() => setIndex(i => (i+1) % prompts.length)}><RefreshCw size={15}/>换一句</button>
+          </div>
+          <textarea ref={diary} id="wd-diary" placeholder="从这里写起…" maxLength={maxBody} disabled={busy} value={body}
+            onChange={e => edit({body: e.target.value})} aria-label="手账正文" autoComplete="off" spellCheck="false"/>
+        </>}
         {body.length >= maxBody - 500 && <small className="wd-count" role="status">还可输入 {maxBody - body.length} 字</small>}
         <footer>
           <input hidden type="file" ref={file} accept=".md,.txt" aria-label="选择本机手账"

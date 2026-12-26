@@ -715,18 +715,15 @@ export default function Workbench() {
   </a>;
   return (
     <div className="zz-shell">
-      {/* Top Header */}
+      <div className={'zz-topline'+(demo&&!auth?' is-guest':'')}>
       <header className="zz-header">
         <div className="zz-brand">
           <span className="zz-brand-icon">
             <BookMarked size={22} />
           </span>
-          <div>
-            <div className="zz-brand-title">
-              <h1>知证</h1>
-
-            </div>
-
+          <div className="zz-brand-title">
+            <h1>知证</h1>
+            <span>文献阅读台</span>
           </div>
         </div>
 
@@ -822,6 +819,7 @@ export default function Workbench() {
         </div>}
       </div>}
 
+      </div>
       {/* Alerts */}
       {(!modal || modal==='export') && issue}
 
@@ -829,7 +827,7 @@ export default function Workbench() {
         <div className="zz-alert is-demo">
           <FlaskConical size={17} />
           <span>
-            原创设计说明，修改只留在本页。{restricted && '云端课题仅对站主开放。'}
+            {state.papers.some(p=>p.source===pastedSource)?'摘录和批注只留在本页。':'原创设计说明，修改只留在本页。'}{restricted && '云端课题仅对站主开放。'}
           </span>
           {auth ? <button className="zz-btn is-small is-primary" onClick={() => setModal('new')}>
             创建正式课题 <ArrowRight size={14} />

@@ -3,7 +3,7 @@ import {ArrowLeft,ArrowUpRight,BookOpenCheck,Check,ChevronLeft,ChevronRight,Clip
   FileText,Flag,FolderOpen,GitBranch,ListChecks,MessagesSquare,PencilLine,Plus,Quote,ShieldCheck,X} from 'lucide-react';
 import {downloadText,useDraftGuard} from '@/components/tool-draft';
 import {invalidSetup,kinds,limits,priorities,review,type Draft,type Note,type Review,type Row,type Story} from '../lib/meeting';
-import {archive,filenames,packageFiles,type DocumentName} from '../lib/engineering-package';
+import {archive,filenames,packageFiles,reviewSheet,type DocumentName} from '../lib/engineering-package';
 import type {Advice} from '../lib/brief-exchange';
 import BriefAdviser from './brief-adviser';
 import styles from './engineering.module.css';
@@ -43,7 +43,7 @@ function Associate({row,doc,edit}:Editor & {row:Row}) {
   </select>;
 }
 
-function SourceBoard({rows,doc,focus,edit}:Editor & {rows:Row[];focus:string}) {
+function useFocusedItem(focus:string) {
   const selected=useRef<HTMLLIElement>(null);
   useEffect(()=>{
     if(focus) {
@@ -51,6 +51,11 @@ function SourceBoard({rows,doc,focus,edit}:Editor & {rows:Row[];focus:string}) {
       selected.current?.focus({preventScroll:true});
     }
   },[focus]);
+  return selected;
+}
+
+function SourceBoard({rows,doc,focus,edit}:Editor & {rows:Row[];focus:string}) {
+  const selected=useFocusedItem(focus);
   return <section className={styles.paper} aria-label="原稿与分类">
     <header className={styles.paperHeading}><h2>原稿与分类</h2><span>已选 {doc.rows.length} / {rows.length} 段</span></header>
     <p>可修改分类和验收关联。去掉勾选后，该段及其批注不会进入文件或复核稿。</p>
@@ -76,13 +81,14 @@ function SourceBoard({rows,doc,focus,edit}:Editor & {rows:Row[];focus:string}) {
   </section>;
 }
 
-function IssueBoard({doc,locate,showSources}:{doc:Review;locate:Jump;showSources:()=>void}) {
+function IssueBoard({doc,focus,locate,showSources}:{doc:Review;focus:string;locate:Jump;showSources:()=>void}) {
+  const selected=useFocusedItem(focus);
   return <section className={styles.paper} aria-label="待澄清清单">
     <header className={styles.paperHeading}><h2>待澄清</h2><span>共 {doc.issues.length} 项</span></header>
     {doc.issues.length?<p>点来源号回到原稿。先核对说法，再确定范围或验收标准。</p>:
       <p>当前规则没有发现缺口。交付前仍请逐条核对原话和验收关联。</p>}
     <ol className={styles.issues}>
-      {doc.issues.map((issue,i)=><li key={i}>
+      {doc.issues.map((issue,i)=><li key={i} tabIndex={-1} data-active={focus===String(i)} ref={focus===String(i)?selected:null}>
         <header><strong>Q{String(i+1).padStart(3,'0')}　{issue.kind}</strong><span>{issue.message}</span></header>
         {issue.ids.map(id=>{
           const row=doc.rows.find(s=>s.id===id)!;
@@ -94,9 +100,8 @@ function IssueBoard({doc,locate,showSources}:{doc:Review;locate:Jump;showSources
   </section>;
 }
 
-function StorySheet({story,doc,edit,locate,showIssues}:Editor & {story:Story;locate:Jump;showIssues:()=>void}) {
+function StorySheet({story,doc,edit,locate,showIssues}:Editor & {story:Story;locate:Jump;showIssues:Jump}) {
   const {row,checks}=story;
-  const issues=story.pending.map(i=>doc.issues[i]);
   const manual=row.notes.find(n=>n.origin==='人工补充'&&n.kind==='验收建议');
   const rest=row.notes.filter(n=>n!==manual);
   const full=row.notes.length>=limits.notes;
@@ -113,9 +118,11 @@ function StorySheet({story,doc,edit,locate,showIssues}:Editor & {story:Story;loc
       </select>
     </header>
     <h2>{row.text}</h2>
-    {!!issues.length&&<button type="button" className={styles.warning} onClick={showIssues}>
-      <Flag size={16}/>{Array.from(new Set(issues.map(q=>q.kind))).join(' · ')}<ArrowUpRight size={16}/>
-    </button>}
+    {!!story.pending.length&&<div className={styles.warnings}>
+      {story.pending.map(i=><button key={i} type="button" className={styles.warning} onClick={()=>showIssues(String(i))}>
+        <Flag size={16}/>Q{String(i+1).padStart(3,'0')} · {doc.issues[i].kind}<ArrowUpRight size={16}/>
+      </button>)}
+    </div>}
     <div className={styles.checks}>
       <h3><ClipboardCheck size={19}/>验收依据 <small>{checks.length} 条原文</small></h3>
       {checks.map(c=><section key={c.id}>
@@ -147,7 +154,7 @@ function StorySheet({story,doc,edit,locate,showIssues}:Editor & {story:Story;loc
 }
 
 function Stories({doc,edit,active,pick,locate,showIssues,showSources}:Editor & {
-  active:string;pick:Jump;locate:Jump;showIssues:()=>void;showSources:()=>void;
+  active:string;pick:Jump;locate:Jump;showIssues:Jump;showSources:()=>void;
 }) {
   const story=doc.stories.find(s=>s.row.id===active)??doc.stories[0];
   if (!story) return <section className={styles.empty}>
@@ -161,7 +168,7 @@ function Stories({doc,edit,active,pick,locate,showIssues,showSources}:Editor & {
       <h2>功能清单 <span>{doc.stories.length}</span></h2>
       <ol>{doc.stories.map(s=><li key={s.row.id}>
         <button onClick={()=>pick(s.row.id)} type="button" aria-current={s===story?'true':undefined}>
-          <span>{s.fr}　{s.row.priority}<em data-covered={!!s.checks.length}>{s.checks.length?s.checks.length+' 条验收':'缺少验收'}</em></span>
+          <span>{s.fr}　{s.row.priority}<em data-covered={!s.pending.length}>{s.pending.length?s.pending.length+' 项待核':s.checks.length+' 条验收'}</em></span>
           <strong>{s.row.text}</strong>
         </button></li>)}</ol>
     </aside>
@@ -215,7 +222,10 @@ function Files({doc,change}:{doc:Review;change:(d:Partial<Draft>)=>void}) {
           <Download size={16}/>单独下载</button>
       </header>
       {issue?<p className={styles.error} role="alert">{issue}</p>:!doc.stories.length?<p>选中一条功能后，才能生成工程文件。</p>:
-        files&&(current==='review.html'?<iframe sandbox="" title="离线需求复核单" srcDoc={files[current]}/>:
+        files&&(current==='review.html'?<>
+          <p>此处仅供预览。请下载后填写并打印保存。</p>
+          <iframe sandbox="" title="离线需求复核单" srcDoc={files[current].replace('<main>','<main inert>')}/>
+        </>:
           <pre tabIndex={0} aria-label="文件正文">{files[current]}</pre>)}
     </section>
   </div>;
@@ -240,6 +250,7 @@ export default function EngineeringDesk({initial,restored,keepOriginal,separateO
     setDraft({...draft,...fields});
   }
   function edit(row:Row,fields:Partial<Row>) {
+    if(fields.priority) setActive(row.id);
     change({rows:draft.rows.map(item=>item.id===row.id?{...item,...fields}:item)});
   }
   function navigate(next:Tab) {
@@ -261,11 +272,16 @@ export default function EngineeringDesk({initial,restored,keepOriginal,separateO
     setTab('stories');
     setMessage('已带入 '+advice.length+' 条外部建议，等待需求方确认。');
   }
-  function save() {
+  function save(format:'zip'|'sheet') {
     const error=invalidSetup(doc.packet);
     if(error) {
       navigate('files');
       setFailure(error);
+      return;
+    }
+    if(format==='sheet') {
+      downloadText(draft.folder+'-复核单.html',reviewSheet(doc),'text/html;charset=utf-8');
+      setMessage('已请求下载复核单。请在浏览器打开，填写后打印保存。');
       return;
     }
     try {
@@ -283,6 +299,7 @@ export default function EngineeringDesk({initial,restored,keepOriginal,separateO
       setFailure('无法创建 ZIP，请在“交付文件”中逐份下载。');
     }
   }
+  const setup=[draft.stack,draft.files,draft.rollback].filter(value=>value.trim()).length;
   const tabs=[
     ['stories','功能与验收',doc.stories.length,ListChecks],
     ['sources','原稿',doc.rows.length,FileText],
@@ -298,7 +315,9 @@ export default function EngineeringDesk({initial,restored,keepOriginal,separateO
         onChange={e=>change({title:e.target.value})} placeholder="工程包标题"/><PencilLine size={16}/></label>
       <button type="button" className="sk-btn" disabled={!doc.stories.length} onClick={()=>setAi(true)}>
         <MessagesSquare size={17}/>请 AI 复核</button>
-      <button type="button" className="sk-btn is-primary" disabled={!doc.stories.length} onClick={save}>
+      <button type="button" className="sk-btn" disabled={!doc.stories.length} onClick={()=>save('sheet')} title="可离线填写与打印">
+        <ClipboardCheck size={17}/>下载复核单</button>
+      <button type="button" className="sk-btn is-primary" disabled={!doc.stories.length} onClick={()=>save('zip')}>
         <FileArchive size={18}/>下载 ZIP</button>
     </header>
     <div className={styles.blueprint}>
@@ -306,10 +325,14 @@ export default function EngineeringDesk({initial,restored,keepOriginal,separateO
         <h1><BookOpenCheck size={24}/>需求工程包</h1>
         <span><ShieldCheck size={16}/>{restored?'清单内引文，请核对原始材料':'本机整理 · 原文不上传'}</span>
       </div>
+      <button className={styles.setup} type="button" onClick={()=>navigate('files')}>
+        <PencilLine size={17}/>工程说明 {setup}/3<ArrowUpRight size={16}/>
+      </button>
       <div className={styles.meter}>
         <strong>{doc.covered} / {doc.stories.length}</strong>
-        <span>项功能有关联验收</span>
-        <div aria-hidden>{doc.stories.map(s=><i key={s.row.id} data-full={s.checks.some(c=>!c.vague)}/>)}</div>
+        <span>有关联验收</span>
+        <div aria-hidden>{doc.stories.map(s=><i key={s.row.id} data-pending={!!s.pending.length}/>)}</div>
+        <small>{doc.stories.filter(s=>s.pending.length).length} 项功能待澄清</small>
       </div>
     </div>
     <nav aria-label="工程包视图" className={styles.tabs}>
@@ -320,9 +343,9 @@ export default function EngineeringDesk({initial,restored,keepOriginal,separateO
     {message&&<p className={styles.success} role="status"><Check size={17}/>{message}</p>}
     {failure&&tab!=='files'&&<p role="alert" className={styles.error}>{failure}</p>}
     {tab==='stories'&&<Stories doc={doc} edit={edit} active={active} pick={setActive} locate={locate}
-      showSources={()=>locate('')} showIssues={()=>navigate('issues')}/>}
+      showSources={()=>locate('')} showIssues={id=>{setFocus(id);setTab('issues');}}/>}
     {tab==='sources'&&<SourceBoard doc={doc} rows={draft.rows} edit={edit} focus={focus}/>}
-    {tab==='issues'&&<IssueBoard doc={doc} locate={locate} showSources={()=>locate('')}/>}
+    {tab==='issues'&&<IssueBoard doc={doc} focus={focus} locate={locate} showSources={()=>locate('')}/>}
     {tab==='files'&&<Files doc={doc} change={change}/>}
     {ai&&<BriefAdviser doc={doc} onClose={()=>setAi(false)} onApply={apply}/>}
   </main>;

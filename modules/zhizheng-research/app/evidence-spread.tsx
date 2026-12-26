@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {BookOpen, Copy, Download, FileText, PenLine, Quote} from 'lucide-react';
 import type {Evidence, ResearchState, SourceFile} from '../lib/domain';
-import {citeEvidence, doiLinks, locationOf, originalNote, pastedSource, sourceLine} from '../lib/citation';
+import {citeEvidence, comparisonRows, doiLinks, locationOf, originalNote, pastedSource, sourceLine} from '../lib/citation';
 import {renderReport} from '@/components/tool-report';
 import {useToolExport} from '@/components/tool-draft';
 import {LocalPicker, LocalReview} from './local-review';
@@ -25,18 +25,21 @@ type SpreadProps = {
 
 export function EvidenceSpread({state, files, demo, onRead, onAnnotate, onCopy,
   onDelivered, paste, onPaste, onEditPaste, onStart, review, onReview}: SpreadProps) {
-  const {papers, evidence} = state;
+  const {papers} = state;
+  const [showExamples,setShowExamples]=useState(false);
+  const evidence=comparisonRows(state.evidence,papers,demo,showExamples);
+  const canSwitch=demo && evidence.length<state.evidence.length;
   const [left, setLeft] = useState(evidence[0]?.id);
   const [right, setRight] = useState(evidence[1]?.id);
   const a = evidence.find(row => row.id === left) || evidence[0];
   const b = evidence.find(row => row.id === right && row !== a) || evidence.find(row=>row !== a);
   const pair = [a,b].filter(row=>row !== undefined);
   const findPaper = (ev:Evidence) => papers.find(p=>p.id === ev.paperId);
+  const originals = demo && pair.every(ev=>originalNote(findPaper(ev)));
   const text = pair.map(ev=>citeEvidence(ev,findPaper(ev),files,demo)).join('\n\n---\n\n');
   const {download,report,message} = useToolExport('知证对照报告.md', text, false, ()=>onDelivered(pair));
   function compareReport() {
     const pages = pair.filter(ev=>ev.fileId && locationOf(ev,findPaper(ev),files).readable);
-    const originals = demo && pair.every(ev=>originalNote(findPaper(ev)));
     report(renderReport({
       design:'evidence', label:'知证 · 只读对照报告', title:demo ? '证据对照' : state.title,
       context:originals ? '知证原创设计说明 · v1.0' :
@@ -64,25 +67,28 @@ export function EvidenceSpread({state, files, demo, onRead, onAnnotate, onCopy,
   </section>;
 
   return <section className="zz-spread" aria-label="证据对照">
-    <LocalPicker onReview={onReview}>
+    <LocalPicker onReview={onReview} study={demo}>
     {demo && <details className="zz-paste">
       <summary>粘贴摘录</summary>
       <form onSubmit={event=>{
         event.preventDefault();
         const entry=onPaste();
-        if (entry) { setRight(a.id); setLeft(entry.id); }
+        if (entry) { setShowExamples(false); setRight(a.id); setLeft(entry.id); }
       }}>
         <label>出处或文献名<input value={paste.title} required maxLength={1000}
           placeholder="如书名、作者、章节与页码" onChange={e=>onEditPaste({...paste,title:e.target.value})}/></label>
         <label>摘录原文<textarea rows={3} value={paste.quote} required maxLength={30000}
           onChange={e=>onEditPaste({...paste,quote:e.target.value})}/></label>
-        <p>新摘录排在左侧，上一段移到右侧。内容只留在本页。</p>
+        <p>{originals?'示例与个人摘录分别生成报告。':'当前有 '+evidence.length+' 段，最新摘录排在前面。'}离开前请下载报告。</p>
         <button className="zz-btn is-primary" disabled={!paste.title.trim() || !paste.quote.trim()}>加入对照</button>
       </form>
     </details>}
     </LocalPicker>
     <header>
-      <h2>{pair.length>1 ? '对照两段原文' : '核对原文'}</h2>
+      <h2>{originals ? '示例 · '+state.title : pair.length>1 ? '对照两段原文' : '核对原文'}</h2>
+      {canSwitch && <button type="button" className="zz-btn" onClick={()=>setShowExamples(!showExamples)}>
+        {originals?'我的摘录':'示例对照'}
+      </button>}
       <span role="status">{message}</span>
       <button type="button" className="zz-btn" onClick={download} aria-label="摘录文本" title="下载 Markdown 原文、出处和批注">
         <Download size={17}/>摘录文本 <small>MD</small>
@@ -91,6 +97,7 @@ export function EvidenceSpread({state, files, demo, onRead, onAnnotate, onCopy,
         <FileText size={17}/>只读报告 <small>HTML</small>
       </button>
     </header>
+    {demo && !originals && pair.length===1 && <p className="zz-add-another">已收录第一段。再粘贴一段即可并排对读。</p>}
     <div className="zz-sheets">
       {pair.map((ev,i)=>{
         const paper = findPaper(ev);
@@ -112,7 +119,7 @@ export function EvidenceSpread({state, files, demo, onRead, onAnnotate, onCopy,
           <p className="zz-location">{sourceLine(ev, paper, files)}</p>
           <div className="zz-margin">
             {demo ? <label>我的批注<textarea aria-label={'第'+(i+1)+'段批注'} value={ev.note}
-              rows={3} maxLength={2000} placeholder="写下自己的判断…" onChange={e=>onAnnotate(ev,e.target.value)}/></label>
+              rows={2} maxLength={2000} placeholder="写下自己的判断…" onChange={e=>onAnnotate(ev,e.target.value)}/></label>
               : <><h3>我的批注</h3><p>{ev.note || '还没有批注'}</p>
                 <button className="zz-btn is-small" disabled={!paper} onClick={()=>onRead(ev,true)}><PenLine size={16}/>编辑</button></>}
           </div>

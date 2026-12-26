@@ -1,36 +1,28 @@
-.entry,.copy,.paperHeading,.checks h3,.notes h3,.top,.back,.tabs,.meter,.origin,.success,.dialog header,.dialog footer,
+.copy,.paperHeading,.checks h3,.notes h3,.top,.back,.tabs,.meter,.origin,.success,.dialog header,.dialog footer,
 .sheet>header,.checks section>div,.notes>div,.document section header,.warning,.sources li>div,.mobilePicker {
   display:flex;align-items:center;gap:10px
 }
-.entry {flex-wrap:wrap}
-.entry button {
-  display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:10px 14px;line-height:1.55;
-  border:1px solid #dbe9ff88;border-radius:7px;min-height:46px;font-size:16px;font-weight:680
-}
-.entry button:last-child {flex:1;color:#113984;border-color:#c4f591;background:#c4f591}
-.entry button:hover:not(:disabled) {box-shadow:0 0 0 2px #d8f8c4}
-.entry button:disabled {color:#ecf9ff;background:#e6efff26;border-color:#e6efff38;opacity:.8}
 .entryError,.error,.success {margin:0;background:#fff0da;color:#893c05;padding:10px 15px;border-left:4px solid #d46a12;font-size:16px}
 .back {font-size:15px;min-height:42px;flex:none;color:#183983;font-weight:650;gap:5px}
 .desk {
-  --line:#d0dbea;--ink:#132743;--blue:#153b9b;--muted:#455d7d;--mint:#c4f591;
+  --line:#d0dbea;--ink:#132743;--blue:#153b9b;--muted:#455d7d;--mint:#aaf3d1;
   width:min(100%,1370px);margin:auto;padding:0 clamp(12px,4vw,60px) 44px;color:var(--ink);
   font-size:16px;line-height:1.62;overflow-wrap:anywhere
 }
 .desk :is(h1,h2,h3,p,blockquote,ol),.dialog :is(h2,p) {margin:0;padding:0}
 .desk h2 {font-size:clamp(21px,2vw,27px);line-height:1.52}
 .desk h3 {font-size:17px}
+.desk :is(h1,h2,h3) {font-weight:730}
 .desk small,.dialog small {display:block;color:var(--muted);font-size:14px;line-height:1.6}
 .desk ol {list-style:none}
 .desk :is(button,select,input),.dialog button {min-height:40px;line-height:1.5}
-.desk button,.entry button {transition:background-color .15s,box-shadow .15s}
+.desk button {transition:background-color .15s,box-shadow .15s}
 .desk :is(input,textarea,select) {min-width:0;font-size:16px;border-color:var(--line)}
 .desk select {cursor:pointer}
 .desk input[type=checkbox] {appearance:auto;width:19px;height:19px;min-height:19px;flex:none;accent-color:#1d4cc9;margin:0;cursor:pointer}
-.desk :is(button,select,input,textarea,pre):focus-visible,.entry button:focus-visible,.back:focus-visible {
+.desk :is(button,select,input,textarea,pre):focus-visible,.back:focus-visible {
   outline:2px solid #3c81f7;outline-offset:2px
 }
-.entry button:focus-visible {outline-color:#d9ff9d}
 .desk :is(svg,button) {flex-shrink:0}
 .top {min-height:78px;flex-wrap:wrap;padding-block:13px}
 .top label {display:flex;align-items:center;gap:8px;flex:1;min-width:140px;margin:0 16px;border-bottom:1px dashed #8299bf}
@@ -48,11 +40,17 @@
 .blueprint h1,.blueprint>div>span {display:flex;align-items:center;gap:9px}
 .blueprint h1 {font-size:clamp(24px,2.55vw,34px);letter-spacing:-.035em}
 .blueprint>div>span {font-size:14px;color:#e1edff;line-height:1.55}
+.setup {display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 12px;margin-left:auto;
+  font-size:15px;font-weight:620;background:#ffffff12;border:1px solid #d4e7ff70;border-radius:7px}
+.setup:hover {background:#ffffff28}
+.blueprint .setup:focus-visible {outline-color:#ffcf84}
+.blueprint .meter {margin-left:16px}
 .blueprint .meter {display:grid;grid-template-columns:auto 1fr;gap:4px 12px;max-width:48%;min-width:0}
-.meter strong {font-size:clamp(22px,2.3vw,32px);font-variant-numeric:tabular-nums;color:var(--mint);white-space:nowrap}
+.meter strong {font-size:clamp(22px,2.3vw,32px);font-variant-numeric:tabular-nums;color:white;white-space:nowrap}
 .meter>div {display:flex;gap:4px;grid-column:1/-1;height:7px;overflow:hidden;background:#08267888}
-.meter i {background:#e4edff66;flex:1;min-width:0}
-.meter i[data-full=true] {background:var(--mint)}
+.meter i {background:var(--mint);flex:1;min-width:0}
+.meter i[data-pending=true] {background:#ffc775}
+.meter small {grid-column:1/-1;color:#e1edff}
 .tabs {
   position:sticky;top:0;z-index:3;gap:24px;padding:0 26px;background:white;border:1px solid var(--line);border-top:none;
   box-shadow:0 7px 15px #2c508309
@@ -96,7 +94,10 @@
 .sheet h2 {margin:10px 0 12px;color:#112f68}
 .origin {min-height:36px;gap:5px;padding:3px 7px;color:#1946ae;font-size:14px;background:#ecf3ff;border-radius:5px;font-weight:600}
 .origin:hover {background:#dfeaff}
+.warnings {display:flex;gap:7px;flex-wrap:wrap}
 .warning {max-width:100%;padding:7px 12px;font-size:15px;color:#86450b;background:#fff2da;border:1px solid #efce90;border-radius:5px}
+.warning:hover,.issues li[data-active=true] {background:#ffedcd}
+.issues li[data-active=true] {outline:2px solid #aa6218;outline-offset:2px;scroll-margin-block:84px}
 .checks,.notes {border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
 .checks h3,.notes h3 {gap:7px;color:#223f70}
 .checks h3 small,.notes h3 small {margin-left:auto;font-weight:500}
@@ -167,7 +168,7 @@
   .sheet,.paper,.dialog[open] {animation:lift .2s ease-out}
   @keyframes lift {from {opacity:.55;transform:translateY(4px)}}
 }
-@media(prefers-reduced-motion:reduce) {.desk *,.entry button {transition:none!important}}
+@media(prefers-reduced-motion:reduce) {.desk * {transition:none!important}}
 @media(max-width:930px) {
   .desk {padding-inline:16px}
   .spread,.document {grid-template-columns:minmax(220px,30%) minmax(0,1fr);gap:12px}
@@ -178,7 +179,7 @@
 }
 @media(max-width:760px) {
   .desk {padding-inline:11px}
-  .top {display:grid;grid-template-columns:auto 1fr 1fr;padding:9px 0}
+  .top {display:grid;grid-template-columns:auto 1fr 1fr 1fr;padding:9px 0}
   .top label {grid-row:1;grid-column:1/-1;margin:0}
   .top label input {padding-left:50px}
   .top :global(.sk-btn) {padding:7px;font-size:15px;gap:5px}
@@ -188,11 +189,12 @@
   .mobilePicker button,.mobilePicker select {background:#fff;border:1px solid var(--line);border-radius:7px;min-height:44px}
   .mobilePicker button {display:grid;place-items:center;min-width:44px;color:var(--blue)}
   .mobilePicker select {padding:7px 10px;font-weight:620}
-  .blueprint {padding:15px 16px}
+  .blueprint {padding:12px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
+  .setup {margin:0;justify-self:start;padding:5px 8px;min-height:38px;font-size:14px}
   .blueprint h1 {font-size:21px}
   .blueprint h1 svg,.tabs button svg {display:none}
   .blueprint>div>span {gap:4px}
-  .blueprint .meter {grid-template-columns:1fr;gap:1px;text-align:right}
+  .blueprint .meter {grid-column:2;grid-row:1/3;grid-template-columns:1fr;gap:1px;text-align:right;margin-left:0;max-width:none}
   .meter strong {font-size:22px}
   .meter>div {height:4px;margin-top:5px}
   .tabs {gap:7px;justify-content:space-between;padding:0 13px 0 48px}
@@ -210,14 +212,16 @@
   .dialog header,.dialog footer {padding:8px 14px}
   .dialog header {padding-left:42px}
   .dialog section {padding:13px 14px}
-  .entry {gap:7px}
-  .entry button {padding-inline:10px}
+}
+@media(max-width:510px) {
+  .top :global(.sk-btn) svg,.back svg {display:none}
+  .top :global(.sk-btn),.back {font-size:14px;padding-inline:4px}
 }
 @media(max-width:415px) {
   .tabs {gap:4px;padding-right:9px}
   .tabs button {font-size:14px}
   .tabs span {min-width:16px}
-  .top :global(.sk-btn) svg,.back svg,.blueprint span svg {display:none}
+  .blueprint span svg {display:none}
   .sheet>header,.checks section>div {gap:5px}
   .sheet>header strong {font-size:14px}
   .origin {padding-inline:5px;gap:3px}
@@ -226,8 +230,8 @@
   .document header :global(.sk-btn) {width:100%;justify-content:center}
 }
 @media(max-width:359px) {
-  .top :global(.sk-btn) {font-size:14px;padding:5px}
-  .entry button {font-size:15px;gap:5px}
+  .top {gap:4px;grid-template-columns:auto 1fr auto 1fr}
+  .top :global(.sk-btn),.back {padding:5px 2px}
   .tabs button:nth-child(2) span {display:none}
   .sheet>header select {font-size:14px}
   .blueprint {padding-inline:10px}

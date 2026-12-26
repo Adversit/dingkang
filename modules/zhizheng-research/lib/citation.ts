@@ -3,6 +3,14 @@ import type {Evidence, Paper, SourceFile} from './domain';
 export const pastedSource = '本页粘贴';
 export const originalNote = (paper?:Paper) => paper?.source === '原创设计说明 v1.0';
 
+/** An example must never silently become the second citation in a visitor's report. */
+export function comparisonRows(entries:Evidence[], papers:Paper[], demo:boolean, showExamples:boolean) {
+  if (!demo) return entries;
+  const originals = new Set(papers.filter(originalNote).map(p=>p.id));
+  const personal = entries.filter(e=>!originals.has(e.paperId));
+  return showExamples || !personal.length ? entries.filter(e=>originals.has(e.paperId)) : personal;
+}
+
 export function locationOf(entry: Evidence, paper: Paper | undefined, files: SourceFile[]) {
   if (!entry.fileId) return {location:entry.section || '无全文页码', readable:!!paper};
   const file = files.find(f=>f.id === entry.fileId);

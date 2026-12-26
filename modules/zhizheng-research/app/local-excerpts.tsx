@@ -3,7 +3,7 @@ import {ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Copy, Download, F
   Highlighter, ListChecks, PencilLine, Search, Trash2} from 'lucide-react';
 import {downloadText} from '@/components/tool-draft';
 import {renderReport} from '@/components/tool-report';
-import {excerptArchive, excerptDocument, excerptLimit, marked, matchingIds, positionLabel, selection, sourceQuote,
+import {excerptArchive, excerptDocument, excerptLimit, excerptMarkdown, marked, matchingIds, positionLabel, readingSections, selection, sourceQuote,
   type Excerpts, type TextSource} from '../lib/local-excerpts';
 import {Dialog, OriginalPage} from './local-reader';
 import styles from './local-review.module.css';
@@ -33,19 +33,26 @@ export function ExcerptDesk({sheet,busy,onChange,children}:Props) {
   const {source,notes}=sheet;
   const ids=Array.from(notes.keys()).sort((a,b)=>a-b);
   const [query,setQuery]=useState('');
+  const sections=useMemo(()=>readingSections(source),[source]);
+  const [section,setSection]=useState(-1);
   const [numbers,setNumbers]=useState(false);
   const [first,setFirst]=useState(()=>Math.floor((ids[0]??0)/step)*step);
   const [selected,setSelected]=useState(()=>ids.length>0);
   const [original,setOriginal]=useState<number|null>(null);
   const [notice,setNotice]=useState(()=>ids.length?'已定位 '+ids.length+' 段摘录。点'+(source.kind==='pdf'?'页码':'行号')+'可核对原文。':'');
   const search=useRef<HTMLInputElement>(null);
+  const clippings=useRef<HTMLElement>(null);
   const announcement=useRef<HTMLParagraphElement>(null);
   const copy=useRef<Excerpts|null>(null);
   useEffect(()=>{
     if (document.activeElement?.getAttribute('role')!=='tab') (announcement.current||search.current)?.focus({preventScroll:true});
     return ()=>{copy.current=null;};
   },[source]);
-  const results=useMemo(()=>matchingIds(source,query,numbers),[source,query,numbers]);
+  const matches=useMemo(()=>matchingIds(source,query,numbers),[source,query,numbers]);
+  const results=useMemo(()=>{
+    const range=sections[section];
+    return range?matches.filter(index=>index>=range.start && index<range.end):matches;
+  },[matches,sections,section]);
   const limit=notes.size>=excerptLimit;
   const emptyPages=source.kind==='pdf'?source.pages.filter(p=>!p.trim()).length:0;
   const count=source.kind==='pdf'?source.pages.length+' 页':source.lines+' 行';
@@ -59,6 +66,13 @@ export function ExcerptDesk({sheet,busy,onChange,children}:Props) {
     const current=notes.get(index);
     if (current?.trim()&&!confirm('移除这段原文和批注吗？')) return;
     update(selection(sheet,index,current===undefined?'':null));
+  }
+  function annotate(index:number) {
+    if (!notes.has(index)) update(selection(sheet,index,''));
+    setSelected(true);
+    requestAnimationFrame(()=>{
+      clippings.current?.querySelector<HTMLTextAreaElement>('textarea[data-passage="'+index+'"]')?.focus();
+    });
   }
   function delivered(text:string) {
     copy.current=null;
@@ -74,12 +88,17 @@ export function ExcerptDesk({sheet,busy,onChange,children}:Props) {
       if (copy.current===sheet) setNotice('无法使用剪贴板，请下载摘录单。');
     }
   }
+  const fileTitle=(sheet.title.trim()||'资料摘录').slice(0,64);
+  function saveMarkdown() {
+    downloadText(fileTitle+'.md',excerptMarkdown(sheet));
+    delivered('已请求下载 '+notes.size+' 段 Markdown 笔记。需要继续批注时，请另存 HTML 摘录单。');
+  }
   async function save() {
     copy.current=sheet;
     try {
       const html=await excerptArchive(sheet,renderReport);
       if (copy.current!==sheet) return;
-      downloadText((sheet.title.trim()||'资料摘录').slice(0,64)+'.html',html,'text/html;charset=utf-8');
+      downloadText(fileTitle+'.html',html,'text/html;charset=utf-8');
       delivered('已请求下载 '+notes.size+' 段。可离线打印，或用「重开摘录单」配合原件继续批注。');
     } catch {
       if (copy.current===sheet) setNotice('生成摘录单失败。草稿仍在，请重试或复制引用。');
@@ -107,6 +126,7 @@ export function ExcerptDesk({sheet,busy,onChange,children}:Props) {
           <PencilLine size={18}/></label>
         <div>
           <button className="zz-btn" type="button" onClick={copyText} disabled={!notes.size}><Copy size={16}/>复制引用</button>
+          <button className="zz-btn" type="button" onClick={saveMarkdown} disabled={!notes.size} title="下载 Markdown 笔记"><FileText size={16}/>下载 MD</button>
           <button className="zz-btn is-primary" type="button" onClick={save} disabled={!notes.size}><Download size={17}/>下载摘录单</button>
         </div>
       </header>
@@ -122,6 +142,13 @@ export function ExcerptDesk({sheet,busy,onChange,children}:Props) {
       </div>
       <div className={styles.binder} data-selected={selected}>
         <section className={styles.material} aria-label="资料原文">
+          {sections.length>1&&<label className={styles.directory}>
+            <BookOpen size={17}/>原文目录
+            <select aria-label="原文目录" value={section} onChange={e=>{setFirst(0);setSection(Number(e.target.value));}}>
+              <option value={-1}>全部原文</option>
+              {sections.map((part,i)=><option value={i} key={part.start}>{part.label} · {part.end-part.start} 段</option>)}
+            </select>
+          </label>}
           <div className={styles.searchLine}>
             <label><Search size={18}/><input type="search" ref={search} aria-label="查找原文" maxLength={120}
               placeholder="查关键词或数值" value={query} autoComplete="off"
@@ -142,8 +169,13 @@ export function ExcerptDesk({sheet,busy,onChange,children}:Props) {
             {results.slice(first,first+step).map(index=>{
               const p=source.passages[index], chosen=notes.has(index);
               return <li key={index} data-picked={chosen}>
-                <button type="button" aria-label={'查看'+positionLabel(p)+'原文'} onClick={()=>setOriginal(index)}>
-                  {positionLabel(p)}<BookOpen size={14}/></button>
+                <div className={styles.passageTools}>
+                  <button type="button" aria-label={'查看'+positionLabel(p)+'原文'} onClick={()=>setOriginal(index)}>
+                    {positionLabel(p)}<BookOpen size={14}/></button>
+                  <button type="button" aria-label={'批注第 '+(index+1)+' 段'} onClick={()=>annotate(index)} disabled={limit&&!chosen}>
+                    <PencilLine size={15}/>{notes.get(index)?'看批注':'写批注'}
+                  </button>
+                </div>
                 <label>
                   <input type="checkbox" checked={chosen} disabled={limit&&!chosen} onChange={()=>toggle(index)}
                     aria-label={'摘录第 '+(index+1)+' 段，'+positionLabel(p)+'，'+p.text.slice(0,50)}/>
@@ -153,10 +185,10 @@ export function ExcerptDesk({sheet,busy,onChange,children}:Props) {
             })}
           </ol>
           {!results.length&&<button className="zz-btn" type="button" onClick={()=>{
-            setQuery('');setNumbers(false);setFirst(0);search.current?.focus();
+            setQuery('');setNumbers(false);setSection(-1);setFirst(0);search.current?.focus();
           }}>查看全部原文</button>}
         </section>
-        <aside className={styles.clippings} aria-label="已选摘录">
+        <aside className={styles.clippings} aria-label="已选摘录" ref={clippings}>
           <header><Highlighter size={19}/><h3>我的摘录</h3><span aria-live="polite">已选 {ids.length} 段</span></header>
           {!ids.length?<div className={styles.hint}>
             <svg aria-hidden="true" width="120" height="90" viewBox="0 0 120 90" fill="none" strokeWidth="1.6" strokeLinejoin="round">
@@ -183,7 +215,7 @@ export function ExcerptDesk({sheet,busy,onChange,children}:Props) {
                   <button type="button" aria-label={'移除第 '+(i+1)+' 条摘录'} onClick={()=>toggle(index)}><Trash2 size={17}/></button>
                 </div>
                 <blockquote>{sourceQuote(source,index)}</blockquote>
-                <textarea value={notes.get(index)} aria-label={'第 '+(i+1)+' 条摘录批注'} rows={2}
+                <textarea data-passage={index} value={notes.get(index)} aria-label={'第 '+(i+1)+' 条摘录批注'} rows={2}
                   placeholder="写批注…" maxLength={3000} autoComplete="off"
                   onChange={e=>update(selection(sheet,index,e.target.value))}/>
               </li>;

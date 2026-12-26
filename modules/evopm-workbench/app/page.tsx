@@ -3,16 +3,19 @@ import {renderReport} from '@/components/tool-report';
 import {currentApproval} from '../lib/domain';
 import {planTasks, requirementDraft} from '../lib/brief';
 import {projectSeed} from '../lib/meeting';
+import {feedbackView,type InboxFilter} from '../lib/workbench';
 import {downloadText as downloadFile, useDraftGuard} from '@/components/tool-draft';
 import BriefBoard, {Blueprint} from './brief-board';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowUpRight,
   BarChart3,
   BookOpen,
   Check,
   CheckCircle2,
+  ChevronDown,
   ClipboardCopy,
   Download,
   FileCheck2,
@@ -24,6 +27,7 @@ import {
   Layers3,
   LoaderCircle,
   Plus,
+  PencilLine,
   RefreshCw,
   Rocket,
   Save,
@@ -184,7 +188,23 @@ function generateSpecMarkdown(product?: Product, requirements: Requirement[] = [
   return lines.join('\n');
 }
 
-function generatePlanMarkdown(product?: Product, plans: Plan[] = []) {
+// A task number should identify the same item on the page, in the graph and in the handoff.
+function reviewPlans(state:State, product:Product|undefined, plans:Plan[], requirements:Requirement[]) {
+  let number=0;
+  return plans.map(plan=>{
+    const req=requirements.find(r=>r.id===plan.requirementId);
+    const approval=currentApproval(state,plan);
+    const stale=req?.decision!=='approved'||req.version!==plan.inputVersion||
+      (plan.productVersion??1)!==(product?.version??1);
+    const status=approval?'方案已批准执行':stale?'需重新核对':'待审批方案';
+    const tasks=planTasks(plan).map((task,index)=>({
+      ...task,id:'task:'+plan.id+':'+index,planId:plan.id,code:'T'+String(++number).padStart(3,'0'),
+    }));
+    return {plan,req,approval,stale,status,tasks};
+  });
+}
+
+function generatePlanMarkdown(product:Product|undefined, plans:ReturnType<typeof reviewPlans>) {
   const lines = [
     `# Technical Implementation Plan: ${product?.name || '未命名产品'}`,
     '',
@@ -195,9 +215,11 @@ function generatePlanMarkdown(product?: Product, plans: Plan[] = []) {
     lines.push('> 暂无技术方案。');
     return lines.join('\n');
   }
-  plans.forEach((p, idx) => {
+  plans.forEach(({plan:p,req,status}, idx) => {
     lines.push(`## Plan ${String(idx + 1).padStart(2, '0')}: ${p.title} (v${p.version})`);
     lines.push('');
+    lines.push(`- **审批状态**　${status}`);
+    lines.push(`- **输入版本**　项目 v${p.productVersion??1} · ${req?.title??'原需求待核对'} v${p.inputVersion}`);
     lines.push(`- **Baseline Commit**: \`${p.baseCommit}\``);
     lines.push(`- **Execution Budget**: ${p.budget}`);
     lines.push('');
@@ -213,6 +235,9 @@ function generatePlanMarkdown(product?: Product, plans: Plan[] = []) {
     lines.push('### Risks & Safeguards');
     lines.push(p.risks);
     lines.push('');
+    lines.push('### Acceptance Criteria');
+    lines.push(p.acceptance);
+    lines.push('');
     lines.push('### Rollback Strategy');
     lines.push(p.rollback);
     lines.push('');
@@ -220,9 +245,9 @@ function generatePlanMarkdown(product?: Product, plans: Plan[] = []) {
   return lines.join('\n');
 }
 
-function generateTasksMarkdown(product?: Product, plans: Plan[] = [], requirements: Requirement[] = []) {
+function generateTasksMarkdown(product:Product|undefined, plans:ReturnType<typeof reviewPlans>, requirements:Requirement[]) {
   const lines = [
-    `# Executable Tasks Checklist: ${product?.name || '未命名产品'}`,
+    `# Tasks Checklist: ${product?.name || '未命名产品'}`,
     '',
     '---',
     '',
@@ -231,12 +256,12 @@ function generateTasksMarkdown(product?: Product, plans: Plan[] = [], requiremen
     lines.push(requirements.length ? '> 需求尚未拆分为技术方案。' : '> 暂无需求和技术方案。');
     return lines.join('\n');
   }
-  let taskNum = 1;
-  plans.forEach((p) => {
-    lines.push(`## ${p.title} (v${p.version})`);
+  plans.forEach(({plan:p,tasks,status,approval}) => {
+    lines.push(`## ${p.title} (v${p.version}) · ${status}`);
     lines.push('');
-    for (const task of planTasks(p)) {
-      lines.push(`- [ ] T${String(taskNum++).padStart(3, '0')} [${task.kind}] ${task.text}`);
+    lines.push(approval?`基线　\`${p.baseCommit}\``:'> 待核对清单。取得当前版本的批准后再实施。','');
+    for (const task of tasks) {
+      lines.push(`- [ ] ${task.code} [${task.kind}] ${task.text}`);
     }
     lines.push('');
   });
@@ -250,6 +275,13 @@ export default function SpecKitWorkbench() {
   const [access, setAccess] = useState<'guest' | 'restricted' | null>(null);
   const [productId, setProductId] = useState('');
   const [activeStage, setActiveStage] = useState<StageTab>('signals');
+  const stageNav=useRef<HTMLElement>(null);
+  function openStage(stage:StageTab) {
+    setActiveStage(stage);
+    if(window.matchMedia('(max-width: 680px)').matches) {
+      requestAnimationFrame(()=>stageNav.current?.scrollIntoView({block:'start'}));
+    }
+  }
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
   const [modal, showModal] = useState('');
@@ -267,6 +299,7 @@ export default function SpecKitWorkbench() {
 
   // Selection & Filters
   const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<InboxFilter>('all');
   const [selectedSignals, setSelectedSignals] = useState<string[]>([]);
   const [selectedCluster, setSelectedCluster] = useState<Cluster | null>(null);
   const [editingRequirement, setEditingRequirement] = useState<Requirement | null>(null);
@@ -310,7 +343,10 @@ export default function SpecKitWorkbench() {
     setProductId(nextId);
     setSelectedSignals([]);
     setSearch('');
+    setFilter('all');
     setCanvasSelectedId('');
+    setCanvasFocusRelated(false);
+    setSpecPreviewTab('spec');
     setActiveStage('signals');
   }
 
@@ -398,21 +434,19 @@ export default function SpecKitWorkbench() {
     () => generateSpecMarkdown(product, requirements, signals),
     [product, requirements, signals],
   );
-  const planMd = useMemo(() => generatePlanMarkdown(product, plans), [product, plans]);
+  const reviewed = useMemo(()=>reviewPlans(state,product,plans,requirements),[state,product,plans,requirements]);
+  const planMd = useMemo(() => generatePlanMarkdown(product, reviewed), [product, reviewed]);
   const tasksMd = useMemo(
-    () => generateTasksMarkdown(product, plans, requirements),
-    [product, plans, requirements],
+    () => generateTasksMarkdown(product, reviewed, requirements),
+    [product, reviewed, requirements],
   );
 
   const activePreviewText =
     specPreviewTab === 'spec' ? specMd : specPreviewTab === 'plan' ? planMd : tasksMd;
 
-  const filteredSignals = useMemo(
-    () =>
-      signals.filter((s) =>
-        `${s.text} ${s.source} ${s.userKey}`.toLowerCase().includes(search.toLowerCase()),
-      ),
-    [signals, search],
+  const {visible:filteredSignals,chosen:chosenFeedback,grouped,open} = useMemo(
+    () => feedbackView(signals,clusters,selectedSignals,filter,search),
+    [signals,clusters,selectedSignals,filter,search],
   );
 
   // Build interactive architecture & execution graph from live product data
@@ -487,10 +521,7 @@ export default function SpecKitWorkbench() {
     });
 
     // 3. Technical Plans (Column 2)
-    const taskItems: { id: string; planId: string; code: string; text: string; kind: '实现' | '验证' }[] = [];
-
-    plans.forEach((p, idx) => {
-      const approval = currentApproval(state,p);
+    reviewed.forEach(({plan:p,approval,status,req:parentReq}, idx) => {
       const nodeId = `plan:${p.id}`;
       nodes.push({
         id: nodeId,
@@ -503,19 +534,18 @@ export default function SpecKitWorkbench() {
         code: `计划 ${String(idx + 1).padStart(2, '0')} · v${p.version}`,
         title: p.title,
         subtitle: `基线 ${p.baseCommit.slice(0, 8)} · ${p.budget}`,
-        statusLabel: approval?.decision === 'approved' ? '方案已批准' : '待审批方案',
+        statusLabel: status,
         tone: approval?.decision === 'approved' ? 'green' : 'amber',
         detail: {
           heading: `技术方案 (/speckit.plan) · ${p.title}`,
           summary: p.goal,
           scope: p.scope,
-          acceptance: `不做：${p.nonGoals}\n回滚：${p.rollback}`,
+          acceptance: `验收：${p.acceptance}\n不做：${p.nonGoals}\n风险：${p.risks}\n回滚：${p.rollback}`,
           meta: `基线 Commit: ${p.baseCommit} · 预算: ${p.budget}`,
           rawPlan: p,
         },
       });
 
-      const parentReq = requirements.find((r) => r.id === p.requirementId);
       if (parentReq) {
         edges.push({
           id: `e:spec:${parentReq.id}->${nodeId}`,
@@ -525,16 +555,10 @@ export default function SpecKitWorkbench() {
         });
       }
 
-      planTasks(p).forEach((task,index) => {
-        taskItems.push({
-          ...task, id:'task:'+p.id+':'+index, planId:p.id,
-          code:task.kind+' '+String(taskItems.length+1).padStart(2,'0'),
-        });
-      });
     });
 
     // 4. Tasks (Column 3)
-    taskItems.forEach((t, idx) => {
+    reviewed.flatMap(row=>row.tasks).forEach((t, idx) => {
       nodes.push({
         id: t.id,
         col: 3,
@@ -549,7 +573,7 @@ export default function SpecKitWorkbench() {
         statusLabel: t.kind==='实现' ? '实施项' : '验收项',
         tone: 'blue',
         detail: {
-          heading: `可执行研发任务 (${t.code})`,
+          heading: `研发任务 (${t.code})`,
           summary: t.text,
           meta: t.kind==='实现' ? '来自方案的修改范围' : '来自方案的验收标准',
         },
@@ -568,8 +592,7 @@ export default function SpecKitWorkbench() {
       ...releases.map(e=>({...e,kind:'发布',status:'released'})),
     ];
     receipts.forEach((entry,idx)=>{
-      const plan = plans.find(item=>item.id===entry.planId);
-      const approval = plan && currentApproval(state,plan);
+      const {plan,approval} = reviewed.find(item=>item.plan.id===entry.planId)??{};
       const current = plan && approval?.decision==='approved' &&
         entry.planVersion===plan.version && entry.approvalId===approval.id;
       const label = entry.status==='released' ? '已登记发布' : LABELS[entry.status];
@@ -590,7 +613,7 @@ export default function SpecKitWorkbench() {
     const width=nodes.reduce((w,n)=>Math.max(w,n.x+n.w+40),360);
     const height=nodes.reduce((h,n)=>Math.max(h,n.y+n.h+60),260);
     return {nodes,edges,width,height};
-  }, [clusters, requirements, plans, signals, evaluations, releases, state]);
+  }, [clusters, requirements, plans, signals, evaluations, releases, reviewed]);
 
   const selectedCanvasNode = useMemo(
     () =>
@@ -607,11 +630,22 @@ export default function SpecKitWorkbench() {
   const briefEntry=<button type="button" className="sk-btn is-small" disabled={writeDisabled}
     title="本机整理，仅带入当前标题和勾选的反馈正文"
     onClick={()=>setLocalBrief(projectSeed(product,signals,selectedSignals))}>
-    <FileCode2 size={16}/>本机工程包{selectedSignals.length?' · '+selectedSignals.length+' 条':''}
+    <FileCode2 size={16}/>本机工程包{chosenFeedback.length?' · '+chosenFeedback.length+' 条':''}
   </button>;
 
   const draft = product && selectedCluster ? requirementDraft(product,selectedCluster,signals) : null;
-  const chosenFeedback = signals.filter(signal=>selectedSignals.includes(signal.id));
+  const editingProduct = modal==='product' ? product : undefined;
+  const pendingReview = requirements.filter(r=>r.decision==='draft'||r.decision==='needs_evidence');
+  const approved = requirements.filter(r=>r.decision==='approved');
+  const unplanned = approved.filter(r=>!plans.some(p=>p.requirementId===r.id));
+  function showRequirement(requirement:Requirement) {
+    setActiveStage('specify');
+    requestAnimationFrame(()=>{
+      const card=document.getElementById('sk-req-'+requirement.id);
+      card?.focus({preventScroll:true});
+      card?.scrollIntoView({block:'start'});
+    });
+  }
   function reportProject() {
     if (!product) return;
     const report = renderReport({
@@ -629,8 +663,8 @@ export default function SpecKitWorkbench() {
           reference:chosenFeedback.flatMap((signal,index)=>
             req.links.some(link=>link.signalId===signal.id) ? ['关联反馈 F'+(index+1)] : []).join('、'),
         })),
-        ...plans.map(plan=>({
-          heading:plan.title+' · 方案 v'+plan.version,
+        ...reviewed.map(({plan,status})=>({
+          heading:plan.title+' · 方案 v'+plan.version+' · '+status,
           body:[plan.goal,plan.scope,plan.nonGoals && '边界　'+plan.nonGoals].filter(Boolean).join('\n'),
           note:'验收　'+(plan.acceptance || '待补充'),
           reference:['风险　'+(plan.risks || '待补充'),'回退　'+(plan.rollback || '待补充')].join('\n'),
@@ -665,7 +699,7 @@ export default function SpecKitWorkbench() {
           </div>
         </div>
 
-        {product && <details className="sk-project-menu"><summary>项目设置</summary><div className="sk-header-controls">
+        {product && <details className="sk-project-menu"><summary>项目设置<ChevronDown size={17}/></summary><div className="sk-header-controls">
           <div className="sk-product-picker">
             <select
               aria-label="切换当前产品"
@@ -673,7 +707,6 @@ export default function SpecKitWorkbench() {
               value={pid}
               onChange={(e) => switchProduct(e.target.value)}
             >
-              {!product && <option value="">尚未创建产品…</option>}
               {state.products.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name} ({LABELS[p.mode] || p.mode})
@@ -685,10 +718,10 @@ export default function SpecKitWorkbench() {
           <button
             className="sk-btn"
             disabled={writeDisabled}
-            onClick={() => setModal('product')}
+            onClick={() => setModal('product-new')}
           >
             <FolderPlus size={16} />
-            {product ? '新建 / 编辑产品' : '新建产品'}
+            新建项目
           </button>
 
           <button
@@ -705,6 +738,7 @@ export default function SpecKitWorkbench() {
             disabled={busy || loading}
             onClick={() => void refresh()}
             title="刷新云端数据"
+            aria-label="刷新云端数据"
           >
             <RefreshCw size={16} className={loading ? 'sk-spin' : ''} />
           </button>
@@ -733,7 +767,7 @@ export default function SpecKitWorkbench() {
           <h2>开启第一个研发项目</h2>
           <div className="sk-btn-row">
             <button className="sk-btn is-primary" disabled={writeDisabled} onClick={() => void mutate({ type: 'sample.load' })}><BookOpen size={16}/>打开示例项目</button>
-            <button className="sk-btn" disabled={writeDisabled} onClick={() => setModal('product')}><Plus size={16}/>新建项目</button>
+            <button className="sk-btn" disabled={writeDisabled} onClick={() => setModal('product-new')}><Plus size={16}/>新建项目</button>
             {briefEntry}
           </div>
         </div>
@@ -741,32 +775,42 @@ export default function SpecKitWorkbench() {
         <main className="sk-main">
           {/* Active Product Context Bar */}
           <section className="sk-product-strip">
-            <Blueprint/>
             <div className="sk-product-meta">
-              <span className="sk-pill is-blue">{LABELS[product.mode] || product.mode}</span>
-              <h2>{product.name}</h2>
-              {product.goal && <p>目标：{product.goal}</p>}
-              {product.metric && <span className="sk-pill">核心指标：{product.metric}</span>}
+              <div className="sk-project-title">
+                <h2>{product.name}</h2>
+                <button type="button" aria-label="编辑项目" title="编辑项目" disabled={writeDisabled}
+                  onClick={()=>setModal('product')}><PencilLine size={17}/></button>
+              </div>
+              <p>{product.goal || product.description || '项目目标待填写'}</p>
+              <div className="sk-goals">
+                {product.metric&&<span>指标　{product.metric}</span>}
+                {!!pendingReview.length&&<button onClick={()=>showRequirement(pendingReview[0])}>
+                  {pendingReview.length} 项需求待评审<ArrowUpRight size={16}/></button>}
+                {!!unplanned.length&&<button onClick={()=>showRequirement(unplanned[0])}>
+                  {unplanned.length} 项待拟方案<ArrowUpRight size={16}/></button>}
+              </div>
             </div>
+            <Blueprint/>
             <div className="sk-product-stats">
-              <span>已同步 v{snapshot?.revision ?? 0} · 报告附 {chosenFeedback.length} 条勾选反馈</span>
+              <span>{LABELS[product.mode] || product.mode} · {dataKnown?'已同步 v'+snapshot?.revision:'同步中断'}</span>
+              <button className="sk-btn is-small is-primary" onClick={reportProject} title="下载可打印的网页报告">
+                <FileCheck2 size={16}/>评审报告
+              </button>
               {briefEntry}
-              <button className="sk-btn is-small" onClick={() => setActiveStage('delivery')}>
+              <button className="sk-btn is-small" onClick={() => openStage('delivery')}>
                 <FileCode2 size={16}/>文档预览
               </button>
               <button className="sk-btn is-small" onClick={exportProject} title="含本项目所有反馈的 Markdown 文件">
                 <Download size={16}/>下载项目文档
               </button>
-              <button className="sk-btn is-small is-primary" onClick={reportProject} title="下载可打印的网页报告">
-                <FileCheck2 size={16}/>评审报告
-              </button>
+              <span>报告附 {chosenFeedback.length} 条勾选反馈 · 项目文档含全部反馈</span>
             </div>
           </section>
 
-          <nav className="sk-pipeline-nav" aria-label="项目工具">
+          <nav className="sk-pipeline-nav" aria-label="项目工具" ref={stageNav}>
         <button
           className={`sk-stage-tab ${activeStage === 'signals' ? 'is-active' : ''}`}
-          aria-pressed={activeStage === 'signals'} onClick={() => setActiveStage('signals')}
+          aria-pressed={activeStage === 'signals'} onClick={() => openStage('signals')}
         >
           <Inbox size={18} />
           <div className="sk-stage-text">
@@ -777,7 +821,7 @@ export default function SpecKitWorkbench() {
 
         <button
           className={`sk-stage-tab ${activeStage === 'specify' ? 'is-active' : ''}`}
-          aria-pressed={activeStage === 'specify'} onClick={() => setActiveStage('specify')}
+          aria-pressed={activeStage === 'specify'} onClick={() => openStage('specify')}
         >
           <Layers3 size={18} />
           <div className="sk-stage-text">
@@ -788,7 +832,7 @@ export default function SpecKitWorkbench() {
 
         <button
           className={`sk-stage-tab ${activeStage === 'plan-tasks' ? 'is-active' : ''}`}
-          aria-pressed={activeStage === 'plan-tasks'} onClick={() => setActiveStage('plan-tasks')}
+          aria-pressed={activeStage === 'plan-tasks'} onClick={() => openStage('plan-tasks')}
         >
           <GitBranch size={18} />
           <div className="sk-stage-text">
@@ -799,7 +843,7 @@ export default function SpecKitWorkbench() {
 
         <button
           className={`sk-stage-tab ${activeStage === 'canvas' ? 'is-active' : ''}`}
-          aria-pressed={activeStage === 'canvas'} onClick={() => setActiveStage('canvas')}
+          aria-pressed={activeStage === 'canvas'} onClick={() => openStage('canvas')}
         >
           <Workflow size={18} />
           <div className="sk-stage-text">
@@ -810,7 +854,7 @@ export default function SpecKitWorkbench() {
 
         <button
           className={`sk-stage-tab ${activeStage === 'delivery' ? 'is-active' : ''}`}
-          aria-pressed={activeStage === 'delivery'} onClick={() => setActiveStage('delivery')}
+          aria-pressed={activeStage === 'delivery'} onClick={() => openStage('delivery')}
         >
           <Rocket size={18} />
           <div className="sk-stage-text">
@@ -827,8 +871,7 @@ export default function SpecKitWorkbench() {
               <section className="sk-card">
                 <div className="sk-card-head">
                   <div>
-                    <h3>用户反馈 ({signals.length})</h3>
-                    <p>勾选相似反馈，即可归为一组。</p>
+                    <h3>用户反馈</h3>
                   </div>
                   <div className="sk-btn-row">
                     <button
@@ -855,32 +898,45 @@ export default function SpecKitWorkbench() {
                   <div className="sk-search">
                     <Search size={16} />
                     <input
-                      placeholder="搜索反馈原文、来源或用户标识…"
+                      type="search" aria-label="搜索反馈"
+                      placeholder="原文、来源或用户标识"
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
                     />
                   </div>
                   <button
                     className="sk-btn is-small is-primary"
-                    disabled={writeDisabled || selectedSignals.length === 0}
+                    disabled={writeDisabled || chosenFeedback.length === 0}
                     onClick={() => setModal('create-cluster')}
                   >
                     <Layers3 size={14} />
-                    合并反馈 ({selectedSignals.length})
+                    合并反馈 ({chosenFeedback.length})
                   </button>
                 </div>
 
-                {filteredSignals.length === 0 ? (
+                <div className="sk-signal-filters" role="group" aria-label="筛选反馈">
+                  {([['all','全部',signals.length],['open','待归组',open],['chosen','已选',chosenFeedback.length]] as const)
+                    .map(([id,label,count])=><button key={id} type="button" aria-pressed={filter===id}
+                      onClick={()=>setFilter(id)}>{label} {count}</button>)}
+                  {!!chosenFeedback.length&&<button type="button" onClick={()=>setSelectedSignals([])}>清空已选</button>}
+                </div>
+
+                {!signals.length ? (
                   <div className="sk-empty-box">
                     <Inbox size={26} />
                     <h4>暂无反馈记录</h4>
                     <p>录入一条原话，或从 CSV、JSON 批量导入。</p>
                   </div>
+                ) : !filteredSignals.length ? (
+                  <div className="sk-empty-box">
+                    <h4>{search.trim()?'没有匹配的反馈':filter==='chosen'?'还没有选中反馈':'反馈均已归组'}</h4>
+                    <button type="button" className="sk-btn is-small" onClick={()=>{setFilter('all');setSearch('');}}>清除筛选</button>
+                  </div>
                 ) : (
                   <div className="sk-signal-list">
                     {filteredSignals.map((s) => {
                       const checked = selectedSignals.includes(s.id);
-                      const inCluster = clusters.some((c) => c.signalIds.includes(s.id));
+                      const inCluster = grouped.has(s.id);
                       return (
                         <label
                           key={s.id}
@@ -902,7 +958,7 @@ export default function SpecKitWorkbench() {
                               <span>用户：{s.userKey || '匿名'}</span>
                               <span>{iso(s.createdAt)}</span>
                               <span className={`sk-pill ${inCluster ? 'is-green' : ''}`}>
-                                {inCluster ? '已分组' : '待归类'}
+                                {inCluster ? '已分组' : '待归组'}
                               </span>
                             </div>
                           </div>
@@ -991,7 +1047,7 @@ export default function SpecKitWorkbench() {
                 </div>
                 <button
                   className="sk-btn is-primary"
-                  onClick={() => setActiveStage('signals')}
+                  onClick={() => openStage('signals')}
                 >
                   <Plus size={16} /> 从反馈组新建需求
                 </button>
@@ -1006,7 +1062,7 @@ export default function SpecKitWorkbench() {
               ) : (
                 <div className="sk-spec-grid">
                   {requirements.map((r, idx) => (
-                    <article key={r.id} className="sk-spec-card">
+                    <article key={r.id} id={'sk-req-'+r.id} tabIndex={-1} className="sk-spec-card">
                       <div className="sk-spec-head">
                         <div className="sk-spec-title-group">
                           <span className="sk-spec-index">SPEC-{String(idx + 1).padStart(2, '0')}</span>
@@ -1114,21 +1170,25 @@ export default function SpecKitWorkbench() {
               <div className="sk-card-head">
                 <div>
                   <h3>技术方案与任务</h3>
-                  <p>定义修改范围、明确不做事项（Non-Goals）、风险与回滚方案，并自动拆解可执行检查清单</p>
+                  <p>核对基线、风险和验收。方案批准后可导出变更执行包。</p>
                 </div>
-                {requirements.some((r) => r.decision === 'approved') && (
-                  <button
-                    className="sk-btn is-primary"
-                    disabled={writeDisabled}
-                    onClick={() => {
-                      const approvedReq = requirements.find((r) => r.decision === 'approved')!;
-                      setTargetRequirementForPlan(approvedReq);
-                      setEditingPlan(null);
-                      setModal('plan-editor');
-                    }}
-                  >
-                    <Plus size={16} /> 新建技术方案
-                  </button>
+                {!!approved.length && (
+                  <form className="sk-plan-start" onSubmit={e=>{
+                    e.preventDefault();
+                    const id=new FormData(e.currentTarget).get('requirement');
+                    const req=approved.find(r=>r.id===id);
+                    if(!req)return;
+                    setTargetRequirementForPlan(req);
+                    setEditingPlan(null);
+                    setModal('plan-editor');
+                  }}>
+                    <select name="requirement" aria-label="为已批准需求拟定方案" defaultValue={unplanned[0]?.id??approved[0].id}>
+                      {approved.map(r=><option key={r.id} value={r.id}>{r.title}</option>)}
+                    </select>
+                    <button type="submit" className="sk-btn is-primary" disabled={writeDisabled}>
+                      <Plus size={16} /> 新建技术方案
+                    </button>
+                  </form>
                 )}
               </div>
 
@@ -1140,9 +1200,7 @@ export default function SpecKitWorkbench() {
                 </div>
               ) : (
                 <div className="sk-spec-grid">
-                  {plans.map((p, idx) => {
-                    const approval = currentApproval(state,p);
-                    const tasksList = planTasks(p).map(task=>'['+task.kind+'] '+task.text);
+                  {reviewed.map(({plan:p,req,approval,stale,status,tasks}, idx) => {
                     return (
                       <article key={p.id} className="sk-spec-card">
                         <div className="sk-spec-head">
@@ -1155,7 +1213,7 @@ export default function SpecKitWorkbench() {
                                 approval?.decision === 'approved' ? 'is-green' : 'is-amber'
                               }`}
                             >
-                              {approval?.decision === 'approved' ? '方案已批准执行' : '待审批方案'}
+                              {status}
                             </span>
                           </div>
                           <div className="sk-spec-scores">
@@ -1164,23 +1222,28 @@ export default function SpecKitWorkbench() {
                           </div>
                         </div>
 
+                        {req&&<button type="button" className="sk-trace" onClick={()=>showRequirement(req)}>
+                          <Layers3 size={16}/>关联需求 v{p.inputVersion} · {req.title}<ArrowUpRight size={16}/></button>}
+                        {stale&&<p className="sk-review-missing">{req?.decision!=='approved'
+                          ? '请先完成关联需求的评审。' : '项目背景或需求版本已变化，请先修订方案。'}</p>}
                         <div className="sk-spec-columns">
                           <div className="sk-spec-box">
-                            <strong>架构目标与修改范围 (Goal &amp; Scope)</strong>
+                            <strong>目标与修改范围</strong>
                             <p>{p.goal}</p>
                             <p style={{ marginTop: 8, color: 'var(--sk-muted)' }}>范围：{p.scope}</p>
                           </div>
                           <div className="sk-spec-box">
-                            <strong>非目标与风险回滚 (Non-Goals &amp; Rollback)</strong>
+                            <strong>边界、风险与回滚</strong>
                             <p>不做：{p.nonGoals}</p>
+                            <p>风险：{p.risks}</p>
                             <p style={{ marginTop: 8, color: 'var(--sk-muted)' }}>回滚：{p.rollback}</p>
                           </div>
                           <div className="sk-spec-box">
                             <strong>自动拆解任务清单</strong>
                             <ul className="sk-task-checklist">
-                              {tasksList.map((t, i) => (
-                                <li key={i}>
-                                  <code>T{String(i + 1).padStart(2, '0')}</code> {t}
+                              {tasks.map(t => (
+                                <li key={t.id}>
+                                  <code>{t.code}</code> [{t.kind}] {t.text}
                                 </li>
                               ))}
                             </ul>
@@ -1190,10 +1253,8 @@ export default function SpecKitWorkbench() {
                         <div className="sk-spec-actions">
                           <button
                             className="sk-btn is-small"
-                            disabled={writeDisabled}
+                            disabled={writeDisabled||req?.decision!=='approved'}
                             onClick={() => {
-                              const req =
-                                requirements.find((r) => r.id === p.requirementId);
                               setTargetRequirementForPlan(req || null);
                               setEditingPlan(p);
                               setModal('plan-editor');
@@ -1202,10 +1263,10 @@ export default function SpecKitWorkbench() {
                             修订方案版本
                           </button>
 
-                          {approval?.decision !== 'approved' && (
+                          {!approval && (
                             <button
                               className="sk-btn is-small is-primary"
-                              disabled={writeDisabled}
+                              disabled={writeDisabled||stale}
                               onClick={() =>
                                 void mutate({
                                   type: 'plan.approve',
@@ -1222,7 +1283,7 @@ export default function SpecKitWorkbench() {
 
                           <button
                             className="sk-btn is-small"
-                            disabled={writeDisabled}
+                            disabled={writeDisabled||!approval}
                             onClick={async () => {
                               const r = await mutate({
                                 type: 'job.export',
@@ -1256,7 +1317,7 @@ export default function SpecKitWorkbench() {
           {activeStage === 'canvas' && !canvasGraph.nodes.length && (
             <section className="sk-card sk-empty-box">
               <Workflow size={34}/><h3>还没有关联的项目内容</h3>
-              <button className="sk-btn is-primary" onClick={()=>setActiveStage('signals')}>
+              <button className="sk-btn is-primary" onClick={()=>openStage('signals')}>
                 {signals.length ? '选择反馈并分组' : '录入第一条反馈'}
               </button>
             </section>
@@ -1518,7 +1579,7 @@ export default function SpecKitWorkbench() {
                           <button
                             type="button"
                             className="sk-btn is-small is-primary"
-                            disabled={writeDisabled}
+                            disabled={writeDisabled||selectedCanvasNode.detail.rawReq.decision!=='approved'}
                             onClick={() => {
                               const req = selectedCanvasNode.detail.rawReq!;
                               setTargetRequirementForPlan(req);
@@ -1535,7 +1596,7 @@ export default function SpecKitWorkbench() {
                         <button
                           type="button"
                           className="sk-btn is-small is-primary"
-                          disabled={writeDisabled}
+                          disabled={writeDisabled||!approved.some(r=>r.id===selectedCanvasNode.detail.rawPlan?.requirementId)}
                           onClick={() => {
                             const p = selectedCanvasNode.detail.rawPlan!;
                             const req =
@@ -1552,7 +1613,7 @@ export default function SpecKitWorkbench() {
                       <button
                         type="button"
                         className="sk-btn is-small"
-                        onClick={() => setActiveStage('delivery')}
+                        onClick={() => openStage('delivery')}
                       >
                         <FileCode2 size={14} /> 查看项目文档
                       </button>
@@ -1606,19 +1667,19 @@ export default function SpecKitWorkbench() {
                     className={specPreviewTab === 'spec' ? 'is-active' : ''}
                     onClick={() => setSpecPreviewTab('spec')}
                   >
-                    <FileText size={15} /> spec.md (需求规格)
+                    <FileText size={15} /> 需求规格 <span>spec.md</span>
                   </button>
                   <button
                     className={specPreviewTab === 'plan' ? 'is-active' : ''}
                     onClick={() => setSpecPreviewTab('plan')}
                   >
-                    <FileCode2 size={15} /> plan.md (技术方案)
+                    <FileCode2 size={15} /> 技术方案 <span>plan.md</span>
                   </button>
                   <button
                     className={specPreviewTab === 'tasks' ? 'is-active' : ''}
                     onClick={() => setSpecPreviewTab('tasks')}
                   >
-                    <FileCheck2 size={15} /> tasks.md (任务清单)
+                    <FileCheck2 size={15} /> 任务清单 <span>tasks.md</span>
                   </button>
                 </div>
 
@@ -1693,18 +1754,18 @@ export default function SpecKitWorkbench() {
 
       {/* Toast */}
       {toast && (
-        <div className={`sk-toast ${toast.error ? 'is-error' : ''}`} role="status">
-          <CheckCircle2 size={18} />
+        <div className={`sk-toast ${toast.error ? 'is-error' : ''}`} role={toast.error?'alert':'status'}>
+          {toast.error?<AlertTriangle size={18}/>:<CheckCircle2 size={18} />}
           <span>{toast.text}</span>
         </div>
       )}
 
       {/* MODAL: Create / Edit Product */}
-      {modal === 'product' && (
+      {(modal === 'product'||modal === 'product-new') && (
         <div className="sk-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && closeModal()}>
           <section className="sk-modal" role="dialog" aria-modal="true" aria-label="产品配置">
             <header className="sk-modal-head">
-              <h2>{product ? '新建或更新产品工作区' : '创建产品工作区'}</h2>
+              <h2>{editingProduct ? '编辑项目' : '新建项目'}</h2>
               <button onClick={closeModal} aria-label="关闭">
                 <X size={20} />
               </button>
@@ -1715,7 +1776,6 @@ export default function SpecKitWorkbench() {
               onSubmit={async (e) => {
                 e.preventDefault();
                 const f = new FormData(e.currentTarget);
-                const mode = String(f.get('actionMode') || 'create');
                 const payload = {
                   name: String(f.get('name') || ''),
                   description: String(f.get('description') || ''),
@@ -1725,59 +1785,55 @@ export default function SpecKitWorkbench() {
                   repository: String(f.get('repository') || ''),
                 };
                 const r = await mutate(
-                  mode === 'update' && product
-                    ? { type: 'product.update', productId: product.id, ...payload }
+                  editingProduct
+                    ? { type: 'product.update', productId: editingProduct.id, ...payload }
                     : { type: 'product.create', ...payload },
                 );
                 if (r) {
-                  if (mode === 'create') {
-                    switchProduct(r.state.products.at(-1)?.id ?? '');
+                  if (!editingProduct && r.result?.productId) {
+                    switchProduct(r.result.productId);
                   }
                   setModal('');
                 }
               }}
             >
-              {product && (
-                <label className="sk-field">
-                  <span>操作方式</span>
-                  <select name="actionMode" defaultValue="update">
-                    <option value="update">更新当前产品（{product.name}）</option>
-                    <option value="create">创建一个全新的产品</option>
-                  </select>
-                </label>
-              )}
               <label className="sk-field">
                 <span>产品名称</span>
                 <input
                   name="name"
+                  maxLength={300}
                   required
-                  defaultValue={product?.name || ''}
+                  defaultValue={editingProduct?.name ?? ''}
                   placeholder="如：丁康个人 AI 研发工作台"
                 />
+              </label>
+              <label className="sk-field">
+                <span>产品说明</span>
+                <textarea name="description" rows={3} maxLength={12000} defaultValue={editingProduct?.description ?? ''}/>
               </label>
               <div className="sk-form-two">
                 <label className="sk-field">
                   <span>目标用户</span>
-                  <input
+                  <textarea rows={2} maxLength={12000}
                     name="users"
-                    defaultValue={product?.users || ''}
+                    defaultValue={editingProduct?.users ?? ''}
                     placeholder="如：AI 工程师与独立开发者"
                   />
                 </label>
                 <label className="sk-field">
                   <span>核心观测指标</span>
-                  <input
+                  <textarea rows={2} maxLength={12000}
                     name="metric"
-                    defaultValue={product?.metric || ''}
+                    defaultValue={editingProduct?.metric ?? ''}
                     placeholder="如：首次任务完成率 (%)"
                   />
                 </label>
               </div>
               <label className="sk-field">
                 <span>当前产品目标</span>
-                <input
+                <textarea rows={2} maxLength={12000}
                   name="goal"
-                  defaultValue={product?.goal || ''}
+                  defaultValue={editingProduct?.goal ?? ''}
                   placeholder="本阶段最核心的演进目标是什么？"
                 />
               </label>
@@ -1785,15 +1841,16 @@ export default function SpecKitWorkbench() {
                 <span>Git 仓库地址（可选）</span>
                 <input
                   name="repository"
-                  defaultValue={product?.repository || ''}
+                  defaultValue={editingProduct?.repository ?? ''}
                   placeholder="https://github.com/Adversit/dingkang"
                 />
               </label>
+              {editingProduct&&!!plans.length&&<p className="sk-review-missing">保存项目背景后，已有技术方案需修订并重新审批。</p>}
               <div className="sk-modal-actions">
                 <button type="button" className="sk-btn" onClick={closeModal}>
                   取消
                 </button>
-                <button type="submit" className="sk-btn is-primary" disabled={busy}>
+                <button type="submit" className="sk-btn is-primary" disabled={writeDisabled||!draftChanged}>
                   <Save size={16} /> 保存产品
                 </button>
               </div>
@@ -1933,7 +1990,7 @@ export default function SpecKitWorkbench() {
         <div className="sk-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && closeModal()}>
           <section className="sk-modal" role="dialog" aria-modal="true" aria-label="新建反馈组">
             <header className="sk-modal-head">
-              <h2>将 {selectedSignals.length} 条反馈归为一组</h2>
+              <h2>将 {chosenFeedback.length} 条反馈归为一组</h2>
               <button onClick={closeModal} aria-label="关闭">
                 <X size={20} />
               </button>
@@ -1948,7 +2005,7 @@ export default function SpecKitWorkbench() {
                   type: 'cluster.create',
                   productId: pid,
                   title: String(f.get('title') || ''),
-                  signalIds: selectedSignals,
+                  signalIds: chosenFeedback.map(s=>s.id),
                 });
                 if (r) {
                   setSelectedSignals([]);
@@ -2035,7 +2092,7 @@ export default function SpecKitWorkbench() {
                 );
                 if (r && !r.result?.error) {
                   setModal('');
-                  setActiveStage('specify');
+                  openStage('specify');
                 }
               }}
             >
@@ -2188,7 +2245,7 @@ export default function SpecKitWorkbench() {
                 );
                 if (r && !r.result?.error) {
                   setModal('');
-                  setActiveStage('plan-tasks');
+                  openStage('plan-tasks');
                 }
               }}
             >

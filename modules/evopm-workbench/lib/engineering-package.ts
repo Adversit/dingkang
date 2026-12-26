@@ -130,35 +130,64 @@ function sources(doc:Review) {
     }).join('\n\n')+'\n';
 }
 
-function report(doc:Review) {
-  const name=html(doc.packet.title);
-  const stories=doc.stories.map(s=>
-    '<article><h2>'+s.id+'　'+html(s.row.text)+'</h2><small>'+s.fr+' · 建议 '+s.row.priority+' · '+s.row.id+' · 原稿第 '+s.row.line+' 行</small>'+
-    (s.checks.map(c=>'<p><b>'+c.id+'　</b>'+html(c.row.text)+'<small> '+c.row.id+' · '+c.reason+'</small></p>').join('')||
-      '<p>验收依据待补充</p>')+
-    (s.pending.length?'<aside>暂缓安排实现 · 待澄清 '+blockers(s).join('、')+'</aside>':'')+
-    s.row.notes.map(n=>'<aside>'+n.origin+' · '+n.kind+'（待确认）　'+html(n.text)+'</aside>').join('')+'</article>').join('');
-  return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>'+name+'</title>'+
-    '<meta name="viewport" content="width=device-width,initial-scale=1">'+
-    '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'">'+
-    '<style>*{box-sizing:border-box}body{background:#e4ebf9;margin:0;font:16px/1.75 "Microsoft YaHei","PingFang SC",sans-serif;color:#18284b;overflow-wrap:anywhere}'+
-    'main{max-width:940px;background:white;padding:clamp(20px,6vw,68px);margin:3vw auto}header{border-top:6px solid #1644bd;border-bottom:2px solid #193676;padding:16px 0}'+
-    'h1,h2,h3,p{margin:0}h1{font-size:clamp(30px,4vw,44px);line-height:1.35;margin-block:8px 14px}h2{font-size:20px;line-height:1.6}h3{font-size:22px;margin:25px 0 10px}'+
-    'b,h2{color:#1e4197}small,header b{font-size:14px;color:#3a5383}article p small{display:block;margin-top:2px}article,section{padding:16px 0;border-bottom:1px solid #cddef4}p,aside{margin-top:8px}aside{background:#f3f6ff;border-left:3px solid #2f5cb4;padding:10px 15px}'+
-    'section strong{font-size:15px;color:#714709}blockquote{white-space:pre-wrap;margin:0}article,section,blockquote{break-inside:avoid}h2,h3{break-after:avoid}'+
-    '@page{size:A4;margin:18mm}@media print{body{background:white}main{margin:0;padding:0}}</style></head><body><main>'+
-    '<header><b>需求复核单 · 草稿</b><h1>'+name+'</h1><p>'+doc.stories.length+' 项功能　'+doc.covered+' 项有关联验收　'+doc.issues.length+' 项待澄清</p>'+
-    '<small>按所选原文与批注整理，分类和建议待需求方确认。</small></header>'+stories+
-    '<h3>待澄清</h3>'+(doc.issues.map((q,i)=>'<section><strong>Q'+number(i+1)+'　'+q.kind+'　'+q.ids.join(' · ')+'</strong><p>'+html(q.message)+'</p></section>').join('')||
-       '未发现规则覆盖的缺口，请人工核对。')+
-    '<h3>原稿引文</h3>'+doc.rows.map(r=>'<section><small>'+r.id+' · '+r.kind+' · 第 '+r.line+' 行第 '+r.column+
-       ' 列</small><blockquote>'+html(r.quote)+'</blockquote></section>').join('')+'</main></body></html>';
+function recordField(label:string) {
+  return '<div class="record"><b>'+label+'</b><div role="textbox" aria-multiline="true" aria-label="'+label+
+    '" contenteditable="plaintext-only" spellcheck="false"></div></div>';
 }
 
+export function reviewSheet(doc:Review) {
+  const name=html(doc.packet.title);
+  const stories=doc.stories.map(s=>{
+    const pending=s.pending.length>0;
+    const checks=s.checks.map(c=>{
+      const text='<b>'+c.id+'</b>　'+html(c.row.text)+'<small>'+c.row.id+' · '+c.reason+'</small>';
+      return pending?'<p>'+text+'</p>':'<label><input autocomplete="off" type="checkbox"><span>'+text+'</span></label>';
+    }).join('');
+    return '<article><small>'+s.fr+' · '+s.id+' · 建议 '+s.row.priority+' · '+s.row.id+' · 原稿第 '+s.row.line+' 行</small>'+
+      '<h2>'+html(s.row.text)+'</h2>'+
+      (pending?'<aside>暂缓安排实现 · 待澄清 '+blockers(s).join('、')+'</aside>':'')+
+      (checks||'<p>验收依据待补充</p>')+
+      s.row.notes.map(n=>'<aside>'+n.origin+' · '+n.kind+'（待确认）　'+html(n.text)+'</aside>').join('')+
+      (pending?'':recordField(s.fr+' 核对记录与证据'))+'</article>';
+  }).join('');
+  const questions=doc.issues.map((q,i)=>{
+    const id='Q'+number(i+1);
+    return '<section class="question"><strong>'+id+'　'+q.kind+'　'+q.ids.join(' · ')+'</strong><p>'+html(q.message)+'</p>'+
+      recordField(id+' 答复与跟进人')+'</section>';
+  }).join('');
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${name}</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<style>
+*{box-sizing:border-box}body{background:#edf2f6;margin:0;font:16px/1.65 "Microsoft YaHei","PingFang SC",sans-serif;color:#162942;overflow-wrap:anywhere}
+main{max-width:900px;background:white;padding:clamp(18px,5vw,56px);margin:2vw auto}
+header{border-top:5px solid #214bb7;border-bottom:2px solid #254772;padding:16px 0}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,4vw,38px);line-height:1.35;margin-block:6px 12px}
+h2{font-size:20px;line-height:1.55;margin:3px 0 9px}h3{font-size:21px;margin:26px 0 8px}
+b,h2{color:#193f98}small,header b,.record b{font-size:14px;color:#3b5777}
+small{display:block;margin-top:3px}article,section{padding:16px 0;border-bottom:1px solid #c8d6e8}
+label{display:flex;gap:10px;padding-block:6px;align-items:flex-start;cursor:pointer}
+input{appearance:none;flex:none;width:19px;height:19px;margin:4px 0 0;border:1.5px solid #4365a4;border-radius:4px}
+input:checked:after{display:block;content:"";width:5px;height:10px;border:solid #006549;border-width:0 2px 2px 0;transform:translate(5px,1px) rotate(45deg)}
+aside{background:#fff6e4;color:#784716;border-left:3px solid #ce7818;padding:7px 12px;margin:8px 0}
+.question strong{color:#805016}.record{margin-top:9px}
+[role=textbox]{border:1px dashed #899eb8;border-radius:4px;min-height:3em;padding:6px 9px;white-space:pre-wrap}
+:focus-visible{outline:2px solid #2056c7;outline-offset:2px}blockquote{white-space:pre-wrap;margin:0}
+article,.question,label,section{break-inside:avoid}h2,h3{break-after:avoid}
+@page{size:A4;margin:16mm}@media print{body{background:white}main{margin:0;padding:0}:focus-visible{outline:none}.guide{display:none}}
+</style></head><body><main>
+<header><b>需求复核单 · 草稿</b><h1>${name}</h1>
+<p>${doc.stories.length} 项功能　${doc.covered} 项有关联验收　${doc.issues.length} 项待澄清</p>
+<small class="guide">勾选已核对的条目，在虚线框内填写记录。关闭前请打印或另存为 PDF，填写内容不会同步或写回工程包。</small>
+</header>${stories}
+${questions?'<h3>待澄清</h3>'+questions:''}
+<h3>原稿引文</h3>${doc.rows.map(r=>'<section><small>'+r.id+' · '+r.kind+' · 第 '+r.line+' 行第 '+r.column+
+    ' 列</small><blockquote>'+html(r.quote)+'</blockquote></section>').join('')}</main></body></html>`;
+}
 export function packageFiles(doc:Review):Record<DocumentName,string> {
   return {'spec.md':specification(doc),'plan.md':planning(doc),'tasks.md':tasks(doc),
     'checklists/requirements.md':checklist(doc),'sources.md':sources(doc),
-    'review.json':JSON.stringify(doc.packet,null,2)+'\n','review.html':report(doc)};
+    'review.json':JSON.stringify(doc.packet,null,2)+'\n','review.html':reviewSheet(doc)};
 }
 
 export function archive(folder:string,files:Record<DocumentName,string>) {

@@ -83,6 +83,48 @@ export function matchingIds(source:ExcerptSource, query:string, numbers:boolean)
   return result;
 }
 
+/** Ranges reference the unfiltered passages. PDF numbering always uses physical pages. */
+export function readingSections(source:ExcerptSource) {
+  const sections:{label:string; start:number; end:number}[]=[];
+  const total=source.passages.length;
+  function open(label:string,start:number) {
+    if (sections.length) sections[sections.length-1].end=start;
+    sections.push({label,start,end:total});
+  }
+  if (source.kind==='pdf') {
+    source.passages.forEach(({page},i)=>{
+      if (source.passages[i-1]?.page!==page) open('第 '+page+' 页',i);
+    });
+    return sections;
+  }
+  let fence='';
+  source.passages.forEach(({text,line},i)=>{
+    if (source.passages[i-1]?.line===line) return;
+    const code=/^(`{3,}|~{3,})/.exec(text);
+    if (code) {
+      if (!fence) fence=code[1];
+      else if (text.startsWith(fence) && text===code[1]) fence='';
+      return;
+    }
+    const heading=!fence && /^(?:#{1,6}\s+(.+)|第[一二三四五六七八九十百〇零\d]+[章节篇部]\s*.{0,40})$/u.exec(text);
+    if (heading) {
+      if (i && !sections.length) open('篇首',0);
+      open((heading[1] || heading[0]).slice(0,64),i);
+    }
+  });
+  // Plain text can have hundreds of thousands of short lines. Bound the menu size.
+  if (sections.length<2 || sections.length>200) {
+    sections.length=0;
+    const span=Math.max(8, Math.ceil(total/160));
+    for(let i=0;i<total;i+=span) {
+      const last=source.passages[Math.min(i+span,total)-1];
+      const first=source.passages[i].line;
+      open('第 '+first+(first===last.line?'':'–'+last.line)+' 行',i);
+    }
+  }
+  return sections;
+}
+
 const graphemes=new Intl.Segmenter('zh',{granularity:'grapheme'});
 
 /** The search key is disposable. All visible text comes from the original string. */
@@ -161,6 +203,18 @@ export function excerptDocument({source,notes,title}:Excerpts) {
     '['+(i+1)+'] '+r.heading+' · '+r.reference,r.body,r.note,
   ].filter(Boolean).join('\n'))].join('\n\n');
   return {report,plain};
+}
+
+export function excerptMarkdown(sheet:Excerpts) {
+  const {report}=excerptDocument(sheet);
+  const escape=(value:string)=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+    .replace(/([\\`*_[\]~|])/g,'\\$1');
+  const lines=['# '+escape(report.title),escape(report.context)];
+  for (const row of report.rows) {
+    lines.push('## '+row.heading+' · '+row.reference,escape(row.body).replace(/^/gm,'> '));
+    if (row.note) lines.push(escape(row.note));
+  }
+  return lines.join('\n\n')+'\n';
 }
 
 const archiveSchema=z.object({
