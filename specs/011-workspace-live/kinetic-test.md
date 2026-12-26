@@ -39,3 +39,12 @@ python -B -X utf8 scripts/verify-kinetic-workstation.py --out outputs/v9/kinetic
 均为本工作树的测试证据。实际手机和手势手感、公共主树集成、生产构建、部署及用户验收另计。
 
 11:38 为最近使用补充一次真正的再次打开与游戏返回按钮操作。执行 `python -B -X utf8 scripts/verify-kinetic-workstation.py --areas routes --out outputs/v9/kinetic/continued`，390 的 2D、1440 的 3D 都能用「继续」重新打开星屿大营救，返回后视图保持。两份 `routes-*.json` 均记录 recent，退出 0。
+
+## K6 · 手势与小物件的性能复查
+
+- 11:39 保持同一 WebGL 上下文旋转手机视口 390 → 844 → 390，双指触控、鼠标拖动中模拟窗口失焦均未误开应用。见 `edge/orientation.json` 与 `edge/blur.json`。
+- 11:42 低速事件追踪 `repeated/try-0.json` 表明首次移动距按下 182.5 ms，误入吸附。随后在固定等待 240 ms 后才缓慢起拖，`slow-before/input-390.json` 记录快拖位移 226.60、慢拖位移 0，测试退出 1。改为指针释放后才允许阻尼和吸附。单独复查慢拖位移恢复，390 为 247.00、1440 为 539.46 CSS 像素，见 `after-2/input-*.json`。
+- 11:44 验证脚本原先在浏览器触控惯性滚屏中强行复位页面，`after/` 等待 scrollY 回零超时。调整为先验证转屏和多指，最后竖滑。另有 `after-2/layout-320-failed.png` 截图显示仍在转动，脚本读取了上一个停靠位，增加校验已切换到新物件。11:46 `after-3/` 原中心命中通过。继续在标签宽度 25%、50%、75% 与高度 15%、50%、85% 的交点取样，`edge/target-bounds.json` 的 misplaced 捕获 8 个错位点。按纵向位置修正按钮层级，最终脚本对每个标签增加九点断言。
+- 11:42 与 11:44 在相同两个视口、相同 Chrome 和相同图形路径对比 `before/` 与 `after-2/`。使用 `--areas profile` 在减动效模式下采样硬件 ANGLE 和 SwiftShader 软件光栅。逐帧记录 WebGL2 的 drawElements 与 drawArrays 提交量。四组均保持 28 次绘制，三角形从 83,116 减为 51,504，降低 38.03%。旧数据为四个 32 位浮点通道，改用四个归一化 8 位通道。前后静态截图除时钟区域外，任一 RGB 通道差值大于 8/255 的像素占比为 0.2343% 至 0.2684%，见 `after-2/compare.json`。对比排除中心时钟的归一化矩形 x 0.309–0.656、y 0.271–0.593。对照截图可见后方轨道已离开台灯底座。未据此推算帧率收益。
+
+11:48 复验 `python -B -X utf8 scripts/verify-kinetic-workstation.py --areas layout input graphics routes profile --out outputs/v9/kinetic/r2`，18/18 组通过，退出 0。七个尺寸各转六个位置，对六个物件标签各验九点，2,268 个标签采样点全部命中相应工具，另检查每个模型中心、首次布局、2D 列表和标签无重叠。触摸和鼠标慢拖、触控取消、多指、竖屏横屏往返、拖转失焦通过。两种视图中打开知证并切换主题，原 iframe 的 Document 保持，最近工具重开与返回保持原视图。图形回退、四组几何和外观采样见 `r2/`。本批 46 项 Node、专项 ESLint 和 Next 生成类型后的项目 TS 皆通过，见 `node-r2.txt` 和 `checks-r2.txt`。

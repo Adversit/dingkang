@@ -101,6 +101,8 @@ export function mountKinetic(host:HTMLDivElement, motion:boolean, fail:()=>void)
         // Keep both touch and keyboard targets stationary during idle breathing.
         const left=cx+unit*pos.x, top=cy-unit*pos.y;
         const shift=pos.x*Math.max(0,pos.y-1.53)*.274*Math.min(31,unit);
+        // The label under each object takes precedence over padding above its neighbour.
+        button.style.zIndex=String(Math.round(30+pos.y*10));
         button.style.setProperty('--tag-shift',shift.toFixed(1)+'px');
         button.style.transform='translate3d('+left.toFixed(1)+'px,'+top.toFixed(1)+'px,0)';
       }
@@ -134,7 +136,7 @@ export function mountKinetic(host:HTMLDivElement, motion:boolean, fail:()=>void)
       x+=(aimX-x)*ease;
       y+=(aimY-y)*ease;
       for(const [i,item] of tools.entries())item.focus+=(Number(i===focused)-item.focus)*ease;
-      if(spin.speed){
+      if(spin.pointer===null&&spin.speed){
         spin.advance(dt);
         focus(stationIndex(spin.angle));
         if(Math.abs(spin.speed)<1.41)snap();
@@ -278,6 +280,7 @@ export function mountKinetic(host:HTMLDivElement, motion:boolean, fail:()=>void)
     host.style.removeProperty('--center');
     for(const key of keys){
       key.style.removeProperty('transform');
+      key.style.removeProperty('z-index');
       key.style.removeProperty('--tag-shift');
       key.removeAttribute('data-lit');
     }
@@ -294,7 +297,7 @@ export function mountKinetic(host:HTMLDivElement, motion:boolean, fail:()=>void)
       if(!motion){
         intro=0;
         if(target!==null)settle(target);
-        else if(spin.speed)snap();
+        else if(spin.pointer===null&&spin.speed)snap();
         x=y=0;
       }
       sync();
