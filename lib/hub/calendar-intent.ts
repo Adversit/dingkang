@@ -57,7 +57,14 @@ export function parseCalendarIntent(raw:string, today:string):Intent|null {
     return source.search(unclearDay)===0 ? ask : null;
   }
   const date = calendarDay(match[0],today);
-  const title = source.slice(match[0].length).replace(/^[\s，,、：:]+/,'');
+  let title = source.slice(match[0].length).replace(/^[\s，,、：:]+/,'');
+  if (date===today) {
+    // Only a time range anchored to today makes “tomorrow” the end of this same event.
+    title=title.replace(/([-–—－~～至到]\s*)(明天|明早)/,(full,separator,day,offset)=>{
+      const start=title.slice(0,offset).trim();
+      return /[:：点]/.test(start)&&onlyTime.test(start) ? separator+(day==='明早'?'次日早上':'次日') : full;
+    });
+  }
   if (!date || dateToken.test(title) || shorthand.test(title)) return ask;
   const problem = titleProblem(title);
   return problem ? {problem} : {date,title};

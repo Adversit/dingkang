@@ -84,22 +84,28 @@ function ReviewList({rows,today,blocked,draft,setDraft,selectSource}:ReviewProps
   return <ol>{rows.map((row,index)=>{
     const label='第'+(index+1)+'项';
     const active=row.key===editing;
-    const {edit,suggested,slot}=row;
+    const {edit,suggested,slot,rollover}=row;
     return <li key={row.key} data-invalid={!!row.problem} data-chosen={row.checked} data-line={index+1}>
       <label>
         <input type="checkbox" aria-label={'选择'+label} checked={row.checked} disabled={blocked}
           onChange={e=>setDraft({...draft,choices:{...draft.choices,[row.key]:e.target.checked},downloaded:false})}/>
         <span>
           {row.date&&<time dateTime={row.date}>{fieldsDate(row.date,today)}</time>}
-          {slot&&<b className={styles.clock}>{slot.start}{slot.end&&'–'+slot.end}</b>}
+          {slot&&<b className={styles.clock}>{slot.start}{slot.end&&'–'+(slot.nextDay?'次日':'')+slot.end}</b>}
           <strong>{slot?.title??row.title}</strong>
           {row.duplicate&&<small>{row.duplicate==='existing'?'当天已有此计划':'清单中已出现'}</small>}
           {row.context&&!row.checked&&<small>通知说明，默认不加入</small>}
-          {row.problem&&<small role="alert">{row.problem}</small>}
+          {row.problem&&!rollover&&<small role="alert">{row.problem}</small>}
         </span>
       </label>
       <button type="button" aria-label={'修改'+label} aria-expanded={active} disabled={blocked}
         onClick={()=>{selectSource(row,false);setEditing(active?'':row.key);}}><Edit3/></button>
+      {rollover&&<div className={styles.collision}>
+        <span role="alert"><Clock3 aria-hidden="true"/>{row.problem}</span>
+        <button type="button" disabled={blocked} onClick={()=>revise(row,rollover)}>
+          确认到次日 {rollover.end}
+        </button>
+      </div>}
       {row.collision&&<div className={styles.collision}>
         <span><Clock3 aria-hidden="true"/>{row.collision}</span>
         {suggested&&<button type="button" disabled={blocked} onClick={()=>revise(row,suggested)}>
@@ -115,7 +121,11 @@ function ReviewList({rows,today,blocked,draft,setDraft,selectSource}:ReviewProps
         <label>开始<input type="time" value={edit.start}
           onChange={e=>revise(row,{...edit,start:e.target.value})}/></label>
         <label>结束<input type="time" value={edit.end}
-          onChange={e=>revise(row,{...edit,end:e.target.value})}/></label>
+          onChange={e=>revise(row,{...edit,end:e.target.value,nextDay:!!e.target.value&&edit.nextDay})}/></label>
+        {edit.end&&<label className={styles.tomorrow}>
+          <input type="checkbox" checked={!!edit.nextDay} disabled={!edit.start}
+            onChange={e=>revise(row,{...edit,nextDay:e.target.checked})}/>次日结束
+        </label>}
         <div className={styles.actions}>
           <button type="button" onClick={()=>selectSource(row,true)}>查看原文</button>
           {draft.edits?.[row.key]&&<button type="button" onClick={()=>revise(row)}>还原</button>}

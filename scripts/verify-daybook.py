@@ -1,6 +1,7 @@
 """Local Chrome checks for the personal calendar. No hub API traffic leaves these contexts."""
 import argparse
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -689,12 +690,124 @@ def notice(browser,theme,width,signed):
     print('PASS notice',s.label,len(data),'bytes',flush=True)
 
 
+def overnight_flow(page, theme, width, signed, out):
+    cal=page.locator('#workspace-calendar')
+    entry=cal.locator('[data-calendar-quick-add]')
+    touch=lambda el:el.tap() if width<900 else el.click()
+    label=('member' if signed else 'guest')+'-'+theme+'-'+str(width)
+    expect(entry).to_have_attribute('aria-label','快速新增标题' if signed else '试填日程',timeout=30000)
+    expect(page.locator('.hub-shell')).to_have_attribute('data-theme',theme)
+    expect(entry).to_be_enabled()
+    def shot(suffix,element):
+        element.evaluate('e=>e.scrollIntoView({block:"center"})')
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),label
+        assert cal.evaluate('e=>e.scrollWidth<=e.clientWidth+1'),label
+        assert not cal.evaluate("""root=>[...root.querySelectorAll('*')].some(e=>e.getClientRects().length &&
+          parseFloat(getComputedStyle(e).fontSize)<14 && [...e.childNodes].some(c=>c.nodeType===3&&c.textContent.trim()))""")
+        page.screenshot(path=out/(label+'-'+suffix+'.png'),animations='disabled')
+    line=cal.locator('[data-line="1"]')
+    entry.fill('今晚十一点半到明早八点交接')
+    expect(line).to_contain_text('23:30–次日08:00')
+    expect(line).to_contain_text('交接')
+    entry.fill('今天 23:30-00:30 值班')
+    expect(button(cal,'下载日历')).to_have_count(0)
+    expect(button(cal,'找空档')).to_be_disabled()
+    shot('confirm',line)
+    touch(button(line,'确认到次日 00:30'))
+    expect(line).to_contain_text('23:30–次日00:30')
+    touch(button(line,'修改第1项'))
+    flag=line.get_by_label('次日结束')
+    expect(flag).to_be_checked()
+    touch(flag)
+    expect(button(cal,'下载日历')).to_have_count(0)
+    touch(flag)
+    line.get_by_label('结束',exact=True).fill('')
+    expect(line).not_to_contain_text('次日结束')
+    line.get_by_label('结束',exact=True).fill('10:30')
+    expect(flag).not_to_be_checked()
+    touch(flag)
+    editor=line.locator('fieldset')
+    assert editor.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+    shot('edit',editor)
+    touch(button(line,'收起'))
+    expect(line).to_contain_text('23:30–次日10:30')
+    entry.fill('今天 23:30–次日10:30 值班；明天 09:00-10:00 开会')
+    expect(cal).to_contain_text('2 项时间重叠')
+    shot('overlap',cal.locator('#calendar-preview'))
+    touch(button(cal,'顺延至 10:30–11:30'))
+    expect(cal).not_to_contain_text('重叠')
+    touch(cal.get_by_label('选择第2项'))
+    expect(cal).to_contain_text('已选 1 / 2 项')
+    with page.expect_download(timeout=30000) as download:
+        touch(button(cal,'下载日历'))
+    data=download.value.path().read_bytes()
+    download.value.save_as(out/(label+'-overnight.ics'))
+    tomorrow=LOCAL_DAY+timedelta(days=1)
+    assert data.count(b'BEGIN:VEVENT\r\n')==1 and data.count(b'DTEND:')==1
+    dt='DTSTART:'+LOCAL_DAY.strftime('%Y%m%d')+'T153000Z\r\nDTEND:'+tomorrow.strftime('%Y%m%d')+'T023000Z\r\nSUMMARY:值班'
+    assert dt in data.decode('utf8') and '开会' not in data.decode('utf8')
+    if signed:
+        touch(button(cal,'确认添加 1 项'))
+        expect(button(cal,'下载当天计划')).to_be_enabled()
+        page.reload(wait_until='domcontentloaded')
+        expect(entry).to_be_enabled(timeout=18000)
+        expect(button(cal,'改期或编辑 23:30–次日10:30 值班')).to_be_visible()
+        entry.fill('明天 10:05–11:05 复核')
+        expect(cal).to_contain_text('与已有「23:30–次日10:30 值班」重叠')
+        touch(button(cal,'取消'))
+    selector=cal.locator('button[data-date="'+DAY+'"][aria-pressed=true]:visible')
+    expect(selector).to_have_count(1)
+    selector.press('ArrowRight')
+    selected=cal.locator('button[data-date="'+tomorrow.isoformat()+'"][aria-pressed=true]:visible')
+    expect(selected).to_have_count(1)
+    if signed:
+        expect(selected).to_have_accessible_name(re.compile('前日延续1项'))
+        carry=cal.get_by_role('region',name='前日延续')
+        expect(carry).to_contain_text('10:30')
+        expect(carry).to_contain_text('值班')
+        expect(cal.get_by_role('complementary',name='其他日期的待办')).to_have_count(0)
+        expect(button(cal,'下载当天计划')).to_have_count(0)
+        shot('carry',carry)
+    touch(button(cal,'找空档'))
+    dialog=cal.get_by_role('dialog',name='找空档')
+    expect(dialog).to_be_visible()
+    invitation=dialog.get_by_label('邀请文字')
+    expect(invitation).to_be_visible()
+    text=invitation.input_value()
+    assert tomorrow.strftime('%Y')+'年'+str(tomorrow.month)+'月'+str(tomorrow.day)+'日' in text,text
+    assert '10:30–11:30' in text.splitlines()[1] and not any(item in text for item in ('值班','开会','23:30','reader-A')),text
+    shot('invite',dialog)
+    page.keyboard.press('Escape')
+    expect(dialog).to_have_count(0)
+    if signed:
+        touch(carry.get_by_role('button'))
+        expect(button(cal,'改期或编辑 23:30–次日10:30 值班')).to_be_visible()
+        touch(button(cal,'历史总览'))
+        expect(cal.locator('#calendar-history li')).to_have_count(1)
+        touch(button(cal,'历史总览'))
+    else:
+        touch(button(cal,'取消'))
+
+
+def overnight(browser,theme,width,signed):
+    session=Calendar(browser,theme,width,signed,empty=True)
+    overnight_flow(session.page,theme,width,signed,OUT)
+    if signed:
+        assert session.revisions()==[3] and session.revision==4 and len(session.items)==1
+        assert session.items[0]['title']=='23:30–次日10:30 值班' and session.items[0]['date']==DAY
+        assert 'nextDay' not in json.dumps(session.patches)
+    else:
+        assert not session.patches and ('GET',STATE) not in session.calls and all(m=='GET' for m,_ in session.calls)
+    session.close()
+    print('PASS overnight',session.label,flush=True)
+
+
 def main():
     global BASE, OUT
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('url',nargs='?',default=BASE)
     parser.add_argument('--out',type=Path,default=OUT)
-    parser.add_argument('--area',choices=['all','layout','flow','interruptions','boundaries','notice'],default='all')
+    parser.add_argument('--area',choices=['all','layout','flow','interruptions','boundaries','notice','overnight'],default='all')
     parser.add_argument('--width',type=int,choices=list(SIZES))
     parser.add_argument('--theme',choices=THEMES)
     args=parser.parse_args()
@@ -721,6 +834,11 @@ def main():
                 for width in [args.width] if args.width else [320,390,1280]:
                     for signed in [False,True]:
                         notice(browser,theme,width,signed)
+        if args.area in ['all','overnight']:
+            for theme in [args.theme] if args.theme else THEMES:
+                for width in [args.width] if args.width else [320,390,812,1280]:
+                    for signed in [False,True]:
+                        overnight(browser,theme,width,signed)
         browser.close()
 
 

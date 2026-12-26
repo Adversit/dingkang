@@ -2,9 +2,10 @@
 
 import {useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent} from 'react';
 import {CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Circle, Clock3, Download,
-  History, Pencil, RefreshCw, Search, Trash2, X} from 'lucide-react';
+  History, Moon, Pencil, RefreshCw, Search, Trash2, X} from 'lucide-react';
 import {buildMonthGrid, calendarTarget, formatDateHeading, formatMonthHeading, getAllPlans, getAllRecords,
   getDayItems, monthKeyOf, type CalendarCell, type WorkPlan} from '@/lib/hub/workspace-calendar';
+import {calendarEntry} from '@/lib/hub/calendar-review';
 import type {useWorkspaceCalendar} from '@/lib/hub/use-workspace-calendar';
 import WorkspaceCalendarComposer, {CalendarFields,composerReview,downloadCalendar,statusText} from './WorkspaceCalendarComposer';
 import WorkspaceCalendarOpenings from './WorkspaceCalendarOpenings';
@@ -18,13 +19,28 @@ function shiftedDate(date:string, n:number) {
   return new Date(Date.parse(date+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
 }
 
+// The second day points to the same saved plan. It never gets a new id or completion counter.
+function overnightPlans(plans:WorkPlan[]) {
+  const dates=new Map<string,{plan:WorkPlan;end:string;title:string}[]>();
+  for (const plan of plans) {
+    const {slot}=calendarEntry(plan);
+    if (!slot?.nextDay||slot.end==='00:00') continue;
+    const date=shiftedDate(plan.date,1);
+    const carry=dates.get(date)??[];
+    carry.push({plan,end:slot.end,title:slot.title});
+    dates.set(date,carry);
+  }
+  return dates;
+}
+
 type DatesProps = {
+  nights:ReturnType<typeof overnightPlans>;
   calendar: Controller;
   choose: (date:string)=>boolean;
   locked: boolean;
 };
 
-function Dates({calendar,choose,locked}:DatesProps) {
+function Dates({calendar,choose,locked,nights}:DatesProps) {
   const {currentMonth,months,selectedDate,today}=calendar;
   const [expanded,setExpanded]=useState(false);
   const month=buildMonthGrid(currentMonth);
@@ -46,20 +62,21 @@ function Dates({calendar,choose,locked}:DatesProps) {
 
   function day(cell:CalendarCell, index:number, weekly:boolean) {
     const items=getDayItems(months,cell.date);
+    const continued=nights.get(cell.date)?.length;
     const total=items.plans.length;
     const done=items.plans.filter(item=>item.status==='done').length;
     const isActive=cell.date===selectedDate;
     const focusable=isActive || (!weekly && currentMonth!==monthKeyOf(selectedDate) && cell.inCurrentMonth && cell.day===1);
     return <button type="button" key={cell.date} tabIndex={focusable?0:-1} disabled={locked}
-      aria-label={formatDateHeading(cell.date)+'，'+total+'项计划，'+items.records.length+'条记录'}
+      aria-label={formatDateHeading(cell.date)+'，'+total+'项计划，'+items.records.length+'条记录'+(continued?'，前日延续'+continued+'项':'')}
       data-outside={!cell.inCurrentMonth} data-date={cell.date}
       aria-pressed={isActive} aria-current={cell.date===today?'date':undefined}
       onKeyDown={event=>move(event,cell,weekly)}
       onClick={()=>{if (choose(cell.date) && !weekly) setExpanded(false);}}>
       {weekly&&<span>周{weekdays[index]}</span>}
       <b style={{'--day-progress':(total ? 100*done/total : 0)+'%'} as CSSProperties}>{cell.day}</b>
-      <i aria-hidden="true" data-plan={!!total} data-record={!!items.records.length} data-done={!!total&&total===done}/>
-      {weekly&&<small>{total ? done+' / '+total+' 项' : items.records.length ? items.records.length+' 条记录' : ''}</small>}
+      <i aria-hidden="true" data-night={!!continued} data-plan={!!total||!!continued} data-record={!!items.records.length} data-done={!!total&&total===done}/>
+      {weekly&&<small>{continued?'跨日'+continued+'项':total ? done+' / '+total+' 项' : items.records.length ? items.records.length+' 条记录' : ''}</small>}
     </button>;
   }
 
@@ -257,11 +274,13 @@ export default function WorkspaceCalendar({calendar,authenticated,onSignIn,signI
   const day=getDayItems(months,selectedDate);
   const all=useMemo(()=>getAllPlans(months),[months]);
   const review=composerReview(calendar,all);
+  const nights=useMemo(()=>overnightPlans(all),[all]);
+  const carried=nights.get(selectedDate);
   const other=useMemo(()=>{
-    const waiting=all.filter(p=>p.status!=='done'&&p.date!==selectedDate);
+    const waiting=all.filter(p=>p.status!=='done'&&p.date!==selectedDate&&!carried?.some(row=>row.plan===p));
     return [...waiting.filter(p=>p.date>=today),...waiting.filter(p=>p.date<today).reverse()].slice(0,3);
-  },[all,selectedDate,today]);
-  const hasDay=day.records.length||day.plans.length||draft?.mode==='edit';
+  },[all,selectedDate,today,carried]);
+  const hasDay=carried||day.records.length||day.plans.length||draft?.mode==='edit';
 
   function choose(date:string) {
     if (locked) return false;
@@ -303,7 +322,7 @@ export default function WorkspaceCalendar({calendar,authenticated,onSignIn,signI
       close={()=>{setHistoryOpen(false);historyRef.current?.focus();}}/>}
     <div className={styles.grid} data-personal={authenticated}>
       <div className={styles.rail}>
-        <Dates calendar={calendar} locked={locked} choose={choose}/>
+        <Dates calendar={calendar} nights={nights} locked={locked} choose={choose}/>
         {authenticated&&!!other.length&&<aside className={styles.next} aria-label="其他日期的待办">
           <h3>其他待办</h3>
           {other.map(plan=><div key={plan.id}>
@@ -327,6 +346,16 @@ export default function WorkspaceCalendar({calendar,authenticated,onSignIn,signI
           <WorkspaceCalendarComposer calendar={calendar} authenticated={authenticated} review={review} onSignIn={onSignIn} signInLabel={signInLabel}/>
         </div>
         {authenticated&&!loading&&!readError&&<div className={styles.list} data-calendar-surface="true">
+          {carried&&<section aria-label="前日延续" className={styles.carry}>
+            {carried.map(({plan,end,title})=><button key={plan.id} type="button" disabled={locked}
+              onClick={()=>visit(plan.date)}>
+              <Moon aria-hidden="true"/>
+              <span><small>前日延续 · 至 <time dateTime={selectedDate+'T'+end+'+08:00'}>{end}</time></small>
+                <strong>{title}</strong></span>
+              {plan.status==='done'&&<small>已完成</small>}
+              <ChevronRight aria-hidden="true"/>
+            </button>)}
+          </section>}
           {hasDay?<><Entries calendar={calendar} locked={locked} kind="plan"/>
             <Entries calendar={calendar} locked={locked} kind="record"/>
             {!!day.plans.length&&<button type="button" className={styles.exportDay}

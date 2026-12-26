@@ -1,7 +1,9 @@
+import type {CalendarTime} from './calendar-review';
+
 /** Work locally in Beijing calendar minutes. Only dates and clock ranges leave this calculation. */
 export type MeetingSlot={date:string;start:string;end:string};
 export type MeetingPeriod='day'|'am'|'pm'|'evening';
-type Commitment={date:string;slot?:{start:string;end:string}};
+type Commitment={date:string;slot?:CalendarTime};
 type Options={first:string;now:string;duration:number;period:MeetingPeriod;weekends:boolean;shift?:number};
 type Range={start:number;end:number};
 
@@ -38,13 +40,19 @@ export function availableDays(plans:readonly Commitment[],options:Options) {
   const last=meetingDay(first,6);
   const ranges=period==='day'?[periods.am,periods.pm]:[periods[period]];
   const times=new Map<string,Range[]>();
-  for (const item of plans) {
-    if (item.date<first||item.date>last) continue;
-    if (!times.has(item.date)) times.set(item.date,[]);
-    times.get(item.date)!.push({
-      start:item.slot?minutes(item.slot.start):0,
-      end:item.slot?.end?minutes(item.slot.end):1440,
-    });
+  const previous=meetingDay(first,-1);
+  const uncertain=new Set<string>();
+  function block(date:string,start:number,end:number) {
+    if (start>=end||date<first||date>last) return;
+    const busy=times.get(date);
+    if (busy) busy.push({start,end});
+    else times.set(date,[{start,end}]);
+  }
+  for (const {date,slot} of plans) {
+    if (date<previous||date>last) continue;
+    if (!slot?.end) uncertain.add(date);
+    block(date,slot?minutes(slot.start):0,slot?.end&&!slot.nextDay?minutes(slot.end):1440);
+    if (slot?.nextDay&&slot.end) block(meetingDay(date,1),0,minutes(slot.end));
   }
   const days=[];
   for (let i=0;i<7;i++) {
@@ -60,7 +68,7 @@ export function availableDays(plans:readonly Commitment[],options:Options) {
       return {date,start:clock(start),end:clock(start+duration)};
     });
     days.push({date,weekday,choices,busy,earliest,from:ranges[0].start,to:ranges[ranges.length-1].end,
-      alternate:intervals.some(times=>times.length>1),uncertain:busy.some(b=>b.end===1440)});
+      alternate:intervals.some(times=>times.length>1),uncertain:uncertain.has(date)});
   }
   return days;
 }

@@ -61,7 +61,8 @@ function Planner({existing,preview,selectedDate,authenticated,checking,checkIssu
   const chosen=preview?.chosen??[];
   const first=meetingDay(from,7*week);
   const last=meetingDay(first,6);
-  const plans=existing.filter(item=>item.date>=first&&item.date<=last).map(calendarEntry);
+  const previous=meetingDay(first,-1);
+  const plans=existing.filter(item=>item.date>=previous&&item.date<=last).map(calendarEntry);
   const days=availableDays([...plans,...chosen],{first,now,duration,period,weekends,shift});
   const suggestions=selectSuggestions(days);
   const selection=picked?days.flatMap(d=>d.choices.filter(c=>picked.includes(id(c)))):suggestions;

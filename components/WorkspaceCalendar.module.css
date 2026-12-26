@@ -114,6 +114,7 @@
 .workspace i[data-plan=true]::before,.workspace i[data-record=true]::after {content:""}
 .workspace i[data-record=true]::after {border:1px solid currentColor;background:transparent}
 .workspace i[data-done=true]::before {opacity:.45}
+.workspace i[data-night=true]::before {width:13px;border-radius:4px}
 .weekDays button {min-height:66px;padding-block:6px}
 .weekDays i {height:5px}
 .weekDays small {display:none}
@@ -171,6 +172,7 @@
 }
 .lineEditor legend {font-weight:600;padding:2px 8px;background:var(--paper);border-radius:5px;font-size:14px}
 .preview .lineEditor label {display:grid;gap:4px;font-size:14px}
+.preview .lineEditor label.tomorrow {grid-column:1/-1;display:flex;align-items:center;gap:6px;width:fit-content;font-size:16px}
 .lineEditor label:first-of-type,.lineEditor .actions {grid-column:1/-1}
 .preview .lineEditor .actions {margin:0;gap:6px}
 .preview .lineEditor .actions button {padding-inline:8px}
@@ -209,6 +211,15 @@
 .versions strong,.versions small {display:block}
 .versions summary {cursor:pointer}
 .versions p {white-space:pre-wrap}
+.carry {display:grid;gap:6px;margin-block:2px 14px}
+.carry button {
+  display:flex;justify-content:flex-start;padding:10px 12px;gap:10px;text-align:left;
+  border-inline-start:3px solid var(--accent);background:var(--raised)
+}
+.carry svg {flex:none;color:var(--accent)}
+.carry span {flex:1;min-width:0;display:grid}
+.carry strong {font-size:16px;font-weight:600}
+.carry time {font-weight:700;font-variant-numeric:tabular-nums}
 .list>.tip,.items {border-top:1px solid var(--rule);padding-top:16px}
 .items+.items {margin-top:8px}
 .items h4 {margin-bottom:6px}

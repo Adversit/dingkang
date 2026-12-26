@@ -1,4 +1,6 @@
-type CalendarFileEntry = {date:string; title:string; slot?:{start:string;end:string}};
+import type {CalendarTime} from './calendar-review';
+
+type CalendarFileEntry = {date:string; title:string; slot?:CalendarTime};
 
 function text(value: string) {
   return value.replace(/[\r\n]+/g, '\n').replace(/([\\,;])/g, '\\$1').replace(/\n/g, '\\n');
@@ -21,8 +23,9 @@ function fold(value: string) {
   return line;
 }
 
-function instant(date:string,time:string) {
-  return new Date(date+'T'+time+':00+08:00').toISOString().slice(0,19).replace(/[-:]/g,'')+'Z';
+function instant(date:string,time:string,nextDay=false) {
+  const start=Date.parse(date+'T'+time+':00+08:00');
+  return new Date(start+(nextDay?86400000:0)).toISOString().slice(0,19).replace(/[-:]/g,'')+'Z';
 }
 
 /** Local calendar days stay all-day. Explicit Beijing times travel as UTC instants. */
@@ -33,7 +36,7 @@ export function calendarFile(items: readonly CalendarFileEntry[], localId: strin
     lines.push('BEGIN:VEVENT', 'UID:' + text(localId) + '-' + index, 'DTSTAMP:' + stamp);
     if (item.slot) {
       lines.push('DTSTART:'+instant(item.date,item.slot.start));
-      if (item.slot.end) lines.push('DTEND:'+instant(item.date,item.slot.end));
+      if (item.slot.end) lines.push('DTEND:'+instant(item.date,item.slot.end,item.slot.nextDay));
     } else lines.push('DTSTART;VALUE=DATE:' + item.date.replaceAll('-', ''));
     lines.push('SUMMARY:' + text(item.title), 'END:VEVENT');
   }
