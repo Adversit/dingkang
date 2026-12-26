@@ -28,6 +28,8 @@ export async function loadAtlas(world,signal){
   async function layer(file,method){
     const response=await fetch(asset('data/'+file),{signal});
     if(!response.ok)throw new Error(file+' '+response.status);
+    // On a throttled preload Chrome can reject response.blob() despite a complete PNG.
+    if(method==='blob')return new Blob([await response.arrayBuffer()],{type:response.headers.get('Content-Type')||''});
     return response[method]();
   }
   const results=await Promise.allSettled([

@@ -49,12 +49,16 @@ export async function journeyFiles(){
   const css=(await Promise.all(styles.map(read))).join('\n');
   const entry=[...scripts.values()].find(m=>m.isEntry).fileName;
   add(entry);
+  // Start the existing no-store identity handshake before map downloads compete with it.
+  const external='<script src="/hub-storage.js" data-module="xilizhuang-koutou"></script>';
+  const bridge=(await readFile(join(site,'hub-storage.js'),'utf8')).replaceAll('\r\n','\n');
+  if(index.split(external).length!==2||/<\/script/i.test(bridge))throw Error('存储脚本或标签有变，需复查启动顺序');
   const links=[
-    '<link rel="preload" href="/hub-storage.js" as="script">',
+    '<script data-module="xilizhuang-koutou">'+bridge+'</script>',
     ...[...warm].map(name=>'<link rel="modulepreload" href="./live/'+name+'">'),
     ...layers.map(name=>'<link rel="preload" href="./data/'+name+'" as="fetch" crossorigin>'),
   ];
-  const html=index.replace(/<link rel="stylesheet"[\s\S]*?<\/head>/,
+  const html=index.replace(external,'').replace(/<link rel="stylesheet"[\s\S]*?<\/head>/,
     ()=>links.join('\n  ')+'\n  <style>'+css+'</style>\n</head>')
     .replace('src="./game.mjs"','src="./live/'+entry+'"');
   if(!css||!html.includes('src="./live/'+entry+'"')||!html.includes('data-module="xilizhuang-koutou"')||

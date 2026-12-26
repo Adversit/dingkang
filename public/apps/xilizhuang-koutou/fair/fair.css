@@ -475,3 +475,23 @@
   .stroll-info {gap:2px;padding-inline:6px}
   .stroll-map {width:37px}
 }
+
+/* The village gate is visible while the first scene is still on the network. */
+.xk-arrival {position:absolute;inset:0;overflow:hidden;background:#123d3c;color:#fff4d3}
+.xk-arrival>svg {width:100%;height:100%}
+#hometown .xk-arrival :is(p,a) {
+  position:absolute;bottom:max(11%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+  font-size:clamp(16px,2.7vmin,22px);font-weight:650;letter-spacing:.08em;white-space:nowrap;
+  text-shadow:0 2px 7px #062431;color:#fffce1
+}
+#hometown .xk-arrival a {
+  color:#18342f;background:#ffdf94;border-radius:40px;padding:13px 24px;text-decoration:none;text-shadow:none
+}
+@media(prefers-reduced-motion:no-preference) {
+  html:not([data-hub-motion="reduce"]) .xk-kite {animation:xk-glide 4.5s ease-out both}
+}
+@keyframes xk-glide {
+  0% {transform:translate(520px,165px) rotate(-14deg)}
+  56% {transform:translate(588px,117px) rotate(7deg)}
+  100% {transform:translate(624px,128px) rotate(0)}
+}

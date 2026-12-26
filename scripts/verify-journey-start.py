@@ -32,7 +32,7 @@ def profile(browser, args, mode):
         iframe.wait_for(state='visible',timeout=45000)
         result['frameMs']=round((time.monotonic()-start)*1000)
         f=iframe.element_handle().content_frame()
-        f.wait_for_selector('.cr-table[data-mode="'+mode+'"][data-houses] .cr-busy[hidden]',
+        f.wait_for_selector('.cr-table[data-mode="'+mode+'"] .cr-busy[hidden]',
                             state="attached",timeout=95000)
         result['readyMs']=round((time.monotonic()-start)*1000)
         f.evaluate("()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))")
@@ -46,11 +46,16 @@ def profile(browser, args, mode):
             .map(r=>({file:new URL(r.name).pathname,type:r.initiatorType,start:Math.round(r.startTime),
                       end:Math.round(r.responseEnd),bytes:r.encodedBodySize,decoded:r.decodedBodySize}))
         })""")
-        assert data["appCount"]=="2846" and data["trees"]=="15685"
         entries=data["entries"]
         result.update(data)
+        assert data.get("appCount")=="2846" and data.get("trees")=="15685", "Incomplete 3D scene"
         result["mainTtfb"]=page.evaluate("Math.round(performance.getEntriesByType('navigation')[0].responseStart)")
         result["requests"]=len(entries)
+        result["sessionStart"]=[e["start"] for e in entries if e["file"]=="/api/hub/session"]
+        result["firstLayerEnd"]=min(e["end"] for e in entries if "/data/" in e["file"])
+        if args.early:
+            assert len(result["sessionStart"])==1 and result["sessionStart"][0]<result["firstLayerEnd"]
+            assert not any(e["file"]=="/hub-storage.js" for e in entries)
         result["bytes"]=sum(r["bytes"] for r in entries)
         result["decoded"]=sum(r["decoded"] for r in entries)
         result["ready"]=not result["errors"]
@@ -67,6 +72,7 @@ def main():
     ap.add_argument("--base",required=True)
     ap.add_argument("--out",required=True,type=Path)
     ap.add_argument("--ms",type=int,default=0)
+    ap.add_argument("--early",action="store_true",help="Verify the production embedded storage script")
     ap.add_argument("--repeat",type=int,default=1)
     ap.add_argument("--modes",nargs="+",choices=("sandbox","flight","kite"),default=["flight"])
     args=ap.parse_args()

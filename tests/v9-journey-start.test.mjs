@@ -13,10 +13,16 @@ test('the three scenic links keep the original document, CSS order, and storage 
   const index=await source('index.html');
   const styles=[...index.matchAll(/rel="stylesheet" href="\.\/([^"]+)"/g)].map(m=>m[1]);
   const entry=[...scripts.values()].find(s=>s.isEntry);
-  assert.equal(html.split('<body>')[1],index.split('<body>')[1].replace('./game.mjs','./live/'+entry.fileName));
+  const external='<script src="/hub-storage.js" data-module="xilizhuang-koutou"></script>';
+  assert.ok(index.includes(external));
+  assert.equal(html.split('<body>')[1],index.split('<body>')[1].replace(external,'').replace('./game.mjs','./live/'+entry.fileName));
   assert.equal(html.match(/<style>([\s\S]+)<\/style>/)[1],(await Promise.all(styles.map(source))).join('\n'));
   assert.doesNotMatch(html,/importmap|primeRide|as="style"|\.glb"/);
-  assert.equal(html.match(/<script src="\/hub-storage.js" data-module="xilizhuang-koutou"><\/script>/g).length,1);
+  const bridge=await readFile(new URL('../public/hub-storage.js',import.meta.url),'utf8');
+  const init='<script data-module="xilizhuang-koutou">'+bridge.replaceAll('\r\n','\n')+'</script>';
+  assert.equal(html.split('data-module="xilizhuang-koutou"').length,2);
+  assert.ok(!html.includes('"/hub-storage.js"'));
+  assert.ok(html.includes(init)&&html.indexOf(init)<html.indexOf('rel="modulepreload"'));
 });
 
 test('only the first view gets hints, including the exact set of map layers and the complete static graph',async()=>{
