@@ -8,8 +8,8 @@ const image=new Blob([new Uint8Array([137,80,78,71])],{type:'image/png'});
 const request={type:'hub:trip-film',kind:'photo',image};
 const event={source,origin:host,data:request};
 
-test('only the active hometown document can ask for its three types of souvenir',()=>{
-  for(const kind of ['photo','card','triptych']){
+test('only the active hometown document can ask for its four types of souvenir',()=>{
+  for(const kind of ['photo','card','triptych','cloth']){
     const result=tripFilm({...event,data:{...request,kind,title:'private',key:'no'}},source,host);
     assert.deepEqual(result,{kind,image});
   }

@@ -10,8 +10,11 @@ APP = 'xilizhuang-koutou'
 FRAME = f'iframe[data-module="{APP}"]'
 
 
-def earn(page: Page, *, snap=None):
-    """Start on the first cloth in the caller's mobile page. Return to its 3D map."""
+def earn(page: Page, *, snap=None, on_cloth=None, touch=True):
+    """Start on the first cloth and return to the 3D map after an optional export check."""
+    def activate(item, **options):
+        item.tap(**options) if touch else item.click(**options)
+
     frame = page.frame_locator(FRAME)
     game = frame.locator('.xt-indigo')
     board = game.locator('[data-board]')
@@ -32,18 +35,20 @@ def earn(page: Page, *, snap=None):
     ], start=1):
         expect(game.locator('.ind-count')).to_have_text(f'{number} / 5')
         bounds = board.bounding_box()
-        board.tap(position={'x': x * bounds['width'], 'y': y * bounds['height']})
+        activate(board, position={'x': x * bounds['width'], 'y': y * bounds['height']})
         if turns:
             direction = '左转' if turns < 0 else '右转'
             expect(game.get_by_role('status')).to_contain_text(direction)
             for _ in range(abs(turns)):
-                game.get_by_role('button', name=direction, exact=True).tap()
+                activate(game.get_by_role('button', name=direction, exact=True))
 
     expect(game.locator('.ind-count')).to_have_text('1000 分')
     expect(game.get_by_role('button', name='保存图片')).to_be_visible()
     if snap:
         snap('complete')
-    game.get_by_role('button', name='返回沙盘').tap()
+    if on_cloth:
+        on_cloth(game, activate)
+    activate(game.get_by_role('button', name='返回沙盘'))
     expect(game).to_have_count(0)
     expect(page).to_have_url(re.compile(r'[?&]map=sandbox(?:[&#]|$)'), timeout=15000)
     table = frame.locator('.cr-table')
@@ -52,7 +57,7 @@ def earn(page: Page, *, snap=None):
     expect(table.locator('.cr-land')).to_be_visible()
     expect(table).to_have_attribute('data-houses', re.compile(r'[1-9]\d*'))
 
-    table.locator('[data-cr=games]').tap()
+    activate(table.locator('[data-cr=games]'))
     menu = table.locator('.cr-games')
     stamp = menu.locator('[data-visit=indigo] em')
     expect(stamp).to_have_text('已盖印')
@@ -61,7 +66,7 @@ def earn(page: Page, *, snap=None):
     result = {'score': 1000, 'stamp': stamp.inner_text(), 'map': 'sandbox'}
     if snap:
         snap('stamp')
-    menu.locator('[data-cr=close]').tap()
+    activate(menu.locator('[data-cr=close]'))
     expect(menu).to_be_hidden()
     expect(table.locator('.cr-land')).to_be_visible()
     return result

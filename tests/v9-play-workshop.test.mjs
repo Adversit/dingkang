@@ -27,6 +27,7 @@ const project = load('../components/motion-studio/project.ts');
 const studio = load('../components/motion-studio/MotionStudio.tsx',{
   './project':project,
   './paper':load('../components/motion-studio/paper.ts'),
+  './gift-motion':load('../components/motion-studio/gift-motion.ts'),
   './soundtrack':load('../components/motion-studio/soundtrack.ts'),
   './media':load('../components/motion-studio/media.ts', {'./project':project}),
   '@/lib/hub/tide-media':load('../lib/hub/tide-media.ts'),
@@ -88,5 +89,11 @@ test('a shared scene selects only the public template on the first paint',()=>{
     assert.match(html,/换成我的图/);
     assert.doesNotMatch(html,/private-title|file-private|还原星盘/);
     assert.match(render({theme:id,entrySearch:'film=showcase&film=showcase'}),/aria-label="纸上太行预览"/);
+    const gift=render({theme:id,entrySearch:'film=gift&title=private-title&image=file-private'});
+    assert.match(gift,/aria-label="山礼开盒预览"/);
+    assert.match(gift,/下载模型 GLB/);
+    assert.doesNotMatch(gift,/private-title|file-private|还原盒面/);
+    assert.doesNotMatch(html,/下载模型 GLB/);
+    assert.match(render({theme:id,entrySearch:'film=gift&film=showcase'}),/aria-label="纸上太行预览"/);
   }
 });

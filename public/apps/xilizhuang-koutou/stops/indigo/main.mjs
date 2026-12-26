@@ -25,6 +25,7 @@ export function openStop(root,{reduced,exit,finish}) {
     return () => {events.abort(); scene.remove()}
   }
   scene.tabIndex = -1
+  const canGift = window.frameElement?.dataset.tripFilm==='true'
   const shop = printShop(board)
   const sound = soundBox(action('sound'),icon)
   const space = find('.ind-space')
@@ -107,6 +108,7 @@ export function openStop(root,{reduced,exit,finish}) {
     action('left').hidden = action('right').hidden = first || done
     action('hint').hidden = done
     action('save').hidden = action('again').hidden = !done
+    action('gift').hidden = !done || !canGift
     find('.ind-keys').hidden = done
     find('.ind-keys').textContent = keys
     find('.ind-strip').hidden = done
@@ -234,16 +236,23 @@ export function openStop(root,{reduced,exit,finish}) {
     if (link) URL.revokeObjectURL(link)
     link = null
   }
-  function save() {
+  function useCloth(key) {
+    if (game.piece || action(key).disabled || (key==='gift' && !canGift)) return
     const name = '蓝印对花-'+find('h2').textContent+'-'+dye.name+'.png'
     const current = game
-    const button = action('save')
-    button.disabled = true
+    const color = dye
+    action('gift').disabled = action('save').disabled = true
     shop.cloth.toBlob(blob => {
       if (events.signal.aborted || game !== current) return
-      button.disabled = false
+      action('gift').disabled = action('save').disabled = false
+      if (color !== dye) return
       if (!blob) {
         status.textContent = '未能生成图片，请重试。'
+        return
+      }
+      if (key==='gift') {
+        action('gift').focus({preventScroll:true})
+        window.parent.postMessage({type:'hub:trip-film',kind:'cloth',image:blob},location.origin)
         return
       }
       revoke()
@@ -275,11 +284,11 @@ export function openStop(root,{reduced,exit,finish}) {
       game.blossom = next
       impression = null
       grains.length = 0
-      action('save').disabled = false
+      action('gift').disabled = action('save').disabled = false
       update(true)
       board.focus({preventScroll:true})
-    } else if (key === 'save') {
-      save()
+    } else if (key === 'save' || key === 'gift') {
+      useCloth(key)
     } else if (key === 'hint') {
       guide(game)
       action('hint').querySelector('small').hidden = true

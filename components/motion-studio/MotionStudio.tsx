@@ -1,17 +1,21 @@
 'use client';
 
 import {useEffect, useRef, useState, type ChangeEvent} from 'react';
-import {ArrowDownToLine, Check, Clipboard, Clapperboard, Download, FileUp, Film, ImageDown, ImagePlus, Link2, Pause, Play, RotateCcw, Shuffle, Volume2, VolumeX, X} from 'lucide-react';
+import {ArrowDownToLine, Box, Check, Clipboard, Clapperboard, Download, FileUp, Film, ImageDown, ImagePlus, Link2, Pause, Play, RotateCcw, Shuffle, Volume2, VolumeX, X} from 'lucide-react';
 import {downloadFile} from '@/lib/hub/tide-media';
 import {draftLimit, palettes, readClip, recipe, safeName, samples, scenes, stamp, studioEntry, studioPath, type Clip, type Painter, type Scene} from './project';
-import {captureType, drawFrame, recordLive, still} from './media';
+import {captureType, drawFrame, printableClip, recordLive, still} from './media';
 import {paper} from './paper';
+import {capTime} from './gift-motion';
 import {score, wav} from './soundtrack';
 import css from './MotionStudio.module.css';
 
-type Format='png'|'video'|'gif';
+type Format='png'|'video'|'gif'|'glb';
 type ExportState={format:Format;progress:number};
-type Loaded={template:Scene;paint:Painter;image?:string;mode?:'three'|'flat';dispose?:()=>void};
+type Loaded={
+  template:Scene;paint:Painter;image?:string;mode?:'three'|'flat';dispose?:()=>void;
+  model?:(clip:Clip,signal:AbortSignal,report:(ratio:number)=>void)=>Promise<Blob>;
+};
 type VideoMode='audio'|'silent'|'live'|'unsupported';
 type Formats={wide:VideoMode;tall:VideoMode};
 
@@ -23,6 +27,10 @@ async function videoFormats():Promise<Formats>{
 }
 
 async function loadScene(template:Scene,image:string|undefined,onLost:()=>void):Promise<Loaded>{
+  if(template==='gift'){
+    const {createGift}=await import('./gift');
+    return {template,image,...await createGift(image,onLost)};
+  }
   if(template==='showcase'){
     const {createShowcase}=await import('./showcase');
     return {template,image,...await createShowcase(image,onLost)};
@@ -248,7 +256,11 @@ export function MotionStudio({entrySearch='',initialClip}:{entrySearch?:string;i
     try{
       let blob:Blob;
       const sound=voiced&&video==='audio';
-      if(format==='png')blob=await still(painter,clip,pauseAt);
+      if(format==='glb'){
+        if(!ready?.model)throw Error('请先选择山礼开盒。');
+        blob=await ready.model(printableClip(clip),signal,report);
+      }
+      else if(format==='png')blob=await still(painter,clip,pauseAt);
       else if(format==='gif'){
         const {encodeGif}=await import('./gif');
         blob=await encodeGif(clip.portrait?243:432,clip.portrait?432:243,frame,signal,report);
@@ -321,15 +333,20 @@ export function MotionStudio({entrySearch='',initialClip}:{entrySearch?:string;i
       <div className={css.panel}>
         {initialClip&&<>{exportsPanel}{notice}</>}
         <fieldset className={css.editor} disabled={locked}>
-          {template==='showcase'&&<div className={css.photo}>
+          {template==='gift'&&<div className={css.gift}>
+            <button type="button" disabled={blocked} onClick={()=>seek(capTime)}>看盒盖</button>
+            <button type="button" disabled={blocked} onClick={()=>seek(8)}>看内盒</button>
+            <button type="button" disabled={blocked} onClick={()=>void save('glb')} title="含贴图和开盒动画"><Box size={17}/>下载模型 GLB</button>
+          </div>}
+          {(template==='showcase'||template==='gift')&&<div className={css.photo}>
             <input type="file" ref={photo} hidden accept="image/png,image/jpeg,image/webp" onChange={event=>void openFile(event,'image')}/>
             <button type="button" onClick={()=>photo.current?.click()}><ImagePlus size={18}/>{clip.image?'更换图片':'换成我的图'}</button>
-            {clip.image&&<button type="button" onClick={()=>edit({image:undefined})}><RotateCcw size={16}/>还原星盘</button>}
+            {clip.image&&<button type="button" onClick={()=>edit({image:undefined})}><RotateCcw size={16}/>{template==='gift'?'还原盒面':'还原星盘'}</button>}
             <span>{clip.image?'图片只在本机处理，保存的草稿会包含这张图。':'图片只在本机处理，支持 8 MB 以内的 PNG、JPEG、WebP。'}</span>
-            {painter&&ready?.mode==='flat'&&<span>这台设备正在使用平面展台。</span>}
+            {painter&&ready?.mode==='flat'&&<span>{template==='gift'?'当前为平面预览。下载的 GLB 仍包含三维模型和开盒动画。':'这台设备正在使用平面展台。'}</span>}
           </div>}
           <div className={css.fields}>
-            <label>片名<input value={clip.title} maxLength={12} placeholder={samples[template].title} onChange={e=>edit({title:e.target.value})}/></label>
+            <label>{template==='gift'?'产品名':'片名'}<input value={clip.title} maxLength={12} placeholder={samples[template].title} onChange={e=>edit({title:e.target.value})}/></label>
             <label>落款<input value={clip.signature} maxLength={10} placeholder={samples[template].signature} onChange={e=>edit({signature:e.target.value})}/></label>
           </div>
           <div className={css.controls}>
@@ -358,7 +375,7 @@ export function MotionStudio({entrySearch='',initialClip}:{entrySearch?:string;i
     <details className={css.recipe}>
       <summary>复用这支短片的提示词</summary>
       <div className={css.notes}>
-        <div><h3>镜头怎么做</h3><p>{scene.lead}</p><p>{template==='showcase'?'本站原创 · 作品展台':template==='orbit'?'本站原创 · 产品发布片头':'本站改写 · GPT-6.3 Astra 创作参考'}</p>
+        <div><h3>镜头怎么做</h3><p>{scene.lead}</p><p>{template==='gift'?'本站原创 · 枣礼包装概念，GLB 可在建模工具中播放开盖动画。':template==='showcase'?'本站原创 · 作品展台':template==='orbit'?'本站原创 · 产品发布片头':'本站改写 · GPT-6.3 Astra 创作参考'}</p>
           {scene.references.map(([title,url])=><a key={url} href={url} target="_blank" rel="noreferrer">{title} ↗</a>)}
         </div>
         <div><textarea ref={recipeBox} aria-label="本站改写的创作提示词" readOnly value={recipe(clip)}/>

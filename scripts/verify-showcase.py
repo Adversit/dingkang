@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from PIL import Image, ImageChops, ImageDraw, ImageStat, PngImagePlugin
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageStat, PngImagePlugin
 from playwright.sync_api import expect, sync_playwright
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -18,6 +18,7 @@ parser.add_argument('--widths', nargs='+', type=int, default=[390, 1440, 320, 37
 parser.add_argument('--engine', choices=['chrome', 'chromium', 'firefox', 'webkit'], default='chrome')
 parser.add_argument('--reuse', type=Path, help='Draft from another browser')
 parser.add_argument('--media', action='store_true')
+parser.add_argument('--gift', action='store_true', help='Run the package preview and verify the downloadable model')
 args = parser.parse_args()
 out = args.out
 out.mkdir(exist_ok=True, parents=True)
@@ -59,14 +60,21 @@ def fixture(width, height, fmt='PNG'):
     return {'name':'not-in-draft.'+fmt.lower(), 'mimeType':'image/'+fmt.lower(), 'buffer':content.getvalue()}
 
 
-def corners(image):
+# The printed decal is under a warm key light. The GLB textures use unlit values.
+WARM = ['#f420cb', '#21e21a', '#1f1dcb', '#f41c20']
+
+
+def corners(image, colors=COLORS):
     boxes=[]
-    for color in COLORS:
+    for color in colors:
         rgb=bytes.fromhex(color[1:])
         channels=image.convert('RGB').split()
         masks=[channel.point(lambda x:255 if abs(x-target)<32 else 0)
                for channel,target in zip(channels,rgb)]
         mask=ImageChops.multiply(masks[0],ImageChops.multiply(masks[1],masks[2]))
+        # Highlights on a date can match an isolated red pixel. Require a solid patch.
+        if colors==WARM:
+            mask=mask.filter(ImageFilter.MinFilter(3))
         box=mask.getbbox()
         assert box and mask.histogram()[255]>65, (color,box)
         boxes.append(box)
@@ -79,7 +87,11 @@ def check(browser, width):
     mobile=width<1000
     theme=LABELS[width]
     name=str(width)
-    record={'width':width, 'engine':args.engine, 'version':browser.version, 'theme':theme}
+    sample='山礼开盒' if args.gift else '浮光展台'
+    scene='gift' if args.gift else 'showcase'
+    restore='还原盒面' if args.gift else '还原星盘'
+    flat='当前为平面预览。下载的 GLB 仍包含三维模型和开盒动画。' if args.gift else '这台设备正在使用平面展台。'
+    record={'scene':scene,'width':width, 'engine':args.engine, 'version':browser.version, 'theme':theme}
     ctx=browser.new_context(viewport={'width':width, 'height':390 if width==844 else 844 if mobile else 960},
                             is_mobile=mobile and args.engine!='firefox', has_touch=mobile,
                             accept_downloads=True, locale='zh-CN')
@@ -104,7 +116,7 @@ def check(browser, width):
     ctx.on('request',observe)
     s=page.locator('#motion-studio')
     canvas=s.locator('canvas')
-    title=s.get_by_label('片名',exact=True)
+    title=s.get_by_label(re.compile('^(产品名|片名)$'))
     info=s.locator('[role=status]')
     def button(label):
         return s.get_by_role('button',name=label,exact=True)
@@ -171,27 +183,43 @@ def check(browser, width):
         if args.reuse:
             upload('打开草稿',args.reuse)
             ready()
-            expect(button('还原星盘')).to_be_visible()
+            expect(button(restore)).to_be_visible()
             expect(title).to_have_value('北岸试映')
             with Image.open(save('静帧','transferred')) as image:
-                record['transferred']=corners(image)
+                record['transferred']=corners(image,WARM if args.gift and canvas.get_attribute('data-render')=='three' else COLORS)
             click('撤销打开')
             expect(button('纸上太行')).to_have_attribute('aria-pressed','true')
         if width==320:
             page.evaluate('window.forceFlat=true')
         before=page.evaluate('window.picked.length')
-        click('浮光展台')
+        click(sample)
         ready()
         mode=canvas.get_attribute('data-render')
         record['mode']=mode
+        print_colors=WARM if args.gift and mode=='three' else COLORS
         if width==320 or mode=='flat':
-            expect(s.get_by_text('这台设备正在使用平面展台。')).to_be_visible()
+            expect(s.get_by_text(flat)).to_be_visible()
         if args.engine=='chrome':
             assert mode==('flat' if width==320 else 'three'), mode
         if mode=='three':
             assert page.evaluate('window.picked.length')>before
-        verify_layout('dial')
+        verify_layout('gift' if args.gift else 'dial')
+        expect(s.get_by_label('产品名' if args.gift else '片名',exact=True)).to_have_value(sample)
         last=still()
+        if args.gift:
+            click('看盒盖')
+            ready()
+            expect(s.get_by_label('短片时间')).to_have_value('1.88')
+            cover=still()
+            assert cover!=last
+            click('看内盒')
+            ready()
+            match(last,still(),'open')
+            click('播放短片')
+            expect(button('暂停短片')).to_be_visible()
+            click('暂停短片')
+            ready()
+            assert 0 <= float(s.get_by_label('短片时间').input_value()) < 8
         seek('Home')
         assert last!=still()
         seek('End')
@@ -213,7 +241,7 @@ def check(browser, width):
         portrait=width in (320,390,375)
         dims=(800,1600) if portrait else (1600,800)
         upload('换成我的图',fixture(*dims))
-        expect(button('还原星盘')).to_be_visible()
+        expect(button(restore)).to_be_visible()
         ready()
         verify_layout('picture')
         expect(s.get_by_text('图片只在本机处理，保存的草稿会包含这张图。')).to_be_visible()
@@ -221,12 +249,16 @@ def check(browser, width):
         poster=save('静帧','still')
         with Image.open(poster) as image:
             assert image.size==((720,1280) if portrait else (1280,720))
-            record['corners']=corners(image)
+            record['corners']=corners(image,print_colors)
+        if args.gift:
+            from check_gift_model import inspect_model
+            model=save('下载模型 GLB','sample')
+            record['model']=inspect_model(model, corners)
         draft=save('保存草稿','draft')
         text=draft.read_text('utf8')
         assert 'not-in-draft' not in text and 'discard-this-metadata' not in text
         data=json.loads(text)
-        assert data['version']==2 and data['clip']['title']=='北岸试映'
+        assert data['version']==2 and data['clip']['title']=='北岸试映' and data['clip']['template']==scene
         assert data['clip']['portrait']==portrait and data['clip']['accent']=='#77e0ab'
         assert set(data['clip'])=={'title','signature','portrait','seed','template','accent','image'}
         png=base64.b64decode(data['clip']['image'].split(',')[1])
@@ -238,13 +270,13 @@ def check(browser, width):
         s.locator('summary').click()
         click('复制提示词')
         link,prompt=page.evaluate('window.copied')
-        assert link==args.base.rstrip('/')+'/?space=play&film=showcase#motion-studio',link
+        assert link==args.base.rstrip('/')+'/?space=play&film='+scene+'#motion-studio',link
         if width in (390,1440):
             guest=browser.new_page(viewport={'width':width,'height':844})
             guest.goto(link,wait_until='domcontentloaded',timeout=90000)
             display=guest.locator('#motion-studio')
             expect(display.get_by_role('button',name='换成我的图',exact=True)).to_be_visible(timeout=30000)
-            expect(display.get_by_label('片名',exact=True)).to_have_value('浮光展台')
+            expect(display.get_by_label('产品名' if args.gift else '片名',exact=True)).to_have_value(sample)
             expect(display.locator('canvas')).to_be_visible(timeout=35000)
             record['reopened']=urlsplit(guest.url).query
             guest.close()
@@ -254,11 +286,17 @@ def check(browser, width):
           .some(x=>x.includes('iVBORw0KGgo')||x.includes('not-in-draft.')))""")
         s.locator('summary').click()
         if args.media:
+            if args.gift:
+                click('GIF')
+                click('取消')
+                expect(info).to_contain_text('已取消')
+                ready()
+                match(art,still(),'cancel')
             gif=save('GIF','picture')
             with Image.open(gif) as image:
                 assert image.n_frames==80
                 image.seek(79)
-                record['gif']=corners(image)
+                record['gif']=corners(image,print_colors)
             if args.engine=='chrome':
                 film=save('导出短片','picture')
                 assert film.suffix=='.mp4'
@@ -284,8 +322,8 @@ def check(browser, width):
                 ready()
                 assert still()!=art
                 with Image.open(save('静帧',format)) as image:
-                    record[format]=corners(image)
-        click('还原星盘')
+                    record[format]=corners(image,print_colors)
+        click(restore)
         ready()
         expect(button('换成我的图')).to_be_visible()
         back=still()
@@ -296,12 +334,12 @@ def check(browser, width):
         upload('打开草稿',draft)
         expect(info).to_contain_text('草稿已打开')
         ready()
-        expect(button('还原星盘')).to_be_visible()
+        expect(button(restore)).to_be_visible()
         match(art,still(),'restored')
         click('撤销打开')
         ready()
         expect(title).to_have_value('另一份草稿')
-        click('浮光展台')
+        click(sample)
         ready()
         match(back,still(),'undo')
         if width==1440:

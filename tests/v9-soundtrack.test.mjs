@@ -8,7 +8,7 @@ const rms = (samples, from = 0, to = 8) => {
   return Math.sqrt(part.reduce((sum, sample) => sum + sample * sample, 0) / part.length);
 };
 
-for (const [template, seed] of [['paper', 23], ['harbor', 54], ['orbit', 89], ['showcase', 31]]) {
+for (const [template, seed] of [['paper', 23], ['harbor', 54], ['orbit', 89], ['showcase', 31], ['gift', 62]]) {
   test(template + ' plays for eight seconds with headroom, a phrase ending and a quiet seam', () => {
     const song = score(template, seed);
     assert.ok(song instanceof Float32Array);

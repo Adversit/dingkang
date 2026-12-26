@@ -23,8 +23,8 @@ test('malformed, oversized, or unrelated project values never become a draft',()
 });
 
 const data='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
-test('only a local showcase image uses v2, sharing an instruction never includes pixels or other properties',()=>{
-  const one={...samples.showcase,image:data};
+for(const scene of ['showcase','gift'])test(scene+' keeps images in a v2 draft and out of sharing instructions',()=>{
+  const one={...samples[scene],image:data};
   const file=stamp({...one,email:'secret',name:'original-file.jpg'});
   assert.equal(JSON.parse(file).version,2);
   assert.deepEqual(readClip(file),one);

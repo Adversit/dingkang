@@ -8,6 +8,7 @@ const icons = {
   right:'M21 4v6h-6M21 10a9 9 0 1 0-3 9',
   left:'M3 4v6h6M3 10a9 9 0 1 1 3 9',
   hint:'M9 17v-1C9 14 5 13 5 9a7 7 0 0 1 14 0c0 4-4 5-4 7v1ZM10 21h4',
+  gift:'M2 8h20v4H2zM4 12v9h16v-9M12 8v13M12 8C4 9 4 2 8 3c2 0 3 3 4 5 1-2 2-5 4-5 4-1 4 6-4 5',
   save:'M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5',
   check:'M5 12l5 5 9-10',
   flower:'M12 7C7-4 0 7 7 10C-4 13 6 23 10 17C10 26 22 21 17 15C28 13 21 2 16 8C20 0 8 0 12 7ZM14 12a2 2 0 1 1-4 0a2 2 0 1 1 4 0',
@@ -48,6 +49,7 @@ export const markup = `<style>${style}</style>
           <button data-action="right" class="ind-main" hidden>${icon('right')}右转</button>
           <button data-action="hint">${icon('hint')}提示<small>−30</small></button>
           <button data-action="save" class="ind-main" hidden>${icon('save')}保存图片</button>
+          <button data-action="gift" hidden>${icon('gift')}做成礼盒</button>
           <button data-action="again" hidden>${icon('right')}再来一幅</button>
         </div>
         <p class="ind-keys">方向键移动　空格旋转　回车落印</p>

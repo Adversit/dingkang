@@ -314,6 +314,33 @@ function showcase({tone,strings,bell,air,sweep,pluck,random}:Ensemble){
   }
 }
 
+// A plucked pentatonic phrase. The second answer arrives with the lid.
+function gift({strings,pluck,air,tone,bell,sweep}:Ensemble){
+  strings(0,[38,50,57,64],2.15,.12);
+  strings(2,[35,47,54,62],1.48,.105);
+  strings(3.45,[33,45,52,59],1.08,.071);
+  for(const [at,n,g] of [
+    [0,62,.34],[.21,69,.15],[.55,74,.22],[.84,76,.23],[1.23,71,.25],[1.7,69,.22],
+    [2.04,59,.32],[2.34,66,.18],[2.48,71,.22],[2.88,74,.24],[3.36,69,.21],
+    [3.83,66,.18],[4.14,64,.15],[4.31,62,.096],
+    [5.12,62,.32],[5.36,66,.18],[5.51,69,.24],[5.76,74,.22],[6.25,76,.23],
+    [6.65,71,.17],[6.8,69,.18],[7.02,74,.2],
+  ])pluck(at,n,g);
+  air(.12,1.44,.084,260,1730,.27);
+  air(1.94,.53,.13,520,2900,.35);
+  air(2.54,1.29,.131,260,2200,.52);
+  for (const at of [1.93,2.03,2.87,3.36]) {
+    tone(at,388,.09,.15,.001);
+    sweep(at,116,-27,.015,.13,.2);
+  }
+  sweep(5,92,57,.022,.34,.33);
+  tone(5,587,.18,.385,.001);
+  bell(5,74,.42,.67);
+  bell(5.03,81,.17,.57);
+  strings(5,[38,45,54,62,69],2.76,.12);
+  air(5.08,1.43,.095,270,3600,.41);
+}
+
 function master(mix: Float32Array) {
   const wet = new Float32Array(mix.length);
   for (const delay of [1487,1789,1999,2297]) {
@@ -363,6 +390,7 @@ export function score(template: Scene, seed: number): Float32Array {
     case 'harbor': harbor(voices); break;
     case 'orbit': orbit(voices); break;
     case 'showcase': showcase(voices); break;
+    case 'gift': gift(voices); break;
     default: throw new RangeError('这套作品暂时没有对应的配乐。');
   }
   return master(voices.mix);

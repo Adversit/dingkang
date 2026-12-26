@@ -1,8 +1,12 @@
 import { type Clip, type Painter, samples } from './project';
 
-export function drawFrame(paint:Painter,clip:Clip) {
+export function printableClip(clip:Clip) {
   const preset=samples[clip.template];
-  const printable={...clip,title:clip.title.trim()||preset.title,signature:clip.signature.trim()||preset.signature};
+  return {...clip,title:clip.title.trim()||preset.title,signature:clip.signature.trim()||preset.signature};
+}
+
+export function drawFrame(paint:Painter,clip:Clip) {
+  const printable=printableClip(clip);
   return (ctx:CanvasRenderingContext2D,seconds:number)=>{
     ctx.save();
     try{

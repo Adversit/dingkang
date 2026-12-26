@@ -10,6 +10,7 @@ import css from './MotionStudio.module.css';
 async function souvenir({kind,image}:TripFilm):Promise<Clip>{
   const {importImage,readImage}=await import('./image');
   const picture=await importImage(image);
+  if(kind==='cloth')return {...samples.gift,title:'蓝印枣礼',signature:'西李庄 · 口头镇',image:picture};
   const portrait=kind!=='photo'||await readImage(picture).then(img=>img.height>img.width);
   const title={photo:'飞过太行',card:'乡路纪念卡',triptych:'沿途寻影'}[kind];
   return {...samples.showcase,title,signature:'西李庄 · 口头镇',portrait,image:picture};

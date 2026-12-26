@@ -71,12 +71,17 @@ export const style = `
 .xt-indigo .ind-strip [data-full] {background:var(--cloth);border-color:var(--cloth)}
 .xt-indigo .ind-strip :is([data-full],[data-now]) canvas {opacity:1}
 .xt-indigo .ind-instruction {font-size:18px;line-height:1.7;min-height:3.4em;color:var(--text);text-wrap:pretty}
-.xt-indigo .ind-actions {display:flex;gap:10px;align-items:center}
+.xt-indigo .ind-actions {container:actions / inline-size;display:flex;gap:10px;align-items:center}
 .xt-indigo .ind-actions button {
   min-height:54px;gap:6px;flex:1 1 0;
   border:1px solid #425977;border-radius:10px;background:#fffaf1;box-shadow:0 2px 0 #172b4e25
 }
 .xt-indigo .ind-actions .ind-main {flex-grow:1.45;background:var(--cloth);color:#fffdf0;border-color:var(--cloth)}
+.xt-indigo .ind-actions [data-action=gift] {background:#fff2d7;border-color:#a75426;color:#923919}
+@container actions (max-width:350px) {
+  .xt-indigo .ind-actions:has([data-action=gift]:not([hidden])) button {flex-grow:1}
+  .xt-indigo .ind-actions:has([data-action=gift]:not([hidden])) svg {display:none}
+}
 .xt-indigo .ind-actions [data-action=hint] {color:#934122;border-color:#b3845f;background:#fff5de}
 .xt-indigo .ind-actions small {font-size:14px;font-weight:500}
 .xt-indigo .ind-actions:has([data-action=left]:not([hidden])) [data-action=hint]:has(small:not([hidden])) svg {display:none}

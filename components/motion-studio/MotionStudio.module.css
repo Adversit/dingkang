@@ -2,7 +2,7 @@
   --rule:var(--hub-line);--film-ink:var(--hub-text);--muted:var(--hub-muted);
   --mat:#0c1c2a;--action:#14497f;--action-fg:#fff;--surface:var(--hub-surface);
   --curve:12px;
-  color:var(--film-ink);min-width:0;container-type:inline-size;
+  color:var(--film-ink);min-width:0;container:studio / inline-size;
   border-block:1px solid var(--rule);padding:16px 0 0;
   outline:none;font-size:16px;line-height:1.5
 }
@@ -19,7 +19,7 @@
 .heading button {border:1px solid var(--rule)}
 .bench {display:grid;grid-template-columns:minmax(0,1.58fr) minmax(350px,1fr);align-items:center;gap:clamp(14px,3cqw,38px)}
 .viewer,.panel,.fields label,.editor,.notes>div {min-width:0}
-.viewer {background:var(--mat);color:#fff5d8;border-radius:var(--curve);overflow:hidden;
+.viewer {container:viewer / inline-size;background:var(--mat);color:#fff5d8;border-radius:var(--curve);overflow:hidden;
   box-shadow:0 6px 18px #0a1b2612}
 .frame {display:grid;place-items:center;grid-template-columns:100%;grid-template-rows:auto auto}
 .frame canvas,.frame>span {grid-area:1/1;display:grid;place-content:center;width:100%;height:auto;aspect-ratio:16/9}
@@ -30,8 +30,12 @@
 .controller output {font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .controller button {padding:0;width:44px;border-radius:50%}
 .controller button:focus-visible,.presets button:focus-visible {outline-color:#ffdd97;outline-offset:0}
-.presets {display:grid;grid-template-columns:1fr 1.22fr 1fr 1fr;gap:0;padding:0 9px 9px}
+.presets {display:grid;grid-template-columns:1fr 1.2fr 1fr 1fr 1fr;gap:0;padding:0 9px 9px}
 .presets button {border-radius:7px;color:#e5e9e9;min-width:0;padding:0 4px;font-size:15px}
+.gift {display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.gift button {font-size:14px;flex:auto;min-height:44px;border:1px solid var(--rule);padding-inline:6px;background:var(--surface)}
+.gift button:last-child {background:var(--action);border-color:var(--action);color:var(--action-fg)}
+.gift button:enabled:hover {filter:brightness(1.1)}
 .photo {display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center}
 .photo button:first-of-type {border:1px solid var(--rule);color:var(--film-ink);background:var(--surface)}
 .photo button+button {font-size:14px;padding-inline:2px}
@@ -110,8 +114,10 @@
   .files button,.save button {padding-inline:6px;gap:4px;font-size:14px}
   .save {gap:4px}
 }
-@container (max-width:318px){
-  .presets {grid-template-columns:repeat(2,minmax(0,1fr))}
+@container viewer (max-width:354px){
+  .presets {grid-template-columns:repeat(6,minmax(0,1fr))}
+  .presets button {grid-column:span 2}
+  .presets button:nth-child(n+4) {grid-column:span 3}
 }
 @container (max-width:290px){
   .save svg,.controls>button svg,.heading svg {display:none}
@@ -120,7 +126,7 @@
 }
 @media (orientation:landscape) and (max-height:520px) {
   .studio {padding-top:6px}
-  @container (min-width:610px){
+  @container studio (min-width:610px){
     .heading {margin-bottom:5px}
     .bench {grid-template-columns:minmax(0,1.1fr) minmax(304px,1fr);align-items:start;gap:14px}
     .viewer {position:sticky;top:65px}

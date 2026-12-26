@@ -1,4 +1,4 @@
-export type Scene = 'paper' | 'harbor' | 'orbit' | 'showcase';
+export type Scene = 'paper' | 'harbor' | 'orbit' | 'showcase' | 'gift';
 export type Clip = {
   template: Scene;
   title: string;
@@ -15,6 +15,7 @@ export const samples: Record<Scene, Clip> = {
   harbor: {template:'harbor',title:'一封信入港',signature:'北岸',accent:'#ffc16b',seed:54,portrait:false},
   orbit: {template:'orbit',title:'点亮新作',signature:'丁康工作室',accent:'#47c7ea',seed:17,portrait:false},
   showcase: {template:'showcase',title:'浮光展台',signature:'丁康工作室',accent:'#ffc16b',seed:31,portrait:false},
+  gift: {template:'gift',title:'山礼开盒',signature:'行唐 · 太行东麓',accent:'#bf4326',seed:62,portrait:false},
 };
 
 export const palettes = [
@@ -22,6 +23,11 @@ export const palettes = [
 ] as const;
 
 export const scenes = {
+  gift:{
+    lead:'为一份太行枣礼设计可拆分的天地盖。用纸面的细纹、金边的反光、红枣和衬纸的接触阴影表现尺度与触感。镜头先看盒面，再揭晓内容，最后停留在能直接作海报的角度。',
+    beats:['从金边和纸面纹理向外退，完整读出正面图样。','上盖直升，越过内托后移到后方，转向镜头。第 5 秒落稳，铜铃与光带扫过烫印。','镜头平缓停下，封面和内盒同时可见，给片名和落款留出干净空间。'],
+    references:[],
+  },
   showcase:{
     lead:'用一件立体展品讲清楚作品的轮廓和细节。把有厚度的边框、柔光和转台分开布置，镜头从近到远，光随视角移动。',
     beats:['贴近金属边缘，斜光扫过螺纹，第一声拨弦带动镜头。','镜头后撤，展品从侧面转到正面。第 5 秒响起铜铃，灯环在展品周围合拢。','展台停稳，作品正面清晰可读。片名与落款从暗处显现，全程保留作品原本的长宽比。'],
@@ -54,6 +60,7 @@ export function recipe(clip: Clip) {
     '片名「'+(clip.title.trim()||preset.title)+'」，落款「'+(clip.signature.trim()||preset.signature)+'」。点缀色 '+clip.accent+'，随机种子 '+clip.seed+'。',
     scene.lead,
     ...(clip.template==='showcase'?[clip.image?'使用我单独提供的作品图片，保留原图完整边界，图片不包含在提示词中。':'展品是一枚原创铜制星盘，深绿色珐琅、细刻度和抛光指针。']:[]),
+    ...(clip.template==='gift'?[clip.image?'把我单独提供的图片按原比例完整印在礼盒上盖。图片留在本机，不放入提示词。':'绘制带远山、枝叶和红枣的原创纸面纹样。','导出米制 GLB，贴图内嵌，开盖轨迹与短片相同。']:[]),
     '0–2 秒　'+scene.beats[0],
     '2–6 秒　'+scene.beats[1],
     '6–8 秒　'+scene.beats[2],
@@ -127,7 +134,7 @@ export function readClip(text:string):Clip {
   }
   const clip={template,title,signature,accent,seed,portrait};
   if(input.version===1&&input.clip.image===undefined)return clip;
-  const image=input.version===2&&template==='showcase'?studioImage(input.clip.image):undefined;
+  const image=input.version===2&&(template==='showcase'||template==='gift')?studioImage(input.clip.image):undefined;
   if(!image){
     throw Error('草稿中的图片无效，请打开工坊导出的原始文件。');
   }
