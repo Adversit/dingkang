@@ -52,16 +52,22 @@ export function preset(place,stops,width,height,flat) {
   return {...center,width,height,mpp,tilt,yaw};
 }
 
-export function pan(view,dx,dy,flat) {
-  const move=unproject(view,dx,dy,flat);
-  view.x=clamp(view.x-move.x,-1740,5830);
-  view.z=clamp(view.z-move.z,-5920,1710);
+function shift(view,x,z){
+  view.x=clamp(view.x+x,-1740,5830);
+  view.z=clamp(view.z+z,-5920,1710);
 }
 
-export function magnify(view,factor,flat,x=0,y=0){
-  const previous=view.mpp;
+export function pan(view,dx,dy,flat) {
+  const move=unproject(view,dx,dy,flat);
+  shift(view,-move.x,-move.z);
+}
+
+export function magnify(view,factor,flat,x=0,y=0,angle=0){
+  const before=unproject(view,x,y,flat);
   view.mpp=clamp(view.mpp*factor,.091,Math.max(8,6250/Math.min(view.width,view.height)));
-  pan(view,x*(1-previous/view.mpp),y*(1-previous/view.mpp),flat);
+  if(!flat)view.yaw+=angle;
+  const after=unproject(view,x,y,flat);
+  shift(view,before.x-after.x,before.z-after.z);
 }
 
 export function blend(before,after,f) {

@@ -106,7 +106,7 @@ export function sculpt(canvas,world,atlas,path){
       sun.shadow.camera.updateProjectionMatrix();
       renderer.shadowMap.needsUpdate=true;
     }
-    relief.frame(airborne,airborne?.47:mpp,seconds);
+    relief.frame(airborne,airborne?.47:mpp,seconds,camera);
     landmarks.frame({airborne:airborne&&!high,progress,game,seconds,evening});
     renderer.clear();
     renderer.render(scene,camera);

@@ -157,6 +157,15 @@ def switch(ws, page, owner):
         page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
 
 
+def edit_note(scope, text):
+    note = scope.locator('#module-note-input')
+    expect(note).to_be_enabled(timeout=25000)
+    scope.locator('#tr-teach').click()
+    expect(note).to_be_visible()
+    note.fill(text)
+    return note
+
+
 def lab(ws):
     page = ws.open('space=portfolio&app='+LAB+'&style=classic')
     module = page.frame_locator('iframe[data-module="'+LAB+'"]')
@@ -173,7 +182,7 @@ def lab(ws):
     assert 'style=classic' not in page.url
     # A real form edit enters the bridge's user-scoped pending cache before network failure.
     ws.mode = 'fault'
-    note.fill('甲的离线笔记')
+    edit_note(module,'甲的离线笔记')
     assert note.evaluate("() => HubStorage.flush().then(() => 'saved', () => HubStorage.status.state)") == 'offline'
     expect(note).to_have_value('甲的离线笔记')
     assert not any(module == LAB for _,module,_ in ws.writes)
@@ -182,7 +191,7 @@ def lab(ws):
     expect(note).to_have_value('')
     expect(note).to_be_enabled()
     assert note.evaluate("() => !window.initialDocument && HubStorage.userId") == B
-    note.fill('乙的学习笔记')
+    edit_note(module,'乙的学习笔记')
     note.evaluate("() => HubStorage.flush()")
     assert '乙的学习笔记' in ws.states[B,LAB]['values'][STORAGE]
     assert '甲' not in ws.states[B,LAB]['values'][STORAGE]
@@ -193,7 +202,7 @@ def lab(ws):
     assert '乙' not in ws.states[A,LAB]['values'][STORAGE]
     # Edit offline again. This time a newer cloud copy prevents automatic replay.
     ws.mode = 'fault'
-    note.fill('甲的冲突版本')
+    edit_note(module,'甲的冲突版本')
     assert note.evaluate("() => HubStorage.flush().then(() => 'saved', () => HubStorage.status.state)") == 'offline'
     ws.mode = None
     switch(ws,page,B)
@@ -214,7 +223,7 @@ def lab(ws):
     expect(note).to_have_value('')
     expect(note).to_be_enabled()
     assert note.evaluate("() => HubStorage.guest")
-    note.fill('访客笔记')
+    edit_note(module,'访客笔记')
     switch(ws,page,B)
     expect(note).to_have_value('乙的学习笔记')
     assert not any('访客' in values.get(STORAGE,'') for _,_,values in ws.writes)
@@ -254,9 +263,8 @@ def menus(ws):
     for theme in ('classic','night-harbor','kinetic','cozy'):
         ws.owner = A
         page = ws.open('space=portfolio&app='+LAB+'&style='+theme)
-        note = page.frame_locator('iframe[data-module="'+LAB+'"]').locator('#module-note-input')
-        expect(note).to_be_enabled(timeout=25000)
-        note.fill('用户甲专属观察')
+        module = page.frame_locator('iframe[data-module="'+LAB+'"]')
+        note = edit_note(module,'用户甲专属观察')
         note.evaluate("() => HubStorage.flush()")
         launcher = page.locator('.hub-module-launcher')
         launcher.click()
@@ -292,7 +300,7 @@ def direct(ws):
     page.goto(BASE+'/apps/'+LAB+'/index.html', wait_until='domcontentloaded')
     note = page.locator('#module-note-input')
     expect(note).to_be_enabled()
-    note.fill('甲的直达笔记')
+    edit_note(page,'甲的直达笔记')
     note.evaluate("() => HubStorage.flush()")
     ws.mode = 'fault'
     with page.expect_response('**'+SESSION):

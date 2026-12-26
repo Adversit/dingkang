@@ -193,11 +193,12 @@ export function openCorridor(root,world,options){
     if(ready)warn('三维不可用，已切到平面');
     if(mode!=='sandbox')move(progress);
   }
-  function draw(now){
+  function draw(){
     frame=0;
     if(!ready||document.hidden||signal.aborted||!view)return;
-    if(playing){
-      if(last!==undefined)move(progress+Math.min(250,now-last)*airspeed/1000);
+    if(playing&&last!==undefined){
+      const now=performance.now();
+      move(progress+Math.min(250,now-last)*airspeed/1000);
       last=now;
     }
     const lens={view,clearance,progress,evening,high:high&&mode==='flight',airborne:mode!=='sandbox',game:run?.state,selected,overview:full,seconds:reducedMotion?0:progress/airspeed,moving:playing};
@@ -221,7 +222,11 @@ export function openCorridor(root,world,options){
     });
     rose.style.transform='rotate('+((result?.angle??view.yaw)*180/Math.PI)+'deg)';
     readout();
-    if(playing)queue();
+    if(playing){
+      // Uploading terrain and compiling shaders on the first draw is not flight time.
+      last??=performance.now();
+      queue();
+    }
   }
   function changeMode(next){
     mode=next;

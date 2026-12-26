@@ -1,4 +1,4 @@
-import { X, Y, R, pockets, guide, bankMark } from './physics.mjs'
+import { R, pockets, guide, bankMark } from './physics.mjs'
 import { surface, walnut, cloth, ballPaint, shade } from './materials.mjs'
 
 export function makeTable(T, canvas) {

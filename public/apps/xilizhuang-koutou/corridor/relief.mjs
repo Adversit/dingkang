@@ -53,6 +53,24 @@ function land(world,cover,groundAt,outer){
   return paintTerrain(world,cover,geo);
 }
 
+// The static grove uses world metre coordinates. Three fog fades by camera
+// depth, so a patch may leave only once its nearest point is behind the mist.
+export function groveView(group){
+  const forward=new T.Vector3();
+  for(const patch of group.children){
+    patch.computeBoundingBox();
+    patch.boundingSphere=patch.boundingBox.getBoundingSphere(new T.Sphere());
+  }
+  return (camera,fog)=>{
+    if(fog)camera.getWorldDirection(forward);
+    const limit=fog?forward.dot(camera.position)+fog.far:Infinity;
+    for(const patch of group.children){
+      const {center,radius}=patch.boundingSphere;
+      patch.visible=!fog||forward.dot(center)-radius<=limit;
+    }
+  };
+}
+
 export function makeRelief(scene,world,{buildings,terrain:{groundAt},cover}){
   const table=land(world,cover,groundAt,0);
   const rim=plinth(groundAt);
@@ -64,10 +82,12 @@ export function makeRelief(scene,world,{buildings,terrain:{groundAt},cover}){
   const homes=cropHouses(buildings);
   const houses=createBuildings(homes,groundAt,680);
   scene.add(houses);
-  const forest=orchard(world,buildings,groundAt,cover,undefined,(a,b)=>within(a,b,6));
+  const forest=orchard(world,buildings,groundAt,cover,undefined,(a,b)=>within(a,b,6),356);
+  const grove=groveView(forest);
   scene.add(forest);
   let horizon,village;
-  function frame(air,mpp,time){
+  function frame(air,mpp,time,camera){
+    grove(camera,scene.fog);
     // Keep the tabletop edge out of the flying camera. Extend the same height map
     // beyond the four faces only when a flight is actually requested.
     if(air&&!horizon){

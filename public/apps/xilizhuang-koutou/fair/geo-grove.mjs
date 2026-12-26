@@ -45,7 +45,7 @@ function crownMesh() {
   return g;
 }
 
-export function orchard(world,buildings,groundAt,cover,exclude,crop) {
+export function orchard(world,buildings,groundAt,cover,exclude,crop,tile) {
   const group=new T.Group();
   group.name='Autumn grove';
   const open=openings(world,buildings);
@@ -73,8 +73,20 @@ export function orchard(world,buildings,groundAt,cover,exclude,crop) {
     // Crop after the random draws so the field positions stay identical to the full atlas.
     if(!crop || crop(x,z))patches.get(key).push({x,y:groundAt(x,z),z,height,tint});
   }
+  // Keep the original random sequence even when flight mode splits a patch.
+  const shape=()=>[random(),random(),random(),random()];
+  let batches=patches;
+  if(tile){
+    batches=new Map();
+    for(const patch of patches.values())for(const tree of patch){
+      tree.shape=shape();
+      const key=Math.floor(tree.x/tile)+100*Math.floor(tree.z/tile);
+      if(!batches.has(key))batches.set(key,[]);
+      batches.get(key).push(tree);
+    }
+  }
   let totalTrees=0;
-  for(const batch of patches.values()) {
+  for(const batch of batches.values()) {
     if(!batch.length)continue;
     totalTrees+=batch.length;
     const branches=new T.InstancedMesh(trunk,bark,batch.length);
@@ -85,10 +97,11 @@ export function orchard(world,buildings,groundAt,cover,exclude,crop) {
       transform.scale.set(.75+h*.08,h*.578+.48,.75+h*.08);
       transform.updateMatrix();
       branches.setMatrixAt(j,transform.matrix);
-      const r=h*(.209+random()*.187);
+      const [width,lean,yaw,tilt]=batch[j].shape??shape();
+      const r=h*(.209+width*.187);
       transform.position.set(x,y+h*.676,z);
       transform.scale.set(r,h*.421,r*.92);
-      transform.rotation.set(random()*.33,random()*6.28,random()*.34-.17);
+      transform.rotation.set(lean*.33,yaw*6.28,tilt*.34-.17);
       transform.updateMatrix();
       tops.setMatrixAt(j,transform.matrix);
       tops.setColorAt(j,treePaint[tint]);

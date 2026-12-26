@@ -14,14 +14,15 @@ function gesture(points){
 export function bindTravel(stage,change,play,pick,signal){
   let tap;
   const points=new Map();
-  function zoom(delta,x,y){
-    change((v,flat)=>magnify(v,delta,flat,x-v.width/2,y-v.height/2));
+  function zoom(v,flat,delta,x,y,angle=0){
+    const rect=stage.getBoundingClientRect();
+    magnify(v,delta,flat,x-rect.left-v.width/2,y-rect.top-v.height/2,angle);
   }
   stage.addEventListener('contextmenu',e=>e.preventDefault(),{signal});
   stage.addEventListener('wheel',e=>{
     e.preventDefault();
     const dy=e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?stage.clientHeight:1);
-    zoom(Math.exp(clamp(dy*.00155,-1,1)),e.clientX,e.clientY);
+    change((v,flat)=>zoom(v,flat,Math.exp(clamp(dy*.00155,-1,1)),e.clientX,e.clientY));
   },{signal,passive:false});
   stage.addEventListener('pointerdown',e=>{
     if(e.button!==0&&e.button!==2||points.size>=2)return;
@@ -46,10 +47,7 @@ export function bindTravel(stage,change,play,pick,signal){
         v.tilt=clamp(v.tilt+dy*.005,.39,1.47);
       } else {
         pan(v,dx,dy,flat);
-        if(to.distance){
-          magnify(v,from.distance/to.distance,flat,to.x-v.width/2,to.y-v.height/2);
-          if(!flat)v.yaw+=to.angle-from.angle;
-        }
+        if(to.distance)zoom(v,flat,from.distance/to.distance,to.x,to.y,to.angle-from.angle);
       }
     });
   },{signal});
