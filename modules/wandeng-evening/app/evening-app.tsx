@@ -47,7 +47,7 @@ export default function EveningApp() {
  const abortRef = useRef<AbortController|null>(null);
  const loadRef = useRef<AbortController|null>(null);
  const requestRef = useRef('');
- const tail = useRef<HTMLDivElement>(null);
+ const messageList = useRef<HTMLDivElement>(null);
  const composer = useRef<HTMLTextAreaElement>(null);
  const today = localDay();
  const letter = useLetter();
@@ -123,9 +123,10 @@ export default function EveningApp() {
    return () => clearTimeout(timer);
  }, [toast]);
  useEffect(() => {
-   if (tab === 'chat') tail.current?.scrollIntoView({
-     behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'nearest',
-   });
+   const list = messageList.current;
+   if (tab !== 'chat' || !list || !messages.length) return;
+   const still = document.documentElement.dataset.hubMotion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+   list.scrollTo({top:list.scrollHeight, behavior:still ? 'instant' : 'smooth'});
  }, [messages, tab]);
  useEffect(() => {
    if (!modal) return;
@@ -327,14 +328,13 @@ export default function EveningApp() {
    <section className="conversation-panel" aria-label="与晚灯对话" hidden={quiet}>
     <div className="chat-heading"><div><h2>今晚感觉如何？</h2></div><button className="icon-button" aria-label="开始新对话" disabled={busy} onClick={()=>startChat()}><Plus size={20}/></button></div>
     <div className="chat-meta"><span>{sample?'固定脚本 · 不会保存':temporary||!state.preferences.history?'临时对话 · 不保存':conversation?'继续这一段对话':'今天，想怎么聊？'}</span><button onClick={()=>navigate('settings')} className={state.provider.configured?'model-ready':'model-offline'}><i/>{state.provider.configured?'模型已配置':'AI 未连接'}<ArrowUpRight size={11}/></button></div>
-    <div className="chat-messages" aria-live="polite">
+    <div ref={messageList} className="chat-messages" aria-live="polite">
      {sample?<><div className="sample-banner">固定脚本示例 · 不是实时模型回复</div><div className="message-wrap user"><div className="bubble user">今天准备了很久的方案，好像没有被认真看见。</div></div><div className="message-wrap assistant"><div className="bubble assistant"><span className="message-label">晚灯 · 示例</span>{sampleAnswers[mode]}</div></div><div className="sample-end">切换上方模式，试试不同的回应。<button className="text-button" onClick={()=>{setSample(false);setMessages([]);}}>退出示例 <ArrowRight size={13}/></button></div></>:messages.length?<>{messages.map(m=><div className={'message-wrap '+m.role} key={m.id}><div className={'bubble '+m.role}>{m.role==='assistant'&&<span className="message-label">晚灯 · AI{m.partial?' · 正在回复':''}</span>}{m.content||<span className="typing">正在组织语言…</span>}</div>{m.role==='user'&&auth&&!temporary&&!!state.preferences.history&&!!state.preferences.memory&&!busy&&!m.context_blocked&&<button className="remember-button" onClick={()=>openModal({kind:'memory',data:{content:m.content},sources:[m.id]})}><Plus size={12}/>记住这件事</button>}{m.role==='assistant'&&!m.partial&&!m.context_blocked&&!temporary&&!!state.preferences.history&&!busy&&<button className="remember-button" onClick={()=>openModal({kind:'page',data:{title:'想留住的一句话',content:m.content},sources:[m.id]})}><Feather size={12}/>摘到手账</button>}{!!m.context_blocked&&<span className="message-caption">已从后续上下文排除</span>}</div>)}</>:<div className="chat-empty">
 
       <div className="mood-inline"><span>选择心情 <small>可跳过</small></span><div>{moods.map(([,label])=><button key={label} className={mood===label?'selected':''} aria-pressed={mood===label} onClick={()=>setMood(mood===label?'':label)}>{label}</button>)}</div></div>
       {loading?<p className="connection-copy">正在打开你的空间…</p>:!auth?<div className="connection-copy"><p>登录后，可以保存手账和记忆。</p><a className="secondary" href={moduleSignInPath('wandeng-evening')} target="_top">登录工作空间 <ArrowUpRight size={13}/></a></div>:!state.provider.configured?<div className="connection-copy"><p>角色互动已就绪，实时对话等待连接模型。</p><button className="secondary" onClick={newPage}>先写一页手账 <Feather size={13}/></button></div>:!state.preferences.consent?<button className="secondary" onClick={()=>navigate('settings')}>查看数据说明，开启对话 <ArrowRight size={13}/></button>:<button className="secondary" onClick={()=>send('想听你先开个头，给我一句符合当前模式的自然开场就好。不要假设我今天发生了什么。')}>请晚灯先开个头 <ArrowRight size={13}/></button>}
       <button className="sample-entry" onClick={showSample}>看看对话示例 <ArrowUpRight size={13}/></button>
      </div>}
-     <div ref={tail}/>
     </div>
     <details className="evening-chat-options"><summary>对话模式与历史</summary>
     <div className="mode-switch" role="group" aria-label="对话模式">{modes.map(m=><button key={m.id} disabled={busy} aria-pressed={mode===m.id} className={mode===m.id?'active':''} onClick={()=>setMode(m.id)}>{m.title}</button>)}</div>

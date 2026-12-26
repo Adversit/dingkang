@@ -1,10 +1,11 @@
 'use client';
 
 import {useEffect, useRef, useState} from 'react';
-import {Coffee, Feather, LampDesk, Pause, Play, RotateCcw, Volume2, VolumeX, X} from 'lucide-react';
+import {BookOpen, Coffee, Feather, LampDesk, Pause, Play, RotateCcw, Volume2, VolumeX, X} from 'lucide-react';
 import {paintWindow} from './moon-window';
 import {secondsLeft} from './night-note';
 import {useRain} from './rain';
+import {ReadingRoom} from './reading-room';
 
 type View = {date: string; mood: string};
 
@@ -119,28 +120,36 @@ type SeatProps = View & {
 };
 
 export function WindowSeat({date, mood, lit, toggleLight, lights, write, children}: SeatProps) {
-  const [resting, setResting] = useState(false);
+  const [room, setRoom] = useState<'rest' | 'read' | null>(null);
+  const reading = useRef<HTMLButtonElement>(null);
   const start = useRef<HTMLButtonElement>(null);
+  function back(resume: boolean) {
+    const opener = room === 'read' ? reading : start;
+    setRoom(null);
+    requestAnimationFrame(() => {
+      if (resume) write();
+      else opener.current?.focus({preventScroll:true});
+    });
+  }
+
   return <div className="wd-picture">
     <WindowView date={date} mood={mood}/>
     <div className="wd-floating" aria-hidden="true">
       {Array.from({length: lights}, (_, i) => <i key={i}/>)}
     </div>
+    <button type="button" className="wd-read-entry" aria-haspopup="dialog" ref={reading} onClick={() => setRoom('read')}>
+      <BookOpen size={18}/>伴读
+    </button>
     <button type="button" className="wd-lamp" aria-pressed={lit} onClick={toggleLight}>
       <LampDesk size={18}/><span>{lit ? '调暗灯光' : '调亮灯光'}</span>
     </button>
     <div className="wd-sill">
-      <button type="button" className="wd-breathe" aria-haspopup="dialog" ref={start} onClick={() => setResting(true)}>
+      <button type="button" className="wd-breathe" aria-haspopup="dialog" ref={start} onClick={() => setRoom('rest')}>
         <Coffee size={19}/>歇一分钟
       </button>
       {children}
     </div>
-    {resting && <QuietMinute date={date} mood={mood} close={resume => {
-      setResting(false);
-      requestAnimationFrame(() => {
-        if (resume) write();
-        else start.current?.focus({preventScroll:true});
-      });
-    }}/>}
+    {room==='rest' && <QuietMinute date={date} mood={mood} close={back}/>}
+    {room==='read' && <ReadingRoom close={back}/>}
   </div>;
 }
