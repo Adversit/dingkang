@@ -69,8 +69,8 @@ function FrameLoading({module,place}:{module:HubModule;place:MapPlace}){
   </div>;
 }
 
-function ModuleFrame({module,place,teaching,frameRef,onLoad}:{
-  module:HubModule;place:MapPlace;teaching:boolean;frameRef:RefObject<HTMLIFrameElement|null>;onLoad:()=>void;
+function ModuleFrame({module,place,teaching,visitor,frameRef,onLoad}:{
+  module:HubModule;place:MapPlace;teaching:boolean;visitor:boolean;frameRef:RefObject<HTMLIFrameElement|null>;onLoad:()=>void;
 }){
   // The document is keyed by module. Its live map location must never change its launch src.
   const [src]=useState(()=>{
@@ -80,7 +80,8 @@ function ModuleFrame({module,place,teaching,frameRef,onLoad}:{
   });
   const hometown=module.id===hometownId;
   return <>
-    <iframe ref={frameRef} data-module={module.id} data-trip-film={hometown||undefined} src={src} title={module.name}
+    <iframe ref={frameRef} data-module={module.id} data-trip-film={hometown||undefined}
+      data-trip-visitor={hometown&&visitor||undefined} src={src} title={module.name}
       allow="fullscreen; clipboard-write; autoplay" onLoad={onLoad}/>
     {hometown&&<TripStudio frameRef={frameRef}/>}
   </>;
@@ -720,7 +721,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
               setFrameLoading(true);
               setClassicGame(true);
             }}/>:
-          <>{frameLoading&&<FrameLoading module={open} place={mapPlace}/>}<ModuleFrame key={open.id} module={open} place={mapPlace} teaching={(section==='portfolio'||section==='show')&&selectedWork==='agent'} frameRef={frameRef} onLoad={frameLoaded}/></>}
+          <>{frameLoading&&<FrameLoading module={open} place={mapPlace}/>}<ModuleFrame key={open.id} module={open} place={mapPlace} visitor={session?.authenticated===false} teaching={(section==='portfolio'||section==='show')&&selectedWork==='agent'} frameRef={frameRef} onLoad={frameLoaded}/></>}
         </div>
       </div>:<>
         {cozyHome&&<div className="hub-cozy-space"><CozyBaseScene {...sceneProps} initialRoom={cozyRoom.current} onRoomChange={rememberCozyRoom} onQuickLaunch={()=>setCommandsOpen(true)} onOpenCalendar={()=>selectSection('personal')} onOpenGameHall={()=>selectSection('games')}/></div>}

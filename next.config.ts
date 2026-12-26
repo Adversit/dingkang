@@ -14,6 +14,14 @@ const nextConfig: NextConfig = vercel ? {
     }
     return config;
   },
+  // A directory URL without the trailing slash resolves game resources against /apps/.
+  async redirects() {
+    return [{
+      source: '/apps/xilizhuang-koutou',
+      destination: '/apps/xilizhuang-koutou/index.html',
+      permanent: false,
+    }];
+  },
   async rewrites() {
     return {
       beforeFiles: [{

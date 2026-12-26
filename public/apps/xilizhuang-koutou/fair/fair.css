@@ -490,6 +490,20 @@
 @media(prefers-reduced-motion:no-preference) {
   html:not([data-hub-motion="reduce"]) .xk-kite {animation:xk-glide 4.5s ease-out both}
 }
+.xk-reconnect {
+  position:absolute;left:50%;transform:translateX(-50%);bottom:max(7%,env(safe-area-inset-bottom));
+  max-height:86%;overflow:auto;width:min(370px,calc(100% - 28px));text-align:center;
+  padding:18px 14px;border-radius:20px 20px 9px 9px;border:1px solid #e0c396;
+  background:var(--paper);color:var(--ink);box-shadow:0 8px 30px #052c3970;
+}
+.xk-reconnect h2 {font:700 clamp(21px,3.2vmin,27px)/1.4 var(--brush);color:var(--tea)}
+.xk-reconnect span {display:block;margin:6px 0 14px;text-wrap:balance}
+.xk-reconnect div {display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+#hometown .xk-reconnect button {
+  min-height:46px;padding:9px 16px;border:1px solid var(--line);border-radius:26px;
+  color:var(--tea);background:transparent;font-size:16px
+}
+#hometown .xk-reconnect button:first-child {color:white;background:var(--tea);border-color:var(--tea)}
 @keyframes xk-glide {
   0% {transform:translate(520px,165px) rotate(-14deg)}
   56% {transform:translate(588px,117px) rotate(7deg)}

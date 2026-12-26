@@ -17,7 +17,7 @@ function record(s, module = 'aipm-studio-dk', user = s.user) {
   if (!s.records.has(key)) s.records.set(key, { values: {}, revision: 0, updatedAt: null });
   return s.records.get(key);
 }
-function environment(s = server(), { module = 'aipm-studio-dk', raw = new Map(), tab = new Map(), guest = false, rejectWrite = () => false } = {}) {
+function environment(s = server(), { module = 'aipm-studio-dk', raw = new Map(), tab = new Map(), guest = false, frameElement, rejectWrite = () => false } = {}) {
   class FakeStorage {
     constructor(map = new Map()) { Object.defineProperty(this, '_map', { value: map }); }
     getItem(key) { key = String(key); return this._map.has(key) ? this._map.get(key) : null; }
@@ -32,7 +32,7 @@ function environment(s = server(), { module = 'aipm-studio-dk', raw = new Map(),
   const document = {currentScript: {getAttribute: name => name === 'data-module' ? module : name === 'data-guest' && guest ? String(guest) : null}};
   const window = {
     localStorage: new FakeStorage(raw), sessionStorage: new FakeStorage(tab),
-    document, frames: [], location: {origin: 'https://example.test', reload: () => { reloads.push(true); }},
+    document, frames: [], frameElement, location: {origin: 'https://example.test', reload: () => { reloads.push(true); }},
     dispatchEvent(event) { events.push(event); return true; },
     addEventListener(name, fn) { listeners.set(name, fn); }
   };
@@ -67,6 +67,11 @@ function environment(s = server(), { module = 'aipm-studio-dk', raw = new Map(),
   };
   const context = vm.createContext({
     window, document,
+    MutationObserver: class {
+      constructor(fn) { this.fn = fn; }
+      observe(frame, options) { assert.deepEqual(plain(options.attributeFilter), ['data-trip-visitor']); frame.changed = this.fn; }
+      disconnect() { delete frameElement.changed; }
+    },
     Storage: FakeStorage, fetch, TextEncoder, AbortController,
     CustomEvent: class { constructor(type, { detail }) { this.type = type; this.detail = detail; } },
     setTimeout: (fn, delay) => { timers.set(++timerId, { fn, delay }); return timerId; },
@@ -833,4 +838,60 @@ test('course and review keys hydrate together, preserve other notes and stay iso
   assert.equal(record(s, moduleId, 'alice').values['cs146s.learning-lab.v1'], course);
   assert.equal(record(s, moduleId, 'alice').values['agent-learning-review-v1'], revised);
   assert.notEqual(record(s, moduleId, 'bob').values['cs146s.learning-lab.v1'], course);
+});
+
+test('a confirmed hometown visitor never sees a pending account cache, including when opened from the hub', async () => {
+  const moduleId = 'xilizhuang-koutou', raw = new Map(), s = server();
+  cache(raw, s.user, moduleId, {save:'previous player'}, 6, true);
+  const before = [...raw];
+  const frameElement = {dataset:{module:moduleId,tripVisitor:'true'}};
+  const e = environment(s, {module:moduleId,raw,frameElement});
+  await assert.rejects(e.bridge.ready, {name:'SecurityError'});
+  assert.equal(e.bridge.userId, null);
+  assert.ok(e.bridge.canLeaveWithoutSaving);
+  assert.throws(() => e.local.getItem('save'), {name:'InvalidStateError'});
+  assert.throws(() => e.local.setItem('save','new'), {name:'InvalidStateError'});
+  assert.deepEqual([...raw],before);
+  assert.equal(s.requests.length,0);
+  await flushHubModule(e.window,moduleId,'https://example.test');
+});
+
+test('parent visitor resolution releases an unverified trip and ignores the late identity response', async () => {
+  const moduleId = 'xilizhuang-koutou', s = server(), frameElement = {dataset:{module:moduleId}};
+  let release;
+  s.sessionResponse = {ok:true, json:() => new Promise(resolve => { release = resolve; })};
+  const e = environment(s,{module:moduleId,frameElement});
+  await nextTask();
+  frameElement.dataset.tripVisitor = 'true';
+  frameElement.changed();
+  await assert.rejects(e.bridge.ready, {name:'SecurityError'});
+  assert.equal(frameElement.changed,undefined);
+  assert.equal(s.requests[0].options.signal.aborted,true);
+  release({authenticated:true,userId:s.user});
+  await nextTask();
+  assert.ok(e.bridge.canLeaveWithoutSaving);
+  assert.equal(e.bridge.userId,null);
+  assert.equal(s.requests.length,1);
+  assert.equal(e.raw.size,0);
+});
+
+test('an authenticated trip must load through the existing API and stop watching the frame before hydration',async () => {
+  const moduleId='xilizhuang-koutou', s=server(), frameElement={dataset:{module:moduleId,userId:'untrusted'}};
+  let resume;
+  s.gateGet = new Promise(resolve=>{resume=resolve;});
+  record(s,moduleId).values.save='account save';
+  const e=environment(s,{module:moduleId,frameElement});
+  await nextTask();
+  assert.equal(e.bridge.userId,s.user);
+  assert.equal(frameElement.changed,undefined);
+  frameElement.dataset.tripVisitor='true';
+  resume();
+  await e.bridge.ready;
+  assert.equal(e.local.getItem('save'),'account save');
+  assert.equal(e.bridge.status.state,'saved');
+  assert.equal(e.bridge.canLeaveWithoutSaving,false);
+  assert.equal(s.requests[1].options.headers['X-Hub-User-Id'],s.user);
+  const other=environment(s,{module:'aipm-studio-dk',frameElement});
+  await other.bridge.ready;
+  assert.equal(other.bridge.userId,s.user);
 });

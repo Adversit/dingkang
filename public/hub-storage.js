@@ -164,8 +164,8 @@
     return { values: checkedValues(state.values), revision: state.revision, updatedAt: state.updatedAt || null };
   }
   // Keep the deadline active until the body is read. No callback below changes storage.
-  async function request(url, options, timeout) {
-    var controller = new AbortController(), deadline;
+  async function request(url, options, timeout, controller = new AbortController()) {
+    var deadline;
     var limit = new Promise(function (_, reject) {
       deadline = setTimeout(function () {
         reject(fault('连接超时，请重新连接存档。', 'TimeoutError'));
@@ -180,18 +180,39 @@
       return await Promise.race([read, limit]);
     } finally { clearTimeout(deadline); }
   }
-  async function session(allowGuest) {
-    var response = await request('/api/hub/session', { credentials: 'same-origin', cache: 'no-store' }, 12000);
+  function signInRequired() { return fault('请先登录工作空间。', 'SecurityError'); }
+  async function session(allowGuest, controller) {
+    var response = await request('/api/hub/session', { credentials: 'same-origin', cache: 'no-store' }, 12000, controller);
     if (!response.ok) throw fault('暂时无法核实工作空间账号，请稍后重试。');
     var account = response.body;
     if (account && account.authenticated === false && account.userId === null) {
       if (allowGuest) return null;
-      throw fault('请先登录工作空间。', 'SecurityError');
+      throw signInRequired();
     }
     if (!account || account.authenticated !== true || typeof account.userId !== 'string' || !account.userId.trim()) {
       throw fault('账号信息异常，请重新连接工作空间。');
     }
     return account;
+  }
+  // The outer page can restrict a trip to a temporary preview. Only the API can grant an account.
+  async function initialSession() {
+    var frame = moduleId === 'xilizhuang-koutou' && window.frameElement;
+    if (!frame || frame.dataset.module !== moduleId) return session(guestAllowed);
+    if (frame.dataset.tripVisitor === 'true') throw signInRequired();
+    var controller = new AbortController();
+    var observer;
+    var preview = new Promise(function (_, reject) {
+      observer = new MutationObserver(function () {
+        if (frame.dataset.tripVisitor === 'true') {
+          reject(signInRequired());
+          controller.abort();
+        }
+      });
+      observer.observe(frame, { attributes: true, attributeFilter: ['data-trip-visitor'] });
+    });
+    try {
+      return await Promise.race([session(false, controller), preview]);
+    } finally { observer.disconnect(); }
   }
   async function assertSession() {
     var account;
@@ -429,7 +450,7 @@
   window.HubStorage = bridge;
   bridge.ready = (async function () {
     try {
-      var account = await session(guestAllowed);
+      var account = await initialSession();
       if (!account) {
         startGuest();
         return bridge;

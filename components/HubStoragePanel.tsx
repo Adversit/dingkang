@@ -197,7 +197,7 @@ export default function HubStoragePanel({moduleId, iframeRef, mode, className = 
       </div>
     </div>
     {status.state === 'guest' ? <p className={styles.note}>{status.message}</p> : hydrated && <details className={styles.details}><summary>存档详情</summary><p>版本 {status.revision}{localCount !== null ? `，${localCount} 项记录` : ''}{status.updatedAt ? `。最近同步：${new Date(status.updatedAt).toLocaleString('zh-CN')}` : '。'}</p></details>}
-    {(status.state === 'pending' || status.state === 'offline') && <p className={styles.note}>修改尚未全部同步。可导出本机存档，或重试同步后再离开。</p>}
+    {hydrated && (status.state === 'pending' || status.state === 'offline') && <p className={styles.note}>修改尚未全部同步。可导出本机存档，或重试同步后再离开。</p>}
     {status.state === 'conflict' && <div className={styles.conflict}>
       <div className={styles.copies}><span><b>此设备</b>{localCount ?? '—'} 项记录 · 版本 {status.revision}</span><span><b>云端</b>{cloud ? `${cloud.count} 项记录 · 版本 ${cloud.revision}` : cloudError || '正在读取摘要…'}</span></div>
       <p>两份存档不会自动合并。读取云端最新进度前，会先保留此设备的恢复副本。</p>

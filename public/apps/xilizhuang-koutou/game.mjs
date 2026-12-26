@@ -935,6 +935,29 @@ road.addEventListener('click', async (e) => {
   wake();
 });
 
+function reconnectJourney(canTry) {
+  const cover = town.querySelector('.xk-arrival');
+  const panel = document.createElement('section');
+  panel.className = 'xk-reconnect';
+  const heading = document.createElement('h2');
+  heading.textContent = canTry ? '暂时连不上工作台' : '存档还没读到';
+  const detail = document.createElement('span');
+  detail.setAttribute('role', 'status');
+  detail.textContent = canTry ? '可以先试玩，进度不保存。' : '请重新连接，继续原来的旅程。';
+  const actions = document.createElement('div');
+  const retry = button('重新连接', 'reconnect');
+  retry.addEventListener('click', () => location.reload());
+  actions.append(retry);
+  panel.append(heading, detail, actions);
+  cover.querySelector('p').replaceWith(panel);
+  if (!canTry) return;
+  return new Promise(resolve => {
+    const trial = button('先试玩', 'preview');
+    trial.addEventListener('click', resolve, { once: true });
+    actions.prepend(trial);
+  });
+}
+
 async function boot() {
   if (!canvas) throw Error('页面缺少游戏画布。');
   mapPanel = findPanel('map');
@@ -991,7 +1014,17 @@ async function boot() {
   const fromDiorama = from && from.origin === sceneUrl.origin &&
     (from.pathname === sceneUrl.pathname || from.pathname === sceneUrl.pathname + 'index.html');
   const visitor = !storage.ok && storage.error.name === 'SecurityError' && !bridge.userId;
-  if (!storage.ok && !visitor) throw storage.error;
+  if (!storage.ok && !visitor) {
+    // When the account is unknown, a temporary trip must not adopt an existing save or detour.
+    const trial = reconnectJourney(bridge?.canLeaveWithoutSaving === true && bridge.userId === null);
+    if (!trial) return;
+    await trial;
+    guest = true;
+    state = newJourney(world);
+    document.documentElement.dataset.gameReady = 'true';
+    showTown(mapEntry());
+    return;
+  }
   let returned;
   try {
     returned = takeDetour(sessionStorage, bridge.userId, fromDiorama);
