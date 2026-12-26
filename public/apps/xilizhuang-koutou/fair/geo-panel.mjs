@@ -109,6 +109,8 @@ export function mapPanel(){
         <p>拖动画面平移，双指或滚轮缩放。三维画面可以双指旋转，或按住右键拖动调整角度。按方向键移动，Q 和 E 转动，空格播放。点眼睛隐藏路线，方便看街巷。</p>
         <p>《风过枣林》为这条路而作。飞过六处信物时，配乐会响起对应的铃声。点相机能把眼前的村镇做成明信片，或录一段有配乐的家乡短片。明信片扫码回到选中的地点，短片扫码打开全程。</p>
         <section class="geo-handoff"><h3>去故事里</h3>
+          <button data-geo="sandbox">${badge('route')}全程三维沙盘</button>
+          <button data-geo="flight">${badge('play')}沿路飞览</button>
           <button data-geo="ride">${badge('bike')}骑车赶集</button>
           <button data-geo="village">${badge('village')}回村印花</button>
           <button data-geo="market">${badge('market')}镇上赶集</button>

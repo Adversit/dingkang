@@ -22,6 +22,9 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);
 }`;
 const skyShader = `
+#ifdef VALLEY_MIST
+uniform vec3 valleyMist;
+#endif
 uniform float dusk;
 uniform float clock;
 varying vec3 vWorld;
@@ -56,7 +59,11 @@ void main(){
     range=mix(range,vec3(.19,.27,.422)-vec3(.042,.05,.067)*row,dusk);
     col=mix(col,range,edge);
   }
-  gl_FragColor=linearToOutputTexel(sRGBTransferEOTF(vec4(col,1.)));
+  vec4 skyColor=sRGBTransferEOTF(vec4(col,1.));
+  #ifdef VALLEY_MIST
+    skyColor.rgb=mix(valleyMist,skyColor.rgb,smoothstep(-.022,.070,ray.y));
+  #endif
+  gl_FragColor=linearToOutputTexel(skyColor);
 }`;
 
 const waterShader = `
@@ -79,11 +86,20 @@ void main(){
   gl_FragColor=linearToOutputTexel(sRGBTransferEOTF(vec4(col,1.)));
 }`;
 
+export function mountainSky(dusk,clock,radius,mist){
+  const sky=new T.Mesh(new T.SphereGeometry(radius,40,20),
+    new T.ShaderMaterial({uniforms:{clock,dusk},vertexShader,fragmentShader:skyShader,side:T.BackSide,depthWrite:false}));
+  if(mist){
+    sky.material.defines.VALLEY_MIST=1;
+    sky.material.uniforms.valleyMist={value:mist.color};
+  }
+  sky.renderOrder=10;
+  return sky;
+}
+
 export function horizon(scene,small) {
   const dusk={value:0},clock={value:0};
-  const sky=new T.Mesh(new T.SphereGeometry(140,40,20),
-    new T.ShaderMaterial({uniforms:{clock,dusk},vertexShader,fragmentShader:skyShader,side:T.BackSide,depthWrite:false}));
-  sky.renderOrder=10;
+  const sky=mountainSky(dusk,clock,140);
   const lake=new T.Mesh(new T.PlaneGeometry(260,130),
     new T.ShaderMaterial({uniforms:{dusk,clock},vertexShader,fragmentShader:waterShader}));
   lake.rotation.x=-Math.PI/2;lake.position.set(0,-.24,-82);

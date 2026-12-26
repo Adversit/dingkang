@@ -106,12 +106,16 @@ export function acreage(world,cover) {
 }
 
 export function terrainMesh(world,cover,elevation) {
-  const texture=acreage(world,cover);
   const geo=new T.PlaneGeometry(12000,12000,400,400);
   geo.rotateX(-Math.PI/2);
   geo.translate(2100,0,-2400);
   const positions=geo.getAttribute('position');
   for(let i=0;i<elevation.length;i++)positions.setY(i,elevation[i]/10);
+  return paintTerrain(world,cover,geo);
+}
+
+export function paintTerrain(world,cover,geo) {
+  const texture=acreage(world,cover);
   geo.computeVertexNormals();
   const material=new T.MeshLambertMaterial();
   const pixelMetres={value:3},clock={value:0};

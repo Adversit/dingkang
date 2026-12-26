@@ -24,6 +24,8 @@ const shapes={
   save:'M12 3v12m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4',
   link:'M8 16l8-8m-2 8-3 3a5 5 0 1 1-7-7l3-3m3-1 3-3a5 5 0 1 1 7 7l-3 3',
   check:'M4 12l5 5 11-11',
+  windflight:'M3 10 21 3l-7 18-3-8-8-3Zm8 3L21 3',
+  kite:'M2 10 11 2l10 7-9 9-10-8ZM11 2l1 16M2 10l19-1M12 18q4 5 8 2',
   flower:'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3Z',
 };
 export function icon(name,size=22) {
@@ -81,6 +83,11 @@ export function shell() {
       </div>
     </header>
     <div class="fair-locations">
+      <nav class="fair-sky" aria-label="西李庄到口头镇">
+        <button data-fair="sandbox">${icon('overview',19)}全程沙盘</button>
+        <button data-fair="flight">${icon('windflight',19)}沿路飞览</button>
+        <button data-fair="kite">${icon('kite',19)}放纸鸢</button>
+      </nav>
       <button data-fair="activity" class="fair-action"><span></span>${icon('arrow',20)}</button>
       <button data-fair="meet" class="fair-person"></button>
       <button data-fair="geo" class="fair-overview">${icon('route',19)}真实路线</button>

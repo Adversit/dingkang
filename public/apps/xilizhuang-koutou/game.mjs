@@ -22,7 +22,7 @@ import {
   takeDetour,
 } from './world.mjs';
 import { asset, offline } from './files.mjs';
-import { mapEntry, openMap, loadAtlas, publish } from './fair/geo.mjs';
+import { corridorPlaces, mapEntry, openMap, loadAtlas, publish } from './fair/geo.mjs';
 import { createFair } from './fair/main.mjs';
 import { createScore } from '../game-score.mjs';
 const music = createScore('village');
@@ -740,8 +740,40 @@ async function startRide() {
   }
 }
 
+const travelStamps = new Map();
+
+async function showCorridor(place) {
+  const root = document.querySelector('#corridor');
+  publish(place);
+  root.hidden = false;
+  root.innerHTML = '<div class="cr-wait" role="status">正在展开家乡沙盘…</div>';
+  function leave(destination) {
+    root.hidden = true;
+    root.replaceChildren();
+    if (destination) {
+      showGeography(destination);
+      return;
+    }
+    publish(null);
+    showTown();
+    town.querySelector('[data-fair=sandbox]').focus({ preventScroll: true });
+  }
+  try {
+    const { openCorridor } = await import('./corridor/main.mjs');
+    openCorridor(root, world, { place, reduced, loadAtlas, leave, publish, stamps: travelStamps });
+  } catch (error) {
+    console.error('家乡沙盘未能打开', error);
+    leave();
+    fair.notice('沙盘未能打开，请检查网络后重试。');
+  }
+}
+
 function showGeography(place = 'route') {
   fair.hide();
+  if (corridorPlaces.has(place)) {
+    void showCorridor(place);
+    return;
+  }
   if (place === 'ride') {
     void startRide();
     return;
@@ -750,8 +782,8 @@ function showGeography(place = 'route') {
     place,
     reduced,
     onReturn(destination) {
-      if (destination === 'ride') {
-        void startRide();
+      if (destination === 'ride' || corridorPlaces.has(destination)) {
+        showGeography(destination);
         return;
       }
       if (destination === 'road') {
@@ -794,7 +826,7 @@ function showTown(entry = null) {
   syncSave();
 }
 
-document.addEventListener('click', async (e) => {
+road.addEventListener('click', async (e) => {
   const el = e.target.closest?.('[data-action]');
   if (!el) return;
   const a = el.dataset.action;
@@ -1012,7 +1044,7 @@ async function boot() {
   draw();
   wake();
 }
-document.addEventListener(
+road.addEventListener(
   'error',
   (e) => {
     const img = e.target;
@@ -1032,6 +1064,6 @@ boot().catch((error) => {
   document.documentElement.dataset.gameReady = 'error';
   notify(error.message);
   setText('save', '加载未完成');
-  const target = field('notice')?.parentElement || document.body;
+  const target = field('notice')?.parentElement || road;
   if (!target.querySelector('[data-action="retry"]')) target.append(button('重新加载旅程', 'retry'));
 });

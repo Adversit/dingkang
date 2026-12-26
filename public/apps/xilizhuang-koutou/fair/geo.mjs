@@ -1,4 +1,5 @@
 import {asset,offline,shareOrigin} from '../files.mjs';
+import {games} from '../corridor/route.mjs';
 import {travelMusic} from './geo-music.mjs';
 import {mapPanel,badge} from './geo-panel.mjs';
 import {checkBuildings,decodeTerrain,journey} from './geo-data.mjs';
@@ -40,9 +41,12 @@ export async function loadAtlas(world,signal){
   return {terrain,cover,buildings:[...(main||[]),...(extra||[])],missing};
 }
 
+export const corridorPlaces = new Set(['sandbox','flight','kite',...games.map(game=>game.id)]);
+
 export function mapEntry(){
-  const place=new URLSearchParams(location.search).get('map');
-  return place==='ride'||Object.hasOwn(stopNames,place)?place:null;
+  const places=new URLSearchParams(location.search).getAll('map');
+  const [place]=places;
+  return places.length===1 && (corridorPlaces.has(place)||place==='ride'||Object.hasOwn(stopNames,place))?place:null;
 }
 
 export function publish(place){
@@ -427,7 +431,7 @@ function toggleMarks(){
       case 'clean':toggleMarks();break;
       case 'info':freeze();compare(view,progress,place);break;
       case 'dismiss':button.closest('dialog').close();break;
-      case 'ride':case 'road':case 'village':case 'market':case 'lake':leave(action);break;
+      case 'sandbox':case 'flight':case 'ride':case 'road':case 'village':case 'market':case 'lake':leave(action);break;
     }
   },{signal});
   for(const dialog of [sources,share,post]){

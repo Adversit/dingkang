@@ -5,9 +5,9 @@
 - AC01　游客从站内、游戏、作品集或分享链接直接进入全程沙盘和沿路飞览。入口为 `/?app=xilizhuang-koutou&map=sandbox` 和 `&map=flight`。同一模块切换时复用 iframe，父页只接受当前同源 frame 的 `{type:'hub:hometown-map',map}`。无效或重复参数走普通村镇入口。旧的 route、village、town、lake 和 ride 以及旧存档照常可用。
 - AC02　以游戏 data/roads.json、terrain.bin、cover.png、footprints*.json 为地理输入，journey(world) 返回米制累计距离。地图原点、坐标换算和 S241 核对沿用 geo-reference。完整沙盘覆盖起终点和 19 个可选位置，支持放大、平移、旋转、俯视、全景复位、定位、来源和外部对照。标清地图推算与游戏创作，避免暗示导航精度。
 - AC03　飞览沿路线移动。有暂停、拖动进度、前后站、重播、返回沙盘和声音。进入后台暂停，减少动态时默认逐站，结束后能重播。手机单指和按钮均可用。无 WebGL、丢失上下文、地形缺失时保留平面、进度和返回，说明缺失并提供可恢复路径。用户退出后异步结果不能重开渲染或音频。
-- AC04　沿途有一项可选的轻游戏，单手或键盘能完成。给出目标、即时反馈、结果和重试。允许访客直接玩、分享干净的入口。游戏展示与地理事实分开，旧的进村、赶集、手账不被覆盖。
+- AC04　沿途有纸鸢同行和七款独立小游戏，可单人通关，按各自规则选择同屏双人。八枚印只在这次游览中累计，能存为含公开入口的纪念卡。给出目标、即时反馈、结果和重试。允许访客直接玩、分享干净的入口。游戏展示与地理事实分开，旧的进村、赶集、手账不被覆盖。
 
-实施路径为 public/apps/xilizhuang-koutou 下 index.html、game.mjs、fair/main.mjs、guide.mjs、fair.css、geo.mjs、geo-panel.mjs、geo.css、corridor/，以及 app/page.tsx、lib/hub/theme.ts、launchpad.ts，触及 tests/hub-theme、hub-spaces-v5、lantern-share-qr 和新增路线测试、scripts/verify-*。去掉对本地 base64 包、预烘焙 GLB 与磁盘地址的依赖，地图入口统一校验，不复制路网与用户状态。线下展台使用同一脚本，沿用离线来源和打包校验。
+实施路径为 public/apps/xilizhuang-koutou 下 index.html、game.mjs、fair/main.mjs、guide.mjs、fair.css、geo.mjs、geo-panel.mjs、geo.css、corridor/、stops/、kiosk.mjs、kiosk.css，以及 app/page.tsx、lib/hub/theme.ts、launchpad.ts，触及 tests/hub-theme、hub-spaces-v5、lantern-share-qr 和新增路线测试、scripts/verify-*。去掉对本地 base64 包、预烘焙 GLB 与磁盘地址的依赖，地图入口统一校验，不复制路网与用户状态。线下展台使用同一脚本，沿用离线来源和打包校验。
 
 ## US2 走进自己的工作台
 

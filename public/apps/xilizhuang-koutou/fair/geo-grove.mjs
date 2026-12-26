@@ -45,7 +45,7 @@ function crownMesh() {
   return g;
 }
 
-export function orchard(world,buildings,groundAt,cover,exclude) {
+export function orchard(world,buildings,groundAt,cover,exclude,crop) {
   const group=new T.Group();
   group.name='Autumn grove';
   const open=openings(world,buildings);
@@ -70,10 +70,12 @@ export function orchard(world,buildings,groundAt,cover,exclude) {
     if(!patches.has(key))patches.set(key,[]);
     const gold=tag!==10 && random()<.32;
     const tint=gold?8+Math.floor(3*random()):Math.floor(8*random());
-    patches.get(key).push({x,y:groundAt(x,z),z,height,tint});
+    // Crop after the random draws so the field positions stay identical to the full atlas.
+    if(!crop || crop(x,z))patches.get(key).push({x,y:groundAt(x,z),z,height,tint});
   }
   let totalTrees=0;
   for(const batch of patches.values()) {
+    if(!batch.length)continue;
     totalTrees+=batch.length;
     const branches=new T.InstancedMesh(trunk,bark,batch.length);
     const tops=new T.InstancedMesh(leaves,pigment,batch.length);
