@@ -211,7 +211,7 @@ export default function HubLaunchpad({
       {actions.map(item=><button type="button" className="hub-button" disabled={disabled} key={item.section}
         onClick={()=>onSection(item.section)}>{item.label}</button>)}
     </div>}
-    {play&&<GameHall searching={!!query} studioRequest={studioRequest} favorites={favorites} recentIds={recents} disabled={disabled} allowPublicStudios={allowPublicStudios} theme={theme.id} onSection={onSection}
+    {play&&<GameHall entrySearch={entrySearch} searching={!!query} studioRequest={studioRequest} favorites={favorites} recentIds={recents} disabled={disabled} allowPublicStudios={allowPublicStudios} theme={theme.id} onSection={onSection}
         onLaunch={onLaunch} onToggleFavorite={onFavorite} onShare={onShare}/>
     }
     {!exhibition&&(!(personal||play)||query)&&<div className="hub-launch-grid">

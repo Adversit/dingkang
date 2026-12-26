@@ -17,7 +17,7 @@ function load(path, imports = {}) {
     jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
     esModuleInterop:true,
   }});
-  const context = {exports:{}, require:id=>imports[id] ?? require(id)};
+  const context = {exports:{}, URLSearchParams, require:id=>imports[id] ?? require(id)};
   runInNewContext(outputText,context);
   return context.exports;
 }
@@ -79,4 +79,14 @@ test('the first visible recent remains unique after old game IDs, and saved titl
   assert.match(entries.find(entry=>entry.includes('"mistbound-letters"')),/取消收藏灯塔邮航/);
   assert.equal(html.match(/取消收藏/g).length,1);
   assert.doesNotMatch(html,/archived-or-missing/);
+});
+
+test('a shared scene selects only the public template on the first paint',()=>{
+  for(const {id} of theme.hubThemes){
+    const html=render({theme:id,entrySearch:'film=showcase&title=private-title&image=file-private'});
+    assert.match(html,/aria-label="浮光展台预览"/);
+    assert.match(html,/换成我的图/);
+    assert.doesNotMatch(html,/private-title|file-private|还原星盘/);
+    assert.match(render({theme:id,entrySearch:'film=showcase&film=showcase'}),/aria-label="纸上太行预览"/);
+  }
 });

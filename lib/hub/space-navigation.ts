@@ -9,6 +9,9 @@ export function initialArtworkSearch(params: Record<string, string | string[] | 
       for (const part of Array.isArray(value) ? value : [value]) query.append(field, part);
     }
   }
+  if (params.space === 'play' && params.film !== undefined) {
+    for (const part of Array.isArray(params.film) ? params.film : [params.film]) query.append('film', part);
+  }
   if (params.demo === 'porcelain' && (params.via === 'show' || params.via === 'portfolio')) {
     query.set('via', params.via);
   }
@@ -44,6 +47,7 @@ export function sectionSearch(section: string, search: string) {
   if (section === 'show') params.set('view', 'show');
   if (section !== 'show' && section !== 'portfolio') params.delete('work');
   if (section === 'data' || section === 'favorites') params.set('view', section);
+  if (section !== 'play') params.delete('film');
   if (section !== 'lantern') params.delete('beacon');
   if (section !== 'astra' && section !== 'porcelain' && section !== 'music-box') params.delete('lens');
   if (section !== 'astra') params.delete('indigo');

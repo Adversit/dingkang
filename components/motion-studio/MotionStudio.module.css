@@ -30,8 +30,12 @@
 .controller output {font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .controller button {padding:0;width:44px;border-radius:50%}
 .controller button:focus-visible,.presets button:focus-visible {outline-color:#ffdd97;outline-offset:0}
-.presets {gap:0;justify-content:center;padding:0 9px 9px}
-.presets button {border-radius:7px;color:#e5e9e9;flex:1;font-size:15px}
+.presets {display:grid;grid-template-columns:1fr 1.22fr 1fr 1fr;gap:0;padding:0 9px 9px}
+.presets button {border-radius:7px;color:#e5e9e9;min-width:0;padding:0 4px;font-size:15px}
+.photo {display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center}
+.photo button:first-of-type {border:1px solid var(--rule);color:var(--film-ink);background:var(--surface)}
+.photo button+button {font-size:14px;padding-inline:2px}
+.photo span {width:100%;font-size:14px;color:var(--muted);line-height:1.5}
 .presets button[aria-pressed=true] {background:#fff1cd19;color:#ffdc98}
 .editor {border:0;padding:0;margin:0;display:grid;gap:13px}
 .fields {flex-wrap:wrap;gap:15px}
@@ -54,6 +58,8 @@
 .files {justify-content:center;flex-wrap:wrap;gap:2px;margin-top:8px}
 .files button {padding-inline:9px}
 .files button {color:var(--muted)}
+.formatNote {margin-top:12px;font-size:15px;line-height:1.5;color:var(--film-ink)}
+.formatNote button {color:var(--action);text-decoration:underline}
 .pending progress {accent-color:var(--action);flex:1;min-width:0}
 .message {font-size:14px;overflow-wrap:anywhere;flex-wrap:wrap;margin-top:12px;min-height:30px}
 .message:empty {display:none}
@@ -104,10 +110,31 @@
   .files button,.save button {padding-inline:6px;gap:4px;font-size:14px}
   .save {gap:4px}
 }
+@container (max-width:318px){
+  .presets {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 @container (max-width:290px){
   .save svg,.controls>button svg,.heading svg {display:none}
   .fields label {flex-basis:100%}
   .color button {width:26px}
+}
+@media (orientation:landscape) and (max-height:520px) {
+  .studio {padding-top:6px}
+  @container (min-width:610px){
+    .heading {margin-bottom:5px}
+    .bench {grid-template-columns:minmax(0,1.1fr) minmax(304px,1fr);align-items:start;gap:14px}
+    .viewer {position:sticky;top:65px}
+    .frame[data-portrait=false] :is(canvas,span) {width:min(100%,74svh)}
+    .frame[data-portrait=true] :is(canvas,span) {height:42svh}
+    .controller {gap:5px;padding:1px 8px}
+    .controller button {min-height:41px;width:39px}
+    .presets {padding:0 3px 4px}
+    .presets button {font-size:14px;padding:0 1px}
+    .panel {width:100%}
+    .save {gap:4px}
+    .save button,.files button {padding-inline:5px;font-size:14px}
+    .files svg {display:none}
+  }
 }
 @media (hover:hover){
   .studio button:enabled:hover {text-decoration:underline;text-underline-offset:4px}

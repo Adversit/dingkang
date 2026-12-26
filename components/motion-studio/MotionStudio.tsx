@@ -1,28 +1,42 @@
 'use client';
 
 import {useEffect, useRef, useState, type ChangeEvent} from 'react';
-import {ArrowDownToLine, Check, Clipboard, Clapperboard, Download, FileUp, Film, ImageDown, Link2, Pause, Play, RotateCcw, Shuffle, Volume2, VolumeX, X} from 'lucide-react';
+import {ArrowDownToLine, Check, Clipboard, Clapperboard, Download, FileUp, Film, ImageDown, ImagePlus, Link2, Pause, Play, RotateCcw, Shuffle, Volume2, VolumeX, X} from 'lucide-react';
 import {downloadFile} from '@/lib/hub/tide-media';
-import {palettes, readClip, recipe, safeName, samples, scenes, stamp, type Clip, type Painter, type Scene} from './project';
-import {drawFrame, recordLive, still} from './media';
+import {draftLimit, palettes, readClip, recipe, safeName, samples, scenes, stamp, studioEntry, studioPath, type Clip, type Painter, type Scene} from './project';
+import {captureType, drawFrame, recordLive, still} from './media';
 import {paper} from './paper';
 import {score, wav} from './soundtrack';
 import css from './MotionStudio.module.css';
 
 type Format='png'|'video'|'gif';
 type ExportState={format:Format;progress:number};
-type Loaded={template:Scene;paint:Painter};
+type Loaded={template:Scene;paint:Painter;image?:string;mode?:'three'|'flat';dispose?:()=>void};
+type VideoMode='audio'|'silent'|'live'|'unsupported';
+type Formats={wide:VideoMode;tall:VideoMode};
 
-async function loadScene(template:Scene):Promise<Loaded>{
+async function videoFormats():Promise<Formats>{
+  const {canEncodeAac,canEncodeMp4}=await import('./mp4');
+  const [aac,wide,tall]=await Promise.all([canEncodeAac(),canEncodeMp4(1280,720),canEncodeMp4(720,1280)]);
+  const delivery=(mp4:boolean):VideoMode=>mp4?(aac?'audio':'silent'):captureType()?'live':'unsupported';
+  return {wide:delivery(wide),tall:delivery(tall)};
+}
+
+async function loadScene(template:Scene,image:string|undefined,onLost:()=>void):Promise<Loaded>{
+  if(template==='showcase'){
+    const {createShowcase}=await import('./showcase');
+    return {template,image,...await createShowcase(image,onLost)};
+  }
   const paint=template==='paper'?paper:
     template==='orbit'?(await import('./orbit')).orbit:(await import('./harbor')).harbor;
   return {template,paint};
 }
 
-export function MotionStudio(){
+export function MotionStudio({entrySearch=''}:{entrySearch?:string}){
   const root=useRef<HTMLElement>(null);
   const screen=useRef<HTMLCanvasElement>(null);
   const file=useRef<HTMLInputElement>(null);
+  const photo=useRef<HTMLInputElement>(null);
   const recipeBox=useRef<HTMLTextAreaElement>(null);
   const job=useRef<AbortController|null>(null);
   const playhead=useRef(8);
@@ -32,20 +46,34 @@ export function MotionStudio(){
   const timeline=useRef<HTMLInputElement>(null);
   const clock=useRef<HTMLOutputElement>(null);
   const [shots,setShots]=useState(samples);
-  const [template,setTemplate]=useState<Scene>('paper');
+  const [template,setTemplate]=useState<Scene>(()=>studioEntry(entrySearch));
   const [ready,setReady]=useState<Loaded>();
   const [visible,setVisible]=useState(false);
   const [playing,setPlaying]=useState(false);
   const [time,setTime]=useState(8);
   const [busy,setBusy]=useState<ExportState>();
+  const [formats,setFormats]=useState<Formats|'failed'>();
   const [message,setMessage]=useState('');
   const [loadError,setLoadError]=useState(false);
-  const [attempt,setAttempt]=useState(0);
+  const [reading,setReading]=useState(false);
   const [undo,setUndo]=useState<{shot:Clip;previous:Scene}>();
   const clip=shots[template];
-  const painter=ready?.template===template?ready.paint:null;
-  const blocked=!!busy||!painter;
+  const painter=ready?.template===template&&ready.image===clip.image?ready.paint:null;
+  const locked=reading||!!busy;
+  const blocked=locked||!painter||loadError;
   const scene=scenes[template];
+  const video=formats==='failed'?'failed':formats?.[clip.portrait?'tall':'wide'];
+  const note=video==='failed'?'视频组件没有载入。':video==='unsupported'?'此设备可导出动图和静帧。':
+    !voiced?'配乐已关，将导出静音短片。':
+    video==='silent'||video==='live'?'此设备将导出静音画面，可另存配乐。':'';
+
+  useEffect(()=>{
+    if(!visible||formats)return;
+    let active=true;
+    void videoFormats().then(value=>{if(active)setFormats(value);})
+      .catch(()=>{if(active)setFormats('failed');});
+    return ()=>{active=false;};
+  },[visible,formats]);
 
   function song(){
     const cached=music.current;
@@ -90,7 +118,7 @@ export function MotionStudio(){
     function hidden(){
       if(!document.hidden)return;
       stopAudio();setTime(playhead.current);setPlaying(false);
-      if(job.current){job.current.abort();setMessage('页面已隐藏，已取消本次导出。');}
+      if(job.current){job.current.abort();setMessage('页面已隐藏，已取消本次操作。');}
     }
     document.addEventListener('visibilitychange',hidden);
     return ()=>{
@@ -99,14 +127,22 @@ export function MotionStudio(){
     };
   },[]);
 
+  useEffect(()=>()=>ready?.dispose?.(),[ready]);
+
   useEffect(()=>{
-    if(!visible||painter)return;
+    if(!visible||painter||loadError)return;
     let cancelled=false;
-    void loadScene(template).then(data=>{
-      if(!cancelled){setReady(data);setLoadError(false);}
+    function lost(){
+      job.current?.abort();stopAudio();setPlaying(false);setTime(playhead.current);
+      setReady(undefined);setLoadError(true);
+      setMessage('三维画面中断。请重试载入，编辑的内容已保留。');
+    }
+    void loadScene(template,clip.image,lost).then(data=>{
+      if(cancelled)data.dispose?.();
+      else setReady(data);
     }).catch(()=>{if(!cancelled)setLoadError(true);});
     return ()=>{cancelled=true;};
-  },[template,visible,painter,attempt]);
+  },[template,clip.image,visible,painter,loadError]);
 
   useEffect(()=>{
     if(!painter||!visible)return;
@@ -145,29 +181,52 @@ export function MotionStudio(){
   }
   function edit(delta:Partial<Clip>){
     setShots({...shots,[template]:{...clip,...delta}});
-    setMessage('');setUndo(undefined);seek(8);
+    setMessage('');setUndo(undefined);setLoadError(false);seek(8);
   }
   function changeScene(next:Scene){
     setTemplate(next);seek(8);setLoadError(false);setMessage('');
   }
-  async function restore(event:ChangeEvent<HTMLInputElement>){
+  async function openFile(event:ChangeEvent<HTMLInputElement>,kind:'draft'|'image'){
     const selected=event.target.files?.[0];
     event.target.value='';
-    if(!selected)return;
+    if(!selected||job.current)return;
+    const controller=new AbortController();
+    job.current=controller;
+    seek(playhead.current);setReading(true);
+    setMessage(kind==='draft'?'正在打开草稿…':'正在处理图片…');
     try{
-      if(selected.size>4096)throw Error('请打开 4 KB 以内的工坊草稿。');
+      if(kind==='image'){
+        const {importImage}=await import('./image');
+        const image=await importImage(selected);
+        if(!controller.signal.aborted)edit({image});
+        return;
+      }
+      if(selected.size>draftLimit)throw Error('请打开 6 MB 以内的工坊草稿。');
       const opened=readClip(await selected.text());
+      if(opened.image){
+        const {readImage}=await import('./image');
+        await readImage(opened.image);
+      }
+      if(controller.signal.aborted)return;
       setUndo({shot:shots[opened.template],previous:template});
       setShots({...shots,[opened.template]:opened});
       changeScene(opened.template);
       setMessage('草稿已打开。');
-    }catch(error){setMessage(error instanceof Error?error.message:'文件未能打开。');}
+    }catch(error){
+      if(!controller.signal.aborted){
+        const unreadable=error instanceof DOMException&&error.name==='NotReadableError';
+        setMessage(unreadable?'浏览器暂时无法读取本机文件。请检查文件权限或网络状态后重试。':
+          error instanceof Error?error.message:'文件未能打开。');
+      }
+    }finally{
+      if(job.current===controller){job.current=null;setReading(false);}
+    }
   }
   async function copy(prompt:boolean){
-    const text=prompt?recipe(clip):new URL('/?space=play#motion-studio',location.origin).href;
+    const text=prompt?recipe(clip):new URL(studioPath(template),location.origin).href;
     try{
       await navigator.clipboard.writeText(text);
-      setMessage(prompt?'已复制本片的创作提示词。':'已复制工坊入口，未包含草稿。');
+      setMessage(prompt?'已复制本片的创作提示词。':'已复制样片链接，图片和草稿留在本机。');
     }catch{
       if(prompt){recipeBox.current?.select();setMessage('已选中提示词，请手动复制。');}
       else setMessage(text);
@@ -175,6 +234,7 @@ export function MotionStudio(){
   }
   async function save(format:Format){
     if(job.current||!painter)return;
+    if(format==='video'&&(!video||video==='failed'||video==='unsupported'))return;
     const controller=new AbortController();
     job.current=controller;
     const {signal}=controller;
@@ -187,25 +247,25 @@ export function MotionStudio(){
     seek(pauseAt);report(0);setMessage('');
     try{
       let blob:Blob;
-      let silent=false;
+      const sound=voiced&&video==='audio';
       if(format==='png')blob=await still(painter,clip,pauseAt);
       else if(format==='gif'){
         const {encodeGif}=await import('./gif');
         blob=await encodeGif(clip.portrait?243:432,clip.portrait?432:243,frame,signal,report);
       }else{
-        const {canEncodeMp4,canEncodeAac,encodeMp4}=await import('./mp4');
-        const mp4=await canEncodeMp4(width,height);
-        const sound=voiced&&mp4&&await canEncodeAac();
-        signal.throwIfAborted();
-        silent=voiced&&!sound;
-        if(mp4)blob=await encodeMp4(width,height,frame,signal,report,sound?song():undefined);
-        else blob=await recordLive(width,height,frame,signal,report);
+        if(video==='live')blob=await recordLive(width,height,frame,signal,report);
+        else{
+          const {encodeMp4}=await import('./mp4');
+          signal.throwIfAborted();
+          blob=await encodeMp4(width,height,frame,signal,report,sound?song():undefined);
+        }
       }
       if(signal.aborted)return;
       if(!blob.size)throw Error('成品为空，请重新导出。');
       const ext=format==='video'?blob.type.startsWith('video/mp4')?'mp4':'webm':format;
-      downloadFile(blob,safeName(clip)+'.'+ext);
-      const audioNote=format!=='video'?'':silent?'此设备已导出静音画面，可另存配乐。':voiced?'已包含原声。':'静音。';
+      const suffix=format==='video'&&!sound?'-静音':'';
+      downloadFile(blob,safeName(clip)+suffix+'.'+ext);
+      const audioNote=format!=='video'?'':sound?'已包含原声。':voiced?'此设备已导出静音画面，可另存配乐。':'静音。';
       setMessage(ext.toUpperCase()+' 已生成，'+(blob.size/1048576).toFixed(2)+' MB。'+audioNote);
     }catch(error){
       if(!signal.aborted)setMessage(error instanceof Error?error.message:'当前浏览器无法导出，请改用静帧。');
@@ -222,8 +282,8 @@ export function MotionStudio(){
     <div className={css.bench}>
       <div className={css.viewer}>
         <div className={css.frame} data-portrait={clip.portrait}>
-          <canvas ref={screen} width={clip.portrait?540:960} height={clip.portrait?960:540} aria-label={samples[template].title+'预览'} hidden={!painter||loadError}/>
-          {loadError?<button type="button" onClick={()=>{setLoadError(false);setAttempt(a=>a+1);}}>重试载入画面</button>:!painter&&<span>正在铺开画面…</span>}
+          <canvas ref={screen} width={clip.portrait?540:960} height={clip.portrait?960:540} data-render={painter?ready?.mode:undefined} aria-label={samples[template].title+'预览'} hidden={!painter||loadError}/>
+          {loadError?<button type="button" onClick={()=>{setLoadError(false);setMessage('');}}>重试载入画面</button>:!painter&&<span>正在铺开画面…</span>}
           <div className={css.controller}>
             <button type="button" disabled={blocked} aria-label={playing?'暂停短片':'播放短片'} onClick={()=>seek(!playing&&playhead.current>=8?0:playhead.current,!playing)}>
               {playing?<Pause size={18}/>:<Play size={18}/>}
@@ -236,13 +296,20 @@ export function MotionStudio(){
           </div>
         </div>
         <div className={css.presets} role="group" aria-label="选择场景">
-          {(Object.keys(samples) as Scene[]).map(id=><button key={id} type="button" disabled={!!busy} aria-pressed={id===template} onClick={()=>changeScene(id)}>
+          {(Object.keys(samples) as Scene[]).map(id=><button key={id} type="button" disabled={locked} aria-pressed={id===template} onClick={()=>changeScene(id)}>
             {samples[id].title}
           </button>)}
         </div>
       </div>
       <div className={css.panel}>
-        <fieldset className={css.editor} disabled={!!busy}>
+        <fieldset className={css.editor} disabled={locked}>
+          {template==='showcase'&&<div className={css.photo}>
+            <input type="file" ref={photo} hidden accept="image/png,image/jpeg,image/webp" onChange={event=>void openFile(event,'image')}/>
+            <button type="button" onClick={()=>photo.current?.click()}><ImagePlus size={18}/>{clip.image?'更换图片':'换成我的图'}</button>
+            {clip.image&&<button type="button" onClick={()=>edit({image:undefined})}><RotateCcw size={16}/>还原星盘</button>}
+            <span>{clip.image?'图片只在本机处理，保存的草稿会包含这张图。':'图片只在本机处理，支持 8 MB 以内的 PNG、JPEG、WebP。'}</span>
+            {painter&&ready?.mode==='flat'&&<span>这台设备正在使用平面展台。</span>}
+          </div>}
           <div className={css.fields}>
             <label>片名<input value={clip.title} maxLength={12} placeholder={samples[template].title} onChange={e=>edit({title:e.target.value})}/></label>
             <label>落款<input value={clip.signature} maxLength={10} placeholder={samples[template].signature} onChange={e=>edit({signature:e.target.value})}/></label>
@@ -260,29 +327,32 @@ export function MotionStudio(){
             <button type="button" aria-pressed={clip.portrait} onClick={()=>edit({portrait:true})}>竖屏 9∶16</button>
           </div>
         </fieldset>
+        {note&&<div id="studio-video-note" className={css.formatNote}>
+          {note}{video==='failed'&&<button type="button" disabled={locked} onClick={()=>setFormats(undefined)}>重试载入</button>}
+        </div>}
         {busy?<div className={css.pending}>
           <progress max={100} value={busy.progress}/><span>{busy.progress}%</span>
           <button type="button" onClick={()=>{job.current?.abort();setMessage('已取消，画面仍可编辑。');}}><X size={17}/>取消</button>
         </div>:<div className={css.save}>
-          <button type="button" disabled={blocked} onClick={()=>void save('video')}><Film size={18}/>导出短片</button>
+          <button type="button" disabled={blocked||!video||video==='failed'||video==='unsupported'} aria-describedby={note?'studio-video-note':undefined} onClick={()=>void save('video')}><Film size={18}/>导出短片</button>
           <button type="button" disabled={blocked} onClick={()=>void save('gif')}><Download size={17}/>GIF</button>
           <button type="button" disabled={blocked} onClick={()=>void save('png')}><ImageDown size={17}/>静帧</button>
         </div>}
         <div className={css.files}>
-          <button type="button" disabled={!!busy} onClick={()=>downloadFile(new Blob([stamp(clip)],{type:'application/json'}),safeName(clip)+'.json')}><ArrowDownToLine size={16}/>保存草稿</button>
+          <button type="button" disabled={locked} onClick={()=>downloadFile(new Blob([stamp(clip)],{type:'application/json'}),safeName(clip)+'.json')}><ArrowDownToLine size={16}/>保存草稿</button>
           <button type="button" disabled={blocked} onClick={()=>downloadFile(wav(song()),safeName(clip)+'-原声.wav')}><Volume2 size={16}/>另存配乐</button>
-          <input type="file" ref={file} hidden accept=".json,application/json" onChange={restore}/>
-          <button type="button" disabled={!!busy} onClick={()=>file.current?.click()}><FileUp size={16}/>打开草稿</button>
+          <input type="file" ref={file} hidden accept=".json,application/json" onChange={event=>void openFile(event,'draft')}/>
+          <button type="button" disabled={locked} onClick={()=>file.current?.click()}><FileUp size={16}/>打开草稿</button>
         </div>
       </div>
     </div>
     <div role="status" className={css.message}>{message}
-      {undo&&<button type="button" disabled={!!busy} onClick={()=>{setShots({...shots,[undo.shot.template]:undo.shot});changeScene(undo.previous);setUndo(undefined);}}><RotateCcw size={16}/>撤销打开</button>}
+      {undo&&<button type="button" disabled={locked} onClick={()=>{setShots({...shots,[undo.shot.template]:undo.shot});changeScene(undo.previous);setUndo(undefined);}}><RotateCcw size={16}/>撤销打开</button>}
     </div>
     <details className={css.recipe}>
       <summary>复用这支短片的提示词</summary>
       <div className={css.notes}>
-        <div><h3>镜头怎么做</h3><p>{scene.lead}</p><p>{template==='orbit'?'本站原创 · 产品发布片头':'本站改写 · GPT-6.3 Astra 创作参考'}</p>
+        <div><h3>镜头怎么做</h3><p>{scene.lead}</p><p>{template==='showcase'?'本站原创 · 作品展台':template==='orbit'?'本站原创 · 产品发布片头':'本站改写 · GPT-6.3 Astra 创作参考'}</p>
           {scene.references.map(([title,url])=><a key={url} href={url} target="_blank" rel="noreferrer">{title} ↗</a>)}
         </div>
         <div><textarea ref={recipeBox} aria-label="本站改写的创作提示词" readOnly value={recipe(clip)}/>

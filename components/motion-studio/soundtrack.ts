@@ -1,3 +1,5 @@
+import type {Scene} from './project';
+
 const rate = 48000;
 const tau = 2 * Math.PI;
 const frame = (seconds: number) => Math.round(seconds * rate);
@@ -10,8 +12,6 @@ function sine(phase: number) {
   const i = step|0, index = i&4095;
   return table[index]+(step-i)*(table[index+1]-table[index]);
 }
-
-type Template = 'paper' | 'harbor' | 'orbit';
 
 // The time in each part is absolute. Only the articulation and texture use the seed.
 function ensemble(seed: number) {
@@ -284,6 +284,36 @@ function orbit({tone, sweep, air, strings, bell, random}: Ensemble) {
 }
 
 // A small diffuse room with independent damped returns. Keep direct attacks on their frame.
+// Five quiet mechanical steps, then the two needles line up with the bright chord.
+function showcase({tone,strings,bell,air,sweep,pluck,random}:Ensemble){
+  strings(0,[33,45,52,59],2.42,.105);
+  strings(2.25,[29,41,48,57],2.34,.11);
+  strings(4.15,[31,43,50],.61,.095);
+  air(.06,1.71,.14,90,1360,.51);
+  air(2.08,1.31,.14,550,2700,.28);
+  air(3.7,1.16,.083,520,3030,.73);
+  for(const [at,n,g] of [
+    [0,57,.33],[.188,64,.17],[.492,71,.23],[.88,69,.16],[1.24,64,.15],
+    [1.61,60,.21],[1.88,57,.22],[2.26,53,.31],[2.61,60,.2],[2.99,69,.21],
+    [3.32,67,.16],[3.74,64,.13],[4.07,62,.15],[4.43,59,.13],
+  ])pluck(at,n,g);
+  for(let i=0;i<10;i++){
+    const t=.18+i*.45;
+    tone(t,1180+random()*75,.068,.018,.001);
+    sweep(t+.032,392,-170,.004,.062,.024);
+    air(t,.03,.11,720,5300,.075);
+  }
+  sweep(5,73,71,.029,.38,.32);
+  tone(5,522,.2,.39,.001);
+  bell(5,76,.43,.63);
+  bell(5.024,81,.22,.57);
+  strings(5,[33,45,52,60,67],2.88,.125);
+  air(5,1.62,.12,530,2510,.32);
+  for(const [at,n] of [[5.08,57],[5.33,64],[5.61,69],[6.03,71],[6.42,67],[6.7,64],[7.08,69]]){
+    pluck(at,n,.168);
+  }
+}
+
 function master(mix: Float32Array) {
   const wet = new Float32Array(mix.length);
   for (const delay of [1487,1789,1999,2297]) {
@@ -326,12 +356,13 @@ function master(mix: Float32Array) {
   return mix;
 }
 
-export function score(template: Template, seed: number): Float32Array {
+export function score(template: Scene, seed: number): Float32Array {
   const voices = ensemble(seed);
   switch (template) {
     case 'paper': paper(voices); break;
     case 'harbor': harbor(voices); break;
     case 'orbit': orbit(voices); break;
+    case 'showcase': showcase(voices); break;
     default: throw new RangeError('这套作品暂时没有对应的配乐。');
   }
   return master(voices.mix);

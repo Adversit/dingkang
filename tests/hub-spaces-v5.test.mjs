@@ -143,3 +143,15 @@ test('music box keeps the public melody while editing and drops other workshop s
   for(const q of ['试试手摇八音盒','音乐盒','孔带','打孔纸谱','Music Box','music-box'])assert.ok(matchesAction('music-box',q),q);
   assert.equal(matchesAction('music-box','听风铃'),false);
 });
+
+test('a studio recipe is available on entry, leaves play with the visitor',()=>{
+  const draft=initialArtworkSearch({space:'play',film:'showcase',image:'unrelated',title:'private'});
+  assert.equal(draft,'film=showcase');
+  assert.equal(initialArtworkSearch({space:'portfolio',film:'showcase'}),'');
+  assert.deepEqual(new URLSearchParams(initialArtworkSearch({space:'play',film:['orbit','harbor']})).getAll('film'),['orbit','harbor']);
+  const route=sectionSearch('play',draft);
+  assert.equal(new URLSearchParams(route).get('film'),'showcase');
+  for(const next of ['portfolio','show','personal','all','porcelain','astra','data']){
+    assert.equal(new URLSearchParams(sectionSearch(next,route)).has('film'),false);
+  }
+});

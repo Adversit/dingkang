@@ -13,6 +13,7 @@ import styles from './GameHall.module.css';
 type Props = {
   searching?:boolean;
   studioRequest?:number;
+  entrySearch?:string;
   favorites: readonly string[];
   recentIds: readonly string[];
   disabled?: boolean;
@@ -66,7 +67,7 @@ function TravelMark({flight}: {flight: boolean}) {
   </svg>;
 }
 
-export default function GameHall({searching,studioRequest,favorites,recentIds,disabled=false,allowPublicStudios=false,onLaunch,onToggleFavorite,onShare,theme,onSection}: Props) {
+export default function GameHall({searching,studioRequest,entrySearch,favorites,recentIds,disabled=false,allowPublicStudios=false,onLaunch,onToggleFavorite,onShare,theme,onSection}: Props) {
   const hydrated=useHydrated();
   const previewReady=hydrated&&allowPublicStudios;
   const [savedOnly,setSavedOnly]=useState(false);
@@ -152,7 +153,7 @@ export default function GameHall({searching,studioRequest,favorites,recentIds,di
         </nav>
       </section>}
     </div>}
-    <div className={styles.motion} hidden={savedOnly}><MotionStudio /></div>
+    <div className={styles.motion} hidden={savedOnly}><MotionStudio entrySearch={entrySearch}/></div>
     {(!!rounds.length||campus)&&<section className={styles.rounds} id="play-rounds" tabIndex={-1} aria-labelledby="rounds-title">
       <h2 id="rounds-title">小游戏与漫游</h2>
       {!!rounds.length&&<div className={styles.grid}>{rounds.map(poster)}</div>}

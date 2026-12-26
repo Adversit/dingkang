@@ -13,7 +13,7 @@ import wave
 from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 
-SCENES = {'paper': '纸上太行', 'harbor': '一封信入港', 'launch': '点亮新作'}
+SCENES = {'paper': '纸上太行', 'harbor': '一封信入港', 'launch': '点亮新作', 'showcase': '浮光展台'}
 parser = ArgumentParser(description=__doc__)
 parser.add_argument('--base', required=True)
 parser.add_argument('--out', required=True, type=Path)
@@ -21,7 +21,7 @@ parser.add_argument('--channel', default='chrome')
 parser.add_argument('--ffprobe', default=os.getenv('FFPROBE') or shutil.which('ffprobe'))
 parser.add_argument('--widths', type=int, choices=[390, 1440], nargs='+', default=[390, 1440])
 parser.add_argument('--parts', choices=[*SCENES, 'interrupt', 'fallback'], nargs='+',
-                    default=['launch', 'paper', 'harbor', 'interrupt', 'fallback'])
+                    default=['launch', 'paper', 'harbor', 'showcase', 'interrupt', 'fallback'])
 args = parser.parse_args()
 if not args.ffprobe and any(part != 'interrupt' for part in args.parts):
     parser.error('Set FFPROBE or use --ffprobe to specify the installed ffprobe executable')
@@ -431,9 +431,15 @@ def check(browser, width, part):
             song = download('另存配乐', 'wav')
             record['wav'] = wav_check(song)
             if part == 'fallback':
-                record['beforeExport'] = status.inner_text()
+                warning = section.locator('#studio-video-note')
+                expect(warning).to_contain_text('静音')
+                expect(warning).to_contain_text('另存配乐')
+                expect(button('导出短片')).to_have_attribute('aria-describedby','studio-video-note')
+                record['beforeExport'] = warning.inner_text()
+                shot('before', warning)
             movie = download('导出短片', 'mp4')
             record['message'] = status.inner_text()
+            assert downloads[-1].endswith('-静音.mp4') == (part == 'fallback'), downloads[-1]
             if part == 'fallback':
                 assert '静音' in record['message'] and '另存配乐' in record['message'], record['message']
                 record['noticeBeforeScroll'] = status.evaluate("""el=>{
@@ -458,7 +464,9 @@ def check(browser, width, part):
                 page.wait_for_function('()=>studioCheck().timeline>.25 && studioCheck().timeline<8')
                 click('暂停短片')
                 record['mutedPlayback'] = stopped()
+                expect(section.locator('#studio-video-note')).to_contain_text('静音')
                 silent = download('导出短片', 'mp4', name + '-silent')
+                assert downloads[-1].endswith('-静音.mp4'), downloads[-1]
                 record['silentMessage'] = status.inner_text()
                 assert '静音' in record['silentMessage']
                 record['silent'] = video_check(page, silent, None, mobile)

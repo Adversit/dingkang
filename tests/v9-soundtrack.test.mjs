@@ -8,7 +8,7 @@ const rms = (samples, from = 0, to = 8) => {
   return Math.sqrt(part.reduce((sum, sample) => sum + sample * sample, 0) / part.length);
 };
 
-for (const [template, seed] of [['paper', 23], ['harbor', 54], ['orbit', 89]]) {
+for (const [template, seed] of [['paper', 23], ['harbor', 54], ['orbit', 89], ['showcase', 31]]) {
   test(template + ' plays for eight seconds with headroom, a phrase ending and a quiet seam', () => {
     const song = score(template, seed);
     assert.ok(song instanceof Float32Array);
@@ -45,8 +45,8 @@ for (const [template, seed] of [['paper', 23], ['harbor', 54], ['orbit', 89]]) {
   });
 }
 
-test('three distinct compositions share a timebase, not a waveform', () => {
-  const songs = ['paper','harbor','orbit'].map(t => score(t, 32));
+test('four distinct compositions follow a shared eight-second timebase', () => {
+  const songs = ['paper','harbor','orbit','showcase'].map(t => score(t, 32));
   songs.forEach((a, i) => {
     const b = songs[(i+1) % songs.length];
     const dot = a.reduce((sum, x, n) => sum + x*b[n], 0);
