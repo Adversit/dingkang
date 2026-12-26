@@ -1,6 +1,7 @@
 'use client';
 
 import {ArrowUpRight, Bike, FileText, Send} from 'lucide-react';
+import ProjectJump from './ProjectJump';
 import ScoreButtons from './PaperScore';
 import type {KeyboardEvent} from 'react';
 import type {PresentationProps} from './types';
@@ -69,7 +70,8 @@ export default function CozyPresentation({
         <div className={s.albumPage}>
           <header className={s.header}>
             <h1>{shared?'丁康的作品':'技术作品集'}</h1>
-            <button type="button" onClick={onShare}><Send size={17} aria-hidden="true"/>分享作品集</button>
+            <ProjectJump work={work} disabled={disabled}/>
+            <button type="button" aria-label="分享作品集" onClick={onShare}><Send size={17} aria-hidden="true"/><span>分享作品集</span></button>
           </header>
           <div className={s.photos} role="group" aria-label="选择作品">
             {works.map((item,index)=><button key={item.id} type="button" data-work={item.id}

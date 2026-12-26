@@ -72,11 +72,15 @@ function FrameLoading({module,place}:{module:HubModule;place:MapPlace}){
   </div>;
 }
 
-function ModuleFrame({module,place,frameRef,onLoad}:{
-  module:HubModule;place:MapPlace;frameRef:RefObject<HTMLIFrameElement|null>;onLoad:()=>void;
+function ModuleFrame({module,place,teaching,frameRef,onLoad}:{
+  module:HubModule;place:MapPlace;teaching:boolean;frameRef:RefObject<HTMLIFrameElement|null>;onLoad:()=>void;
 }){
   // The document is keyed by module. Its live map location must never change its launch src.
-  const [src]=useState(()=>module.id===hometownId&&place ? module.path+'?map='+place : module.path);
+  const [src]=useState(()=>{
+    if(module.id===hometownId&&place)return module.path+'?map='+place;
+    if(module.id==='agent-architecture-journey'&&teaching)return module.path+'#teach';
+    return module.path;
+  });
   return <iframe ref={frameRef} data-module={module.id} src={src} title={module.name}
     allow="fullscreen; clipboard-write; autoplay" onLoad={onLoad}/>;
 }
@@ -228,7 +232,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
       }
       if(previous?.id!==target?.id){
         if(mode==='push'&&target?.id!==hometownId)query.delete('map');
-        if(previous?.id===hometownId)setToast(current=>current?.sharedPlace===undefined?current:null);
+        setToast(null);
         setMapPlace(hometownPlace(target?.id,query));
       }
       const url=moduleUrl(target,nextTheme,query.toString());
@@ -314,16 +318,16 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   }
   async function shareCollection(){
     const href=new URL(portfolioPath(appearance.theme,selectedWork),location.origin).href;
-    try {await navigator.clipboard.writeText(href);notify('作品集链接已复制，访客可直接体验。');}
-    catch {window.prompt('复制公开作品集链接',href);}
+    try {await navigator.clipboard.writeText(href);if(!openRef.current)notify('作品集链接已复制，访客可直接体验。');}
+    catch {if(!openRef.current)window.prompt('复制公开作品集链接',href);}
   }
   async function share(module?:HubModule){
     const target=new URL(moduleUrl(module??null,appearance.theme,sectionSearch(module?.space??section,'')),location.origin);
     const place=module?.id===hometownId&&openRef.current?.id===hometownId?mapPlace:undefined;
     if(place)target.searchParams.set('map',place);
-    const url=target.href;
-    try {await navigator.clipboard.writeText(url);notify('分享链接已复制',place);return true;}
-    catch {window.prompt('复制分享链接',url);return false;}
+    const url=target.href,source=openRef.current;
+    try {await navigator.clipboard.writeText(url);if(openRef.current===source)notify('分享链接已复制',place);return true;}
+    catch {if(openRef.current===source)window.prompt('复制分享链接',url);return false;}
   }
   function accountPath(signOut=false){
     const path=location.pathname+location.search+location.hash;
@@ -549,6 +553,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   const signInLabel=ownerOnly?'站主登录':session?.login==='chatgpt'?'使用 ChatGPT 登录':'登录工作空间';
   const busy=navigating||importing;
   const controlsDisabled=(!inExhibition&&!ready)||busy;
+  const sectionLabel=section==='favorites'?'我的收藏':section==='data'?'文件与存档':section==='all'?'工作台':hubSpaces.find(item=>item.id===spaceFor(section))?.name;
   const cozyHome=!open&&theme.id==='cozy'&&section==='all';
   const gameOpen=open?.category==='games';
   const shareConfirmation=open?.id===hometownId&&toast?.sharedPlace===mapPlace?toast.message:null;
@@ -591,7 +596,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
       </nav>
       {theme.id==='classic'&&<div className="classic-path">
         <button type="button" onClick={()=>selectSection('all')}>工作空间</button><ChevronRight size={16}/>
-        <span>{section==='favorites'?'我的收藏':section==='data'?'文件与存档':section==='all'?'工作台':hubSpaces.find(item=>item.id===spaceFor(section))?.name}</span>
+        <span>{sectionLabel}</span>
       </div>}
       <div className="hub-top-actions">
         <button type="button" className="hub-command-trigger" aria-haspopup="dialog" aria-label="打开命令面板" title="搜索应用和操作" onClick={()=>setCommandsOpen(true)}>
@@ -634,7 +639,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
         </nav>:moduleMenu}
         <section ref={moduleToolsRef} id="hub-module-tools" className="hub-module-tools" hidden={!moduleToolsOpen} aria-label="工作台菜单" onKeyDown={event=>{if(event.key==='Escape'&&!(event.target as HTMLElement).closest('dialog[open]')){event.preventDefault();event.stopPropagation();closeModuleTools();}}}>
           <div className="hub-module-tools-heading"><div><h1>{open.id==='novel-studio'?'工作空间':open.name}</h1></div><button className="hub-icon-button" onClick={closeModuleTools} aria-label="收起工作台菜单"><X size={21}/></button></div>
-          <button ref={moduleBackRef} className="hub-module-return" onClick={()=>void navigateTo(null)} disabled={navigating}>{navigating?<LoaderCircle size={20} className="hub-spin"/>:<ChevronLeft size={21}/>}<span>{cozyHome||theme.id==='cozy'&&section==='all'?(cozyRoom.current?'返回房间':'返回基地'):'返回'+hubSpaces.find(item=>item.id===spaceFor(section))?.name}</span></button>
+          <button ref={moduleBackRef} className="hub-module-return" onClick={()=>void navigateTo(null)} disabled={navigating}>{navigating?<LoaderCircle size={20} className="hub-spin"/>:<ChevronLeft size={21}/>}<span>{theme.id==='cozy'&&section==='all'?(cozyRoom.current?'返回房间':'返回基地'):'返回'+sectionLabel}</span></button>
           <div className="hub-module-controls">
             <button onClick={()=>settingsRef.current?.showModal()}><SlidersHorizontal size={19}/>外观与账号</button>
             <FeedbackTrigger/>
@@ -653,7 +658,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
               setFrameLoading(true);
               setClassicGame(true);
             }}/>:
-          <>{frameLoading&&<FrameLoading module={open} place={mapPlace}/>}<ModuleFrame key={open.id} module={open} place={mapPlace} frameRef={frameRef} onLoad={frameLoaded}/></>}
+          <>{frameLoading&&<FrameLoading module={open} place={mapPlace}/>}<ModuleFrame key={open.id} module={open} place={mapPlace} teaching={(section==='portfolio'||section==='show')&&selectedWork==='agent'} frameRef={frameRef} onLoad={frameLoaded}/></>}
         </div>
       </div>:<>
         {cozyHome&&<div className="hub-cozy-space"><CozyBaseScene {...sceneProps} initialRoom={cozyRoom.current} onRoomChange={rememberCozyRoom} onQuickLaunch={()=>setCommandsOpen(true)} onOpenCalendar={()=>selectSection('personal')} onOpenGameHall={()=>selectSection('games')}/></div>}

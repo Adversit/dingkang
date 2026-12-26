@@ -1,4 +1,5 @@
 import { mountTraceReview } from './trace-review.js';
+import { mountMeeting } from './meeting.js';
 import {renderHandout} from './handout.js';
 import {MODULES} from './lessons.js';
 import {cases, traceSteps, exportTrace} from './trace-model.js';
@@ -264,20 +265,20 @@ function download(body,type,filename) {
   const file = new Blob([body],{type:type+';charset=utf-8'});
   const link = document.createElement('a');
   link.href = URL.createObjectURL(file);
-  link.download = cases[state.scenario].title + '-' + filename;
+  link.download = filename;
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 }
 
 function downloadTrace() {
-  download(exportTrace(state,MODULES,fault),'text/markdown','模拟轨迹.md');
+  download(exportTrace(state,MODULES,fault),'text/markdown',cases[state.scenario].title+'-模拟轨迹.md');
   takenNotes = JSON.stringify(state.notes);
   notify('已请求下载模拟轨迹和各模块笔记');
 }
 $('export-run').addEventListener('click',downloadTrace);
 $('download-handout').addEventListener('click',()=>{
   const include=ready && $('include-notes').checked;
-  download(renderHandout(state.scenario,MODULES,include ? state.notes : {}),'text/html','复盘讲义.html');
+  download(renderHandout(state.scenario,MODULES,include ? state.notes : {}),'text/html',cases[state.scenario].title+'-复盘讲义.html');
   if (include) takenNotes = JSON.stringify(state.notes);
   notify(include ? '讲义包含各模块笔记。' : '已请求下载讲义，未附笔记。');
 });
@@ -324,3 +325,4 @@ async function restore() {
 }
 void restore();
 mountTraceReview(stop);
+mountMeeting(download);

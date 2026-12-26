@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/apps/hub-workbench-unified.css">
   <link rel="stylesheet" href="lab.css">
   <link rel="stylesheet" href="trace-review.css">
+  <link rel="stylesheet" href="meeting.css">
   <script type="module" src="lab.js"></script>
 </head>
 <body>
@@ -22,13 +23,47 @@
         <h1>Agent 架构实验室</h1>
       </div>
       <nav class="tr-mode" aria-label="实验室视图">
-        <button type="button" id="tr-teach" aria-pressed="true">模拟推演</button>
+        <button type="button" id="tr-meeting" aria-pressed="true">能力对照</button>
+        <button type="button" id="tr-teach" aria-pressed="false">模拟推演</button>
         <button type="button" id="tr-review" aria-pressed="false">运行复盘</button>
       </nav>
       <a href="/?space=portfolio" target="_top" id="back-to-hub">返回工作空间</a>
     </header>
     <main>
-      <section class="ag-instrument" aria-label="运行台">
+      <section id="meeting" aria-labelledby="meeting-question">
+        <div class="mt-sheet">
+          <div class="mt-heading">
+            <h2 id="meeting-question">半小时的会，约几点？</h2>
+            <button id="mt-reset" type="button">重置</button>
+          </div>
+          <p class="mt-limit">本页规则模拟，不调用模型、不连接日历、不发邀请。</p>
+          <div class="mt-fields">
+            <label>会议主题<input id="mt-title" value="项目碰头会" maxlength="80" autocomplete="off"></label>
+            <label>日期 · 当地时间<input type="date" id="mt-date" max="9999-12-31"></label>
+          </div>
+          <div class="mt-heading"><h3>当天日程</h3><span>点时段切换忙闲</span></div>
+          <div id="mt-slots" role="group" aria-label="当天日程"></div>
+          <label class="mt-memory">上次说过，尽量约在<select id="mt-preference"></select></label>
+        </div>
+        <div class="mt-console">
+          <div class="mt-switches">
+            <button id="mt-tool" role="switch" aria-checked="true">工具<span>查日程</span></button>
+            <button id="mt-memory" role="switch" aria-checked="true">记忆<span>读偏好</span></button>
+          </div>
+          <div class="mt-answer" aria-live="polite" aria-atomic="true">
+            <strong id="mt-hour"></strong>
+            <p id="mt-reason"></p>
+          </div>
+          <div class="mt-heading"><h3>同一场会，四种建议</h3><span>按日程核对</span></div>
+          <div id="mt-rows" role="group" aria-label="选择一组能力"></div>
+          <div class="mt-actions">
+            <button id="mt-ics" class="ag-solid" aria-describedby="mt-error">下载日历 .ics</button>
+            <button id="mt-report">下载对照记录</button>
+          </div>
+          <p id="mt-error" role="status"></p>
+        </div>
+      </section>
+      <section class="ag-instrument" aria-label="运行台" hidden>
         <div class="ag-control-bar">
           <label>模拟场景
             <select id="scenario-select" aria-label="选择推演场景"></select>
@@ -76,7 +111,7 @@
         </div>
       </section>
 
-      <section class="ag-learn" aria-label="架构原理与笔记">
+      <section class="ag-learn" aria-label="架构原理与笔记" hidden>
         <div class="ag-primer">
           <div class="ag-top">
             <h2>架构原理</h2>

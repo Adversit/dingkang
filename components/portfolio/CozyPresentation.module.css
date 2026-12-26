@@ -74,6 +74,7 @@
   justify-content:center;
 }
 .header {
+  container:album-heading / inline-size;
   gap:6px;
   justify-content:space-between;
   padding-inline:4px;
@@ -87,7 +88,7 @@
 }
 .header h1 {
   position:relative;
-  font-size:clamp(26px,3.2cqw,40px);
+  font-size:clamp(22px,8cqw,36px);
 }
 .header h1::after {
   content:"";
@@ -378,7 +379,7 @@
   }
   .albumPage {z-index:1;padding-top:19px;gap:16px;border-radius:6px 6px 0 0}
   .header {padding-inline:2px}
-  .header h1 {font-size:clamp(23px,6.4cqw,31px)}
+  .header h1 {font-size:clamp(20px,7.8cqw,31px)}
   .header h1::after {border-width:2px}
   .header button {min-height:42px}
   .spine {

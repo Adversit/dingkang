@@ -61,13 +61,16 @@ export function mountTraceReview(stop) {
     $('panel').removeAttribute('aria-busy');
   }
 
-  function chooseMode(review) {
+  function chooseMode(mode) {
+    const review = mode === 'review';
     stop();
     document.getElementById('toast').hidden = true;
-    $('teach').setAttribute('aria-pressed', String(!review));
-    $('review').setAttribute('aria-pressed', String(review));
+    for (const name of ['meeting','teach','review']) {
+      $(name).setAttribute('aria-pressed', String(name === mode));
+    }
+    document.getElementById('meeting').hidden = mode !== 'meeting';
     $('panel').hidden = !review;
-    for (const pane of teaching) pane.hidden = review;
+    for (const pane of teaching) pane.hidden = mode !== 'teach';
     if (!review) {
       cancel();
       status('');
@@ -390,8 +393,10 @@ export function mountTraceReview(stop) {
     status('已请求下载脱敏复盘。转发前请核对数值和调用结构。');
   }
 
-  $('teach').onclick = () => chooseMode(false);
-  $('review').onclick = () => chooseMode(true);
+  for (const mode of ['meeting','teach','review']) {
+    $(mode).onclick = () => chooseMode(mode);
+  }
+  if (location.hash === '#teach') chooseMode('teach');
   $('load').onclick = () => pick(false);
   $('add').onclick = () => pick(true);
   $('files').onchange = () => {

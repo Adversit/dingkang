@@ -3,6 +3,8 @@ import type {HubThemeId} from './theme';
 export const works = [
   {
     id:'astra', target:'astra', name:'Astra 万花琴', short:'万花琴',
+    skill:'交互设计与音频编程',
+    decision:'把镜面和纸谱放在同一套坐标里。横向选拍，纵向选音，八个孔位就能把一次即兴演奏带到另一台设备。',
     title:'把照片和哼唱变成八拍', action:'打开万花琴',
     result:'带走一段万花短片，或一张可打孔的纸谱',
     experience:{label:'手摇八音盒',url:'https://dingkang.vercel.app/?space=play&demo=music-box'},
@@ -17,6 +19,12 @@ export const works = [
   },
   {
     id:'hometown', target:'xilizhuang-koutou', name:'西李庄到口头集', short:'家乡漫游',
+    skill:'地理数据与三维叙事',
+    decision:'我用路口和相连的道路还原赶集路。拖动图上的进度条，可以逐点核对骑行和飞览经过的弯道。',
+    maps:[
+      {label:'全程三维沙盘',url:'https://dingkang.vercel.app/?app=xilizhuang-koutou&map=sandbox'},
+      {label:'沿路飞览',url:'https://dingkang.vercel.app/?app=xilizhuang-koutou&map=flight'},
+    ],
     title:'从西李庄村骑到口头镇', action:'进村逛一逛',
     result:'选礼物送到集上，带走一张行唐赶集票',
     experience:{label:'骑车赶集',url:'https://dingkang.vercel.app/?app=xilizhuang-koutou&map=ride'},
@@ -31,6 +39,8 @@ export const works = [
   },
   {
     id:'research', target:'zhizheng-research', name:'知证', short:'证据对照',
+    skill:'文档检索与证据核验',
+    decision:'同一句话放进不同的上下文，结论可能相反。我把引文、批注和例外分开，让审阅者能回到原页检验判断。',
     title:'让每条摘录找得到原文', action:'打开证据对照',
     result:'一份能回查页码的对照报告',
     audience:'研究团队、咨询顾问与技术编辑',
@@ -44,6 +54,8 @@ export const works = [
   },
   {
     id:'agent', target:'agent-architecture-journey', name:'Agent 架构实验室', short:'架构实验室',
+    skill:'智能体评测与故障定位',
+    decision:'一次跨月改期要改两份记录。我用日历的实际写入函数构造样例，再故意漏掉一份写入，检查任务最终落在哪一天。',
     title:'找出智能体漏掉的那一步', action:'开始推演',
     result:'一份可回查失败步骤的耗时对比报告',
     audience:'AI 产品团队、工程培训与课程设计者',

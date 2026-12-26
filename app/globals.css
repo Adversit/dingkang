@@ -271,6 +271,7 @@ button,a,input,select{-webkit-tap-highlight-color:transparent}
 .hub-module-controls>button:hover:not(:disabled),.hub-module-controls>a:hover{background:var(--hub-raised)}
 .hub-module-preferences{border-top:1px solid var(--hub-line);padding:14px 0 12px}
 .hub-module-preferences .hub-connection{white-space:normal;font-size:14px}
+.hub-module-preferences .hub-connection span{display:inline}
 .hub-module-preferences>small{display:block;padding-left:25px;margin-top:4px;color:var(--hub-muted);font-size:14px}
 .hub-shell .hub-module-tools .hub-module-storage{border-top:1px solid var(--hub-line);border-bottom:0;padding:14px 0 0;background:transparent}
 .hub-shell .hub-module-tools .hub-module-storage button{min-height:44px;padding:8px 10px}

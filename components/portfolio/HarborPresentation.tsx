@@ -1,6 +1,7 @@
 'use client';
 
 import {ArrowUpRight, Check, FileText, Play, Share2} from 'lucide-react';
+import ProjectJump from './ProjectJump';
 import ScoreButtons from './PaperScore';
 import type {KeyboardEvent} from 'react';
 import HarborLights from '../hub-scenes/HarborLights';
@@ -36,7 +37,8 @@ export default function HarborPresentation({
       </div>
       <header className={s.header}>
         <h1>{shared ? '丁康的作品' : '技术作品集'}</h1>
-        <button className={s.share} type="button" onClick={onShare}><Share2 size={18}/>分享作品集</button>
+        <ProjectJump work={work} disabled={disabled}/>
+        <button className={s.share} type="button" aria-label="分享作品集" onClick={onShare}><Share2 size={18}/><span>分享作品集</span></button>
       </header>
 
       <div className={s.projection}>

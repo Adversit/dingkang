@@ -14,7 +14,9 @@ const game={id:'starfall-creature-isles',name:'星屿大营救',capabilities:{}}
 function buttons(hydrated,props) {
   const imports={
     'react/jsx-runtime':jsx,
-    react:{useState:initial=>[initial,()=>{}]},
+    react:{useState:initial=>[initial,()=>{}],useEffect:()=>{}},
+    'next/image':{default:'img'},
+    './motion-studio/MotionStudio':{MotionStudio:()=>null},
     'lucide-react':new Proxy({},{get:()=> 'svg'}),
     '@/lib/hub/catalog':catalog,
     '@/lib/hub/game-catalog':{featuredGames:[game]},
@@ -37,7 +39,9 @@ function buttons(hydrated,props) {
 test('only five named creation covers can open while account hydration is pending',()=>{
   const opened=[];
   const controls=buttons(true,{disabled:true,allowPublicStudios:true,onSection:id=>opened.push(id)});
-  assert.equal(controls.length,10);
+  // Six covers, three in-page jumps, one filter, and three actions on this game.
+  assert.equal(controls.length,13);
+  assert.equal(controls.filter(item=>item.className?.endsWith('-cover')).length,6);
   for(const control of controls) if(!control.disabled)control.onClick();
   assert.deepEqual(opened,['music-box','astra','porcelain','bloom','tide']);
   assert.ok(controls.find(c=>c.className==='lantern-cover').disabled);

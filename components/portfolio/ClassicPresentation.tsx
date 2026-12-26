@@ -1,6 +1,7 @@
 'use client';
 
 import {ArrowUpRight, Bike, Check, CircleArrowDown, FileText, Share2} from 'lucide-react';
+import ProjectJump from './ProjectJump';
 import ScoreButtons from './PaperScore';
 import type {PresentationProps} from './types';
 import s from './ClassicPresentation.module.css';
@@ -9,7 +10,8 @@ export default function ClassicPresentation({work,works,preview,activity,shared,
   return <section className={s.desk}>
     <header className={s.heading}>
       <h1>{shared?'丁康的作品':'技术作品集'}</h1>
-      <button type="button" className={s.share} onClick={onShare}><Share2 size={17}/>分享作品集</button>
+      <ProjectJump work={work} disabled={disabled}/>
+      <button type="button" className={s.share} aria-label="分享作品集" onClick={onShare}><Share2 size={17}/><span>分享作品集</span></button>
     </header>
     <div className={s.sheet}>
       <div role="group" aria-label="选择作品" className={s.index}>

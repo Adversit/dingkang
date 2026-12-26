@@ -40,7 +40,7 @@ function harness(){
     history:{state:{}},flushHubModule:async()=>{},cancelHubModuleLeave:()=>{},
     assertOwner:owner=>assert.equal(owner,'owner'),
     notify:(message,sharedPlace)=>{state.toast={message,sharedPlace};},
-    setToast:update=>{state.toast=update(state.toast);},friendly:error=>error.message,
+    setToast:update=>{state.toast=typeof update==='function'?update(state.toast):update;},friendly:error=>error.message,
     setNavigating(){},setFrameLoading(){},setSearch(){},setSection(){},setSaving(){},setFavorites(){},setRecents(){},
     setOpen:value=>{state.opened=value;state.openedCalls++;},setAppearance:value=>{state.theme=value;},setError:value=>{state.error=value;},
     result:async response=>response,
@@ -56,6 +56,24 @@ function harness(){
   vm.createContext(context);vm.runInContext(script,context);
   return {context,state};
 }
+
+test('an old sharing confirmation cannot follow visitors to a different module',async()=>{
+  const {context:c,state}=harness();
+  await c.share({id:'game-a'});
+  assert.ok(state.toast?.message);
+  c.flushHubModule=async()=>{throw Error('save failed');};
+  assert.equal(await c.navigateTo({id:'game-b'}),false);
+  assert.ok(state.toast?.message);
+  c.flushHubModule=async()=>{};
+  const pending=Promise.withResolvers();
+  c.navigator.clipboard.writeText=()=>pending.promise;
+  const sharing=c.share({id:'game-a'});
+  assert.equal(await c.navigateTo({id:'game-b'}),true);
+  assert.equal(state.toast,null);
+  pending.resolve();
+  assert.equal(await sharing,true);
+  assert.equal(state.toast,null);
+});
 
 test('four exact URL styles and legacy saved quiet compatibility',()=>{
   assert.deepEqual(hubThemes.map(theme=>theme.id),['classic','night-harbor','kinetic','cozy']);

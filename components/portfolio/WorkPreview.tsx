@@ -214,7 +214,7 @@ const moved=upsertWorkPlan(sample.months,{...plan,sourceDate:plan.date,date:'202
 function counts(months:typeof moved.months) {
   return [getDayItems(months,plan.date).plans.length,getDayItems(months,moved.plan.date).plans.length] as const;
 }
-const trace={title:plan.title,from:plan.date,to:moved.plan.date,start:counts(sample.months),
+export const trace={title:plan.title,from:plan.date,to:moved.plan.date,start:counts(sample.months),
   missed:counts({...moved.months,'2027-01':{plans:[],records:[]}}),fixed:counts(moved.months)};
 
 function Trace({trial:{complete},update}:Choices){

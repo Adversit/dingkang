@@ -1,6 +1,7 @@
 'use client';
 
 import {Aperture, ArrowUpRight, Bike, BookOpenText, FileText, Landmark, MoveHorizontal, Share2, Workflow} from 'lucide-react';
+import ProjectJump from './ProjectJump';
 import ScoreButtons from './PaperScore';
 import {useEffectEvent, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent} from 'react';
 import {OrbitSpin} from '../hub-scenes/kinetic-spin';
@@ -171,7 +172,8 @@ export default function KineticPresentation({
   return <section ref={shell} className={styles.gallery} data-orbit-work={work.id}>
     <header className={styles.head}>
       <h1>{shared ? '丁康的作品' : '技术作品集'}</h1>
-      <button type="button" className={styles.share} onClick={onShare}><Share2 size={17}/>分享作品集</button>
+      <ProjectJump work={work} disabled={disabled}/>
+      <button type="button" className={styles.share} aria-label="分享作品集" onClick={onShare}><Share2 size={17}/><span>分享作品集</span></button>
     </header>
     <div className={styles.stage}>
       <div className={styles.caption} aria-live="polite" aria-atomic="true">
