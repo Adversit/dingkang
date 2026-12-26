@@ -1,11 +1,13 @@
 'use client';
 
 import {useEffect, useRef, useState, type ChangeEvent} from 'react';
-import {ArrowDownToLine, Box, Check, Clipboard, Clapperboard, Download, FileUp, Film, ImageDown, ImagePlus, Link2, Pause, Play, RotateCcw, Shuffle, Volume2, VolumeX, X} from 'lucide-react';
+import {ArrowDownToLine, BookOpen, Box, Check, Clipboard, Clapperboard, Download, FileUp, Film, ImageDown, ImagePlus, Link2, Pause, Play, RotateCcw, Shuffle, Volume2, VolumeX, X} from 'lucide-react';
 import {downloadFile} from '@/lib/hub/tide-media';
 import {draftLimit, palettes, readClip, recipe, safeName, samples, scenes, stamp, studioEntry, studioPath, type Clip, type Painter, type Scene} from './project';
 import {captureType, drawFrame, printableClip, recordLive, still} from './media';
 import {paper} from './paper';
+import {useHydrated} from '../use-hydrated';
+import {GiftSample} from './GiftSample';
 import {capTime} from './gift-motion';
 import {score, wav} from './soundtrack';
 import css from './MotionStudio.module.css';
@@ -50,6 +52,7 @@ export function MotionStudio({entrySearch='',initialClip}:{entrySearch?:string;i
   const playhead=useRef(8);
   const source=useRef<HTMLAudioElement|null>(null);
   const music=useRef<{template:Scene;seed:number;pcm:Float32Array}|null>(null);
+  const [sample,setSample]=useState<Clip>();
   const [voiced,setVoiced]=useState(true);
   const timeline=useRef<HTMLInputElement>(null);
   const clock=useRef<HTMLOutputElement>(null);
@@ -67,7 +70,8 @@ export function MotionStudio({entrySearch='',initialClip}:{entrySearch?:string;i
   const [undo,setUndo]=useState<{shot:Clip;previous:Scene}>();
   const clip=shots[template];
   const painter=ready?.template===template&&ready.image===clip.image?ready.paint:null;
-  const locked=reading||!!busy;
+  const hydrated=useHydrated();
+  const locked=!hydrated||reading||!!busy;
   const blocked=locked||!painter||loadError;
   const scene=scenes[template];
   const video=formats==='failed'?'failed':formats?.[clip.portrait?'tall':'wide'];
@@ -306,7 +310,7 @@ export function MotionStudio({entrySearch='',initialClip}:{entrySearch?:string;i
   return <section id="motion-studio" tabIndex={-1} className={css.studio} ref={root} aria-label="动态工坊">
     <div className={css.heading}>
       <h2><Clapperboard size={23}/>动态工坊</h2>
-      <button type="button" onClick={()=>void copy(false)}><Link2 size={17}/>分享工坊</button>
+      <button type="button" disabled={!hydrated} onClick={()=>void copy(false)}><Link2 size={17}/>分享工坊</button>
     </div>
     <div className={css.bench}>
       <div className={css.viewer}>
@@ -337,6 +341,8 @@ export function MotionStudio({entrySearch='',initialClip}:{entrySearch?:string;i
             <button type="button" disabled={blocked} onClick={()=>seek(capTime)}>看盒盖</button>
             <button type="button" disabled={blocked} onClick={()=>seek(8)}>看内盒</button>
             <button type="button" disabled={blocked} onClick={()=>void save('glb')} title="含贴图和开盒动画"><Box size={17}/>下载模型 GLB</button>
+            <button type="button" disabled={blocked} onClick={()=>{seek(playhead.current);setSample(printableClip(clip));}}>
+              <BookOpen size={17}/>互动样册</button>
           </div>}
           {(template==='showcase'||template==='gift')&&<div className={css.photo}>
             <input type="file" ref={photo} hidden accept="image/png,image/jpeg,image/webp" onChange={event=>void openFile(event,'image')}/>
@@ -379,9 +385,13 @@ export function MotionStudio({entrySearch='',initialClip}:{entrySearch?:string;i
           {scene.references.map(([title,url])=><a key={url} href={url} target="_blank" rel="noreferrer">{title} ↗</a>)}
         </div>
         <div><textarea ref={recipeBox} aria-label="本站改写的创作提示词" readOnly value={recipe(clip)}/>
-          <button type="button" onClick={()=>void copy(true)}><Clipboard size={17}/>复制提示词</button>
+          <button type="button" disabled={!hydrated} onClick={()=>void copy(true)}><Clipboard size={17}/>复制提示词</button>
         </div>
       </div>
     </details>
+    {sample&&<GiftSample clip={sample} onClose={accent=>{
+      setSample(undefined);
+      if(accent)edit({accent});
+    }}/>}
   </section>;
 }

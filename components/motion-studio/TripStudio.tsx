@@ -28,7 +28,8 @@ function Preview({source,onBack}:{source:TripFilm;onBack:()=>void}){
       .catch(()=>{if(active)setFailed(true);});
     return ()=>{active=false;};
   },[source]);
-  return <dialog ref={popup} className={css.trip} aria-label="旅途短片" onClose={onBack}>
+  return <dialog ref={popup} className={css.trip} aria-label="旅途短片"
+    onClose={e=>{if(e.target===e.currentTarget)onBack();}}>
     <header>
       <button type="button" onClick={()=>popup.current?.close()}><ArrowLeft size={19}/>回到游戏</button>
     </header>

@@ -170,3 +170,34 @@
 @media (orientation:portrait) and (max-height:740px){
   .trip .frame[data-portrait=true] :is(canvas,span) {height:clamp(190px,100svh - 332px,57vh)}
 }
+
+.studio .book{background:#eee4d8;color:#462720;position:fixed;inset:0;margin:0;overflow:hidden;
+  border:0;padding:0;width:100vw;max-width:none;max-height:none;height:100dvh;overscroll-behavior:contain}
+.book[open]{display:flex;flex-direction:column}
+.book::backdrop{background:#29151294}
+.book iframe{border:0;flex:1;min-height:0;width:100%;background:#f3ebdf}
+.studio .bind{display:flex;align-items:center;gap:12px;background:#fffbf1;color:#39221a;
+  font-size:14px;border-bottom:1px solid #d6c0aa;padding:calc(7px + env(safe-area-inset-top)) max(3vw,env(safe-area-inset-right)) 7px max(3vw,env(safe-area-inset-left))}
+.studio .bind span{margin-right:auto}
+.book .bind button,.book .bookStatus button{min-height:44px;border:1px solid #9a755944;background:transparent;
+  color:#4d2920;border-radius:24px;white-space:nowrap;font-size:16px}
+.book .bind button:first-child{border-color:transparent}
+.book .bind .applyInk{color:#82261e;border-color:#8f30288a}
+.book .bind .getBook,.book .bookStatus button{background:#86291f;color:#fff7e6}
+.book button:focus-visible{outline-color:#942f1d}
+.studio .bookStatus{display:flex;align-items:center;justify-content:center;gap:12px;
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:95%;
+  background:#fff7e8;color:#4c3025;padding:12px;border-radius:20px;font-size:16px}
+@media (max-width:685px) {
+  .studio .bind{gap:4px;flex-wrap:wrap;padding:calc(4px + env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 4px max(8px,env(safe-area-inset-left))}
+  .studio .bind span{order:4;width:100%;text-align:center}
+  .book .bind button{padding:0 10px;gap:4px;font-size:15px}
+  .book .bind button:first-child{margin-right:auto;padding-inline:2px}
+  .book .bind .applyInk svg{display:none}
+}
+@media (orientation:landscape) and (max-height:500px){
+  .studio .bind{padding-block:1px;gap:6px}
+  .studio .bind span{width:auto;order:0;margin-right:auto;font-size:14px}
+  .book .bind button{font-size:14px;padding:0 9px}
+  .book .bind button:first-child{margin-right:0}
+}

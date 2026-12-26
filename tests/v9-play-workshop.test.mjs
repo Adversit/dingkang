@@ -25,9 +25,14 @@ function load(path, imports = {}) {
 const games = load('../lib/hub/game-catalog.ts', {'./catalog':catalog,'./theme':theme});
 const project = load('../components/motion-studio/project.ts');
 const studio = load('../components/motion-studio/MotionStudio.tsx',{
+  '../use-hydrated':load('../components/use-hydrated.ts'),
   './project':project,
   './paper':load('../components/motion-studio/paper.ts'),
   './gift-motion':load('../components/motion-studio/gift-motion.ts'),
+  './GiftSample':load('../components/motion-studio/GiftSample.tsx',{
+    './project':project,'./sample-contract':load('../components/motion-studio/sample-contract.ts'),
+    '@/lib/hub/tide-media':load('../lib/hub/tide-media.ts'),'./MotionStudio.module.css':{},
+  }),
   './soundtrack':load('../components/motion-studio/soundtrack.ts'),
   './media':load('../components/motion-studio/media.ts', {'./project':project}),
   '@/lib/hub/tide-media':load('../lib/hub/tide-media.ts'),
@@ -58,6 +63,8 @@ test('first paint protects the five saved games, both trips and six studio cover
     assert.equal(studios.match(/<button[^>]*disabled=/g).length,6);
     assert.equal(studios.match(/<img /g).length,6);
     assert.equal(html.match(/id="motion-studio"/g).length,1);
+    const workshop=html.split('id="motion-studio"')[1];
+    assert.match(workshop,/<fieldset\b[^>]*disabled=.*?<input[^>]*maxLength="12"/is);
     assert.match(html,/<section [^>]*id="motion-studio"[^>]*tabindex="-1"/i);
     assert.ok(html.indexOf('id="motion-studio"')>html.indexOf(studios));
     for(const [label,mode] of [['全程沙盘','sandbox'],['沿路飞览','flight']]){

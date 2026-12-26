@@ -36,3 +36,15 @@ export function giftView(t:number, portrait:boolean) {
     target:[.2*(1-reveal)+.29*shift,.5+.64*glide-.21*settle+.143*rise,.27*(1-reveal)-.36*shift] as const,
   };
 }
+
+// For the sample, reveal first, then lift the cover clear before separating the layers.
+export function layerPose(progress:number) {
+  if(progress<=1)return {cap:lidPose(1.9+progress*3.1),fruit:0,cups:0};
+  const open=lidPose(5);
+  const lift=ease(1,1.39,progress);
+  const home=1-ease(1.23,1.90,progress);
+  return {
+    cap:{x:open.x*home,y:open.y+(2.59-open.y)*lift,z:open.z*home,pitch:open.pitch*home,yaw:open.yaw*home},
+    fruit:1.31*ease(1.18,1.89,progress),cups:.60*ease(1.30,2,progress)
+  };
+}

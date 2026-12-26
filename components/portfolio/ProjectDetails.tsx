@@ -1,12 +1,13 @@
 'use client';
 
 import {useEffect,useRef,useState} from 'react';
-import {ArrowUpRight,Box,Compass,Play,Square,ArrowUp,ArrowRight,Check,TriangleAlert} from 'lucide-react';
+import {ArrowUpRight,Box,Compass,Gift,Play,Square,ArrowUp,ArrowRight,Check,TriangleAlert} from 'lucide-react';
 import {Chimes} from '@/lib/astra/music';
 import {presets,type Lens} from '@/lib/astra/instrument';
 import type {Work} from '@/lib/hub/portfolio';
 import type {HubThemeId} from '@/lib/hub/theme';
 import notes from '@/modules/zhizheng-research/lib/reading-notes.json';
+import {samplePath} from '../motion-studio/sample-contract';
 import {usePreviewSession} from './PreviewSession';
 import {trace} from './WorkPreview';
 import {roadProfile} from './road-profile';
@@ -149,6 +150,9 @@ export default function ProjectDetails({work,theme,disabled}:{work:Work;theme:Hu
           {work.maps.map(({url,label},i)=><a key={url} href={url} target="_blank" rel="noopener noreferrer">
             {i?<Compass size={19}/>:<Box size={19}/>}{label}<ArrowUpRight size={16}/>
           </a>)}
+          <a href={samplePath} target="_blank" rel="noopener noreferrer">
+            <Gift size={19}/>枣礼互动样册<ArrowUpRight size={16}/>
+          </a>
         </div>}
         <p>{work.decision}</p>
         {work.id==='hometown'?<div className={s.sources}>

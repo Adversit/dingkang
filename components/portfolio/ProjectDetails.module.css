@@ -120,6 +120,6 @@ header .jump.jump {
   .details .layout {padding-inline:9px}
   .details .demo {padding:9px}
   .line {gap:4px}
-  .details .destinations a {flex:1}
+  .details .destinations a {flex:1 0 auto}
   .details .line a {min-height:32px}
 }

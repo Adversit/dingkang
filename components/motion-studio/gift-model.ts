@@ -167,8 +167,7 @@ export function makePackage(image?:HTMLImageElement) {
     tag.material.map!.needsUpdate=true;
     design=next;
   }
-  function pose(t:number) {
-    const state=lidPose(t);
+  function placeLid(state:ReturnType<typeof lidPose>) {
     lid.position.copy(position(state));
     lid.quaternion.copy(orientation(state));
   }
@@ -182,7 +181,8 @@ export function makePackage(image?:HTMLImageElement) {
     });
     for(const m of materials) {m.map?.dispose();m.dispose();}
   }
-  return {product,finish,pose,dispose};
+  function pose(t:number) {placeLid(lidPose(t));}
+  return {product,tray,finish,pose,placeLid,dispose};
 }
 
 export async function modelFile(clip:Clip, image:HTMLImageElement|undefined, signal:AbortSignal, report:(ratio:number)=>void) {

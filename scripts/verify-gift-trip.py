@@ -18,6 +18,7 @@ parser.add_argument('base')
 parser.add_argument('--out', type=Path, required=True)
 parser.add_argument('--widths', type=int, nargs='+', default=[390, 1440, 844, 320])
 parser.add_argument('--video', action='store_true')
+parser.add_argument('--sample', action='store_true', help='Deliver an interactive box before returning to the workshop')
 parser.add_argument('--flat', action='store_true', help='Disable WebGL for the studio only')
 args = parser.parse_args()
 out = args.out
@@ -101,11 +102,38 @@ def run(browser, width):
         activate(button('看盒盖', modal))
         expect(modal.get_by_label('短片时间')).to_have_value('1.88')
         snap('cap')
+        if args.sample:
+            activate(button('互动样册',modal))
+            book=page.get_by_role('dialog',name='互动样册',exact=True)
+            view=book.frame_locator('iframe[title=礼盒试色与拆解]')
+            expect(view.locator('h1')).to_have_text('蓝印枣礼')
+            expect(view.locator('#maker')).to_have_text('西李庄 · 口头镇')
+            expect(button('下载样册',book)).to_be_enabled()
+            activate(button('薄荷',view))
+            expect(button('用此配色',book)).to_be_visible()
+            activate(button('拆解',view))
+            expect(view.locator('#dial')).to_have_value('200')
+            snap('sample')
+            png=save('保存透明图','sample-detail',view)
+            with Image.open(png) as img:
+                assert img.mode=='RGBA' and max(img.size)==1920
+            html=save('下载样册','sample',book)
+            body=html.read_text('utf8')
+            content=body.split('<script type="application/json" id="shanli-sheet-v1">')[1].split('</script>')[0]
+            picked=json.loads(content)['clip']
+            assert picked['title']=='蓝印枣礼' and picked['accent']=='#77e0ab'
+            activate(button('返回',book))
+            expect(book).to_have_count(0)
+            expect(button('朱砂',modal)).to_have_attribute('aria-pressed','true')
+            expect(modal.get_by_label('短片时间')).to_have_value('1.88')
+            report['sampleBytes']=html.stat().st_size
         activate(button('看内盒', modal))
         model = save('下载模型 GLB', 'model')
         report['model'] = inspect_model(model)
         data = json.loads(save('保存草稿', 'draft').read_text(encoding='utf8'))
         assert data['version']==2 and data['clip']['template']=='gift'
+        if args.sample:
+            assert picked['image']==data['clip']['image']
         photo = base64.b64decode(data['clip']['image'].split(',')[1])
         with Image.open(printable) as image, Image.open(BytesIO(photo)) as draft, \
                 Image.open(out/(tag+'-model-Cover_art.png')) as cover:

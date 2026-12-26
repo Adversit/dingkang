@@ -17,9 +17,11 @@ if (managedLinux && command === "build") {
 }
 
 // Keep the production bundle's environment out of the framework's dev process.
-const exhibit = spawnSync(process.execPath, [fileURLToPath(new URL("./build-hometown-kiosk.mjs", import.meta.url))], { stdio: "inherit" });
-if (exhibit.error) throw exhibit.error;
-if (exhibit.status !== 0) process.exit(exhibit.status ?? 1);
+for (const file of ["./build-hometown-kiosk.mjs", "./build-gift-sample.mjs"]) {
+  const exhibit = spawnSync(process.execPath, [fileURLToPath(new URL(file, import.meta.url))], { stdio: "inherit" });
+  if (exhibit.error) throw exhibit.error;
+  if (exhibit.status !== 0) process.exit(exhibit.status ?? 1);
+}
 
 // Import in this process so the preview owner retains its PID and signals.
 const cli = new URL(managedLinux

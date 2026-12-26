@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__HASH__'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>山礼开盒 · 丁康工作室</title>
+  <link rel="icon" href="data:,">
+  <style>/*__STYLE__*/</style>
+</head>
+<body>
+  <header>
+    <svg class="seal" viewBox="0 0 46 46" aria-hidden="true">
+      <rect x="1" y="1" width="44" height="44" rx="12" fill="currentColor"/>
+      <g fill="none" stroke="#fff3ce" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="5" y="5" width="36" height="36" rx="8" stroke-width=".8"/>
+        <path d="M10 30 21 13l9 17H10m15-9 4-6 7 15h-3m-15 3h14"/>
+        <circle cx="33" cy="12" r="2" fill="#fff3ce" stroke="none"/>
+      </g>
+    </svg>
+    <div><h1>山礼开盒</h1><p id="maker">行唐 · 太行东麓</p></div>
+    <a id="studio" href="https://dingkang.vercel.app/?space=play&amp;film=gift#motion-studio" rel="noreferrer">做我的礼盒
+      <svg viewBox="0 0 24 24"><path d="M5 19 18 6M7 6h11v11"/></svg>
+    </a>
+  </header>
+  <main>
+    <section aria-label="包装展示">
+      <div id="turn" tabindex="0" role="group" aria-label="拖动或用方向键旋转礼盒，按 0 回正">
+        <canvas id="product" aria-label="三维礼盒"></canvas>
+        <canvas id="paper" aria-label="礼盒平面样稿" hidden></canvas>
+        <div id="marks" aria-hidden="true" hidden>
+          <span>上盖</span><span>枣果</span><span>纸托</span><span>底盒</span>
+        </div>
+      </div>
+      <div id="tools">
+        <button id="rotate" title="自动转动" aria-label="自动转动" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" style="stroke-width:4"/></svg>
+          <svg viewBox="0 0 24 24"><path d="M4.5 12C3.12 11.2 2 10.6 2 9.3 2 6.7 6.85 5 12 5s10 1.7 10 4.3c0 2.47-4.6 4.38-10.5 4.38h-3M11 10l-3.5 3.75 3.5 3.75M12 20v.2"/></svg>
+        </button>
+        <label for="rotate" id="hint">拖动旋转</label>
+        <button id="reset" title="回正视角" aria-label="回正视角">
+          <svg viewBox="0 0 24 24"><path d="M3.4 4.5v6H9M3.5 10.5a8.4 8.4 0 1 1 .8 5"/></svg>
+        </button>
+        <button id="shot" title="保存当前角度的透明 PNG" aria-label="保存透明图">
+          <svg viewBox="0 0 24 24"><path d="M8 5l1.5-2h5L16 5h4c1.1 0 2 1 2 2v11q0 2-2 2H4q-2 0-2-2V7q0-2 2-2h4z"/><circle cx="12" cy="12.5" r="4"/><path d="M18 8h1"/></svg>
+          存透明图
+        </button>
+      </div>
+    </section>
+    <aside>
+      <div class="notes" aria-live="polite" aria-atomic="true">
+        <p id="detail"></p>
+        <h2 id="caption"></h2>
+        <p id="info"></p>
+      </div>
+      <div id="states" role="group" aria-label="展示方式">
+        <button data-mode="0">
+          <svg viewBox="0 0 46 40"><path d="m4 15 19-9 19 9-19 9zM4 15v12l19 9 19-9V15M23 24v12M4 19l19 9 19-9"/></svg>合盖
+        </button>
+        <button data-mode="1">
+          <svg viewBox="0 0 46 40"><path d="M5 19 9 3l29 6-2 9M4 22l19-8 19 8-19 8zM4 22v6l19 9 19-9v-6M23 30v7M10 20l19 8m-12-11 19 8m0-6-19 8m12-10-19 8"/></svg>开盒
+        </button>
+        <button data-mode="2">
+          <svg viewBox="0 0 46 40"><path d="m4 8 19-6 19 6-19 6zM12 17l-8 3 19 6 19-6-8-3M11 27l-7 3 19 7 19-7-7-3M23 18v3"/></svg>拆解
+        </button>
+      </div>
+      <div class="sweep">
+        <input id="dial" type="range" min="0" max="200" step="1" value="100" aria-label="开盒与拆解进度">
+      </div>
+      <div id="colors" role="group" aria-label="更换纸色"><p>纸色 <strong id="ink"></strong></p></div>
+    </aside>
+  </main>
+  <div id="notice" role="status">正在展开礼盒…</div>
+  <noscript>请在允许 JavaScript 的浏览器中打开样册。</noscript>
+  <script type="application/json" id="shanli-sheet-v1"></script>
+  <script>/*__VIEWER__*/</script>
+</body>
+</html>

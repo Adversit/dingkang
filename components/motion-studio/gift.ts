@@ -1,15 +1,17 @@
-import * as T from 'three';
+import {giftStage} from './gift-stage';
 import {readImage} from './image';
 import type {Clip, Painter} from './project';
 import {coverPrint, legend, spotlight, stock, surface} from './gift-art';
 import {ease} from './gift-motion';
-import {makePackage, modelFile} from './gift-model';
+import {modelFile} from './gift-model';
 
-function overhead(image?:HTMLImageElement):Painter {
+export function overhead(image?:HTMLImageElement,isolated=false):Painter {
   const face=surface(1024,1024);
   let design='';
   return (c,t,clip)=>{
-    const {x,y,s}=spotlight(c,t,clip);
+    const {width,height}=c.canvas;
+    if(isolated)c.clearRect(0,0,width,height);
+    const {x,y,s}=isolated?{x:width/2,y:height/2,s:Math.min(width,height)*1.02}:spotlight(c,t,clip);
     const key=clip.seed+clip.accent;
     if(key!==design){coverPrint(face,clip,image);design=key;}
     const {gold,shade,paper}=stock(clip);
@@ -35,7 +37,7 @@ function overhead(image?:HTMLImageElement):Painter {
     c.shadowColor='#060b0cd9';c.shadowBlur=s*.026;
     c.drawImage(face.canvas,-.51,-.51,1.02,1.02);
     c.restore();
-    legend(c,t,clip);
+    if(!isolated)legend(c,t,clip);
   };
 }
 
@@ -45,44 +47,8 @@ export async function createGift(src:string|undefined,onLost:()=>void) {
   const canvas=document.createElement('canvas');
   const gl=canvas.getContext('webgl2',{antialias:true,alpha:true});
   if(!gl)return {paint:overhead(image),mode:'flat' as const,model};
-  const renderer=new T.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true});
-  renderer.setClearColor(0,0);
-  renderer.shadowMap.enabled=true;
-  renderer.shadowMap.type=T.PCFShadowMap;
-  const pack=makePackage(image);
-  const scene=new T.Scene();
-  pack.product.traverse(node=>{
-    if(node instanceof T.Mesh) {
-      node.castShadow=true;
-      node.receiveShadow=true;
-    }
-  });
-  const plane=new T.Mesh(new T.PlaneGeometry(32,32),new T.ShadowMaterial({opacity:.19}));
-  plane.rotation.x=-Math.PI/2;plane.position.y=-.002;
-  plane.receiveShadow=true;
-  const shade=surface(384,384);
-  shade.shadowBlur=18;
-  shade.shadowColor='#100603';
-  shade.fillStyle='#100603';
-  shade.fillRect(51,51,282,282);
-  const shadow=new T.Mesh(new T.PlaneGeometry(3,3),
-    new T.MeshBasicMaterial({map:new T.CanvasTexture(shade.canvas),transparent:true,opacity:.71,depthWrite:false}));
-  shadow.rotation.x=-Math.PI/2;
-  shadow.position.set(.049,-.0008,-.053);
-  const key=new T.DirectionalLight(0xffebd3,2.33);
-  key.position.set(-3,7,3.1);
-  key.castShadow=true;
-  Object.assign(key.shadow.camera,{left:-3.1,right:3.1,bottom:-3.23,top:3.23,near:2,far:16});
-  key.shadow.camera.updateProjectionMatrix();
-  key.shadow.mapSize.set(1024,1024);
-  key.shadow.bias=-.00016;key.shadow.normalBias=.009;key.shadow.radius=7;
-  const edge=new T.DirectionalLight(0xffc274,1.85);
-  edge.position.set(5.5,2,-4.6);
-  const strip=new T.DirectionalLight(0xfff2d4,1.2);
-  scene.add(pack.product,plane,shadow,key,edge,strip,new T.HemisphereLight(0xfff6eb,0xb67d57,1.22));
-
-  const camera=new T.PerspectiveCamera(25,1,.05,40);
-  canvas.addEventListener('webglcontextlost',onLost);
+  const {pack,scene,renderer,camera,strip,dispose}=giftStage(canvas,gl,image,onLost);
+  const center=camera.position.clone();
   const paint:Painter=(c,t,clip)=>{
     const {width:w,height:h}=c.canvas;
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
@@ -94,7 +60,7 @@ export async function createGift(src:string|undefined,onLost:()=>void) {
     strip.position.set(2.8-arc*5,2,4.82);
     strip.intensity=1.05+Math.sin(Math.PI*arc)*1.35;
     const distance=h*height/(2*s*Math.tan(camera.fov*Math.PI/360));
-    const center=new T.Vector3(...target);
+    center.set(...target);
     camera.position.setFromSphericalCoords(distance,Math.PI/2-angle,theta).add(center);
     camera.lookAt(center);
     camera.aspect=w/h;camera.updateProjectionMatrix();
@@ -104,10 +70,5 @@ export async function createGift(src:string|undefined,onLost:()=>void) {
     c.drawImage(canvas,0,0,w,h);
     legend(c,t,clip);
   };
-  return {paint,mode:'three' as const,model,dispose(){
-    canvas.removeEventListener('webglcontextlost',onLost);
-    shadow.geometry.dispose();shadow.material.map?.dispose();shadow.material.dispose();
-    pack.dispose();plane.geometry.dispose();plane.material.dispose();key.shadow.dispose();
-    renderer.dispose();renderer.forceContextLoss();
-  }};
+  return {paint,mode:'three' as const,model,dispose};
 }
