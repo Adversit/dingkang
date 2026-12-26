@@ -6,7 +6,8 @@ import {CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Circle, Clo
 import {buildMonthGrid, formatDateHeading, formatMonthHeading, getAllPlans, getAllRecords,
   getDayItems, monthKeyOf, type CalendarCell, type WorkPlan} from '@/lib/hub/workspace-calendar';
 import type {useWorkspaceCalendar} from '@/lib/hub/use-workspace-calendar';
-import WorkspaceCalendarComposer, {CalendarFields,downloadCalendar,statusText} from './WorkspaceCalendarComposer';
+import WorkspaceCalendarComposer, {CalendarFields,composerReview,downloadCalendar,statusText} from './WorkspaceCalendarComposer';
+import WorkspaceCalendarOpenings from './WorkspaceCalendarOpenings';
 import styles from './WorkspaceCalendar.module.css';
 
 type Controller = ReturnType<typeof useWorkspaceCalendar>;
@@ -198,6 +199,7 @@ export default function WorkspaceCalendar({calendar,authenticated,onSignIn,signI
   const locked=!!(saving||loading||conflict||series);
   const day=getDayItems(months,selectedDate);
   const all=getAllPlans(months);
+  const review=composerReview(calendar,all);
   const waiting=all.filter(p=>p.status!=='done'&&p.date!==selectedDate);
   const other=[...waiting.filter(p=>p.date>=today),...waiting.filter(p=>p.date<today).reverse()].slice(0,3);
   const hasDay=day.records.length||day.plans.length;
@@ -227,9 +229,12 @@ export default function WorkspaceCalendar({calendar,authenticated,onSignIn,signI
 
   return <section className={styles.workspace} aria-label="个人工作台与日历" id="workspace-calendar">
     <header className={styles.header}>
-      <div className={styles.heading}><CalendarDays/><h2>工作空间日历</h2></div>
+      <div className={styles.heading}><CalendarDays/><h2 aria-label="工作空间日历"><span>工作空间</span>日历</h2></div>
       <div className={styles.headerActions}>
         <button type="button" disabled={locked} onClick={()=>choose(today)}>今天</button>
+        <WorkspaceCalendarOpenings key={calendar.ownerKey} existing={all} preview={review.preview}
+          authenticated={authenticated} selectedDate={selectedDate}
+          blocked={locked||!!readError||draft?.mode==='edit'||(review.kind==='plan'&&!review.quick&&!!review.text.trim())}/>
         {authenticated&&<button ref={historyRef} type="button" aria-expanded={historyOpen} aria-controls="calendar-history"
           onClick={()=>setHistoryOpen(!historyOpen)}>{historyOpen?<X/>:<History/>}历史总览</button>}
       </div>
@@ -259,7 +264,7 @@ export default function WorkspaceCalendar({calendar,authenticated,onSignIn,signI
             <span role="status" className={styles.status}>{loading?'正在读取…':saving?'保存中…':saveNotice||'北京时间'}</span>
           </div>
           <Feedback calendar={calendar}/>
-          <WorkspaceCalendarComposer calendar={calendar} authenticated={authenticated} existing={all} onSignIn={onSignIn} signInLabel={signInLabel}/>
+          <WorkspaceCalendarComposer calendar={calendar} authenticated={authenticated} review={review} onSignIn={onSignIn} signInLabel={signInLabel}/>
         </div>
         {authenticated&&!loading&&!readError&&<div className={styles.list} data-calendar-surface="true">
           {hasDay?<><Entries calendar={calendar} locked={locked} kind="plan"/>

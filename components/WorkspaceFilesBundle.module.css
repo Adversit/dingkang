@@ -1,0 +1,71 @@
+.packet{
+  container:packet / inline-size;
+  margin:14px 0 10px;
+  color:var(--hub-text);background:var(--hub-surface-strong);
+  padding:0 14px 14px;border:1px solid var(--hub-line);border-radius:10px;
+  min-width:0;
+}
+.title,.title h3,.packet button,.list li,.actions,.actions span,.naming,.naming label,.success{
+  display:flex;align-items:center;gap:8px;
+}
+.title,.actions{justify-content:space-between;flex-wrap:wrap;gap:4px}
+.packet .title h3{font-size:16px;font-weight:700;margin:0}
+.packet button{justify-content:center;min-height:44px;line-height:1.5;padding:6px;color:var(--hub-accent);font-size:15px}
+.packet .list{list-style:none;margin:0;padding:0;max-height:min(275px,33dvh);overflow:auto;overscroll-behavior:contain}
+.list li{border-top:1px solid var(--hub-line);font-size:16px;line-height:1.55}
+.list span{min-width:0;flex:1;overflow-wrap:anywhere;padding-block:6px}
+.list small,.packet .actions span,.packet .success{display:flex;font-size:14px;line-height:1.5;color:var(--hub-muted)}
+.list span small{display:block}
+.list button{min-width:42px;color:var(--hub-text)}
+.packet .list button:focus-visible{outline-offset:-4px}
+.packet .naming{flex-wrap:wrap;justify-content:space-between;margin-bottom:10px;border-block-start:1px solid var(--hub-line);padding-top:10px}
+.naming label{font-size:16px}
+.naming label:first-child{flex:1;min-width:min(100%,200px);white-space:nowrap}
+.naming label:last-child{min-height:44px;cursor:pointer}
+.naming input[type=text]{min-height:44px;min-width:0;width:100%;font-size:16px;padding:6px 10px;border:1px solid var(--hub-border-strong);border-radius:7px}
+.naming input[type=checkbox]{accent-color:var(--hub-accent);height:18px;width:18px}
+.actions .download{min-height:46px;padding-inline:16px;font-size:16px;color:var(--hub-accent-text);background:var(--hub-accent);border-radius:8px;font-weight:650}
+.packet .success{overflow-wrap:anywhere;margin-top:9px}
+.dock{position:sticky;bottom:max(8px,env(safe-area-inset-bottom));z-index:2;min-width:0;--sheet:#fff}
+:global(.theme-night-harbor) .dock{--sheet:#0b2027}
+:global(.theme-cozy) .dock{--sheet:#fffdf5}
+.dock .packet.packet,.dock .issue{background:var(--sheet);box-shadow:0 5px 23px #243f622c}
+.dock .packet{max-height:70dvh;overflow:auto;scroll-margin-block:102px 16px}
+.dock .packet[data-folded=true]{
+  display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"title data actions" "result result result";
+  padding:9px 12px;align-items:center;gap:0 16px;
+}
+.dock .title{grid-area:title}
+.summary{grid-area:data;color:var(--hub-muted);font-size:14px;overflow-wrap:anywhere}
+.dock .toggle{font-weight:700;font-size:16px;color:var(--hub-text);padding-inline:3px}
+.dock .toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+.dock .actions{grid-area:actions;justify-content:flex-end;gap:6px 20px}
+.dock .success{grid-area:result}
+.packet[data-folded=true]:has(.actions [role=status]){display:flex;justify-content:space-between;flex-wrap:wrap}
+.issue.issue{color:var(--hub-text);background:#eb8d4120;border-left:3px solid #be6732;padding:9px 12px;overflow-wrap:anywhere;margin-block:10px;font-size:16px}
+:global(.theme-kinetic) .packet{border-radius:16px}
+:global(.theme-kinetic) .actions button{border-radius:30px}
+:global(.theme-night-harbor) .packet{background:#0b2027e6}
+:global(.theme-cozy) .packet{background:#fffdf5;border-color:#d7c499;border-radius:6px}
+:global(.theme-cozy) .list li{border-top-style:dashed}
+@container packet (max-width:400px){
+  .packet .title{gap:2px}
+  .packet .title h3{font-size:15px}
+  .title h3 svg{display:none}
+  .title button{padding:4px 0;font-size:14px}
+  .list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 4px;padding-block:6px}
+  .list span{padding:0}
+  .list button{grid-area:1 / 2 / 3 / 2}
+  .packet .actions{gap:7px}
+  .actions button{width:100%}
+  .packet .naming{gap:0}
+  .packet .naming label:first-child{min-width:100%}
+}
+@media(max-width:640px){
+  .dock .packet[data-folded=true]{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"title actions" "data data" "result result";gap:3px 5px;padding:8px 10px}
+  .dock .packet[data-folded=true] .download{padding-inline:10px;font-size:15px}
+  .dock .packet[data-folded=true] .download svg{display:none}
+  .dock .toggle{padding-inline:0;font-size:15px;gap:3px}
+  .dock .packet[data-folded=true]:has(.actions [role=status]){display:block}
+  .dock .packet .actions{justify-content:center}
+}

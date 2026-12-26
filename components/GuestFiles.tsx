@@ -1,11 +1,12 @@
 'use client';
 
 import {useRef, useState} from 'react';
-import {ArrowUpRight, Check, FileCheck2, FolderSearch, KeyRound, LoaderCircle, X} from 'lucide-react';
+import {Archive, ArrowUpRight, Check, FileCheck2, FolderSearch, KeyRound, LoaderCircle, Plus, X} from 'lucide-react';
 import {maxBackupBytes,parseBackupText} from '@/lib/hub/backup-preview';
 import {GAME_IMPORT_METADATA} from '@/lib/hub/legacy-import';
 import {moduleById} from '@/lib/hub/catalog';
 import {WORKSPACE_CALENDAR_MODULE_ID} from '@/lib/hub/workspace-calendar';
+import WorkspaceFilesBundle, {useFileBundle} from './WorkspaceFilesBundle';
 import styles from './GuestFiles.module.css';
 
 type Summary={items:{id:string;count:number}[];warnings:string[]};
@@ -20,6 +21,9 @@ export default function GuestFiles({ownerOnly,login,onSignIn,onCalendar}:{
   ownerOnly:boolean;login:string;onSignIn:()=>void;onCalendar:()=>void;
 }){
   const file=useRef<HTMLInputElement>(null);
+  const bundle=useFileBundle();
+  const [over,setOver]=useState(false);
+  const packed=!!bundle.items.length;
   const [game,setGame]=useState('auto');
   const [summary,setSummary]=useState<Summary>();
   const [error,setError]=useState('');
@@ -27,6 +31,17 @@ export default function GuestFiles({ownerOnly,login,onSignIn,onCalendar}:{
   function clear(){
     setSummary(undefined);
     setError('');
+  }
+  function choose(multiple:boolean) {
+    const picker=file.current!;
+    picker.accept=multiple?'':'.json,application/json';
+    picker.multiple=multiple;
+    picker.click();
+  }
+  function add(files:FileList) {
+    if (!files.length||bundle.busy) return;
+    const fresh=Array.from(files,local=>({id:crypto.randomUUID(),name:local.name,size:local.size,local}));
+    bundle.replace([...bundle.items,...fresh]);
   }
   async function preview(files:FileList){
     if(busy||!files.length)return;
@@ -47,23 +62,50 @@ export default function GuestFiles({ownerOnly,login,onSignIn,onCalendar}:{
     <header><h1 id="guest-files">文件与存档</h1>
       <button type="button" className={styles.link} onClick={onCalendar}>本机排期<ArrowUpRight size={17}/></button>
     </header>
+    <input type="file" ref={file} hidden accept=".json,application/json" onChange={e=>{
+      const input=e.currentTarget;
+      if(input.files) {
+        if (input.multiple) add(input.files);
+        else void preview(input.files);
+      }
+      input.value='';
+    }}/>
     <div className={styles.grid}>
+      <section className={styles.sorter} aria-labelledby="bundle-heading"
+        onDragOver={e=>{e.preventDefault();if(!bundle.busy)setOver(true);}}
+        onDragLeave={e=>{if (!e.currentTarget.contains(e.relatedTarget as Node|null)) setOver(false);}}
+        onDrop={e=>{
+          e.preventDefault();
+          setOver(false);
+          if (bundle.busy) return;
+          if (Array.from(e.dataTransfer.items).some(item=>item.webkitGetAsEntry?.()?.isDirectory)) {
+            bundle.setIssue('请打开文件夹后选择里面的文件。');
+            return;
+          }
+          add(e.dataTransfer.files);
+        }}>
+        <div className={styles.drop} data-over={over} data-packed={packed}>
+          <div className={styles.folder} aria-hidden="true"><i/><i/><b><Archive/></b></div>
+          <h2 id="bundle-heading">本机打包</h2>
+          <p>把多份文件整理成 ZIP，内容不上传。</p>
+          <button className={styles.start} type="button" onClick={()=>choose(true)} disabled={bundle.busy}>
+            <Plus size={19}/>{packed?'继续添加':'选择文件'}
+          </button>
+          <span className={styles.hint}>可拖入文件，最多 50 份，共 32 MiB</span>
+        </div>
+        <WorkspaceFilesBundle bundle={bundle}/>
+      </section>
       <section className={styles.local} aria-busy={busy} aria-labelledby="local-check"
         onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();void preview(e.dataTransfer.files);}}>
         <div className={styles.caption}>
-          <div className={styles.illustration} aria-hidden="true"><FolderSearch size={54} strokeWidth={1.6}/></div>
-          <div><h2 id="local-check">检查备份</h2><p>文件只在本机读取，查看它包含哪些应用。</p></div>
+          <FolderSearch size={28} strokeWidth={1.6}/>
+          <div><h2 id="local-check">检查备份</h2><p>在本机查看备份里有哪些应用。</p></div>
         </div>
         <div className={styles.picker}>
-          <button type="button" className={styles.choose} onClick={()=>file.current?.click()} disabled={busy}>
+          <button type="button" className={styles.choose} onClick={()=>choose(false)} disabled={busy}>
             {busy?<LoaderCircle className="hub-spin" size={20}/>:<FileCheck2 size={20}/>}
             {busy?'检查中':summary?'换一份备份':'选择备份文件'}
           </button>
-          <input type="file" ref={file} hidden accept=".json,application/json" onChange={e=>{
-            const input=e.currentTarget;
-            if(input.files)void preview(input.files);
-            input.value='';
-          }}/>
           <span>可拖入 JSON，最大 34 MiB</span>
         </div>
         <details><summary>检查旧游戏存档</summary>
@@ -84,7 +126,7 @@ export default function GuestFiles({ownerOnly,login,onSignIn,onCalendar}:{
         </div>}
       </section>
       <section className={styles.cloud}>
-        <KeyRound size={26}/><h2>云端空间</h2>
+        <h2><KeyRound size={23}/>云端空间</h2>
         <p>{ownerOnly?'当前仅站主可以管理云端文件。访客可在日历、游戏和作品中下载自己的成果。':'用自己的账号登录后，可管理个人文件、同步存档和恢复备份。'}</p>
         <button type="button" onClick={onSignIn}>{login}<ArrowUpRight size={17}/></button>
       </section>
