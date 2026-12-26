@@ -12,7 +12,7 @@ const purposes: Record<string, RegExp> = {
   'agent-architecture-journey': /智能体|学agent|agent架构|mcp/i,
   'wandeng-evening': /聊聊|聊天|陪伴|心情|手账|日记|复盘|信笺|插画信纸/,
   'pocket-arcade-ten': /小游戏|玩一会|打发时间|星海|风铃|口袋游乐场|接力|数字群岛/,
-  'xilizhuang-koutou': /家乡|赶集|老家|乡村|西[李里]?庄|行唐|口头[镇真]|口头水库|葛头镇|枣园|印蓝布|印花布|摘红枣|配乐飞览|乡路|村镇地图|卫星图|村子.{0,2}布局|骑行|单车|骑车|kml|谷歌(?:地图|地球)|googleearth|googlemaps?/i,
+  'xilizhuang-koutou': /家乡|赶集|老家|乡村|西[李里]?庄|行唐|口头[镇真]|口头水库|葛头镇|枣园|印蓝布|印花布|摘红枣|飞览|全程沙盘|三维沙盘|3d沙盘|纸鸢同行|放风筝|村口台球|打台球|打扑克|口头纸牌|山径闯关|石兽守关|蓝印对花|颗粒度对齐|山谷合奏|枣舟过河|乡路|村镇地图|卫星图|村子.{0,2}布局|骑行|单车|骑车|kml|谷歌(?:地图|地球)|googleearth|googlemaps?/i,
   'jlu-campus': /吉大|校园|吉林大学/,
   'mistbound-letters': /送信|邮船|雾海来信|邮航/,
   'starfall-creature-isles': /救援|营救|星宇同行|星屿/,
@@ -21,9 +21,19 @@ export function requestedMapPlace(search:string):MapPlace {
   const q=search.replace(/\s+/g,'').toLowerCase();
   const village=/西[里李]?庄|村子|村里/.test(q);
   const town=/口头[镇真]|镇上|镇子/.test(q);
+  if(/村口台球|打台球/.test(q))return 'pool';
+  if(/口头纸牌|打扑克/.test(q))return 'cards';
+  if(/山径闯关/.test(q))return 'ridge';
+  if(/石兽守关/.test(q))return 'guardian';
+  if(/蓝印对花|颗粒度对齐/.test(q))return 'indigo';
+  if(/山谷合奏/.test(q))return 'echo';
+  if(/枣舟过河/.test(q))return 'ferry';
+  if(/纸鸢同行|放风筝/.test(q))return 'kite';
+  if(/飞览/.test(q))return 'flight';
+  if(/沙盘/.test(q))return 'sandbox';
   if(/骑车|骑行|单车/.test(q))return 'ride';
   if(village&&town&&/到|至|→/.test(q))return 'route';
-  if(!/布局|街巷|卫星图|实景|地图|路网|路线|飞览|航拍|地形|kml|谷歌(?:地图|地球)|googleearth|googlemaps?/.test(q))return null;
+  if(!/布局|街巷|卫星图|实景|地图|路网|路线|航拍|地形|kml|谷歌(?:地图|地球)|googleearth|googlemaps?/.test(q))return null;
   if(village&&town)return 'route';
   if(/水库/.test(q))return 'lake';
   if(village)return 'village';

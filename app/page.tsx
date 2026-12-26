@@ -7,7 +7,7 @@ import {requestedMapPlace} from '@/lib/hub/launchpad';
 import {portfolioPath,workFor,type WorkId} from '@/lib/hub/portfolio';
 import PreviewSession from '@/components/portfolio/PreviewSession';
 import {hubSpaces,moduleById,type HubModule,type ModuleCategory} from '@/lib/hub/catalog';
-import {hubThemes,defaultAppearance,parseAppearance,themeById,themeVariables,parseThemeId,appearanceForRoute,buildHubUrl,hometownId,hometownPlace,parseMapPlace,type MapPlace,type HubThemeId,type HubAppearance} from '@/lib/hub/theme';
+import {hubThemes,defaultAppearance,parseAppearance,themeById,themeVariables,parseThemeId,appearanceForRoute,buildHubUrl,hometownId,hometownPlace,parseMapPlace,mapWelcome,type MapPlace,type HubThemeId,type HubAppearance} from '@/lib/hub/theme';
 import {GAME_IMPORT_METADATA} from '@/lib/hub/legacy-import';
 import {parseBackupText,maxBackupBytes,prepareBackupPreview,type BackupPreview} from '@/lib/hub/backup-preview';
 import {useWorkspaceCalendar} from '@/lib/hub/use-workspace-calendar';
@@ -57,8 +57,6 @@ async function result<T=Stored>(response:Response):Promise<T>{
 }
 type RouteParams=Record<string,string|string[]|undefined>;
 const firstRouteValue=(value:RouteParams[string])=>Array.isArray(value)?value[0]:value;
-
-const mapWelcome={route:'村镇全程',village:'西李庄村',town:'口头镇',lake:'口头水库',ride:'骑车赶集'};
 
 function FrameLoading({module,place}:{module:HubModule;place:MapPlace}){
   const hometown=module.id===hometownId;

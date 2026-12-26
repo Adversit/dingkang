@@ -122,7 +122,10 @@ test('use visitor language to open a local output or a specific geographical vie
 
 test('route requests have a bounded map destination and ordinary play keeps its entrance',()=>{
   for(const [q,dest] of [
-    ['我要看西里庄村子的布局','village'], ['西李庄村街巷','village'],
+    ['全程沙盘','sandbox'],['西李庄到口头镇的三维沙盘','sandbox'],['沿路飞览','flight'],['西里庄飞览','flight'],
+    ['村口台球','pool'],['口头纸牌','cards'],['山径闯关','ridge'],['石兽守关','guardian'],
+    ['蓝印对花','indigo'],['颗粒度对齐','indigo'],['山谷合奏','echo'],['枣舟过河','ferry'],
+    ['纸鸢同行','kite'],['双人放风筝','kite'],['我要看西里庄村子的布局','village'], ['西李庄村街巷','village'],
     ['我想看口头镇的地图','town'], ['口头真的布局','town'], ['口头水库航拍','lake'],
     ['从西李庄到口头镇的路线','route'], ['西里庄到口头镇','route'], ['下载 KML','route'],
     ['Google Maps','route'],['谷歌地图','route'],['谷歌地球 西里庄','village'],['Google Map 口头镇','town'],['骑车赶集','ride'],['骑行从西里庄到口头镇','ride'],['Google Earth','route'], ['我想去赶集',null], ['西李庄到口头集',null], ['口头镇',null], ['', null],

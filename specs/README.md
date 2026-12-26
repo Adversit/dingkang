@@ -12,6 +12,7 @@
 | 008 | V6 四套界面、独立小游戏、多用户身份和十项重构 | [需求](008-rebuild/spec.md) · [接口](008-rebuild/plan.md) · [任务](008-rebuild/tasks.md) · [验收](008-rebuild/TEST-RECORD.md) |
 | 009 | V7 子界面、精选游戏、西李庄与口头镇、Astra 动态展厅 | [规格](009-experiences/spec.md) · [方案](009-experiences/plan.md) · [进度](009-experiences/tasks.md) · [验收](009-experiences/TEST-RECORD.md) |
 | 010 | V8 行唐实景、地图参照、交互作品与实用工具 | [需求](010-journey/spec.md) · [方案](010-journey/plan.md) · [十项追踪](010-journey/tasks.md) · [验收](010-journey/TEST-RECORD.md) |
+| 011 | V9 在线沙盘、动态工作站、工具内页和创作配方 | [需求](011-workspace-live/spec.md) · [方案](011-workspace-live/plan.md) · [十项追踪](011-workspace-live/tasks.md) · [验收](011-workspace-live/TEST-RECORD.md) |
 
 001 和 002 保存各次改造形成的版本材料。003 按已入库源码重建横跨各版本的产品基线。004–006 的实施状态以各自任务表为准。新增功能从[项目宪章](../.specify/memory/constitution.md)和[仓库工作流](../.specify/workflows/speckit/workflow.yml)开始。
 

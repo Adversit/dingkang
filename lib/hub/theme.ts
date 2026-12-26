@@ -86,10 +86,16 @@ export function appearanceForRoute(saved:HubAppearance,urlTheme:HubThemeId|null)
   return {...saved,theme:urlTheme||saved.theme};
 }
 export const hometownId = 'xilizhuang-koutou';
-export function parseMapPlace(value:unknown) {
-  return value==='route'||value==='village'||value==='town'||value==='lake'||value==='ride' ? value : null;
+export const mapWelcome={
+  route:'村镇全程',village:'西李庄村',town:'口头镇',lake:'口头水库',ride:'骑车赶集',
+  sandbox:'全程三维沙盘',flight:'沿路飞览',kite:'纸鸢同行',
+  pool:'村口台球',cards:'口头纸牌',ridge:'山径闯关',guardian:'石兽守关',
+  indigo:'蓝印对花',echo:'山谷合奏',ferry:'枣舟过河',
+} as const;
+export type MapPlace = keyof typeof mapWelcome | null;
+export function parseMapPlace(value:unknown):MapPlace {
+  return typeof value==='string'&&Object.hasOwn(mapWelcome,value)?value as keyof typeof mapWelcome:null;
 }
-export type MapPlace = ReturnType<typeof parseMapPlace>;
 
 export function hometownPlace(moduleId:string|null|undefined,query:URLSearchParams):MapPlace {
   if(moduleId!==hometownId || query.getAll('app').length>1)return null;
