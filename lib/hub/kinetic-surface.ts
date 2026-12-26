@@ -59,15 +59,15 @@ export class Parts {
     const geo=source.index?source.toNonIndexed():source;
     geo.deleteAttribute('uv');
     const n=geo.getAttribute('position').count;
-    const finish=new Float32Array(n*4);
-    const r=(color>>16)/255, g=(color>>8&255)/255, b=(color&255)/255;
+    const finish=new Uint8Array(n*4);
+    const r=color>>16, g=color>>8&255, b=color&255, reflectivity=Math.round(metal*255);
     for(let i=0;i<n;i++){
       finish[4*i]=r;
       finish[4*i+1]=g;
       finish[4*i+2]=b;
-      finish[4*i+3]=metal;
+      finish[4*i+3]=reflectivity;
     }
-    geo.setAttribute('finish',new T.BufferAttribute(finish,4));
+    geo.setAttribute('finish',new T.BufferAttribute(finish,4,true));
     geo.applyQuaternion(new T.Quaternion().setFromEuler(new T.Euler(...angles)));
     geo.translate(...point);
     this.solids.push(geo);
@@ -79,11 +79,13 @@ export class Parts {
   }
 
   orb(point:Point, radius:number, color:number, metal=0) {
-    this.add(new T.SphereGeometry(radius,18,12),point,color,zero,metal);
+    // Rail ticks and the pins of the drum project to just a few pixels.
+    const tiny=radius<=.05;
+    this.add(new T.SphereGeometry(radius,tiny?8:18,tiny?5:12),point,color,zero,metal);
   }
 
   rod(point:Point, radius:number, length:number, color:number, angles:Point=zero, metal=0, top=radius) {
-    this.add(new T.CylinderGeometry(top,radius,length,24),point,color,angles,metal);
+    this.add(new T.CylinderGeometry(top,radius,length,radius<.1?14:24),point,color,angles,metal);
   }
 
   ring(point:Point, radius:number, tube:number, color:number, angles:Point=zero, metal=0) {

@@ -3,6 +3,7 @@ import argparse
 from contextlib import contextmanager
 from itertools import combinations
 import json
+from math import hypot
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -23,7 +24,20 @@ GL = """() => {
             const item={frames:0,renderer:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'WebGL 2'};
             const clear=gl.clear;
             gl.watched=true;
-            gl.clear=function(...args){item.frames++;return clear.apply(this,args);};
+            gl.clear=function(...args){
+                item.frames++;
+                item.calls=0;
+                item.triangles=0;
+                return clear.apply(this,args);
+            };
+            for(const kind of ['drawArrays','drawElements']){
+                const draw=gl[kind];
+                gl[kind]=function(...args){
+                    item.calls++;
+                    if(args[0]===gl.TRIANGLES)item.triangles+=args[kind==='drawArrays'?2:1]/3;
+                    return draw.apply(this,args);
+                };
+            }
             this.addEventListener('webglcontextlost',()=>{item.lost=true;});
             graphics.push(item);
         }
@@ -107,24 +121,26 @@ def still(page):
 
 def turn(page,touch=False):
     key=button(page,'向右转动轨道')
+    old=page.locator(LIVE).evaluate("h=>h.querySelector('[data-lit]')?.dataset.tool??null")
     key.tap() if touch else key.click()
-    page.wait_for_function("""() => {
+    page.wait_for_function("""old => {
       const el=document.querySelector('[data-lit]');
-      if(!el)return false;
+      if(!el||el.dataset.tool===old)return false;
       const b=el.getBoundingClientRect(), a=el.parentElement.getBoundingClientRect();
       const ratio=(b.x+b.width/2-a.x-a.width/2) / parseFloat(el.parentElement.style.getPropertyValue('--unit'));
       return Math.abs(ratio+2.64805)<.007;
-    }""")
+    }""",arg=old)
 
 
 def targets(page):
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
     items=page.locator('.orbit-universe button[data-tool]').evaluate_all("""buttons=>buttons.map(b=>{
         const rect=b.getBoundingClientRect(), label=b.querySelector('span').getBoundingClientRect();
-        function owns(r) {
-          return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')===b;
+        function owns(r,x=.5,y=.5) {
+          return document.elementFromPoint(r.x+r.width*x,r.y+r.height*y)?.closest('button')===b;
         }
-        return {id:b.dataset.tool,hit:owns(rect)&&owns(label),
+        const labelHit=[.25,.5,.75].every(x=>[.15,.5,.85].every(y=>owns(label,x,y)));
+        return {id:b.dataset.tool,hit:owns(rect)&&labelHit,
            size:[rect.width,rect.height],label:[label.left,label.top,label.right,label.bottom]};
     })""")
     assert [x['id'] for x in items]==TOOLS
@@ -170,7 +186,7 @@ def layouts(browser,args,width):
         assert g.evaluate('key=>localStorage.getItem(key)',KEY)=='3d'
 
 
-def touch_drag(g,begin,end,mode='touchEnd'):
+def touch_drag(g,begin,end,mode='touchEnd',slow=False):
     cdp=g.context.new_cdp_session(g)
     def point(x,y):
         return [dict(x=x,y=y,id=1)]
@@ -178,8 +194,12 @@ def touch_drag(g,begin,end,mode='touchEnd'):
         cdp.send('Input.dispatchTouchEvent',dict(type=action,touchPoints=pts))
     x,y=begin
     dispatch('touchStart',point(x,y))
+    if slow:
+        g.wait_for_timeout(240)
     for step in range(1,11):
         dispatch('touchMove',point(x+(end[0]-x)*step/10,y+(end[1]-y)*step/10))
+        if slow and step==1:
+            g.wait_for_timeout(100)
     dispatch(mode,[])
     cdp.detach()
 
@@ -206,15 +226,57 @@ def inputs(browser,args,width):
         end=item.bounding_box()
         assert g.url==page_url and abs(end['x']-initial['x'])>dx/3,(g.url,initial,end)
         result['dragDelta']=end['x']-initial['x']
+        # A low first delta must not trigger magnetic snap while contact continues.
+        start_x=end['x']+end['width']/2
+        start_y=end['y']+end['height']/2
+        if touch:
+            touch_drag(g,(start_x,start_y),(start_x-dx,start_y),slow=True)
+        else:
+            g.mouse.move(start_x,start_y)
+            g.mouse.down()
+            g.wait_for_timeout(240)
+            g.mouse.move(start_x-dx/10,start_y)
+            g.wait_for_timeout(100)
+            g.mouse.move(start_x-dx,start_y,steps=12)
+            g.mouse.up()
+        g.wait_for_timeout(960)
+        stop=item.bounding_box()
+        result['slowTravel']=hypot(stop['x']-end['x'],stop['y']-end['y'])
+        assert g.url==page_url and result['slowTravel']>dx/3,result
         if touch:
             touch_drag(g,(x,y),(x+dx,y),'touchCancel')
             g.wait_for_timeout(580)
             assert g.url==page_url and g.locator('[data-dragging]').count()==0
+            # A second finger cancels a gesture without opening the touched object.
+            first=item.bounding_box()
+            a=dict(x=first['x']+first['width']/2,y=first['y']+first['height']/2,id=1)
+            other=dict(x=195,y=311,id=2)
+            cdp=g.context.new_cdp_session(g)
+            for action,pts in [('touchStart',[a]),('touchStart',[a,other]),('touchEnd',[])]:
+                cdp.send('Input.dispatchTouchEvent',dict(type=action,touchPoints=pts))
+            cdp.detach()
+            g.set_viewport_size(dict(width=844,height=390))
+            g.locator(LIVE).scroll_into_view_if_needed()
+            result['landscape']=targets(g)
+            g.set_viewport_size(dict(width=390,height=844))
+            g.locator(LIVE).scroll_into_view_if_needed()
+            targets(g)
+            assert g.url==page_url and g.evaluate('graphics.length===1')
+            # Fling last so the browser can coast without racing a forced scroll reset.
+            assert g.evaluate('scrollY')==0
             touch_drag(g,(x,y),(x,y-145))
             g.wait_for_function('scrollY>50')
             result['verticalScroll']=g.evaluate('scrollY')
             assert g.url==page_url
         else:
+            g.mouse.move(x,y)
+            g.mouse.down()
+            g.mouse.move(x+120,y,steps=6)
+            expect(g.locator('[data-dragging]')).to_have_count(1)
+            g.evaluate("window.dispatchEvent(new Event('blur'))")
+            g.mouse.up()
+            expect(g.locator('[data-dragging]')).to_have_count(0)
+            assert g.url==page_url
             item.focus()
             g.keyboard.press('ArrowRight')
             expect(g.locator('[data-tool=zhizheng-research]')).to_be_focused()
@@ -348,11 +410,24 @@ def routes(browser,args,width):
         expect(button(g,mode.upper())).to_have_attribute('aria-pressed','true')
 
 
+def profile(browser,args,width,renderer):
+    name=f'{renderer}-{width}'
+    with guest(browser,args,width,name,reduced=True) as (g,result):
+        active(g)
+        still(g)
+        result['pixels']=g.locator(LIVE+' canvas').evaluate('c=>[c.width,c.height]')
+        result['scene']=g.evaluate('graphics[0]')
+        assert result['scene']['triangles']>0
+        g.locator(LIVE).screenshot(path=args.out/f'{name}.png')
+        turn(g,width<=812)
+        targets(g)
+
+
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('base',nargs='?',default='http://127.0.0.1:49431')
     p.add_argument('--out',type=Path,default=Path('outputs/v9/kinetic/checked'))
-    p.add_argument('--areas',nargs='+',choices=['layout','input','graphics','routes'],default=['layout','input','graphics','routes'])
+    p.add_argument('--areas',nargs='+',choices=['layout','input','graphics','routes','profile'],default=['layout','input','graphics','routes'])
     p.add_argument('--widths',nargs='+',type=int,choices=SIZES,default=list(SIZES))
     args=p.parse_args()
     args.base=args.base.rstrip('/')
@@ -371,4 +446,11 @@ if __name__=='__main__':
         if 'routes' in args.areas:
             for w in [390,1440]:
                 routes(browser,args,w)
+        if 'profile' in args.areas:
+            for w in [390,1440]:
+                profile(browser,args,w,'hardware')
+            software=pw.chromium.launch(channel='chrome',args=['--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+            for w in [390,1440]:
+                profile(software,args,w,'software')
+            software.close()
         browser.close()

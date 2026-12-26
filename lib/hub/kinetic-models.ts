@@ -220,12 +220,12 @@ export function toolModel(id:DeskTool,finish:T.Material) {
 export function guideRail(finish:T.Material) {
   const track=new Parts();
   const path=Array.from({length:144},(_,i)=>stationSlot(i*Math.PI/72));
-  track.tube(path.map(({x,y,z})=>[x,y,z-.53]),.027,chrome,.87,true);
+  track.tube(path.map(({x,y,z})=>[x,y,z-1.04]),.027,chrome,.87,true);
   for(let i=0;i<path.length;i+=3){
     const {x,y,z}=path[i];
-    track.orb([x*.93,y*.93,z*.93-.53],i%12?.017:.036,0x7184d8,.45);
+    track.orb([x*.93,y*.93,z*.93-1.08],i%12?.017:.036,0x7184d8,.45);
   }
-  const arc=new T.CatmullRomCurve3(path.map(({x,y,z})=>new T.Vector3(x*.822,y*.822,z*.822-.53)),true);
+  const arc=new T.CatmullRomCurve3(path.map(({x,y,z})=>new T.Vector3(x*.822,y*.822,z*.822-1.35)),true);
   const ribbon=new T.Mesh(new T.TubeGeometry(arc,192,.106,16,true),new T.ShaderMaterial({
     uniforms:{phase:{value:0}},
     vertexShader:`
