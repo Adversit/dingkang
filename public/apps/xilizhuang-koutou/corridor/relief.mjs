@@ -71,7 +71,7 @@ export function groveView(group){
   };
 }
 
-export function makeRelief(scene,world,{buildings,terrain:{groundAt},cover}){
+export function makeRelief(scene,world,{buildings,terrain:{groundAt},cover,clearance}){
   const table=land(world,cover,groundAt,0);
   const rim=plinth(groundAt);
   const streets=roadStrips(world,groundAt);
@@ -82,7 +82,7 @@ export function makeRelief(scene,world,{buildings,terrain:{groundAt},cover}){
   const homes=cropHouses(buildings);
   const houses=createBuildings(homes,groundAt,680);
   scene.add(houses);
-  const forest=orchard(world,buildings,groundAt,cover,undefined,(a,b)=>within(a,b,6),356);
+  const forest=orchard(clearance,groundAt,cover,undefined,(a,b)=>within(a,b,6),356);
   const grove=groveView(forest);
   scene.add(forest);
   let horizon,village;

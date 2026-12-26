@@ -282,3 +282,83 @@
   .cr-camera {right:8px}
   .cr-camera span {display:none}
 }
+
+/* The camera uses the full sky. Keep the route tabs and attribution in reach. */
+.cr-camera [data-cr=hunt] {background:#ffe59e;color:#103431}
+.cr-table[data-hunting] :is(.cr-camera,.cr-strip,.cr-ink) {display:none}
+.cr-hunt,.cr-hunt-loading {position:absolute;inset:0;z-index:1}
+.cr-hunt-loading {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  color:var(--ink);gap:12px;background:#123b4488
+}
+.cr-hunt-loading button,.cr-hunt-head button,.cr-hunt-keys button {background:#103739ef;border:var(--border)}
+.cr-hunt {touch-action:manipulation;--focus:#fff3c6;background:linear-gradient(#071e2e4d,transparent 35%,transparent 58%,#071e2e75)}
+.cr-hunt[data-focus=ready] {--focus:#8effc1}
+.cr-hunt-head,.cr-hunt-tools,.cr-hunt-keys,.cr-hunt-shots {display:flex;align-items:center;gap:10px}
+.cr-hunt-head {
+  position:absolute;top:calc(var(--head) + 10px);left:var(--gap);right:var(--gap);justify-content:space-between;
+  pointer-events:none
+}
+.cr-hunt-head strong,.cr-hunt-tools p {
+  padding:9px 15px;background:#0c3538ef;border-radius:13px;font-size:16px;line-height:1.35;color:#fff4d3;
+  box-shadow:0 4px 20px #001b2919
+}
+.cr-hunt-head button {pointer-events:auto}
+.cr-hunt-mark {
+  position:absolute;transform:translate(-50%,-50%);pointer-events:none;
+  color:var(--focus);filter:drop-shadow(0 1px 2px #0c232fcc)
+}
+.cr-hunt-mark i {position:absolute;width:19%;height:19%;border:3px solid currentColor}
+.cr-hunt-mark i:nth-child(1){top:0;left:0;border-right:0;border-bottom:0;border-radius:16px 0 0}
+.cr-hunt-mark i:nth-child(2){top:0;right:0;border-left:0;border-bottom:0;border-radius:0 16px 0 0}
+.cr-hunt-mark i:nth-child(3){bottom:0;left:0;border-right:0;border-top:0;border-radius:0 0 0 16px}
+.cr-hunt-mark i:nth-child(4){bottom:0;right:0;border-left:0;border-top:0;border-radius:0 0 16px}
+.cr-hunt-mark:before,.cr-hunt-mark:after {content:'';position:absolute;left:50%;top:0;width:9px;height:9px;background:currentColor;transform:translate(-50%,-38%) rotate(45deg)}
+.cr-hunt-mark:after {bottom:0;top:auto;transform:translate(-50%,38%) rotate(45deg)}
+.cr-hunt[data-focus=ready] i {border-width:5px}
+.cr-hunt-tools,.cr-hunt-shots {position:absolute;bottom:calc(var(--bottom) + 49px)}
+.cr-hunt-tools {flex-direction:column;left:50%;transform:translateX(-50%);width:max-content;max-width:98%}
+.cr-hunt-tools p {margin:0;text-align:center;color:var(--focus)}
+.cr-hunt-keys button {min-width:70px;height:48px}
+.cr-hunt-keys [data-snap=shutter] {
+  width:68px;min-width:68px;height:68px;border-radius:50%;color:#0e3232;background:var(--focus);
+  border:4px solid #143839;box-shadow:0 0 0 3px var(--focus),0 4px 24px #0004
+}
+.cr-hunt-keys button:active {transform:scale(.94)}
+.cr-hunt-keys [aria-pressed=true],.cr-hunt-keys [data-snap=album] {background:var(--gold);color:#143330}
+.cr-hunt-shots {left:var(--gap);gap:0;pointer-events:none}
+.cr-hunt-shots canvas {width:92px;height:auto;rotate:-6deg;border:4px solid var(--ink);border-bottom-width:12px;box-shadow:0 5px 15px #02161948}
+.cr-hunt-shots canvas+canvas {margin-left:-31px;rotate:6deg}
+.cr-hunt-shots canvas+canvas+canvas {rotate:-2deg}
+@media(max-width:730px){
+  .cr-hunt-shots {top:calc(var(--head) + 60px);bottom:auto}
+  .cr-hunt-shots canvas {width:60px;border-width:2px 2px 6px}
+  .cr-hunt-shots canvas+canvas {margin-left:-20px}
+}
+@media(max-height:650px) and (min-height:481px){
+  .cr-hunt-head {top:var(--head)}
+  .cr-hunt-tools {bottom:calc(var(--bottom) + 36px);gap:7px}
+  .cr-hunt-keys [data-snap=shutter] {width:56px;height:56px;min-width:56px}
+  .cr-hunt-shots {display:none}
+}
+@media(max-height:480px){
+  .cr-hunt-head {top:var(--head)}
+  .cr-hunt-head strong,.cr-hunt-tools p {padding:6px 10px;font-size:14px}
+  .cr-hunt-tools {bottom:calc(var(--bottom) + 27px);gap:10px;flex-direction:row}
+  .cr-hunt-keys button {height:44px;min-width:60px}
+  .cr-hunt-keys [data-snap=shutter] {width:48px;height:48px;min-width:48px}
+  .cr-hunt-shots {display:none}
+  .cr-hunt-head strong {max-width:28%;text-align:center}
+  .cr-camera [data-cr=hunt] span {display:inline}
+}
+@media(max-width:367px){
+  .cr-hunt-tools {bottom:calc(var(--bottom) + 57px)}
+}
+@media(max-width:500px) and (max-height:480px){
+  .cr-hunt-tools {gap:5px;max-width:98%}
+  .cr-hunt-keys {gap:6px}
+  .cr-hunt-keys button {min-width:44px;padding-inline:9px}
+}
+@media(max-width:355px) and (min-height:481px){
+  .cr-camera button {padding-inline:6px}
+}

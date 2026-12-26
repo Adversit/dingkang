@@ -126,3 +126,12 @@ export function checkBuildings(data, world) {
   }
   return data.buildings;
 }
+
+// Raster cells are stored as bits, low bit first. The gzip stream also
+// verifies the checksum, so truncation cannot silently open up streets.
+export async function decodeClearance(blob) {
+  const stream=blob.stream().pipeThrough(new DecompressionStream('gzip'));
+  const bytes=await new Response(stream).arrayBuffer();
+  if(bytes.byteLength!==2400*2400/8)throw new RangeError('林地净空图层大小不正确');
+  return new Uint8Array(bytes);
+}

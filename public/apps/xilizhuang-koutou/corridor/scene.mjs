@@ -52,8 +52,7 @@ export function sculpt(canvas,world,atlas,path){
   const vector=new T.Vector3();
   let width,height,density,shadowX=Infinity,shadowZ=Infinity,span=0;
   let angle=0;
-  function draw({view,airborne,game,progress,seconds,moving,evening=false,high=false,photo=false}){
-    const {x,z,tilt,yaw,mpp,width:w,height:h}=view;
+  function resize(w,h,moving,photo){
     const limit=moving?(mobile?530000:1110000):2190000;
     const ratio=photo?Math.min((h>w?900:1440)/w,Math.sqrt(2400000/(w*h))):Math.min(devicePixelRatio,2,Math.sqrt(limit/(w*h)));
     if(width!==w||height!==h||density!==ratio){
@@ -61,11 +60,20 @@ export function sculpt(canvas,world,atlas,path){
       renderer.setPixelRatio(density);
       renderer.setSize(w,h,false);
     }
+  }
+  function drawSubject(subject,view,photo=false){
+    resize(view.width,view.height,true,photo);
+    renderer.clear();
+    renderer.render(subject.scene,subject.camera);
+  }
+  function draw({view,airborne,game,progress,seconds,moving,evening=false,high=false,photo=false,compose}){
+    const {x,z,tilt,yaw,mpp,width:w,height:h}=view;
+    resize(w,h,moving,photo);
     const camera=airborne?air:orbit;
     const y=groundAt(x,z);
     let focusX=x,focusZ=z;
     if(airborne){
-      const rig=airCamera(path,progress,groundAt,!!game,w<h,high,landmarkApproach(progress));
+      const rig=compose?compose(path,groundAt,w/h):airCamera(path,progress,groundAt,!!game,w<h,high,landmarkApproach(progress));
       angle=rig.yaw;
       air.aspect=w/h;
       air.fov=w>h*1.8?46:w<h?63:55;
@@ -126,5 +134,5 @@ export function sculpt(canvas,world,atlas,path){
     renderer.dispose();
     if(!gl.isContextLost())renderer.forceContextLoss();
   }
-  return {draw,dispose,houses:relief.houses,trees:relief.trees};
+  return {draw,drawSubject,dispose,houses:relief.houses,trees:relief.trees};
 }

@@ -5,7 +5,7 @@ import {orchard} from './geo-grove.mjs';
 
 // A metre here is a metre in the road survey. Orthographic framing keeps a house's
 // width legible across rotations. A second, north-up camera lives on the 2D canvas.
-export function openLandscape(canvas,world,buildings,cover,terrain) {
+export function openLandscape(canvas,world,buildings,cover,terrain,clearance) {
   const {groundAt,elevation}=terrain;
   const low=canvas.clientWidth<740;
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'low-power'});
@@ -32,7 +32,7 @@ export function openLandscape(canvas,world,buildings,cover,terrain) {
     scene.add(roadStrips(world,groundAt));
     town=createBuildings(buildings,groundAt);
     scene.add(town);
-    trees=orchard(world,buildings,groundAt,cover);
+    trees=orchard(clearance,groundAt,cover);
     scene.add(trees);
   }catch(error) {
     dispose();

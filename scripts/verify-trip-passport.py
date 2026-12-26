@@ -240,7 +240,7 @@ def main():
     parser.add_argument('--out', type=Path, default=Path('outputs/v9/passport'))
     args = parser.parse_args()
     base = args.base.rstrip('/')
-    if base not in ('http://127.0.0.1:49411', 'http://localhost:49411', 'https://dingkang.vercel.app'):
+    if base not in ('http://127.0.0.1:49411', 'http://localhost:49411', 'http://127.0.0.1:49412', 'https://dingkang.vercel.app'):
         parser.error('Use the local preview or the public application origin.')
     args.out.mkdir(exist_ok=True, parents=True)
     report = dict(start=f'{base}/?app={APP}&map=kite', viewport=[390, 844], drivers={}, documentChecks=0,

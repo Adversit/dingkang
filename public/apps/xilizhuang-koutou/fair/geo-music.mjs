@@ -259,7 +259,36 @@ export function travelMusic() {
     if (current === part) current = null;
     if (fading === part) fading = null;
   }
+  let chime;
+  function stopChime() {
+    if (!chime) return;
+    chime.onended = null;
+    chime.stop();
+    chime.disconnect();
+    chime = undefined;
+  }
+  function shutter(number) {
+    if (!enabled || globalThis.document?.hidden || context.state !== 'running') return;
+    stopChime();
+    const base = hz([74, 81, 86][number - 1]);
+    const note = context.createBuffer(1, rate * .6, rate);
+    const data = note.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      const t = i / rate, a = t * base;
+      // Two short wooden clicks and the same open fifth as the travel score.
+      const click = .087 * sin(1070*t) * Math.exp(-180*t) +
+        (t < .037 ? 0 : .055 * sin(830*(t-.037)) * Math.exp(-185*(t-.037)));
+      const bell = .106 * (sin(a) + .26*sin(a*1.5) + .17*sin(a*3.07));
+      data[i] = click + bell * cap(160*t) * Math.exp(-8*t) * cap((.6-t)*14);
+    }
+    const cue = chime = context.createBufferSource();
+    cue.buffer = note;
+    cue.connect(context.destination);
+    cue.onended = () => {cue.disconnect();chime = undefined;};
+    cue.start(context.currentTime);
+  }
   function silence() {
+    stopChime();
     if (current) {
       current.source.stop();
       detach(current);
@@ -290,6 +319,7 @@ export function travelMusic() {
     const active = () => token === revision;
     if (!on) {
       enabled = false;
+      stopChime();
       coast();
       if (!fading && context?.state === 'running') await context.suspend();
       return false;
@@ -378,5 +408,5 @@ export function travelMusic() {
   }
 
   globalThis.document?.addEventListener('visibilitychange', visibility);
-  return { enable, update, dispose };
+  return { enable, update, shutter, stopChime, dispose };
 }

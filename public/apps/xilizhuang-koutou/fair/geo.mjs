@@ -2,7 +2,7 @@ import {asset,offline,shareOrigin} from '../files.mjs';
 import {games} from '../corridor/route.mjs';
 import {travelMusic} from './geo-music.mjs';
 import {mapPanel,badge} from './geo-panel.mjs';
-import {checkBuildings,decodeTerrain,journey} from './geo-data.mjs';
+import {checkBuildings,decodeClearance,decodeTerrain,journey} from './geo-data.mjs';
 import {stopNames,blend,preset,follow,magnify} from './geo-camera.mjs';
 import {routeInk} from './geo-route.mjs';
 import {mapComparison} from './geo-compare.mjs';
@@ -33,12 +33,13 @@ export async function loadAtlas(world,signal){
   const results=await Promise.allSettled([
     layer('terrain.bin','arrayBuffer').then(b=>decodeTerrain(b,world.data.origin)),
     layer('cover.png','blob').then(coverPixels),
+    layer('clearance.bin','blob').then(decodeClearance),
     ...['footprints.json','footprints-extra.json'].map(name=>
       layer(name,'json').then(data=>checkBuildings(data,world))),
   ]);
-  const missing=['高程','地表','建筑','补充轮廓'].filter((_,i)=>results[i].status==='rejected');
-  const [terrain,cover,main,extra]=results.map(r=>r.value);
-  return {terrain,cover,buildings:[...(main||[]),...(extra||[])],missing};
+  const missing=['高程','地表','林地净空','建筑','补充轮廓'].filter((_,i)=>results[i].status==='rejected');
+  const [terrain,cover,clearance,main,extra]=results.map(r=>r.value);
+  return {terrain,cover,clearance,buildings:[...(main||[]),...(extra||[])],missing};
 }
 
 export const corridorPlaces = new Set(['sandbox','flight','kite',...games.map(game=>game.id)]);
@@ -479,11 +480,11 @@ async function start(){
       const [loaded,three]=await Promise.all([data,model]);
       if(signal.aborted)return;
       layers=loaded;
-      const {buildings,cover,terrain,missing}=layers;
+      const {buildings,cover,terrain,clearance,missing}=layers;
       ink=routeInk(overlay,world,path,terrain?.groundAt);
       if(missing.length)warning=missing.join('、')+'未能载入';
       if(three&&cover&&terrain&&land.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'low-power'})){
-        try{landscape=three.openLandscape(land,world,buildings,cover,terrain);}
+        try{landscape=three.openLandscape(land,world,buildings,cover,terrain,clearance);}
         catch(error){console.warn('三维地形暂不可用',error);}
       }
       if(!landscape)warning=(warning||'设备暂时无法显示三维')+'，已打开平面图';

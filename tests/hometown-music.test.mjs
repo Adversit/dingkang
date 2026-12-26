@@ -220,3 +220,38 @@ test('a cancelled request stays quiet even if the browser grants it late', async
   assert.equal(contexts[0].buffers.length, 0);
   assert.equal(contexts[0].sources.length, 0);
 });
+
+test('three keepsake shutter chimes follow the music switch and leave no sound on task switching',async t=>{
+  const {player,page,contexts}=fixture(t);
+  player.shutter(1);
+  assert.equal(contexts.length,0);
+  await player.enable(true);
+  const context=contexts[0];
+  const variation=[];
+  for(let i=1;i<=3;i++){
+    const before=context.sources.length;
+    player.shutter(i);
+    assert.equal(context.sources.length,before+1);
+    const ring=context.sources.at(-1).buffer;
+    const sample=ring.getChannelData(0);
+    assert.ok(sample.length>=ring.rate*.3&&sample.length<=ring.rate*.8);
+    assert.ok(sample.every(s=>Number.isFinite(s)&&Math.abs(s)<.4));
+    assert.ok(sample.some(s=>Math.abs(s)>.02));
+    assert.ok(Math.abs(sample.at(-1))<.0001);
+    variation.push(sample.slice(2000,2140).join(','));
+  }
+  assert.equal(new Set(variation).size,3);
+  assert.ok(context.sources.slice(0,-1).every(s=>s.detached));
+  page.hidden=true;
+  page.dispatchEvent(new Event('visibilitychange'));
+  assert.ok(context.sources.at(-1).detached);
+  player.shutter(1);assert.equal(context.sources.length,3);
+  page.hidden=false;
+  player.shutter(1);assert.equal(context.sources.length,4);
+  await player.enable(false);
+  assert.ok(context.sources.at(-1).detached);
+  player.shutter(2);assert.equal(context.sources.length,4);
+  await player.enable(true);
+  player.shutter(1);assert.equal(context.sources.length,5);
+  player.dispose();assert.ok(context.sources.at(-1).detached);
+});

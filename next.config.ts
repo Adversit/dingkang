@@ -15,11 +15,19 @@ const nextConfig: NextConfig = vercel ? {
     return config;
   },
   async rewrites() {
-    return [
-      { source: '/apps/pocket-arcade-ten/rogue', destination: '/apps/pocket-arcade-ten/rogue/index.html' },
-      { source: '/signin-with-chatgpt', destination: '/auth/workspace?action=signin' },
-      { source: '/signout-with-chatgpt', destination: '/auth/workspace?action=signout' },
-    ];
+    return {
+      beforeFiles: [{
+        source: '/apps/xilizhuang-koutou/index.html',
+        has: [{ type: 'query', key: 'map', value: '(sandbox|flight|kite)' }],
+        destination: '/apps/xilizhuang-koutou/live.html',
+      }],
+      afterFiles: [
+        { source: '/apps/pocket-arcade-ten/rogue', destination: '/apps/pocket-arcade-ten/rogue/index.html' },
+        { source: '/signin-with-chatgpt', destination: '/auth/workspace?action=signin' },
+        { source: '/signout-with-chatgpt', destination: '/auth/workspace?action=signout' },
+      ],
+      fallback: [],
+    };
   },
 } : {};
 

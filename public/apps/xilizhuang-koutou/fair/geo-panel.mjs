@@ -138,6 +138,7 @@ export function mapPanel(){
           <a href="${asset('data/roads.json')}" download="xilizhuang-koutou-roads.json">下载路网</a>
           <a href="${asset('data/footprints.json')}" download="footprints.json">下载估高轮廓</a>
           <a href="${asset('data/footprints-extra.json')}" download="footprints-extra.json">下载补充轮廓</a>
+          <a href="${asset('data/clearance.bin')}" download="clearance.bin">下载林地避让区</a>
         </nav>
       </div>
     </dialog>

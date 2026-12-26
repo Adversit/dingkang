@@ -63,6 +63,43 @@ export function openCorridor(root,world,options){
   const spots=[...root.querySelectorAll('.cr-spots button')];
   const showAlbum=album(one('.cr-album'),signal);
   let evening=false,high=false;
+  let hunt,preparing,resumeFlight=false;
+  function shootingMusic(on,seconds){
+    music.update((seconds*airspeed/path.length)%1,on,'flight');
+  }
+  function endHunt(back=false){
+    if(!hunt&&!preparing)return;
+    preparing?.remove();preparing=undefined;
+    music.stopChime();hunt?.dispose();hunt=undefined;
+    stage.inert=false;
+    delete table.dataset.hunting;
+    if(signal.aborted)return;
+    playback(back&&resumeFlight&&!reducedMotion);
+    if(back)key('hunt').focus({preventScroll:true});
+  }
+  async function startHunt(){
+    if(hunt||preparing||mode!=='flight')return;
+    clearTimeout(noticeTimer);status.hidden=true;
+    resumeFlight=playing;
+    playback(false);
+    stage.inert=true;
+    table.dataset.hunting='';
+    const wait=preparing=document.createElement('div');
+    wait.className='cr-hunt-loading';
+    wait.innerHTML='<p role="status">正在布置三处取景点…</p><button data-cr="cancel-hunt">返回飞览</button>';
+    table.append(wait);
+    wait.querySelector('button').focus({preventScroll:true});
+    try{
+      const {viewfinder}=await import('./viewfinder.mjs');
+      if(preparing!==wait)return;
+      hunt=viewfinder({table,scene,land,queue,music:shootingMusic,chime:music.shutter,exit:()=>endHunt(true),showAlbum,reduced:reducedMotion});
+      wait.remove();preparing=undefined;
+    }catch(error){
+      if(preparing!==wait)return;
+      console.warn('寻影加载失败',error);
+      endHunt();notice('寻影未能加载，已回到飞览');
+    }
+  }
   function photography(){
     one('.cr-camera').hidden=!scene||mode!=='flight';
     for(const [id,on,text,icon] of [
@@ -84,7 +121,8 @@ export function openCorridor(root,world,options){
     if(!frame&&ready&&!document.hidden&&!signal.aborted)frame=requestAnimationFrame(draw);
   }
   function sound(){
-    music.update(progress/path.length,playing,mode);
+    if(hunt)shootingMusic(hunt.playing(),hunt.elapsed());
+    else music.update(progress/path.length,playing,mode);
   }
   function playback(on){
     playing=on&&!document.hidden;
@@ -124,7 +162,7 @@ export function openCorridor(root,world,options){
     one('.cr-strip').hidden=game&&(!run||run.state.done);
     key('games').hidden=game;
     one('.cr-hint').textContent=full?'点金色路口看街巷':'拖动平移 · 双指缩放';
-    if(run)readout();
+    readout();
     measure();
   }
   function readout(){
@@ -179,7 +217,6 @@ export function openCorridor(root,world,options){
       const p=path.locate(progress);
       view={...focus(p,view.width,view.height),yaw:-.52,mpp:640/Math.min(view.width,view.height)};
     }
-    if(progress===path.length&&playing)playback(false);
     sound();
   }
   function warn(text){
@@ -188,6 +225,7 @@ export function openCorridor(root,world,options){
     notice(text+' · 点 ⓘ 重试');
   }
   function fallback(){
+    endHunt();
     scene?.dispose();scene=undefined;land.hidden=true;
     one('.cr-camera').hidden=true;
     if(ready)warn('三维不可用，已切到平面');
@@ -196,10 +234,18 @@ export function openCorridor(root,world,options){
   function draw(){
     frame=0;
     if(!ready||document.hidden||signal.aborted||!view)return;
+    if(hunt){
+      try{hunt.frame(view);return;}
+      catch(error){
+        console.warn('寻影绘制未完成',error);
+        endHunt();notice('寻影未能显示，已回到飞览');
+      }
+    }
     if(playing&&last!==undefined){
       const now=performance.now();
       move(progress+Math.min(250,now-last)*airspeed/1000);
       last=now;
+      if(progress===path.length&&playing)playback(false);
     }
     const lens={view,clearance,progress,evening,high:high&&mode==='flight',airborne:mode!=='sandbox',game:run?.state,selected,overview:full,seconds:reducedMotion?0:progress/airspeed,moving:playing};
     let result;
@@ -229,6 +275,7 @@ export function openCorridor(root,world,options){
     }
   }
   function changeMode(next){
+    endHunt();
     mode=next;
     fingers.clear();
     run=undefined;progress=0;full=next==='sandbox';selected=full?-1:0;
@@ -240,11 +287,10 @@ export function openCorridor(root,world,options){
   }
   function jump(i){
     if(i<0){changeMode('sandbox');return;}
-    selected=i;full=false;
-    playback(false);
+    full=false;
     move(points[i].m);
     if(mode==='sandbox')view=focus(points[i],view.width,view.height);
-    queue();
+    playback(false);
   }
   function start(players){
     fingers.clear();
@@ -255,7 +301,7 @@ export function openCorridor(root,world,options){
     stage.focus({preventScroll:true});
   }
   function toggle(){
-    if(!ready)return;
+    if(!ready||hunt||preparing)return;
     if(mode==='kite'&&!run){start(1);return;}
     if(run?.state.done){start(run.state.players);return;}
     if(mode==='sandbox'){
@@ -272,7 +318,7 @@ export function openCorridor(root,world,options){
     }
   }
   function change(fn){
-    if(!ready||mode==='kite')return;
+    if(!ready||hunt||preparing||mode==='kite')return;
     if(mode==='flight'){
       const m=progress;
       changeMode('sandbox');
@@ -289,7 +335,7 @@ export function openCorridor(root,world,options){
     cancelAnimationFrame(frame);
     clearTimeout(noticeTimer);clearTimeout(feedbackTimer);
     resize.disconnect();
-    music.dispose();scene?.dispose();
+    endHunt();music.dispose();scene?.dispose();
     root.querySelector('dialog[open]')?.close();
     leave(destination);
   }
@@ -304,17 +350,18 @@ export function openCorridor(root,world,options){
       button.setAttribute('aria-label',title);button.title=title;
       button.innerHTML=mark(sounding?'sound':'muted');
       button.setAttribute('aria-pressed',String(sounding));
-      if(sounding&&!playing)notice('开始飞行时播放《风过枣林》');
+      if(sounding&&!playing&&!hunt?.playing())notice('开始飞行时播放《风过枣林》');
       sound();
     }catch(error){if(!signal.aborted)notice(error.message);}
     finally{button.disabled=false;}
   }
   function inspect(){
-    playback(false);
-    const p=path.locate(progress);
+    hunt?.pause();playback(false);
+    const metres=hunt?.metres()??progress;
+    const p=path.locate(metres);
     const origin=world.data.origin;
     const [lon,lat]=coordinates([p.x,p.z],origin);
-    one('.cr-point').textContent=points[Math.max(selected,0)].name+' · '+Math.round(progress)+' 米';
+    one('.cr-point').textContent=points[Math.max(passed(points,metres),0)].name+' · '+Math.round(metres)+' 米';
     one('.cr-coords').textContent=lat+'° N　'+lon+'° E';
     for(const a of dialog.querySelectorAll('[data-map]')){
       const layer=a.dataset.map;
@@ -323,6 +370,7 @@ export function openCorridor(root,world,options){
     dialog.showModal();
   }
   async function share(){
+    hunt?.pause();
     const url=new URL('/?app=xilizhuang-koutou&map='+mode,shareOrigin()).href;
     if(playing)playback(false);
     try{
@@ -389,7 +437,8 @@ export function openCorridor(root,world,options){
   select.addEventListener('change',()=>jump(+select.value),{signal});
   input.addEventListener('input',()=>{
     if(mode!=='flight'){mode='flight';full=false;publish('flight');}
-    playback(false);move(input.value===input.max?path.length:+input.value);queue();
+    move(input.value===input.max?path.length:input.valueAsNumber);
+    playback(false);
   },{signal});
   table.addEventListener('click',e=>{
     const button=e.target.closest('button');
@@ -409,6 +458,8 @@ export function openCorridor(root,world,options){
       });
       return;
     }
+    if(cr==='hunt'&&scene){void startHunt();return;}
+    if(cr==='cancel-hunt'){endHunt(true);return;}
     if(cr==='photo'&&scene){
       playback(false);
       void showAlbum('乡路飞览',canvas=>{
@@ -446,11 +497,14 @@ export function openCorridor(root,world,options){
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){
       cancelAnimationFrame(frame);frame=0;fingers.clear();
+      resumeFlight=false;
+      hunt?.pause();
       if(playing)playback(false);
     }else{queue();}
   },{signal});
   window.addEventListener('keydown',e=>{
     if(e.key!=='Escape'||one('dialog[open]'))return;
+    if(preparing){endHunt(true);return;}
     if(playing)playback(false);
     else if(mode==='sandbox')close();
     else changeMode('sandbox');
@@ -459,6 +513,7 @@ export function openCorridor(root,world,options){
     const next=reduced();
     if(next===reducedMotion)return;
     reducedMotion=next;
+    hunt?.selectMotion(next);
     playback(false);
   }
   const motion=new MutationObserver(readPreference);

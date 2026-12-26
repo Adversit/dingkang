@@ -54,6 +54,7 @@ export function shell({points,path,stops},stamps){
       ${tool('light','night','切换暮色','<span>暮色</span>')}
       ${tool('level','peak','切换高空','<span>高空</span>')}
       ${tool('photo','camera','拍一张风景','<span>拍照</span>')}
+      ${tool('hunt','expand','寻影，拍三件飞行手作','<span>寻影</span>')}
     </div>
     <div class="cr-notice" role="status" hidden></div>
     <div class="cr-game" hidden>

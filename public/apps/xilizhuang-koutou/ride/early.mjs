@@ -16,6 +16,6 @@ export function primeRide() {
   if(new URLSearchParams(location.search).get('map')!=='ride')return;
   for(const name of ['ride/main','ride/scene','ride/verge','fair/models'])hint('./'+name+'.mjs',true);
   hint('/apps/yourwar-battle-forge/assets/vendor/GLTFLoader.js',true);
-  for(const name of ['terrain.bin','cover.png','footprints.json','footprints-extra.json'])hint('./data/'+name);
+  for(const name of ['terrain.bin','cover.png','clearance.bin','footprints.json','footprints-extra.json'])hint('./data/'+name);
   for(const id of species)hint('./fair/models/'+id+'.glb');
 }

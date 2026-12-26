@@ -1,33 +1,10 @@
 import * as T from 'three';
 
-// Work in 5 m cells and exclude mapped roads, reservoir and roof footprints.
-// The tree crowns illustrate the satellite classes, never individual surveyed trees.
-function openings(world,buildings){
-  const sheet=document.createElement('canvas');
-  sheet.width=sheet.height=2400;
-  const c=sheet.getContext('2d');
-  c.setTransform(.2,0,0,.2,780,1680);
-  function boundary(points){
-    c.moveTo(...points[0]);
-    for(const p of points)c.lineTo(...p);
-    c.closePath();
-  }
-  c.beginPath();
-  for(const r of world.data.reservoir.rings)boundary(r);
-  c.fill('evenodd');
-  c.strokeStyle='#111';
-  c.lineWidth=10;
-  c.beginPath();
-  for(const f of buildings)boundary(f.points);
-  c.fill('evenodd');c.stroke();
-  c.lineCap='round';c.lineWidth=18;
-  c.beginPath();
-  for(const {a,b} of world.edges){
-    c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);
-  }
-  c.stroke();
-  const mask=c.getImageData(0,0,2400,2400).data;
-  return (x,z)=>!mask[(Math.floor(780+x/5)+Math.floor(1680+z/5)*2400)*4+3];
+// Compiled 5 m road, reservoir and roof exclusions. The crowns illustrate
+// satellite cover classes and do not represent individually surveyed trees.
+function occupied(mask,x,z){
+  const cell=Math.floor(780+x/5)+Math.floor(1680+z/5)*2400;
+  return mask[cell>>3]&(1<<(cell&7));
 }
 
 const foliage=[0x597d48,0x87a540,0x68782d,0x4d8058,0x456b41,0x9b9e43,0x547347,0x59764d,0xdb8623,0xdbaa35,0xbd6625];
@@ -45,10 +22,10 @@ function crownMesh() {
   return g;
 }
 
-export function orchard(world,buildings,groundAt,cover,exclude,crop,tile) {
+export function orchard(clearance,groundAt,cover,exclude,crop,tile) {
   const group=new T.Group();
   group.name='Autumn grove';
-  const open=openings(world,buildings);
+  if(!clearance){group.userData.count=0;return group;}
   let seed=4213;
   const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
   const patches=new Map();
@@ -64,7 +41,7 @@ export function orchard(world,buildings,groundAt,cover,exclude,crop,tile) {
     const x=(i%1200)*10-3900+Math.floor(random()*10),z=Math.floor(i/1200)*10-8400+Math.floor(random()*10);
     if(x<-1600||x>5730||z<-5840||z>1510)continue;
     const chance=tag===10?.63:tag===50?.115:.0083;
-    if(random()>chance||!open(x,z)||exclude?.(x,z))continue;
+    if(random()>chance||occupied(clearance,x,z)||exclude?.(x,z))continue;
     const height=tag===10?5.33+8.25*random():3.77+6.02*random();
     const key=Math.floor(x/712)+100*Math.floor(z/712);
     if(!patches.has(key))patches.set(key,[]);

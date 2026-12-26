@@ -14,3 +14,15 @@
 口头水库：OSM 关系 3009608 的水体面按快照投影，用于镇域概览。石家庄市水利局位置资料：https://slj.sjz.gov.cn/columns/263212c3-e4c7-4aa9-b273-2e02d2089b4e/202608/04/7648a7d3-1f62-44b1-929a-930b434f6796.html
 道路候选范围来自 114.33–114.40 E、38.58–38.62 N 快照窗口内相连的道路。村名点 600 米内有 6 个候选 way。完整公共街巷底册与实地通行状况待核。
 游戏中的纸包、角色、树影、院墙、摊位与收藏委托为原创演绎；实测路网与原创布景分别维护。
+
+林地净空数据 clearance.bin © OpenStreetMap contributors，按 ODbL 1.0 提供。
+下载 https://dingkang.vercel.app/apps/xilizhuang-koutou/data/clearance.bin
+按道路中心线、水库水面、主建筑轮廓及补充轮廓栅格化，划定种树避让区。
+建筑内容保留 CC BY 4.0 原始署名和许可，完整来源见同目录 FOOTPRINTS.txt。
+Che et al. (2025), 3D-GloBFP v4 https://doi.org/10.6084/m9.figshare.28904453.v4
+Shi et al. (2023), East Asian building vectors https://doi.org/10.5281/zenodo.8174931
+https://creativecommons.org/licenses/by/4.0/
+树冠来自地表分类的艺术化表达。
+gzip 解压为 2400×2400 单比特栅格，按行从北向南，每字节低位在前。西北角 (−3900,−8400) 米，每格 5 米，1 代表避让。
+重建脚本 https://github.com/Adversit/dingkang/blob/main/scripts/build-hometown-clearance.mjs
+准备本机 Playwright 与 Chrome 159.0.8154.113，运行 node scripts/build-hometown-clearance.mjs --check 对照，更新数据时显式改用 --write 并复核。

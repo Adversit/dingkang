@@ -26,7 +26,7 @@ function discard(scene,renderer,resources) {
 }
 
 export async function rideScene(canvas,world,path,layers,models,print,stage) {
-  const {buildings,terrain:{groundAt,elevation},cover}=layers;
+  const {buildings,terrain:{groundAt,elevation},cover,clearance}=layers;
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
   const scene=new T.Scene(),resources=new Set();
   const camera=new T.PerspectiveCamera(55,1,.12,435);
@@ -66,7 +66,7 @@ export async function rideScene(canvas,world,path,layers,models,print,stage) {
     // Compile the shared road, building and rider shaders while the groves are planted.
     const ready=renderer.compileAsync(scene,camera);
     await stage();
-    scene.add(orchard(world,ground.footprints,groundAt,cover,(x,z)=>ground.roadside(x,z,18)));
+    scene.add(orchard(clearance,groundAt,cover,(x,z)=>ground.roadside(x,z,18)));
     await stage();
     foliage=verges(scene,models,path,ground,groundAt,cover);
     await stage('正在挂起口头集的灯笼');

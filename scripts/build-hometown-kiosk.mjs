@@ -79,7 +79,7 @@ export async function kioskFiles() {
     .map(([,id,sha])=>['fair/models/'+id,sha]));
   if(models.size!==20)throw Error('请先复核模型署名和清单');
   const common=[...sources,...maps,'fair/models/SOURCES.txt'];
-  const village=[...common,'data/terrain.bin','data/cover.png','fair/encounter-png.mjs',...models.keys()];
+  const village=[...common,'data/terrain.bin','data/cover.png','data/clearance.bin','fair/encounter-png.mjs',...models.keys()];
   const compare=['compare/village.bin','compare/town.bin'];
   const body=new Map();
   for(const file of [...village,...compare]){
