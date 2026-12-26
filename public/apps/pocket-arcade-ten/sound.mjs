@@ -146,10 +146,14 @@ export class ArcadeSound {
       if(current!==i && i<12)highlight(i);
       current=i;
     };
-    follow();
-    this.tune=setInterval(follow,30);
     clip.onended=()=>{if(this.samples.has(clip))this.pause();};
-    clip.play().catch(error=>{
+    // Loading an audio decoder can outlast a tap or a change of scene.
+    // Start the visual clock only when this particular clip is playing.
+    clip.play().then(()=>{
+      if(!this.samples.has(clip))return;
+      follow();
+      this.tune=setInterval(follow,30);
+    },error=>{
       if(!this.samples.has(clip))return;
       this.pause();
       if(error.name!=='AbortError')this.report('复听失败，可先保存音乐再播放');

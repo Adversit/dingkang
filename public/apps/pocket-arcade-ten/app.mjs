@@ -4,6 +4,8 @@ import {bellScore,bellWave,performanceAudio} from './score.mjs';
 import {ArcadeSound} from './sound.mjs';
 import {colors,marks,margin,stageHeight} from './art.mjs';
 import {reducedMotion} from './core.mjs';
+import {readTide} from './tide.mjs';
+import {openTide} from './tide-view.mjs';
 
 const $=selector=>document.querySelector(selector);
 const canvas=$('#stage');
@@ -131,6 +133,7 @@ function start(practice) {
     save();
   }
   $('#lobby').hidden=true;
+  $('#tide-error').hidden=true;
   $('#player').hidden=false;
   enter();
 }
@@ -143,6 +146,8 @@ function enter(message='') {
   $('#relay-time').max=chapter.seconds;
   const controls=$('#controls');
   controls.replaceChildren();
+  controls.classList.remove('on-beat');
+  controls.style.removeProperty('--beat');
   function button(key,text) {
     const b=document.createElement('button');
     b.textContent=text;
@@ -218,7 +223,12 @@ function show(title,text,actions,{score='',phrase=[],accents=[]}={}) {
     scoreLink.append('保存铃谱',Object.assign(document.createElement('span'),{textContent:'MIDI'}));
     scoreLink.download='星海三章-我的风铃曲.mid';
     scoreLink.href='data:audio/midi;base64,'+btoa(String.fromCharCode(...bellScore(phrase)));
-    buttons.append(recording,scoreLink);
+    const duet=document.createElement('button');
+    duet.className='duet';
+    duet.textContent='把铃谱变成对奏挑战';
+    duet.setAttribute('aria-haspopup','dialog');
+    duet.onclick=()=>openTide(sound,phrase,accents);
+    buttons.append(duet,recording,scoreLink);
   }
   for (const [i,[name,action]] of actions.entries()) {
     const b=document.createElement('button');
@@ -261,7 +271,7 @@ function updateResult() {
       save();
     }
     const harmony=run.index===2?' · 合拍 '+run.game.accents.filter(Boolean).length+' 次':'';
-    const text=run.practice?run.message:'三座岛，十二颗星。你用 '+run.elapsed.toFixed(1)+' 秒奏完了这首曲子。';
+    const text=run.practice?run.message:'用时 '+run.elapsed.toFixed(1)+' 秒，十二颗星都写进了铃谱。';
     show(run.practice?'练习完成':'星海三章 · 全通',text,[
       [run.practice?'再练一次':'再玩一次',()=>start(run.practice?run.chapter.id:undefined)],
       ['返回大厅',lobby],
@@ -288,15 +298,23 @@ function paint() {
   ctx.restore();
   let goal,description;
   if(run.index===0) {
-    goal='合计 '+g.total+' / '+g.target;
+    goal='合计 '+g.previewTotal+' / '+g.target;
     const values=g.nodes.slice(1).map(n=>n.count);
     description='目标 '+g.target+'。按 1 到 6 依次选岛，或用方向键和回车。数字为 '+values.join('、');
     const undo=$('[data-action=undo]');
-    undo.toggleAttribute('disabled',g.path.length===1);
-    text('#game-hint',g.stranded?'选不到目标数，撤销一步再试。':run.chapter.hint);
+    undo.toggleAttribute('disabled',g.path.length===1||!!g.trace.length);
+    const preview=g.path.length+g.trace.length;
+    const guide=g.stranded||(preview===4&&g.previewTotal!==g.target)?
+      (g.trace.length?'回划到上一座岛，或松手在海面取消。':'凑不出目标数，撤销一步再试。'):
+      preview===4?'在岛上松手，沿这条航线出发。':
+      preview===3?(g.trace.length>1?'再连最后一座岛，回划可以改选。':'选最后一座岛，点撤销可以改选。'):
+      preview===2?'再选两座岛，合计还差 '+(g.target-g.previewTotal)+'。':run.chapter.hint;
+    text('#game-hint',guide);
   } else if(run.index===1) {
     goal=g.collected+' / 12 '+'♥'.repeat(g.hp);
     description=chartNames[g.chart]+'，点金星收集音符，方向键移动，空格冻结夜影。';
+    text('#game-hint',!g.started?run.chapter.hint:g.ice?'趁夜影冻住，连点附近的星星。':
+      g.charged?'黑影靠近时点冻结，每幅星图能用一次。':'再收 '+(4-g.collected%4)+' 颗星，冻结就能充能。');
     const pulse=$('[data-action=pulse]');
     pulse.toggleAttribute('disabled',!g.started||!g.charged);
     if (!g.charged) text('[data-action=pulse]',g.ice?'夜影已冻结':'点亮本图后充能');
@@ -304,7 +322,11 @@ function paint() {
   } else {
     goal=g.hits+' / 12 '+'♥'.repeat(g.hearts);
     description='敲'+['左','中','右'][g.target]+'铃。按 1、2、3 对应左、中、右。';
-    for(const b of $('#controls').children) {
+    text('#game-hint',g.started?'光标进入金区时，敲亮铃多得 80 分。':'先点下方金色的'+['左','中','右'][g.target]+'铃，第一拍不限时。');
+    const controls=$('#controls');
+    controls.style.setProperty('--beat',Math.min(100,Math.round(g.elapsed/g.period*100))+'%');
+    controls.classList.toggle('on-beat',g.perfect);
+    for(const b of controls.children) {
       const current=String(b.dataset.action===String(g.target));
       if(b.dataset.current!==current)b.dataset.current=current;
     }
@@ -379,7 +401,9 @@ canvas.addEventListener('pointerdown',event=>{
   refresh();
 });
 canvas.addEventListener('pointermove',event=>{
-  if(mode==='play'&&pointer===event.pointerId)run.game.onPointer('move',...point(event));
+  if(mode!=='play'||pointer!==event.pointerId)return;
+  run.game.onPointer('move',...point(event));
+  if(run.index===0&&reducedMotion())paint();
 });
 for(const name of ['pointerup','pointercancel','lostpointercapture']) {
   canvas.addEventListener(name,event=>{
@@ -392,7 +416,7 @@ for(const name of ['pointerup','pointercancel','lostpointercapture']) {
 canvas.addEventListener('touchstart',event=>event.preventDefault(),{passive:false});
 
 canvas.addEventListener('keydown',event=>{
-  if(mode!=='play'||event.metaKey||event.ctrlKey||event.altKey)return;
+  if(mode!=='play'||pointer!==null||event.metaKey||event.ctrlKey||event.altKey)return;
   const key=event.key;
   const g=run.game;
   if (key==='Escape') {event.preventDefault();pause();return;}
@@ -488,3 +512,15 @@ storageStatus();
 showHistory();
 syncSettings();
 lobby();
+
+$('#tide-open').onclick=()=>openTide(sound,
+  [0,1,2,0,2,0,1,2,1,2,0,1],
+  [false,true,false,false,true,false,false,true,false,false,true,false]);
+if(location.hash.startsWith('#tide=')) {
+  const score=readTide(location.hash);
+  if(score)openTide(sound,score.phrase,score.accents);
+  else {
+    $('#tide-error').hidden=false;
+    history.replaceState(history.state,'',location.pathname+location.search);
+  }
+}

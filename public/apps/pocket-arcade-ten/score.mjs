@@ -53,10 +53,17 @@ const bellHarmonics=[[1,.275,0],[2.006,.09,1],[2.976,.049,3],[4.225,.026,14],[6.
 const strings=[[1,.18,0],[2,.054,1],[3,.029,4]];
 const bells=[], bass=[], echoes=[];
 
-export function performanceAudio(phrase,accents) {
+// Three counter-melodies in D. The last three turns of the puzzle each
+// choose one bar, answering the original player's chimes on the offbeat.
+const replies=[[50,57,62,57],[57,62,66,69],[69,66,57,62]];
+const plucks=[];
+export function performanceAudio(phrase,accents,reply) {
   checkPhrase(phrase);
   if(accents.length!==12 || ![...accents].every(value=>typeof value==='boolean')) {
     throw Error('需要十二个合拍标记');
+  }
+  if(reply&&(reply.length!==3||!reply.every(n=>Number.isInteger(n)&&n>=0&&n<3))) {
+    throw Error('每小节需要一个有效的对奏声部');
   }
   const stride=noteMs*sampleRate/1000;
   const tail=1.65;
@@ -75,6 +82,14 @@ export function performanceAudio(phrase,accents) {
     if(accents[i]) {
       const key=answers[id];
       mix(echoes[id]??=voice(key,1.4,3.1,strings),start+stride/2,.85);
+    }
+  }
+  if(reply) {
+    for(let i=0;i<samples.length;i++)samples[i]*=.78;
+    for(let i=0;i<12;i++) {
+      const key=replies[reply[Math.floor(i/4)]][i%4];
+      const pluck=plucks[key]??=voice(key,1.1,4.2,strings);
+      mix(pluck,(i+.5)*stride,i%4===0?1.15:.95);
     }
   }
   return samples;

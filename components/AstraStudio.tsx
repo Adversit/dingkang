@@ -27,9 +27,9 @@ import styles from './AstraStudio.module.css';
 type Props = {entrySearch: string; onClose(): void; motion?: boolean};
 type Panel = Exhibition | 'photo' | 'share' | {texture: FilmTexture};
 const modes = [
-  {id: 'play', label: '自由演奏', feature: ''},
-  {id: 'persistent', label: '持续编排', feature: 'Persistent'},
-  {id: 'skydive', label: '口令控制', feature: 'Skydive'},
+  {id: 'play', label: '自由演奏', icon: Music2},
+  {id: 'persistent', label: '持续编排', icon: InfinityIcon},
+  {id: 'skydive', label: '口令控制', icon: MousePointer2},
 ] as const;
 const targets: Target[] = ['film', 'tempo', 'note'];
 const noteNames = ['C', 'D', 'E', 'G', 'A', 'C⁺', 'D⁺', 'E⁺'];
@@ -47,6 +47,22 @@ function Guide({mode, open}: {mode: Mode; open(view: Exhibition): void}) {
     </button> 让 ChatGPT 桌面端边看边操作。本站点选模拟，不录音、不读屏。
   </p>;
   return <p>拖动镜面，左右换拍，上下变调。<span>点琴键逐拍换音。</span></p>;
+}
+
+// One position per key. The existing instrument supplies both the notation and playhead.
+function Melody({notes, beat}: {notes: readonly number[]; beat?: number}) {
+  const heights = notes.map(pitch => 8 - pitch);
+  const path = heights.map((y, i) => i
+    ? `C${2*i} ${heights[i-1]} ${2*i} ${y} ${2*i+1} ${y}`
+    : `M1 ${y}`).join(' ');
+  return <svg className={styles.melody} viewBox="0 0 16 9" preserveAspectRatio="none" aria-hidden="true">
+    <path className={styles.stave} d="M0 1H16 M0 2.75H16 M0 4.5H16 M0 6.25H16 M0 8H16"/>
+    <path className={styles.tune} d={path}/>
+    {heights.map((y, i) => <g key={i} data-active={beat === i}>
+      <path d={`M${2*i+1} ${y}V8`}/>
+      <path d={`M${2*i+1} ${y}h.001`}/>
+    </g>)}
+  </svg>;
 }
 
 export default function AstraStudio({entrySearch, onClose, motion = true}: Props) {
@@ -354,9 +370,9 @@ export default function AstraStudio({entrySearch, onClose, motion = true}: Props
         onKiosk={texture => exhibit({texture})}/>
       <div className={styles.desk}>
         <div className={styles.tabs} role="group" aria-label="操作方式" inert={recording}>
-          {modes.map(({id, label, feature}) => <button key={id} type="button" aria-pressed={mode === id}
+          {modes.map(({id, label, icon: Icon}) => <button key={id} type="button" aria-pressed={mode === id}
             onClick={() => { if (mode !== id) act({type: 'mode', mode: id}); }}>
-            {feature ? <span>{feature}</span> : <Music2 size={17}/>}{label}
+            <Icon size={17} aria-hidden="true"/>{label}
           </button>)}
         </div>
         <div className={styles.guide} inert={recording}>
@@ -389,10 +405,10 @@ export default function AstraStudio({entrySearch, onClose, motion = true}: Props
           <div className={styles.keyboard} role="group" aria-label="八拍旋律">
             {lens.notes.map((pitch, i) => <button type="button" key={i} aria-label={'第' + (i + 1) + '拍，音高' + (pitch + 1)}
               data-aim={aim === 'note' && i === 2} data-lit={strike?.beat === i}
-              style={{'--pitch': pitch} as CSSProperties}
               onClick={() => act({type: 'note', beat: i})}>
-              <i/>{noteNames[pitch]}{aim === 'note' && i === 2 && pointer}
+              {noteNames[pitch]}{aim === 'note' && i === 2 && pointer}
             </button>)}
+            <Melody notes={lens.notes} beat={strike?.beat}/>
           </div>
           <label className={styles.tempo} data-aim={aim === 'tempo'}>
             速度<span className={styles.slider} style={{'--fill': (lens.tempo - 60) * 100 / 84 + '%'} as CSSProperties}>

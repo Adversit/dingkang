@@ -9,14 +9,38 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23172537'/%3E%3Cpath fill='%23ffd478' d='M16 2Q17 15 30 16Q17 17 16 30Q15 17 2 16Q15 15 16 2'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/apps/hub-workbench-unified.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="tide.css">
 </head>
 <body>
   <svg hidden aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <symbol id="sound-icon" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m2-10q7 7 0 14"/></symbol>
     <symbol id="silent-icon" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m-6 0 6-6"/></symbol>
-    <symbol id="route" viewBox="0 0 24 24"><path d="m3 8 6-3 6 3 6-3v14l-6 3-6-3-6 3zM9 5v14m6-11v14"/></symbol>
-    <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.7 5.8 21 7 14.2 2 9.3l6.9-1Z"/></symbol>
-    <symbol id="bell" viewBox="0 0 24 24"><path d="M5 11a7 7 0 1 1 14 0l2 6H3zm5 9q2 2 4 0M12 4V2"/></symbol>
+    <symbol id="route" viewBox="0 0 64 52">
+      <ellipse cx="32" cy="41" rx="31" ry="9" fill="#40a9ad"/>
+      <ellipse cx="32" cy="39" rx="26" ry="7" fill="#8ef4d5"/>
+      <path fill="#dc874c" d="M10 33h46l-13 9H20Z"/>
+      <path fill="#933e3d" d="M15 38h34l-6 4H20Z"/>
+      <path stroke="#ffd68a" stroke-width="2.6" d="M32 34V3"/>
+      <path fill="#fff5c9" d="M29 6Q25 17 7 30h22Z"/>
+      <path fill="#fea354" d="m35 12 17 18H35Z"/>
+      <path fill="#ff7361" d="m33 2 16 4-16 4Z"/>
+    </symbol>
+    <symbol id="star" viewBox="0 0 64 52">
+      <path fill="#fff3b7" d="M39 3A23 23 0 1 0 49 40 21 21 0 0 1 39 3Z"/>
+      <path fill="#ffca65" d="m43 10 5 11 12 1-9 8 3 12-11-6-11 6 2-12-8-8 12-1Z"/>
+      <path fill="#ffeca5" d="M43 10v17l-17-5 12-1ZM43 27l17-5-9 8 3 12Z"/>
+      <path fill="#87f6ff" d="m17 0 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z"/>
+    </symbol>
+    <symbol id="bell" viewBox="0 0 64 52">
+      <circle cx="32" cy="8" r="5" stroke="#ffdf94" stroke-width="3"/>
+      <path fill="#fee3aa" d="M12 39Q18 35 17 25A15 15 0 0 1 47 25Q46 35 52 39Z"/>
+      <path fill="#e88459" d="M32 10Q44 15 39 36H19L13 39H52Q46 35 47 25A15 15 0 0 0 32 10Z"/>
+      <ellipse cx="32" cy="39" rx="21" ry="6" fill="#612e4a" stroke="#ffce79" stroke-width="3"/>
+      <circle cx="32" cy="44" r="6" fill="#ffbd56"/>
+      <path fill="#bb355f" d="m32 15 9 9-9 9-9-9Z"/>
+      <path fill="#ffbce5" d="m32 19 5 5-5 5-5-5Z"/>
+      <path stroke="#ffc1cc" stroke-width="3" d="M9 21q-4 4-2 9m48-9q4 4 2 9"/>
+    </symbol>
   </svg>
   <section id="loading" role="status"><h1>星海三章</h1><p>正在读取记录…</p></section>
   <main id="lobby" hidden>
@@ -26,7 +50,7 @@
         <button class="icon" id="sound-open" aria-label="音乐与音效设置"><svg><use href="#sound-icon"/></svg></button>
         <div class="title">
           <h1>星海三章</h1>
-          <p>选航线，拾星光，把星星奏成一首曲子。</p>
+          <p>连三座岛，拾十二颗星，奏风铃。</p>
           <button class="primary" id="relay-start">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18l14-9Z" fill="currentColor"/></svg>开始接力<span>限时 90 秒</span>
           </button>
@@ -34,7 +58,13 @@
         </div>
       </section>
       <section class="practice" aria-labelledby="practice-label">
-        <h2 id="practice-label">单章练习</h2>
+        <div class="practice-head">
+          <h2 id="practice-label">单章练习</h2>
+          <button id="tide-open" aria-haspopup="dialog">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 9q5-6 10 0t10 0M2 15q5-6 10 0t10 0"/></svg>潮汐对奏
+          </button>
+        </div>
+        <p id="tide-error" role="alert" hidden>铃谱无效，请重新复制挑战链接。</p>
         <div id="games">
           <button data-run="conquest"><svg><use href="#route"/></svg>数字群岛</button>
           <button data-run="night"><svg><use href="#star"/></svg>追星海湾</button>
@@ -75,6 +105,35 @@
     <p id="result-score"></p>
     <div id="song" hidden></div>
     <div class="actions"></div>
+  </dialog>
+  <dialog id="tide" aria-labelledby="tide-title" aria-describedby="tide-guide">
+    <div class="tide-heading">
+      <h2 id="tide-title">潮汐对奏</h2>
+      <span id="tide-count"></span>
+      <form method="dialog"><button class="icon" aria-label="离开对奏">×</button></form>
+    </div>
+    <div class="tide-scene" aria-hidden="true">
+      <svg viewBox="0 0 400 80" preserveAspectRatio="none">
+        <path fill="#113853" d="M0 18Q20 4 44 35T93 56L130 67H280L354 39Q390 7 400 11V80H0Z"/>
+        <path fill="#236578" d="M0 37Q35 34 60 55Q90 44 115 63T240 61Q281 49 316 57T400 33V80H0Z"/>
+        <path fill="#0d3048" d="M0 53Q32 73 82 64T177 67T283 60T400 54V80H0Z"/>
+        <path stroke="#85f1e5" stroke-opacity=".35" d="M0 61Q35 74 106 66T210 68T344 64T400 60"/>
+        <path stroke="#ffdd91" stroke-opacity=".6" d="M226 66h53m-74 5h32m21 1h20m-45 5h36"/>
+        <g id="tide-sky"></g>
+      </svg>
+    </div>
+    <p id="tide-guide"></p>
+    <div id="tide-strings" role="group" aria-label="拨弦，或按数字键 1 到 3"></div>
+    <p id="tide-info" role="status"></p>
+    <div class="tide-tools">
+      <button id="tide-hear">听原曲</button>
+      <button id="tide-undo">撤销</button>
+      <button id="tide-hint">看提示</button>
+      <button id="tide-reset" hidden>再奏一次</button>
+      <a id="tide-save" hidden download="星海三章-潮汐对奏.wav">保存合奏</a>
+    </div>
+    <button id="tide-copy" class="primary" aria-live="polite">复制挑战链接</button>
+    <input id="tide-link" hidden readonly aria-label="挑战链接，可手动复制">
   </dialog>
   <dialog id="settings" aria-labelledby="sound-title">
     <form method="dialog">

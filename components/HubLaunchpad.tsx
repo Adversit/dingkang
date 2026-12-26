@@ -96,12 +96,18 @@ export default function HubLaunchpad({
   useEffect(()=>{
     const from=lastSection.current;
     lastSection.current=section;
-    if(section!=='play'||!isShowcase(from))return;
+    if(section!=='play'||!isShowcase(from)||location.hash==='#motion-studio')return;
     const cover=document.querySelector<HTMLButtonElement>('#hub-catalog button.'+from+'-cover');
     if(!cover)return;
     cover.focus({preventScroll:true});
-    const bounds=cover.getBoundingClientRect();
-    if(bounds.top<0||bounds.bottom>window.innerHeight)cover.scrollIntoView({block:'center',behavior:'instant'});
+    // History may restore its scroll position after popstate has focused the cover.
+    const frame=requestAnimationFrame(()=>{
+      if(document.activeElement!==cover)return;
+      const bounds=cover.getBoundingClientRect();
+      const top=document.querySelector('.hub-topbar')?.getBoundingClientRect().bottom??0;
+      if(bounds.top<top||bounds.bottom>window.innerHeight)cover.scrollIntoView({block:'center',behavior:'instant'});
+    });
+    return ()=>cancelAnimationFrame(frame);
   },[section]);
   const boxMatch=query&&!favoriteView&&matchesAction('music-box',query);
   const porcelainMatch=query&&!favoriteView&&matchesAction('porcelain',query);

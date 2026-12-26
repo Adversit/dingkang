@@ -63,14 +63,24 @@ html[data-hub-embedded="true"] .title h1{display:none}
 #relay-start span{border-left:1px solid #34244555;padding-left:12px;font-size:15px}
 #record{font-size:15px;margin:18px 0 0;color:#fff4ce}
 .practice{padding:24px 32px 13px}
-.practice h2{margin:0 0 16px}
+.practice-head{display:flex;justify-content:space-between;align-items:center;margin:-12px 0 10px}
+#tide-open{padding:4px 10px;background:none;border:0;color:#92ebdf}
+#tide-open svg{width:24px}
+#tide-error{margin:0 0 10px;color:#ffdda0}
 #games{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-#games button{min-height:80px;font-size:18px;gap:14px;background:#2c455b}
-#games button:nth-child(2){background:#383867}
-#games button:nth-child(3){background:#51354e}
-#games svg{width:33px;height:33px;color:#88f2de}
-#games button:nth-child(2) svg{color:#ffda8b}
-#games button:nth-child(3) svg{color:#ffb2c7}
+#games button{
+  --sky:#285968;--sea:#173851;
+  position:relative;overflow:hidden;min-height:82px;font-size:18px;gap:14px;
+  background:radial-gradient(ellipse at 30% 115%,var(--sky),transparent 73%),linear-gradient(162deg,var(--sky),var(--sea));
+}
+#games button:nth-child(2){--sky:#494778;--sea:#262d57}
+#games button:nth-child(3){--sky:#723e5b;--sea:#3a294b}
+#games button::before{
+  content:"";position:absolute;inset:auto -15% -19px;height:30px;
+  border-radius:50%;border-top:1px solid #ffedb34d;box-shadow:0 -5px 0 #d2ffff0a,0 -10px 0 #ffda8607;
+  transform:rotate(-4deg);pointer-events:none;
+}
+#games svg{width:60px;height:49px;stroke:none;filter:drop-shadow(0 3px 4px #161b3e7a)}
 footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:54px;padding:4px 32px 14px;font-size:14px;color:var(--muted)}
 footer button{font-size:15px;background:none;border:0;padding:4px 7px;color:inherit}
 .save-label{margin-right:auto;color:var(--muted);font-size:14px}
@@ -112,7 +122,12 @@ aside{align-self:start;min-width:0;padding:22px;background:var(--glass);border:1
 #relay-time::-moz-progress-bar{background:#ffdd89}
 #game-hint{min-height:48px;color:var(--ink);font-size:17px}
 #controls button{flex:1;min-height:50px;padding:7px;border-radius:18px;font-size:17px;background:#1d4c6a;border-color:#70dacf80}
-#controls button[data-current=true]{background:var(--gold);color:#18223d}
+#controls button[data-current=true]{position:relative;background:var(--gold);color:#18223d}
+#controls button[data-current=true]::after{
+  content:"";position:absolute;bottom:4px;left:12%;right:12%;height:4px;border-radius:4px;
+  background:linear-gradient(to right,#19354d 0 var(--beat),transparent var(--beat)),linear-gradient(to right,#bb8e45 63%,#fbfffb 63% 87%,#bb8e45 87%)
+}
+#controls.on-beat button[data-current=true]{background:#a4ffe6;box-shadow:0 0 16px #76ffda50}
 #toast{font-size:16px;min-height:24px;color:var(--gold)}
 #notice{position:fixed;left:50%;bottom:12px;z-index:3;transform:translateX(-50%);width:max-content;max-width:95%;background:#64253b;border:1px solid #ffc7be;padding:10px 18px;border-radius:18px}
 dialog{width:min(420px,calc(100% - 28px));padding:26px;border:1px solid #f9deab63;border-radius:26px;color:var(--ink);box-shadow:0 20px 60px #03061e94;background:linear-gradient(150deg,#203e5e,#111c3b)}
@@ -126,12 +141,14 @@ dialog button{width:100%}
 .actions{display:grid;gap:14px;margin-top:20px}
 #settings label{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;margin:16px 0}
 #settings input{grid-column:1/-1;min-height:32px;width:100%;margin:0;accent-color:var(--gold)}
-#result-score{color:var(--gold);font-size:18px;font-weight:800}
+#result-text,#result-score{text-wrap:balance}
+#result-score{color:var(--gold);font-size:clamp(16px,4.2vw,18px);font-weight:800;font-variant-numeric:tabular-nums}
 #song{display:flex;align-items:center;justify-content:center;gap:clamp(1px,.8vw,7px);background:#0f1b39;padding:13px 4px 17px;border-radius:16px;font-size:clamp(14px,4.5vw,18px);line-height:1}
 #song span{position:relative;flex:1;text-align:center}
 #song .accent::after{position:absolute;bottom:-9px;left:50%;content:"";width:6px;height:6px;background:#ffdb78;transform:translateX(-50%) rotate(45deg)}
 #song:not([hidden])+.actions{grid-template-columns:1fr 1fr;gap:10px}
-.actions .listen{grid-column:1/-1}
+.actions .listen,.actions .duet{grid-column:1/-1}
+.actions .duet{color:#affff1;border-color:#68c3c1a6;background:#1c485e}
 #overlay:has(#song:not([hidden])){padding:clamp(14px,4.4vw,25px)}
 #overlay .actions a{padding:6px 4px;touch-action:manipulation;text-align:center;line-height:1.3}
 #overlay .actions a span{font-size:14px;letter-spacing:.06em;color:#a5e4df}
@@ -141,6 +158,7 @@ dialog button{width:100%}
   #overlay:has(#song:not([hidden])) p{margin-bottom:5px}
   #song:not([hidden])+.actions{grid-template-columns:repeat(4,1fr);gap:7px;margin-top:10px}
   #song:not([hidden])+.actions button{padding:6px 4px}
+  .actions .listen,.actions .duet{grid-column:span 2}
 }
 .actions a{display:grid;place-items:center;text-decoration:none;min-height:44px;border:1px solid var(--edge);border-radius:16px;background:#183354;font-weight:700;color:var(--ink)}
 #song span.playing{outline:2px solid #ffe8a5;outline-offset:1px;border-radius:4px;background:#405379}
@@ -153,7 +171,7 @@ dialog button{width:100%}
   #player{grid-template-columns:minmax(0,min(100%,calc((100dvh - 272px)*1.095),640px));justify-content:center;gap:14px;padding:9px 14px}
   .stage-wrap{grid-column:1;grid-row:2}
   aside{padding:14px;gap:9px}
-  #game-hint{font-size:16px;min-height:0}
+  #game-hint{font-size:16px;min-height:48px}
   #controls button{font-size:16px}
   #goal{font-size:16px}
 }
@@ -166,12 +184,19 @@ dialog button{width:100%}
   .title p{margin:8px 0 16px}
   #relay-start{width:100%;min-height:53px;font-size:18px}
   .practice{padding:18px 15px 6px}
-  .practice h2{font-size:18px;margin-bottom:10px}
+  .practice h2{font-size:18px}
+  .practice-head{margin:-10px 0 4px}
   #games{gap:7px}
   #games button{min-height:84px;padding:8px 3px;gap:7px;flex-direction:column;font-size:16px}
-  #games svg{width:26px;height:26px}
+  #games svg{width:43px;height:35px}
   footer{padding:6px 15px;gap:5px}
   #relay-hud{font-size:15px;gap:6px}
+}
+@media(max-width:400px) and (max-height:590px) {
+  .cover{min-height:270px;padding:14px}
+  .practice{padding:13px 12px 5px}
+  #games button{min-height:74px;gap:4px;padding:5px 2px}
+  footer{min-height:46px;padding:3px 10px}
 }
 @media (min-aspect-ratio:6/5) and (max-height:530px) {
   #lobby{padding:8px}
@@ -183,10 +208,11 @@ dialog button{width:100%}
   #sound-open{top:8px;right:8px;z-index:1}
   #relay-start{min-height:47px;font-size:16px;padding:8px 12px}
   .practice{padding:12px}
-  .practice h2{font-size:17px;margin-bottom:10px}
+  .practice h2{font-size:17px}
+  .practice-head{margin:-5px 0 4px}
   #games{grid-template-columns:1fr;gap:8px}
   #games button{min-height:44px;flex-direction:row;font-size:16px;gap:10px;padding:6px}
-  #games svg{width:24px;height:24px}
+  #games svg{width:35px;height:28px}
   footer{grid-column:1/-1;min-height:46px;padding:0 16px}
   #player{padding:9px 14px;gap:9px 16px;grid-template-columns:minmax(0,min(50%,calc((100dvh - 21px)*1.095))) minmax(0,1fr)}
   header{gap:5px}

@@ -52,6 +52,7 @@ export class Night extends BaseGame {
     this.chart=this.ui.order?.[index] ?? index;
     this.stars=charts[this.chart].map(([x,y],i)=>({x,y,lit:false,note:(i+this.chart+1)%3}));
     this.shades=shades.slice(0,index+1).map(([x,y])=>({x,y}));
+    this.beacon=this.stars.reduce((a,b)=>dist(a,this.p)<dist(b,this.p)?a:b);
     this.charged=true;
     this.ice=0;
     this.immune=Math.max(this.immune,1);
@@ -78,7 +79,13 @@ export class Night extends BaseGame {
     this.started=true;
     this.pointer.x=clamp(x,42,918);
     this.pointer.y=clamp(y,72,568);
-    this.target=type==='up'?{x:this.pointer.x,y:this.pointer.y}:null;
+    // The outlined star is wider than the collection radius. Aim a tap
+    // at its centre, while keeping the free steering of a held finger.
+    this.target=null;
+    if(type==='up') {
+      const point=this.stars.find(s=>!s.lit&&dist(s,this.pointer)<=68)??this.pointer;
+      this.target={x:point.x,y:point.y};
+    }
   }
 
   action(id) {
@@ -154,6 +161,13 @@ export class Night extends BaseGame {
       const b=this.stars[(i+1)%4],lit=a.lit&&b.lit;
       line(c,[a,b],lit?'#a6ffea':'#f8eaff78',lit?7:4,lit?[]:[10,12]);
     }
+    if(!this.started) {
+      const {x,y}=this.beacon;
+      line(c,[this.p,this.beacon],'#fff7cd',6,[4,17]);
+      const r=72+(reducedMotion()?0:Math.sin(this.time*4)*7);
+      circle(c,x,y,r,'#fff3bc1c','#fff1a5');
+      glint(c,x,y-r,15,'#fff9bf');
+    }
     for(const pt of this.stars)star(c,pt);
     const destination=this.pointer.down?this.pointer:this.target;
     if(destination) {
@@ -172,7 +186,8 @@ export class Night extends BaseGame {
     if(this.immune>0&&this.started)circle(c,this.p.x,this.p.y,54,'#a4ebff12','#a4ebff');
     kite(c,this.p.x,this.p.y);
     rect(c,200,635,560,80,40,'#101134b0');
-    txt(c,this.ice?'夜影冻结 '+Math.ceil(this.ice)+' 秒':chartNames[this.chart]+'  '+(Math.floor(Math.min(11,this.collected)/4)+1)+' / 3',480,678,44,'#fff3c3');
+    const label=!this.started?'点一颗星出发':this.ice?'夜影冻结 '+Math.ceil(this.ice)+' 秒':chartNames[this.chart]+'  '+(Math.floor(Math.min(11,this.collected)/4)+1)+' / 3';
+    txt(c,label,480,678,44,'#fff3c3');
     this.effects(c);
   }
 }

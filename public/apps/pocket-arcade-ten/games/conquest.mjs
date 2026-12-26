@@ -124,14 +124,16 @@ export class Conquest extends BaseGame {
       this.nodes.push({x,y,owner:0,count,region});
     });
     this.path = [this.nodes[0]];
+    this.trace=[];
     this.info();
   }
 
   get total() { return this.path.reduce((sum,n)=>sum+n.count,0); }
+  get previewTotal() { return this.trace.reduce((sum,n)=>sum+n.count,this.total); }
   get stranded() {
-    if(this.path.length!==3)return false;
-    const need=this.target-this.total;
-    return !this.nodes.some(n=>!n.owner&&n.count===need);
+    if(this.path.length+this.trace.length!==3)return false;
+    const need=this.target-this.previewTotal;
+    return !this.nodes.some(n=>!n.owner&&!this.trace.includes(n)&&n.count===need);
   }
 
   info() {
@@ -140,29 +142,43 @@ export class Conquest extends BaseGame {
   }
 
   action(id) {
-    if (this.frozen || this.path.length===1 || id!=='undo') return;
+    if (this.frozen || this.trace.length || this.path.length===1 || id!=='undo') return;
     this.path.pop().owner=0;
     this.info();
     this.sfx('place');
   }
 
   onPointer(type,x,y) {
-    if (this.frozen) return;
-    if (type==='cancel') {
-      this.pointer.down=false;
-      this.dragStart=null;
+    if (this.frozen || (type!=='down'&&!this.pointer.down)) return;
+    super.onPointer(type,x,y);
+    const node=this.nodes.slice(1).find(n=>onIsland(n,x,y));
+    if(type==='down') {
+      this.trace=[];
+      if(node?.owner)return this.toast('这座岛已经选过了');
+    }
+    if(type==='down'||type==='move') {
+      if(!node||node.owner||node===this.trace.at(-1))return;
+      if(type==='move'&&(!this.ui.chart||!this.trace.length))return;
+      if(node===this.trace.at(-2)) {
+        this.trace.pop();
+        this.sfx('place',.45);
+      } else if(this.path.length+this.trace.length<4&&!this.trace.includes(node)) {
+        this.trace.push(node);
+        const tone=chartNames.indexOf(node.region);
+        this.sfx(['place','collect','upgrade'][tone]??'collect');
+      }
       return;
     }
-    const start=this.dragStart;
-    super.onPointer(type,x,y);
-    if (type!=='up' || !start) return;
-    const node=this.nodes.slice(1).find(n=>onIsland(n,x,y));
-    if (!node || !onIsland(node,start.x,start.y)) return;
-    if (node.owner) return this.toast('这座岛已经选过了');
-    node.owner=1;
-    this.path.push(node);
-    this.sfx('collect');
-    this.emit(node.x,node.y,'#ffdc74',16,165);
+    // Commit a stroke atomically. Losing capture or releasing over water
+    // cannot change the already accepted part of a route.
+    const stroke=this.trace;
+    this.trace=[];
+    if(type!=='up'||!node||node!==stroke.at(-1))return;
+    for(const point of stroke) {
+      point.owner=1;
+      this.path.push(point);
+      this.emit(point.x,point.y,'#ffdc74',16,165);
+    }
     this.info();
     if (this.path.length<4) return;
     const formula=this.path.slice(1).map((n,i)=>n.count<0?' − '+(-n.count):(i?' + ':'')+n.count).join('').trim()+' = '+this.total;
@@ -183,14 +199,30 @@ export class Conquest extends BaseGame {
       line(c,this.path,'#ffefaa',7,[14,12]);
     }
     const t=reducedMotion()?0:this.time;
-    for(const n of this.nodes.slice(1))island(c,n,this.path.indexOf(n),t);
-    const route=this.path.slice(1).map(n=>n.count<0?'('+n.count+')':n.count);
+    const plan=this.path.concat(this.trace);
+    if(this.trace.length) {
+      const trail=[this.path.at(-1),...this.trace,this.pointer];
+      line(c,trail,'#00304dbf',20);
+      line(c,trail,'#baffee',8);
+      for(const n of this.trace)glow(c,n.x,n.y,155,'#a1ffe9df');
+    }
+    for(const n of this.nodes.slice(1)) {
+      island(c,n,plan.indexOf(n),t);
+      const step=this.trace.indexOf(n);
+      if(step<0)continue;
+      oval(c,n.x,n.y+5,126,105,'#52ffdf16','#acffef');
+      circle(c,n.x+67,n.y-59,29,'#aaffec','#eefffa');
+      txt(c,this.path.length+step,n.x+67,n.y-58,36,'#10383c');
+    }
+    const route=plan.slice(1).map(n=>n.count<0?'('+n.count+')':n.count);
     while(route.length<3)route.push('□');
     rect(c,142,246,676,127,60,'#061b38ef','#f6d598');
     txt(c,route.join(' + ')+' = '+this.target,480,313,65,'#fff3bc');
-    const remaining=this.target-this.total;
-    txt(c,this.path.length===1?'选三座岛':this.path.length===4?'航线已确定':this.stranded?'换一座岛':'还差 '+remaining,480,-56,48,'#fff7d4');
-    const footer=this.path.length===1?'选岛顺序就是星图顺序':this.path.slice(1).map(n=>n.region??n.count).join('   →   ');
+    const remaining=this.target-this.previewTotal;
+    const ready=plan.length===4;
+    const guide=plan.length===1?'选三座岛':ready?(remaining?'回划换岛':'航线已点亮'):this.stranded?'换一座岛':'还差 '+remaining;
+    txt(c,guide,480,-56,48,'#fff7d4');
+    const footer=plan.length===1?'选岛顺序就是星图顺序':plan.slice(1).map(n=>n.region??n.count).join('   →   ');
     txt(c,footer,480,681,42,'#d1f8f0');
     this.effects(c);
   }

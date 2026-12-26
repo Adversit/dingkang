@@ -1,5 +1,7 @@
 .studio {
   --nav-height: 74px;
+  --score: var(--light);
+  --pin: var(--gold);
   --gold: #f3d49b;
   --cream: #f9edcf;
   --muted: #bbccc9;
@@ -211,7 +213,6 @@
 .tabs, .films, .cues { display: grid; grid-template-columns: repeat(3, 1fr); align-items: center }
 .tabs { border-bottom: 1px solid #d1b67f3b }
 .tabs button { flex-direction: column; gap: 5px; padding-bottom: 11px; color: var(--muted); font-weight: 550; line-height: 1.2 }
-.tabs span { font: italic 17px/1 Georgia, serif }
 .tabs button[aria-pressed="true"] { color: var(--gold) }
 .tabs button[aria-pressed="true"]::after {
   content: "";
@@ -273,6 +274,9 @@
   box-shadow: 0 0 0 2px #142125, 0 0 0 3px var(--light), 0 0 19px rgb(var(--beam) / .43);
 }
 .keyboard {
+  --key-inset: 3px;
+  --score-bottom: 35px;
+  position: relative;
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
   padding: 5px;
@@ -293,23 +297,54 @@
   font: 16px/1 Georgia, serif;
   color: var(--cream);
 }
-.keyboard button i {
-  display: block;
-  position: absolute;
-  inset: auto 21% 35px;
-  height: calc(7% + var(--pitch) * 6%);
-  min-height: 6px;
-  border-radius: 3px;
-  box-shadow: 0 0 10px rgb(var(--beam) / .27), inset 0 1px 0 #fffb;
-  background: linear-gradient(var(--light), rgb(var(--beam) / .25));
-}
 .keyboard button[data-lit="true"] {
   color: #fff6dc;
   border-color: var(--light);
   box-shadow: inset 0 0 19px rgb(var(--beam) / .34), 0 0 9px rgb(var(--beam) / .48);
   transform: translateY(1px);
 }
-.keyboard button[data-lit="true"] i { background: var(--light); box-shadow: 0 0 17px var(--light) }
+/* Horizontal position maps to beat, vertical position to pitch. Keep each marker round
+   when the eight keys stretch across desktop or phone. */
+.melody {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+  inset: 10px var(--key-inset) var(--score-bottom);
+  width: calc(100% - 2 * var(--key-inset));
+  height: calc(100% - 10px - var(--score-bottom));
+  fill: none;
+  stroke: var(--score);
+  stroke-linecap: round;
+}
+.melody path { vector-effect: non-scaling-stroke }
+.stave { opacity: .12 }
+.tune { stroke-width: 1.8; opacity: .85 }
+.melody g path:first-child { stroke-width: 3; opacity: .3 }
+.melody g path:last-child { stroke-width: 8 }
+.melody g[data-active="true"] path:last-child {
+  stroke: var(--pin);
+  stroke-width: 13;
+  filter: drop-shadow(0 0 4px var(--score));
+}
+.dial, .dial i { position: absolute; inset: 0; pointer-events: none }
+.dial i { transform: rotate(var(--azimuth)) }
+.dial i::before {
+  content: "";
+  position: absolute;
+  top: -2.5%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: calc(4px + var(--pitch) * 1px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--pin);
+  box-shadow: 0 0 0 2px #06131b, 0 0 0 3px var(--pin);
+}
+.dial i[data-active=true]::before {
+  background: white;
+  box-shadow: 0 0 0 3px var(--pin), 0 0 12px 5px var(--score);
+  transform: translate(-50%, -50%) scale(1.24);
+}
 .tempo {
   display: grid;
   align-items: center;
@@ -564,7 +599,8 @@
 .studio[data-motion="true"] .wheel::after { animation: turn 20s linear infinite }
 .studio[data-motion="true"] .pointer { animation: arrive .44s ease-out both }
 .studio[data-motion="true"] .slider .pointer { transition: left .2s linear }
-.studio[data-motion="true"] .keyboard button i { transition: height .18s ease-out }
+.studio[data-motion="true"] .dial i::before { transition: transform .15s, width .22s, box-shadow .25s }
+.studio[data-motion="true"] .melody g path:last-child { transition: stroke-width .12s }
 @media (max-width: 960px), (max-height: 760px) {
   .stage { width: 94%; gap: 28px; padding-block: 18px }
   .guide { margin-block: 13px }
@@ -605,7 +641,6 @@
   .projection { width: min(78vw, calc(100dvh - var(--nav-height) - 454px), 430px); min-width: 206px }
   .desk { width: 100%; display: flex; flex-direction: column; padding-bottom: 0 }
   .tabs button { min-height: 50px; gap: 3px; padding-bottom: 6px }
-  .tabs span { font-size: 15px }
   .guide { margin: 7px 0; line-height: 1.45; text-align: center }
   .console { padding: 8px 11px 3px; border-radius: 14px }
   .sample { width: 30px }
@@ -616,9 +651,8 @@
   .films button.mine { flex-direction: column; gap: 2px }
   .films button.mine svg { width: 17px; height: 17px }
   .tempo { gap: 10px; margin-top: 1px }
-  .keyboard { gap: 3px; padding: 3px }
+  .keyboard { gap: 3px; padding: 3px; --key-inset: 1.5px; --score-bottom: 28px }
   .keyboard button { height: 72px; padding-bottom: 9px; font-size: 15px }
-  .keyboard button i { bottom: 30px }
   .controls { gap: 9px; margin-top: 11px }
   .controls button { min-height: 46px; padding-inline: 12px }
   .cues { margin-top: 11px }
@@ -666,11 +700,10 @@
   .stage { grid-template-columns: minmax(0, 1fr) clamp(316px, 53%, 405px); align-items: start; padding-block: 8px; gap: 14px }
   .desk { display: flex; flex-direction: column; padding-block: 0 }
   .keyboard button { height: 58px; font-size: 14px; padding-bottom: 6px }
-  .keyboard button i { bottom: 21px }
+  .keyboard { --score-bottom: 23px }
   .top { min-height: 44px }
   .guide { margin-block: 6px; line-height: 1.4 }
   .tabs button { gap: 1px; padding-bottom: 2px }
-  .tabs span { font-size: 15px }
   .controls, .cues { margin-top: 4px }
   .controls { gap: 8px }
   .controls button { min-height: 44px; padding-inline: 10px }
@@ -697,7 +730,7 @@
 }
 @media (max-height: 374px) and (min-width: 540px) {
   .keyboard button { height: 44px; padding-bottom: 3px }
-  .keyboard button i { bottom: 18px }
+  .keyboard { --score-bottom: 18px }
 }
 .studio[data-expanded="true"] {
   --nav-height: 0px;
@@ -752,3 +785,271 @@
   opacity: .66;
 }
 .studio[data-show="true"] .enlarge:is(:hover, :focus-visible) { opacity: 1 }
+
+/* The same instrument stays mounted when the shell changes theme. Expanded
+   projection, export dialogs and light-sensitive work remain on a dark surround. */
+:global(.theme-night-harbor) .studio[data-expanded=false] {
+  --gold: #ffdc99;
+  background:
+    radial-gradient(ellipse at 24% 42%,rgb(var(--beam) / .2),transparent 51%),
+    linear-gradient(140deg,#061621,#071620 61%,#051015);
+}
+:global(.theme-night-harbor) .studio[data-expanded=false] .console {
+  background: linear-gradient(138deg,#153445,#102634 62%,#183540);
+  border-color: #cca77184;
+  box-shadow: inset 0 0 0 3px #071723, inset 0 0 0 4px #b5976026, 0 20px 35px #0004;
+}
+:global(.theme-night-harbor) .keyboard button {
+  background: linear-gradient(145deg,#214151,#0b1c29 65%,#1a3440);
+}
+:global(.theme-night-harbor) .keyboard button[data-lit=true] {
+  background: linear-gradient(155deg,rgb(var(--beam) / .38),#0a1d2c);
+}
+:global(.theme-classic) .studio[data-expanded=false] {
+  --ink: #162d45;
+  --paper: #fff;
+  --tint: #f0f5fb;
+  --line: #d1ddea;
+  --weak: #496078;
+  --score: #215ca3;
+  --pin: #d37514;
+  --warning: #9c461a;
+  color: var(--ink);
+  background: linear-gradient(110deg,#fbfcff,#fff 67%,#edf4fa);
+}
+:global(.theme-cozy) .studio[data-expanded=false] {
+  --ink: #352c20;
+  --paper: #fff9e9;
+  --tint: #f3e4c4;
+  --line: #d7c49c;
+  --weak: #655238;
+  --score: #27583f;
+  --pin: #b25414;
+  --warning: #8a390d;
+  color: var(--ink);
+  background:
+    repeating-linear-gradient(95deg,#b5814510 0 1px,transparent 2px 5px),
+    radial-gradient(ellipse at 66% 11%,#fffdf2,#f5e8cb 74%,#e4cca1);
+}
+:global(.theme-kinetic) .studio[data-expanded=false] {
+  --ink: #1c2351;
+  --paper: #fff;
+  --tint: #f1f4ff;
+  --line: #cbd2f5;
+  --weak: #455684;
+  --score: #3747c3;
+  --pin: #d13764;
+  --warning: #a13931;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 0 28%,#bec9ff,transparent 52%),
+    radial-gradient(ellipse at 97% 80%,#cbe7ff,transparent 48%),
+    #f8f9ff;
+}
+
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] { color-scheme: light }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false]::before { display:none }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .top { border-color:var(--line) }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .top h1 { color:var(--ink) }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .top em { color:var(--score) }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .notice { background:var(--paper); border-color:var(--line); box-shadow:0 8px 26px #0f234225 }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .notice input { background:var(--tint); color:var(--ink); border-color:var(--weak) }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .projection::before { background:radial-gradient(ellipse,rgb(var(--beam) / .19),transparent 65%) }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .projection::after {
+  border-color:var(--line);
+  box-shadow:inset 0 1px 4px #fff,0 0 0 4px #ffffff69,0 12px 38px #2035561a;
+}
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .halo {
+  opacity:.6;
+  background:repeating-conic-gradient(var(--score) 0 .18deg,transparent .18deg 2.5deg);
+}
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .wheel { box-shadow:0 18px 35px #081e3647,0 0 0 3px #ffffffad }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .projection :is(.offline,.enlarge) {
+  background:var(--paper);
+  border-color:var(--line);
+  color:var(--score);
+  font-weight:600;
+  box-shadow:0 3px 16px #162d4526;
+}
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .dial i:not([data-active=true])::before { box-shadow:0 0 0 2px var(--paper),0 0 0 3px var(--score) }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .tabs { border-color:var(--line) }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .tabs button { color:var(--weak) }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .tabs button[aria-pressed=true] { color:var(--score) }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .tabs button[aria-pressed=true]::after { background:var(--score); box-shadow:none }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .guide { color:var(--ink) }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .guide :is(button,a) { color:var(--score); font-weight:600 }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .console {
+  background:var(--paper);
+  border-color:var(--line);
+  box-shadow:0 4px 14px #1b36500d;
+}
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .films button { color:var(--weak); border-color:var(--line) }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .films button[aria-pressed=true] { color:var(--score) }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .sample { box-shadow:0 0 0 2px var(--paper),0 0 0 3px var(--line) }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .films [aria-pressed=true] .sample { box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--score) }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .keyboard { background:var(--line); box-shadow:none }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .keyboard button {
+  color:var(--ink);
+  background:var(--paper);
+  box-shadow:inset 0 -3px 0 #1e2b540e;
+  border-color:transparent;
+}
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .keyboard button[data-lit=true] {
+  border-color:var(--score);
+  background:var(--tint);
+  color:var(--score);
+  box-shadow:inset 0 -4px 0 var(--score);
+}
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .tempo { color:var(--weak) }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .tempo input::-webkit-slider-runnable-track {
+  background:linear-gradient(90deg,var(--score) var(--fill),var(--line) var(--fill));
+  box-shadow:none;
+}
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .tempo input::-webkit-slider-thumb {
+  width:22px;
+  background:var(--score);
+  border:3px solid var(--paper);
+  border-radius:50%;
+  box-shadow:0 1px 5px #1235;
+}
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .tempo input::-moz-range-thumb { background:var(--score) }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .desk :is(.controls,.cues) button {
+  background:var(--paper);
+  color:var(--score);
+  border-color:var(--line);
+  box-shadow:0 2px 4px #17364412;
+}
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .desk .controls .primary {
+  background:var(--score);
+  border-color:var(--score);
+  color:#fff;
+}
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .status { color:var(--score) }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .status span { color:var(--warning) }
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] :is(.stage,.top) :is(button,input,a):focus-visible,
+:global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .desk [data-aim=true] { outline-color:var(--score) }
+@media (hover:hover) {
+  :global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .top button:hover,
+  :global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .desk button:not(.primary):hover,
+  :global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .projection :is(.offline,.enlarge):hover {
+    color:var(--score);
+    background:var(--tint);
+  }
+  :global(.hub-shell:not(.theme-night-harbor)) .studio[data-expanded=false] .guide a:hover { text-decoration-thickness:2px }
+}
+
+/* A compact workbench with the score on the left and an inspection surface on the right. */
+:global(.hub-shell.theme-classic) .studio[data-expanded=false] .top h1 { font-family:inherit; font-weight:750; letter-spacing:.015em }
+:global(.hub-shell.theme-classic) .studio[data-expanded=false] .top em { font-family:inherit; font-size:1em; font-style:normal }
+:global(.hub-shell.theme-classic) .studio[data-expanded=false] .console { border-radius:10px }
+:global(.hub-shell.theme-classic) .studio[data-expanded=false] .melody g path:first-child { display:none }
+:global(.hub-shell.theme-classic) .studio[data-expanded=false] .stave { opacity:.25 }
+:global(.hub-shell.theme-classic) .studio[data-expanded=false] .projection::after { border-radius:18px; background:#edf3f8a8 }
+:global(.hub-shell.theme-classic) .studio[data-expanded=false] .wheel { box-shadow:0 5px 25px #19345442 }
+:global(.hub-shell.theme-classic) .studio[data-expanded=false] .halo { display:none }
+@media (min-width:960px) and (min-height:650px) {
+  :global(.hub-shell.theme-classic) .studio[data-expanded=false] .stage { grid-template-columns:minmax(380px,43%) minmax(0,1fr); gap:5.6% }
+  :global(.hub-shell.theme-classic) .studio[data-expanded=false] .projection { grid-area:1/2; width:min(90%,calc(100dvh - 285px)) }
+  :global(.hub-shell.theme-classic) .studio[data-expanded=false] .desk { grid-area:1/1 }
+  :global(.hub-shell.theme-classic) .studio[data-expanded=false] .top h1 { letter-spacing:0 }
+}
+
+/* A paper score above a timber music box. */
+:global(.hub-shell.theme-cozy) .studio[data-expanded=false] .top { border-bottom-style:dashed }
+:global(.hub-shell.theme-cozy) .studio[data-expanded=false] .top h1 { font-family:var(--cozy-hand) }
+:global(.hub-shell.theme-cozy) .studio[data-expanded=false] .tabs { border-color:#b99c6d; border-bottom-style:dashed }
+:global(.hub-shell.theme-cozy) .studio[data-expanded=false] .tabs button { font-family:var(--cozy-hand); font-size:18px }
+:global(.hub-shell.theme-cozy) .studio[data-expanded=false] .projection::after {
+  border:2px solid #9c562e;
+  background:repeating-linear-gradient(5deg,#a35c30 0,#c88047 4px,#ae6940 9px);
+  box-shadow:inset 0 0 0 3px #e2b57a,0 2px 0 3px #90502c,0 14px 31px #71422246;
+}
+:global(.hub-shell.theme-cozy) .studio[data-expanded=false] .halo { display:none }
+:global(.hub-shell.theme-cozy) .studio[data-expanded=false] .wheel { box-shadow:0 0 0 4px #6f411e,0 1px 0 7px #edc387 }
+:global(.hub-shell.theme-cozy) .studio[data-expanded=false] .console {
+  border:1px solid #844924;
+  border-radius:14px;
+  background:repeating-linear-gradient(3deg,#b67849 0,#cc8e53 8px,#bd7843 10px,#ae6940 20px);
+  box-shadow:inset 0 0 0 2px #ffdba77a,0 3px 0 #713c20,0 5px 10px #60310f38;
+}
+:global(.hub-shell.theme-cozy) .studio[data-expanded=false] .films button, :global(.hub-shell.theme-cozy) .studio[data-expanded=false] .films button[aria-pressed=true], :global(.hub-shell.theme-cozy) .studio[data-expanded=false] .tempo { color:#241408 }
+:global(.hub-shell.theme-cozy) .studio[data-expanded=false] .films button[aria-pressed=true] { text-decoration:underline; text-underline-offset:4px }
+:global(.hub-shell.theme-cozy) .studio[data-expanded=false] .tempo input::-webkit-slider-runnable-track { background:linear-gradient(90deg,#52250b var(--fill),#f9dca2 var(--fill)) }
+:global(.hub-shell.theme-cozy) .studio[data-expanded=false] .tempo input::-webkit-slider-thumb { background:#633519; border-color:#ffe2ab }
+:global(.hub-shell.theme-cozy) .studio[data-expanded=false] .keyboard { background:#50301f; box-shadow:0 2px 0 #ffc687a8,0 -2px 3px #39190852 }
+:global(.hub-shell.theme-cozy) .studio[data-expanded=false] .keyboard button {
+  background:linear-gradient(105deg,#fffdee,#fff6df 72%,#f1dbb2);
+  box-shadow:inset 0 -5px 0 #b89d6d,inset 1px 2px 0 #fffe;
+  color:#643912;
+}
+:global(.hub-shell.theme-cozy) .studio[data-expanded=false] .keyboard button[data-lit=true] { background:#ffdf9d; color:#56250a; box-shadow:inset 0 -3px 0 #b28336 }
+:global(.hub-shell.theme-cozy) .studio[data-expanded=false] .melody { stroke:#754e1d }
+:global(.hub-shell.theme-cozy) .studio[data-expanded=false] .melody g path:first-child { display:none }
+:global(.hub-shell.theme-cozy) .studio[data-expanded=false] .melody g[data-active=true] path:last-child { stroke:#c04b19; filter:none }
+:global(.hub-shell.theme-cozy) .studio[data-expanded=false] .desk .controls .primary { box-shadow:inset 0 -3px 0 #143924,0 2px 3px #42231626 }
+
+/* At the orbit desk the broad keyboard belongs below the wheel. */
+:global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .top h1 { font-family:inherit; font-weight:800; letter-spacing:-.03em }
+:global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .top em { font-family:inherit; letter-spacing:-.04em }
+:global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .projection::before {
+  inset:-7% -12%;
+  background:transparent;
+  border:2px solid #acbaf7;
+  transform:rotate(-18deg) scaleY(.8);
+}
+:global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .projection::after {
+  border:1px solid #647bda;
+  background:linear-gradient(135deg,#ffffffdd,#d6dfff);
+  box-shadow:0 0 0 4px white,0 20px 36px #4758d43d;
+}
+:global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .halo { background:repeating-conic-gradient(from -7deg,#748fe8 0 .3deg,transparent .35deg 8deg) }
+:global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .dial i:not([data-active=true])::before { background:#6071ea; box-shadow:0 0 0 2px white }
+:global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .desk .controls button, :global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .desk .cues button { border-radius:28px }
+:global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .tabs { background:#ffffff9e; border-radius:18px; padding:3px; border:0 }
+:global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .tabs button { border-radius:16px; padding-block:4px }
+:global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .tabs button[aria-pressed=true] { color:white; background:var(--score) }
+:global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .tabs button[aria-pressed=true]::after { display:none }
+:global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .keyboard { padding:6px; gap:4px; --key-inset:4px; background:#fff; box-shadow:0 8px 20px #6679cf24 }
+:global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .keyboard button { background:#edf0ff; color:#2f398c }
+:global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .keyboard button:nth-child(2n) { background:#e9f6ff }
+:global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .keyboard button[data-lit=true] { background:#e7ff7d; color:#1f306f }
+:global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .stave { display:none }
+:global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .melody g path:first-child { stroke-width:9; opacity:.32 }
+:global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .melody g path:last-child { stroke-width:11 }
+@media (min-width:1024px) and (min-height:750px) {
+  :global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .stage {
+    grid-template-columns:minmax(0,1fr) minmax(455px,44%);
+    grid-template-rows:auto repeat(6,max-content) auto max-content max-content;
+    grid-template-areas:
+      "lens ."
+      "lens tabs"
+      "lens guide"
+      "lens films"
+      "lens tempo"
+      "lens cues"
+      "lens controls"
+      "lens ."
+      "keys keys"
+      "status status";
+    align-content:center; column-gap:4%; width:min(88%,1250px);
+  }
+  :global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .desk, :global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .console { display:contents }
+  :global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .projection { grid-area:lens; width:min(82%,46dvh,474px) }
+  :global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .tabs { grid-area:tabs }
+  :global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .guide { grid-area:guide; margin-block:18px }
+  :global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .films { grid-area:films; padding-bottom:14px }
+  :global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .tempo { grid-area:tempo }
+  :global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .cues { grid-area:cues; margin-top:5px }
+  :global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .desk .controls { grid-area:controls; margin-top:16px }
+  :global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .keyboard { grid-area:keys; margin-top:clamp(22px,4dvh,48px); gap:7px; padding:8px; --key-inset:4.5px; border-radius:24px }
+  :global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .keyboard button { height:clamp(93px,14dvh,154px); border-radius:19px; font-size:19px }
+  :global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .status { grid-area:status; margin-bottom:0 }
+}
+@media (max-width:769px) and (orientation:portrait), (max-width:539px) {
+  :global(.hub-shell.theme-classic) .studio[data-expanded=false] .projection::after { inset:-1% -9% }
+  :global(.hub-shell.theme-classic) .studio[data-expanded=false] .projection .offline, :global(.hub-shell.theme-classic) .studio[data-expanded=false] .projection .enlarge { border-radius:8px }
+  :global(.hub-shell.theme-cozy) .studio[data-expanded=false] .tabs button { font-size:16px }
+  :global(.hub-shell.theme-cozy) .studio[data-expanded=false] .projection::after { inset:-3% }
+  :global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .stage { gap:14px }
+  :global(.hub-shell.theme-kinetic) .studio[data-expanded=false] .tabs { padding:1px }
+}

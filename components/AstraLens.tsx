@@ -1,4 +1,4 @@
-import {useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject} from 'react';
+import {useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type RefObject} from 'react';
 import {Maximize2, Minimize2, MonitorDown, RefreshCw} from 'lucide-react';
 import {films, type Action, type Instrument} from '@/lib/astra/instrument';
 import {animateLens, illuminate, indigoTexture, type FilmTexture} from '@/lib/astra/optics';
@@ -81,6 +81,10 @@ export default function AstraLens({canvas, state, photo, motion, hidden, recordi
 
   return <div className={styles.projection} inert={recording}>
     <div className={styles.halo}/>
+    {!expanded && texture && <div className={styles.dial} aria-hidden="true">
+      {lens.notes.map((pitch, beat) => <i key={beat} data-active={beat === strike?.beat}
+        style={{'--azimuth': beat * 45 + 'deg', '--pitch': pitch} as CSSProperties}/>)}
+    </div>}
     <div className={styles.wheel}>
       <canvas ref={canvas} width={1080} height={1080} tabIndex={0} role="button"
         aria-label="万花镜，拖动或用方向键改变花纹和音高，回车换音"
