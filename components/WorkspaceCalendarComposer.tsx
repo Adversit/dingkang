@@ -16,9 +16,13 @@ export const statusText = {todo:'待办',in_progress:'进行中',done:'已完成
 
 export function downloadCalendar(items:readonly Entry[]) {
   const body=calendarFile(items.map(calendarEntry),createEntryId('plan'));
+  saveCalendarFile(body,'日程-'+items[0].date);
+}
+
+export function saveCalendarFile(body:string,name:string) {
   const link=document.createElement('a');
   link.href=URL.createObjectURL(new Blob([body],{type:'text/calendar;charset=utf-8'}));
-  link.download='日程-'+items[0].date+'.ics';
+  link.download=name+'.ics';
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
@@ -125,24 +129,29 @@ function ReviewList({rows,today,blocked,draft,setDraft,selectSource}:ReviewProps
 type Props = {
   calendar:Controller;
   authenticated:boolean;
-  existing:readonly Entry[];
+  review:ReturnType<typeof composerReview>;
   onSignIn:()=>void;
   signInLabel?:string;
 };
 
-export default function WorkspaceCalendarComposer({calendar,authenticated,existing,onSignIn,signInLabel='登录工作空间'}:Props) {
-  const {draft,series,selectedDate,today,loading,saving,conflict,readError}=calendar;
-  const input=useRef<HTMLTextAreaElement>(null);
+export function composerReview({draft,selectedDate,today}:Controller,existing:readonly Entry[]) {
   const kind=draft?.kind??'plan';
   const text=draft?.title??'';
   const manual=!!draft?.manual;
-  const blocked=!!(loading||saving||conflict);
-  const readOnly=!!readError;
   const hasDetails=!!draft && (draft.date!==selectedDate || !!draft.note.trim() ||
     (draft.kind==='plan'&&draft.status!=='todo'));
   const quick=kind==='plan'&&!manual&&!hasDetails;
   const preview=quick ? reviewCalendar(parseCalendarNote(text,today,draft?.date||selectedDate),
     existing,draft?.choices,draft?.edits) : null;
+  return {kind,text,manual,hasDetails,quick,preview};
+}
+
+export default function WorkspaceCalendarComposer({calendar,authenticated,review,onSignIn,signInLabel='登录工作空间'}:Props) {
+  const {draft,series,selectedDate,today,loading,saving,conflict,readError}=calendar;
+  const input=useRef<HTMLTextAreaElement>(null);
+  const {kind,text,manual,hasDetails,quick,preview}=review;
+  const blocked=!!(loading||saving||conflict);
+  const readOnly=!!readError;
   const showPreview=!!(preview && (preview.assisted||(!authenticated&&text.trim())));
   const chosen=preview?.chosen??[];
   const canUse=!!chosen.length&&!preview?.problem&&chosen.every(row=>!row.problem);

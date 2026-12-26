@@ -63,6 +63,13 @@
 .heading svg {width:24px;height:24px;color:var(--accent)}
 .headerActions {gap:4px}
 .headerActions button {border-color:var(--rule);background:var(--paper)}
+@container daybook (max-width:490px) {
+  .workspace .headerActions>button {gap:4px;padding-inline:7px;min-height:44px}
+  .workspace .headerActions>button svg {display:none}
+}
+@container daybook (max-width:383px) {
+  .workspace .header:has(.headerActions>button:nth-of-type(3)) h2>span {display:none}
+}
 .grid {
   display:grid;
   grid-template-columns:minmax(304px,36fr) minmax(0,64fr);
@@ -431,8 +438,8 @@
 }
 @container daybook (max-width:335px) {
   .workspace .header h2 {font-size:19px}
-  .heading svg,.headerActions svg {display:none}
-  .workspace .headerActions button {padding-inline:6px}
+  .heading svg {display:none}
+  .workspace .headerActions>button {padding-inline:6px}
   .workspace .grid .dates {padding-inline:7px}
   .workspace .tabs button {padding-inline:9px}
   .workspace .composeHead>button {padding-inline:4px}
@@ -441,9 +448,8 @@
   .preview .actions :is(.primary,.outline) svg,.entry .check svg {width:17px;height:17px}
   .workspace .preview .actions button {font-size:14px;gap:4px}
   .workspace .preview .actions button:last-child {padding-inline:5px}
-  .workspace .composeFoot {flex-wrap:wrap}
-  .workspace .composeFoot .actions {width:100%;justify-content:flex-end}
-  .workspace .composeFoot .actions button:last-child {flex:1}
+  .workspace .composeFoot {align-items:center;gap:8px}
+  .workspace .composeFoot .tip {min-width:0;text-wrap:balance}
   .workspace .historyHead .tabs button {padding-inline:7px}
 }
 
