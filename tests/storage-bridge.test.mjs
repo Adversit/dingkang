@@ -60,14 +60,14 @@ function environment(s = server(), { module = 'aipm-studio-dk', raw = new Map(),
       item.values = body.values;
       item.revision += 1;
       item.updatedAt = `t${item.revision}`;
-      return response(200, item);
+      return s.ack ? s.ack(item) : response(200, item);
     }
     if (s.failGet) throw new TypeError('offline');
     return response(200, item);
   };
   const context = vm.createContext({
     window, document,
-    Storage: FakeStorage, fetch, TextEncoder,
+    Storage: FakeStorage, fetch, TextEncoder, AbortController,
     CustomEvent: class { constructor(type, { detail }) { this.type = type; this.detail = detail; } },
     setTimeout: (fn, delay) => { timers.set(++timerId, { fn, delay }); return timerId; },
     clearTimeout: id => timers.delete(id)
@@ -78,6 +78,123 @@ function environment(s = server(), { module = 'aipm-studio-dk', raw = new Map(),
 function cache(raw, user, module, values, revision, pending = false) {
   raw.set(cacheKey(user, module), JSON.stringify({ version: 1, userId: user, moduleId: module, initialized: true, values, revision, updatedAt: `t${revision}`, pending }));
 }
+
+const nextTask = () => new Promise(resolve => setImmediate(resolve));
+function expire(e, duration) {
+  const deadline = [...e.timers.values()].find(timer => timer.delay === duration);
+  assert.ok(deadline, 'expected a deadline of ' + duration + ' ms');
+  deadline.fn();
+}
+
+test('session deadline rejects a late body without entering a guest document', async () => {
+  const s = server();
+  let release;
+  s.sessionResponse = {ok:true, json:() => new Promise(resolve => { release = resolve; })};
+  const e = environment(s, {module:'pocket-arcade-ten',guest:true});
+  await nextTask();
+  expire(e,12000);
+  await assert.rejects(e.bridge.ready, {name:'TimeoutError'});
+  assert.ok(s.requests[0].options.signal.aborted);
+  release({authenticated:false,userId:null});
+  await nextTask();
+  assert.equal(e.bridge.guest,false);
+  assert.equal(e.bridge.status.state,'offline');
+  assert.equal(e.bridge.canLeaveWithoutSaving,true);
+  assert.equal(s.requests.length,1);
+});
+
+test('lost PUT acknowledgement blocks automatic writes and a manual sync reconciles before writing', async () => {
+  const s = server(), e = environment(s);
+  await e.bridge.ready;
+  let release;
+  s.ack = () => ({ok:true,status:200,json:() => new Promise(resolve => { release=resolve; })});
+  e.local.setItem('save','draft');
+  const one = e.bridge.flush(), two = e.bridge.flush();
+  await nextTask();
+  expire(e,20000);
+  await Promise.all([one,two].map(p => assert.rejects(p, {name:'TimeoutError'})));
+  assert.equal(s.puts,1);
+  assert.ok(s.requests.at(-1).options.signal.aborted);
+  e.listeners.get('online')(); e.listeners.get('pagehide')();
+  release({revision:1,values:{save:'draft'}});
+  await nextTask();
+  assert.equal(e.bridge.status.revision,0);
+  assert.equal(e.bridge.status.state,'offline');
+  assert.equal(e.timers.size,0);
+  const before = s.requests.length;
+  await e.bridge.flush();
+  assert.deepEqual(s.requests.slice(before).map(r => r.url), ['/api/hub/session','/api/hub/state/aipm-studio-dk']);
+  assert.equal(e.bridge.status.state,'saved');
+  assert.equal(e.bridge.status.revision,1);
+  assert.equal(s.puts,1);
+});
+
+test('unknown writes keep the newest edits and pause pagehide, online and reload until a verified read', async () => {
+  const s = server(), e = environment(s);
+  await e.bridge.ready;
+  s.failPut = true;
+  e.local.setItem('save','original');
+  await assert.rejects(e.bridge.flush(),/offline/);
+  e.local.setItem('save','more edits');
+  e.listeners.get('online')(); e.listeners.get('pagehide')();
+  await nextTask();
+  assert.equal(s.puts,1);
+  assert.equal(e.bridge.status.state,'offline');
+  assert.equal(e.timers.size,0);
+  s.failGet = true; s.failPut = false;
+  const reopened = environment(s,{raw:e.raw}); await reopened.bridge.ready;
+  assert.equal(reopened.local.getItem('save'),'more edits');
+  reopened.listeners.get('online')(); await nextTask();
+  await assert.rejects(reopened.bridge.flush(), /offline/);
+  assert.equal(reopened.timers.size,0);
+  assert.equal(s.puts,1);
+  s.failGet = false;
+  const online = environment(s,{raw:e.raw}); await online.bridge.ready;
+  assert.equal(online.bridge.status.state,'offline');
+  assert.equal(online.timers.size,0);
+  await online.bridge.flush();
+  assert.equal(record(s).values.save,'more edits');
+  assert.equal(s.puts,2);
+});
+
+test('a stalled state read can only restore this account’s cache; a late body cannot replace it', async () => {
+  const s=server(), raw=new Map();
+  cache(raw,'alice','aipm-studio-dk',{save:'pending'},2,true);
+  let release;
+  s.gateGet=new Promise(resolve=>{release=resolve;});
+  const e=environment(s,{raw});
+  await nextTask();
+  expire(e,20000);await e.bridge.ready;
+  assert.equal(e.bridge.userId,'alice');
+  assert.equal(e.local.getItem('save'),'pending');
+  assert.equal(e.bridge.status.state,'offline');
+  assert.equal(e.timers.size,0);
+  Object.assign(record(s),{values:{save:'late'},revision:4});
+  release();await nextTask();
+  assert.equal(e.local.getItem('save'),'pending');
+  assert.equal(e.bridge.status.revision,2);
+  s.user='bob';
+  await assert.rejects(e.bridge.flush(),{name:'SecurityError'});
+  assert.equal(s.puts,0);
+});
+
+test('invalid save acknowledgements cannot discard a draft or silently overwrite a different newer copy', async () => {
+  for(const ack of [{},{revision:1},{values:{},revision:1},{values:{save:'draft'},revision:9}]){
+    const s = server(), e = environment(s);
+    await e.bridge.ready;
+    s.ack = () => response(200, ack);
+    e.local.setItem('save','draft');
+    await assert.rejects(e.bridge.flush());
+    assert.equal(e.bridge.status.state,'offline');
+    assert.equal(e.bridge.status.revision,0);
+    Object.assign(record(s),{values:{save:'other tab'},revision:2});
+    await assert.rejects(e.bridge.flush(),{name:'ConflictError'});
+    assert.equal(s.puts,1);
+    await e.bridge.resolveConflict('cloud');
+    assert.equal(e.local.getItem('save'),'other tab');
+    assert.equal(e.bridge.exportRecoveryData().values.save,'draft');
+  }
+});
 
 test('guest progress follows the game between documents in this tab without reading or uploading account data', async () => {
   const s = {...server(), user: null, authenticated: false};

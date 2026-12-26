@@ -9,7 +9,8 @@ import PreviewSession from '@/components/portfolio/PreviewSession';
 import {hubSpaces,moduleById,type HubModule,type ModuleCategory} from '@/lib/hub/catalog';
 import {hubThemes,defaultAppearance,parseAppearance,themeById,themeVariables,parseThemeId,appearanceForRoute,buildHubUrl,hometownId,hometownPlace,parseMapPlace,mapWelcome,type MapPlace,type HubThemeId,type HubAppearance} from '@/lib/hub/theme';
 import {GAME_IMPORT_METADATA} from '@/lib/hub/legacy-import';
-import {parseBackupText,maxBackupBytes,prepareBackupPreview,type BackupPreview} from '@/lib/hub/backup-preview';
+import {parseBackupText,maxBackupBytes,prepareBackupPreview,type BackupEntry,type BackupPreview} from '@/lib/hub/backup-preview';
+import {hubRequest,readBackupResponse,readStateResponse,type StoredState} from '@/lib/hub/transport';
 import {useWorkspaceCalendar} from '@/lib/hub/use-workspace-calendar';
 import {WORKSPACE_CALENDAR_MODULE_ID} from '@/lib/hub/workspace-calendar';
 import WorkspaceCalendar from '@/components/WorkspaceCalendar';
@@ -34,27 +35,22 @@ const spaceIcons={personal:CalendarDays,portfolio:PanelsTopLeft,play:Gamepad2};
 
 type Session={authenticated:boolean;userId?:string;displayName?:string;login?:'chatgpt'|'owner'};
 async function workspaceSession():Promise<Session>{
-  const response=await fetch('/api/hub/session',{cache:'no-store'});
-  if(!response.ok)throw Error('会话不可用');
-  const data=await response.json() as Session|null;
-  const hint=response.headers.get('X-Workspace-Login');
+  const {data,hint}=await hubRequest('/api/hub/session',{cache:'no-store'},async response=>{
+    if(!response.ok)throw Error('会话不可用');
+    return {data:await response.json() as Session|null,hint:response.headers.get('X-Workspace-Login')};
+  },12_000);
   const login=hint==='owner'||hint==='chatgpt'?hint:undefined;
   if(data?.authenticated===false&&data.userId==null)return {authenticated:false,login};
   if(data?.authenticated!==true||typeof data.userId!=='string'||!data.userId.trim())throw Error('会话信息不完整');
   return {authenticated:true,userId:data.userId,displayName:typeof data.displayName==='string'?data.displayName:undefined,login};
 }
-type Stored={values:Record<string,string>;revision:number;updatedAt?:string};
 type PreferencePatch={favorites?:string[];recents?:string[];appearance?:HubAppearance};
 type Health='checking'|'ready'|'unavailable'|'signed-out';
+type BackupIssue={text:string;action:'export'|'choose'}|{text:string;action:'review';items:BackupEntry[]};
 type CatalogView={section:string;search:string;scrollY:number};
 const parseList=(raw?:string):string[]=>{try{const value:unknown=JSON.parse(raw||'[]');return Array.isArray(value)?[...new Set(value.filter((item):item is string=>typeof item==='string'&&!!moduleById(item)))]:[];}catch{return [];}};
 const friendly=(error:unknown)=>error instanceof Error?error.message:'操作暂时没有完成，请重试。';
 const moduleUrl=(module:HubModule|null,style:HubThemeId|null,search='')=>buildHubUrl(module?.id||null,style,search);
-async function result<T=Stored>(response:Response):Promise<T>{
-  const data=await response.json().catch(()=>({})) as {error?:string|{message?:string};message?:string};
-  if(!response.ok)throw Error(response.status===401?'请先登录工作空间。':response.status===409?'另一处更新了这份数据，请重新连接后再试。':typeof data.error==='string'?data.error:data.error?.message||data.message||'操作暂时没有完成，请重试。');
-  return data as T;
-}
 type RouteParams=Record<string,string|string[]|undefined>;
 const firstRouteValue=(value:RouteParams[string])=>Array.isArray(value)?value[0]:value;
 
@@ -104,7 +100,10 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   const [health,setHealth]=useState<Health>('checking'),[serviceError,setHealthError]=useState('');
   const [identityError,setIdentityError]=useState(''),[identityVersion,setIdentityVersion]=useState(0);
   const healthError=identityError||serviceError;
-  const sessionRequest=useRef(0);
+  const sessionRequest=useRef(0),healthRequest=useRef(0);
+  const [exporting,setExporting]=useState(false);
+  const [backupIssue,setBackupIssue]=useState<BackupIssue|null>(null);
+  const backupAlert=useRef<HTMLDivElement>(null);
   const [backup,setBackup]=useState<BackupPreview[]|null>(null),[backupWarnings,setBackupWarnings]=useState<string[]>([]),[legacyGame,setLegacyGame]=useState('auto'),[readingBackup,setReadingBackup]=useState(false),[importing,setImporting]=useState(false);
   const [frameLoading,setFrameLoading]=useState(!!initialModule),[navigating,setNavigating]=useState(false),[fullscreen,setFullscreen]=useState(false),[canFullscreen,setCanFullscreen]=useState(false);
   const [classicGame,setClassicGame]=useState(false);
@@ -120,7 +119,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   const cozyRoom=useRef<ModuleCategory|null>(null),catalogFocusRequested=useRef(false);
   const catalogViewRef=useRef({section,search,selectedWork});catalogViewRef.current={section,search,selectedWork};
   const catalogReturn=useRef<CatalogView|null>(null),pendingCatalogScroll=useRef<number|null>(null);
-  const stored=useRef<Stored>({values:{},revision:0}),sessionRef=useRef<Session|null>(null),preferencesReady=useRef(false);
+  const stored=useRef<StoredState>({values:{},revision:0}),sessionRef=useRef<Session|null>(null),preferencesReady=useRef(false);
   const preferenceSaveError=useRef<string|null>(null);
   const queue=useRef(Promise.resolve()),pendingSaves=useRef({count:0}),favRef=useRef<string[]>([]),recentRef=useRef<string[]>([]),appearanceRef=useRef<HubAppearance>(defaultAppearance);
   const openRef=useRef<HubModule|null>(initialModule),navigationLock=useRef(false),acceptedUrl=useRef('/'),initializationId=useRef(0);
@@ -136,9 +135,14 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     if(toastTimer.current)clearTimeout(toastTimer.current);
     toastTimer.current=setTimeout(()=>setToast(null),4200);
   }
-  function assertOwner(owner:string|undefined){if(!owner||owner!==sessionRef.current?.userId||!sessionRef.current?.authenticated)throw Error('账号已变化，请重新连接后再试。');}
+  // The queue object identifies a single stay in an account, including A → B → A.
+  function assertOwner(owner:string|undefined,work=pendingSaves.current){
+    if(!owner||work!==pendingSaves.current||owner!==sessionRef.current?.userId||!sessionRef.current?.authenticated)throw Error('账号已变化，请重新连接后再试。');
+  }
   function clearAccountState(){
     queue.current=Promise.resolve();pendingSaves.current={count:0};setSaving(false);
+    ++healthRequest.current;previewLock.current=false;importLock.current=false;
+    setReadingBackup(false);setImporting(false);setExporting(false);setBackupIssue(null);
     stored.current={values:{},revision:0};preferenceSaveError.current=null;favRef.current=[];recentRef.current=[];appearanceRef.current={...defaultAppearance};
     setFavorites([]);setRecents([]);setAppearance(appearanceForRoute(defaultAppearance,explicitTheme.current));setBackup(null);
     backupOwner.current=undefined;catalogReturn.current=null;pendingCatalogScroll.current=null;
@@ -148,20 +152,23 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     setIdentityVersion(version=>version+1);
   }
   async function loadPreferences(){
-    const owner=sessionRef.current?.userId;assertOwner(owner);
-    const data=await result<Stored>(await fetch('/api/hub/state/hub-preferences',{cache:'no-store',headers:{'X-Hub-User-Id':owner!}}));assertOwner(owner);
+    const owner=sessionRef.current?.userId,work=pendingSaves.current;assertOwner(owner);
+    const data=await hubRequest('/api/hub/state/hub-preferences',{cache:'no-store',headers:{'X-Hub-User-Id':owner!}},readStateResponse);
+    assertOwner(owner,work);
     stored.current=data;const fav=parseList(data.values.favorites),recent=parseList(data.values.recents),look=parseAppearance(data.values.appearance);
     favRef.current=fav;recentRef.current=recent;appearanceRef.current=look;
     setFavorites(fav);setRecents(recent);setAppearance(appearanceForRoute(look,explicitTheme.current));preferencesReady.current=true;preferenceSaveError.current=null;
   }
   async function checkHealth(){
-    const owner=sessionRef.current?.userId;setHealth('checking');setHealthError('');
+    const owner=sessionRef.current?.userId,request=++healthRequest.current;setHealth('checking');setHealthError('');
     try{
-      assertOwner(owner);const response=await fetch('/api/hub/health',{cache:'no-store',headers:{'X-Hub-User-Id':owner!}});
-      const data=await response.json() as {ok?:boolean;database?:string;storage?:string};assertOwner(owner);
-      if(!response.ok||!data.ok)throw Error(data.database==='unavailable'?'云端存档暂时无法连接，请稍后重试。':data.storage==='unavailable'?'文件空间暂时无法连接，请稍后重试。':'暂时无法确认保存服务，请重新连接。');
-      setHealth('ready');
-    }catch(cause){if(owner===sessionRef.current?.userId){setHealth('unavailable');setHealthError(friendly(cause));}}
+      assertOwner(owner);
+      await hubRequest('/api/hub/health',{cache:'no-store',headers:{'X-Hub-User-Id':owner!}},async response=>{
+        const data=await response.json() as {ok?:boolean;database?:string;storage?:string};
+        if(!response.ok||!data?.ok)throw Error(data?.database==='unavailable'?'云端存档暂时无法连接，请稍后重试。':data?.storage==='unavailable'?'文件空间暂时无法连接，请稍后重试。':'暂时无法确认保存服务，请重新连接。');
+      });
+      if(request===healthRequest.current)setHealth('ready');
+    }catch(cause){if(request===healthRequest.current){setHealth('unavailable');setHealthError(friendly(cause));}}
   }
   async function initialize(verifyOnly=false){
     const request=++sessionRequest.current;
@@ -190,7 +197,8 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   }
   function persist(patch:PreferencePatch){
     if(!readyRef.current||importLock.current)return;
-    if(sessionRef.current?.authenticated&&!preferencesReady.current){notify('尚未读取当前偏好，请重新连接后再试。');return;}
+    if(!sessionRef.current){notify('请先重新连接以核实账号。');return;}
+    if(sessionRef.current.authenticated&&!preferencesReady.current){setError('尚未核实当前偏好，请重新连接后再试。');return;}
     if(patch.favorites){favRef.current=patch.favorites;setFavorites(patch.favorites);}
     if(patch.recents){recentRef.current=patch.recents;setRecents(patch.recents);}
     if(patch.appearance){appearanceRef.current=patch.appearance;setAppearance(appearanceForRoute(patch.appearance,explicitTheme.current));}
@@ -199,14 +207,15 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     const saves=pendingSaves.current;
     saves.count++;setSaving(true);
     queue.current=queue.current.catch(()=>{}).then(async()=>{
-      if(saves!==pendingSaves.current)return;
+      if(saves!==pendingSaves.current||preferenceSaveError.current)return;
       assertOwner(owner);
       const next={...stored.current.values,favorites:JSON.stringify(favRef.current),recents:JSON.stringify(recentRef.current),appearance:JSON.stringify(appearanceRef.current)};
-      const data=await result<Stored>(await fetch('/api/hub/state/hub-preferences',{method:'PUT',headers:{'Content-Type':'application/json','X-Hub-User-Id':owner!},body:JSON.stringify({values:next,expectedRevision:stored.current.revision})}));
+      const write={values:next,expectedRevision:stored.current.revision};
+      const data=await hubRequest('/api/hub/state/hub-preferences',{method:'PUT',headers:{'Content-Type':'application/json','X-Hub-User-Id':owner!},body:JSON.stringify(write)},response=>readStateResponse(response,write));
       if(saves!==pendingSaves.current)return;
       assertOwner(owner);stored.current=data;preferenceSaveError.current=null;
     }).catch(cause=>{
-      if(saves===pendingSaves.current){preferenceSaveError.current=friendly(cause);setError(preferenceSaveError.current);}
+      if(saves===pendingSaves.current){preferencesReady.current=false;preferenceSaveError.current=friendly(cause);setError(preferenceSaveError.current);}
     }).finally(()=>{
       saves.count--;if(!saves.count&&saves===pendingSaves.current)setSaving(false);
     });
@@ -479,6 +488,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     if(!open&&document.fullscreenElement===shellRef.current)void document.exitFullscreen().catch(()=>{});
   },[open]);
   useEffect(()=>{if(backup&&!backupDialogRef.current?.open)backupDialogRef.current?.showModal();else if(!backup)backupDialogRef.current?.close();},[backup]);
+  useEffect(()=>{if(backupIssue)backupAlert.current?.scrollIntoView({block:'center',behavior:'instant'});},[backupIssue]);
 
   function expireFileSession(){
     if(session?.userId!==sessionRef.current?.userId)return;
@@ -489,51 +499,90 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     setError('登录状态已变更，请重新连接。');
   }
   async function exportBackup(){
-    const owner=sessionRef.current?.userId;
-    try{assertOwner(owner);const response=await fetch('/api/hub/export',{cache:'no-store',headers:{'X-Hub-User-Id':owner!}});if(!response.ok){await result(response);return;}const blob=await response.blob();assertOwner(owner);const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='工作空间-存档备份-'+new Date().toISOString().slice(0,10)+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notify('存档备份已导出。');}
-    catch(cause){setError(friendly(cause));}
-  }
-  async function previewBackupRaw(raw:string){
-    if(previewLock.current||importLock.current)throw Error('正在处理另一份存档，请稍后再试。');
-    previewLock.current=true;setReadingBackup(true);setBackup(null);
+    const owner=sessionRef.current?.userId,work=pendingSaves.current;
+    setExporting(true);
+    if(backupIssue?.action==='export')setBackupIssue(null);
     try{
-      const parsed=parseBackupText(raw,legacyGame==='auto'?undefined:legacyGame),owner=sessionRef.current?.userId;assertOwner(owner);
-      await queue.current;assertOwner(owner);if(preferenceSaveError.current)throw Error('工作空间偏好尚未保存，请重新连接后再导入。'+preferenceSaveError.current);
-      const preview=await prepareBackupPreview(parsed.entries,async id=>{const value=await result<Stored>(await fetch('/api/hub/state/'+encodeURIComponent(id),{cache:'no-store',headers:{'X-Hub-User-Id':owner!}}));assertOwner(owner);return value;});
-      assertOwner(owner);backupOwner.current=owner;setBackupWarnings(parsed.warnings);setBackup(preview);
-    }finally{previewLock.current=false;setReadingBackup(false);}
+      assertOwner(owner);
+      const blob=await hubRequest('/api/hub/export',{cache:'no-store',headers:{'X-Hub-User-Id':owner!}},readBackupResponse,60_000);
+      assertOwner(owner,work);
+      const url=URL.createObjectURL(blob),link=document.createElement('a');
+      link.href=url;link.download='工作空间-存档备份-'+new Date().toISOString().slice(0,10)+'.json';
+      link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notify('存档备份已导出。');
+    }catch(cause){
+      if(work===pendingSaves.current)setBackupIssue(current=>current?.action==='review'?
+        {...current,text:'导出未完成，待核对的导入项已保留。'}:{action:'export',text:friendly(cause)});
+    }
+    finally{if(work===pendingSaves.current)setExporting(false);}
+  }
+  async function previewBackupRaw(input:string|BackupEntry[]){
+    if(previewLock.current||importLock.current)throw Error('正在处理另一份存档，请稍后再试。');
+    const work=pendingSaves.current,owner=sessionRef.current?.userId;
+    previewLock.current=true;setReadingBackup(true);setBackup(null);setBackupIssue(null);
+    try{
+      const parsed=typeof input==='string'?parseBackupText(input,legacyGame==='auto'?undefined:legacyGame):{entries:input,warnings:backupWarnings};
+      await queue.current;assertOwner(owner,work);
+      if(!preferencesReady.current)throw Error('请先重新连接，核对当前工作空间偏好后再导入。');
+      const matched=new Set<string>();
+      const preview=await prepareBackupPreview(parsed.entries,async id=>{
+        const state=await hubRequest('/api/hub/state/'+encodeURIComponent(id),{cache:'no-store',headers:{'X-Hub-User-Id':owner!}},readStateResponse);
+        if(typeof input!=='string'){
+          const entry=input.find(item=>item.moduleId===id)!;
+          if(Object.entries(entry.values).every(([key,value])=>state.values[key]===value))matched.add(id);
+        }
+        return state;
+      });
+      assertOwner(owner,work);
+      if(matched.has(WORKSPACE_CALENDAR_MODULE_ID)){await calendar.reloadAfterImport();assertOwner(owner,work);}
+      if(matched.size===preview.length){notify('云端已包含其余内容，无需再次导入。');return;}
+      backupOwner.current=owner;
+      setBackupWarnings(matched.size?[...parsed.warnings,matched.size+' 项已在云端，已跳过。']:parsed.warnings);
+      setBackup(preview.filter(item=>!matched.has(item.moduleId)));
+    }catch(cause){
+      if(typeof input==='string')throw cause;
+      if(work===pendingSaves.current)setBackupIssue({action:'review',items:input,text:friendly(cause)});
+    }finally{if(work===pendingSaves.current){previewLock.current=false;setReadingBackup(false);}}
   }
   async function readBackup(event:ChangeEvent<HTMLInputElement>){
     const file=event.target.files?.[0];event.target.value='';if(!file)return;
-    const owner=sessionRef.current?.userId;
+    const owner=sessionRef.current?.userId,work=pendingSaves.current;
     try{
       if(file.size>maxBackupBytes)throw Error('备份文件超过 34 MiB，请分批导入。');
-      const raw=await file.text();assertOwner(owner);
+      const raw=await file.text();assertOwner(owner,work);
       await previewBackupRaw(raw);
-    }catch(cause){if(owner===sessionRef.current?.userId)setError(friendly(cause));}
+    }catch(cause){if(work===pendingSaves.current)setBackupIssue({action:'choose',text:friendly(cause)});}
   }
   async function importBackup(){
     if(!backup||importLock.current)return;importLock.current=true;setImporting(true);
-    let completed=0,importedPreferences=false,importedCalendar=false;
-    const owner=backupOwner.current;
+    let completed=0,checkPreferences=false,importedCalendar=false;
+    const owner=backupOwner.current,work=pendingSaves.current;
     try{
-      assertOwner(owner);await queue.current;assertOwner(owner);if(preferenceSaveError.current)throw Error('工作空间偏好尚未保存，请重新连接后再导入。'+preferenceSaveError.current);
+      assertOwner(owner);await queue.current;assertOwner(owner,work);
+      if(!preferencesReady.current)throw Error('工作空间偏好需要重新连接后再核对。');
       for(const item of backup){
-        assertOwner(owner);await result<Stored>(await fetch('/api/hub/import',{method:'POST',headers:{'Content-Type':'application/json','X-Hub-User-Id':owner!},body:JSON.stringify({moduleId:item.moduleId,values:item.mergedValues,expectedRevision:item.expectedRevision})}));assertOwner(owner);completed++;
-        if(item.moduleId==='hub-preferences')importedPreferences=true;
+        if(item.moduleId==='hub-preferences')checkPreferences=true;
+        const write={moduleId:item.moduleId,values:item.mergedValues,expectedRevision:item.expectedRevision};
+        await hubRequest('/api/hub/import',{method:'POST',headers:{'Content-Type':'application/json','X-Hub-User-Id':owner!},body:JSON.stringify(write)},response=>readStateResponse(response,write));
+        assertOwner(owner,work);completed++;
         if(item.moduleId===WORKSPACE_CALENDAR_MODULE_ID)importedCalendar=true;
       }
-      setBackup(null);if(importedPreferences)await loadPreferences();notify('已导入 '+completed+' 项存档。');
+      notify('已导入 '+completed+' 项存档。');
     }catch(cause){
-      if(owner!==sessionRef.current?.userId)return;
-      let recoveryNote='';
-      if(importedPreferences){try{assertOwner(owner);await loadPreferences();}catch{preferencesReady.current=false;recoveryNote=' 工作空间偏好需要重新连接后才能继续保存。';}}
-      setError('已完成 '+completed+' 项。'+friendly(cause)+' 请取消并重新选择备份以更新预览。'+recoveryNote);setBackup(current=>current?.slice(completed)||null);
-    }
-    finally{
-      try{if(importedCalendar&&owner===sessionRef.current?.userId&&sessionRef.current?.authenticated)await calendar.reloadAfterImport();}
-      catch(cause){if(owner===sessionRef.current?.userId)setError(message=>[message,'已导入的日历需要重新读取。'+friendly(cause)].filter(Boolean).join(' '));}
-      finally{importLock.current=false;setImporting(false);}
+      if(work===pendingSaves.current)setBackupIssue({
+        action:'review',items:backup.slice(completed).map(({moduleId,values})=>({moduleId,values})),
+        text:'已确认导入 '+completed+' 项，其余已暂停。'+friendly(cause),
+      });
+    }finally{
+      if(work===pendingSaves.current){
+        setBackup(null);
+        if(checkPreferences){
+          try{await loadPreferences();}
+          catch{if(work===pendingSaves.current){preferencesReady.current=false;setError(message=>message+' 工作空间偏好需要重新连接后才能继续保存。');}}
+        }
+        try{if(importedCalendar&&work===pendingSaves.current)await calendar.reloadAfterImport();}
+        catch(cause){if(work===pendingSaves.current)setError(message=>[message,'已导入的日历需要重新读取。'+friendly(cause)].filter(Boolean).join(' '));}
+        finally{if(work===pendingSaves.current){importLock.current=false;setImporting(false);}}
+      }
     }
   }
   async function toggleFullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else await shellRef.current?.requestFullscreen();}catch{setError('当前浏览器无法进入全屏，请使用新窗口打开。');setModuleToolsOpen(true);}}
@@ -664,15 +713,25 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
         {cozyHome&&<div className="hub-cozy-space"><CozyBaseScene {...sceneProps} initialRoom={cozyRoom.current} onRoomChange={rememberCozyRoom} onQuickLaunch={()=>setCommandsOpen(true)} onOpenCalendar={()=>selectSection('personal')} onOpenGameHall={()=>selectSection('games')}/></div>}
 
         {section==='data'?<div className="hub-content hub-data-content">
-          {!ready?<p role="status">正在确认账号…</p>:!session?.authenticated||!session.userId?
+          {!ready?<p role="status">正在确认账号…</p>:!session?<p role="status">核实账号后即可查看文件和存档。</p>:!session.authenticated||!session.userId?
             <GuestFiles ownerOnly={ownerOnly} login={signInLabel} onSignIn={()=>void leaveFor(accountPath())} onCalendar={()=>void openToday()}/>
           :<>
           <WorkspaceFiles key={session.userId} owner={session.userId} limitMiB={session.login?4:25}
             onRefresh={()=>void checkHealth()} onExpired={expireFileSession} onSaved={()=>notify('文件已保存。')}/>
           <section className="hub-backup" aria-labelledby="backup-section-title">
-            <div className="hub-backup-intro"><div><h2 id="backup-section-title">应用存档</h2><p>导出已同步的应用存档和工作空间偏好。导入前，先核对内容。</p><p className="hub-scope-note">不包含应用内业务记录、附件或历史版本。论文、账单和对话等记录，在对应应用内管理。</p></div><button className="hub-button" onClick={()=>void exportBackup()}><Download size={18}/>导出云端存档</button></div>
-            <div className="hub-import-toolbar"><label>旧游戏存档来源<select value={legacyGame} onChange={event=>setLegacyGame(event.target.value)} disabled={readingBackup||importing}><option value="auto">自动识别</option>{GAME_IMPORT_METADATA.map(game=><option key={game.moduleId} value={game.moduleId}>{game.title}</option>)}</select></label><button className="hub-button primary" disabled={readingBackup||importing} onClick={()=>importRef.current?.click()}>{readingBackup?<LoaderCircle size={18} className="hub-spin"/>:<Upload size={18}/>} {readingBackup?'正在读取':'选择备份文件'}</button><input ref={importRef} type="file" accept=".json,application/json" hidden onChange={readBackup}/></div>
-            <details className="hub-paste-disclosure"><summary>或粘贴 JSON 存档</summary><BackupPasteInput key={session.userId} onSubmitRaw={previewBackupRaw} disabled={!preferencesReady.current||importing} busy={readingBackup}/></details>
+            <div className="hub-backup-intro"><div><h2 id="backup-section-title">应用存档</h2><p>导出已同步的应用存档和工作空间偏好。导入前，先核对内容。</p><p className="hub-scope-note">不包含应用内业务记录、附件或历史版本。论文、账单和对话等记录，在对应应用内管理。</p></div>
+              <button className="hub-button" disabled={exporting||importing||readingBackup} onClick={()=>void exportBackup()}>
+                {exporting?<LoaderCircle className="hub-spin" size={18}/>:<Download size={18}/>}
+                {exporting?'正在导出':backupIssue?.action==='export'?'重试导出':'导出云端存档'}
+              </button>
+            </div>
+            {backupIssue&&<div ref={backupAlert} role="alert" className="hub-error" style={{marginTop:18}}>
+              <AlertCircle size={20}/><p style={{color:'inherit'}}>{backupIssue.text}</p>
+              {backupIssue.action==='review'&&<button disabled={importing||exporting} onClick={()=>void previewBackupRaw(backupIssue.items)}><RefreshCw size={16}/>重新核对</button>}
+              <button className="hub-icon-button" onClick={()=>setBackupIssue(null)} aria-label="关闭存档提示"><X size={18}/></button>
+            </div>}
+            <div className="hub-import-toolbar"><label>旧游戏存档来源<select value={legacyGame} onChange={event=>setLegacyGame(event.target.value)} disabled={readingBackup||importing}><option value="auto">自动识别</option>{GAME_IMPORT_METADATA.map(game=><option key={game.moduleId} value={game.moduleId}>{game.title}</option>)}</select></label><button className="hub-button primary" disabled={readingBackup||importing||exporting} onClick={()=>importRef.current?.click()}>{readingBackup?<LoaderCircle size={18} className="hub-spin"/>:<Upload size={18}/>} {readingBackup?'正在读取':'选择备份文件'}</button><input ref={importRef} type="file" accept=".json,application/json" hidden onChange={readBackup}/></div>
+            <details className="hub-paste-disclosure"><summary>或粘贴 JSON 存档</summary><BackupPasteInput key={session.userId} onSubmitRaw={previewBackupRaw} disabled={!preferencesReady.current||importing||exporting} busy={readingBackup}/></details>
           </section>
           </>}
         </div>:<>
@@ -681,7 +740,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
             selectedWork={selectedWork} onSelectWork={chooseWork} onShareWorks={shareCollection}
             onEditArtwork={keepArtwork} onInstrument={tryInstrument} instrumentReturn={instrumentReturn}
             onSearch={setSearch} onSection={selectSection} onLaunch={launch} onFavorite={toggleFavorite} onShare={share} authenticated={!!session?.authenticated}/>
-          {section==='personal'&&!search.trim()&&<div id="hub-workspace-calendar" data-kinetic-section="true"><WorkspaceCalendar calendar={calendar} signInLabel={signInLabel} authenticated={!!session?.authenticated} onSignIn={()=>void leaveFor(accountPath())}/></div>}
+          {section==='personal'&&!search.trim()&&session&&<div id="hub-workspace-calendar" data-kinetic-section="true"><WorkspaceCalendar calendar={calendar} signInLabel={signInLabel} authenticated={session.authenticated} onSignIn={()=>void leaveFor(accountPath())}/></div>}
           {(section==='all'||section==='portfolio')&&!search.trim()&&(!cozyHome||cozyDirectoryOpen)&&<div className="hub-content"><HubArchive disabled={controlsDisabled} onLaunch={launch}/></div>}
         </>}
         {!inExhibition&&<footer className="hub-footer"><span className="hub-footer-name">丁康 · {theme.identity}</span><FeedbackTrigger/><button onClick={()=>selectSection('data')}>管理文件与存档<ArrowUpRight size={18}/></button></footer>}
