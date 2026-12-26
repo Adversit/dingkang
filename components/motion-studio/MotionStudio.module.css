@@ -139,3 +139,28 @@
 @media (hover:hover){
   .studio button:enabled:hover {text-decoration:underline;text-underline-offset:4px}
 }
+
+.trip {
+  position:fixed;inset:0;margin:auto;color:var(--hub-text);background:var(--hub-bg);
+  width:min(1080px,95vw);max-width:100vw;max-height:95dvh;min-height:120px;border:1px solid var(--hub-line);
+  padding:0 clamp(15px,2.6vw,32px) 14px;border-radius:20px;
+  box-shadow:0 22px 95px #00131752;overflow:auto;overscroll-behavior:contain
+}
+.trip::backdrop {background:#011618c2}
+.trip>header {position:sticky;top:0;z-index:1;background:var(--hub-bg);padding-block:5px}
+.trip>header button {display:flex;align-items:center;gap:6px;min-height:44px;color:var(--hub-text);
+  background:transparent;border:0;cursor:pointer;font:inherit;font-size:16px;font-weight:650;padding:0 4px}
+.trip>header button:focus-visible {outline:2px solid var(--hub-accent);outline-offset:-2px}
+.trip .panel > :is(.save,.pending,.formatNote):first-child {margin:0}
+.trip .editor {margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}
+.trip>p {margin:12px 0 20px;font-size:16px}
+.trip .studio {border-top:1px solid var(--hub-line);padding-top:10px}
+@media(max-width:700px),(max-height:515px){
+  .trip {inset:0;width:100vw;height:100dvh;max-height:100dvh;max-width:100vw;border-radius:0;border:0;
+    padding:env(safe-area-inset-top) max(14px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+  .trip>header {padding:0}
+  .trip .studio {padding-top:5px}
+}
+@media (orientation:portrait) and (max-height:740px){
+  .trip .frame[data-portrait=true] :is(canvas,span) {height:clamp(190px,100svh - 332px,57vh)}
+}

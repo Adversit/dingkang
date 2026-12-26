@@ -32,7 +32,7 @@ async function loadScene(template:Scene,image:string|undefined,onLost:()=>void):
   return {template,paint};
 }
 
-export function MotionStudio({entrySearch=''}:{entrySearch?:string}){
+export function MotionStudio({entrySearch='',initialClip}:{entrySearch?:string;initialClip?:Clip}){
   const root=useRef<HTMLElement>(null);
   const screen=useRef<HTMLCanvasElement>(null);
   const file=useRef<HTMLInputElement>(null);
@@ -45,8 +45,8 @@ export function MotionStudio({entrySearch=''}:{entrySearch?:string}){
   const [voiced,setVoiced]=useState(true);
   const timeline=useRef<HTMLInputElement>(null);
   const clock=useRef<HTMLOutputElement>(null);
-  const [shots,setShots]=useState(samples);
-  const [template,setTemplate]=useState<Scene>(()=>studioEntry(entrySearch));
+  const [shots,setShots]=useState(()=>initialClip?{...samples,[initialClip.template]:initialClip}:samples);
+  const [template,setTemplate]=useState<Scene>(()=>initialClip?.template??studioEntry(entrySearch));
   const [ready,setReady]=useState<Loaded>();
   const [visible,setVisible]=useState(false);
   const [playing,setPlaying]=useState(false);
@@ -274,6 +274,23 @@ export function MotionStudio({entrySearch=''}:{entrySearch?:string}){
     }
   }
 
+  const notice=<div role="status" className={css.message}>{message}
+    {undo&&<button type="button" disabled={locked} onClick={()=>{setShots({...shots,[undo.shot.template]:undo.shot});changeScene(undo.previous);setUndo(undefined);}}><RotateCcw size={16}/>撤销打开</button>}
+  </div>;
+  const exportsPanel=<>
+    {note&&<div id="studio-video-note" className={css.formatNote}>
+      {note}{video==='failed'&&<button type="button" disabled={locked} onClick={()=>setFormats(undefined)}>重试载入</button>}
+    </div>}
+    {busy?<div className={css.pending}>
+      <progress max={100} value={busy.progress}/><span>{busy.progress}%</span>
+      <button type="button" onClick={()=>{job.current?.abort();setMessage('已取消，画面仍可编辑。');}}><X size={17}/>取消</button>
+    </div>:<div className={css.save}>
+      <button type="button" disabled={blocked||!video||video==='failed'||video==='unsupported'} aria-describedby={note?'studio-video-note':undefined} onClick={()=>void save('video')}><Film size={18}/>导出短片</button>
+      <button type="button" disabled={blocked} onClick={()=>void save('gif')}><Download size={17}/>GIF</button>
+      <button type="button" disabled={blocked} onClick={()=>void save('png')}><ImageDown size={17}/>静帧</button>
+    </div>}
+  </>;
+
   return <section id="motion-studio" tabIndex={-1} className={css.studio} ref={root} aria-label="动态工坊">
     <div className={css.heading}>
       <h2><Clapperboard size={23}/>动态工坊</h2>
@@ -302,6 +319,7 @@ export function MotionStudio({entrySearch=''}:{entrySearch?:string}){
         </div>
       </div>
       <div className={css.panel}>
+        {initialClip&&<>{exportsPanel}{notice}</>}
         <fieldset className={css.editor} disabled={locked}>
           {template==='showcase'&&<div className={css.photo}>
             <input type="file" ref={photo} hidden accept="image/png,image/jpeg,image/webp" onChange={event=>void openFile(event,'image')}/>
@@ -327,17 +345,7 @@ export function MotionStudio({entrySearch=''}:{entrySearch?:string}){
             <button type="button" aria-pressed={clip.portrait} onClick={()=>edit({portrait:true})}>竖屏 9∶16</button>
           </div>
         </fieldset>
-        {note&&<div id="studio-video-note" className={css.formatNote}>
-          {note}{video==='failed'&&<button type="button" disabled={locked} onClick={()=>setFormats(undefined)}>重试载入</button>}
-        </div>}
-        {busy?<div className={css.pending}>
-          <progress max={100} value={busy.progress}/><span>{busy.progress}%</span>
-          <button type="button" onClick={()=>{job.current?.abort();setMessage('已取消，画面仍可编辑。');}}><X size={17}/>取消</button>
-        </div>:<div className={css.save}>
-          <button type="button" disabled={blocked||!video||video==='failed'||video==='unsupported'} aria-describedby={note?'studio-video-note':undefined} onClick={()=>void save('video')}><Film size={18}/>导出短片</button>
-          <button type="button" disabled={blocked} onClick={()=>void save('gif')}><Download size={17}/>GIF</button>
-          <button type="button" disabled={blocked} onClick={()=>void save('png')}><ImageDown size={17}/>静帧</button>
-        </div>}
+        {!initialClip&&exportsPanel}
         <div className={css.files}>
           <button type="button" disabled={locked} onClick={()=>downloadFile(new Blob([stamp(clip)],{type:'application/json'}),safeName(clip)+'.json')}><ArrowDownToLine size={16}/>保存草稿</button>
           <button type="button" disabled={blocked} onClick={()=>downloadFile(wav(song()),safeName(clip)+'-原声.wav')}><Volume2 size={16}/>另存配乐</button>
@@ -346,9 +354,7 @@ export function MotionStudio({entrySearch=''}:{entrySearch?:string}){
         </div>
       </div>
     </div>
-    <div role="status" className={css.message}>{message}
-      {undo&&<button type="button" disabled={locked} onClick={()=>{setShots({...shots,[undo.shot.template]:undo.shot});changeScene(undo.previous);setUndo(undefined);}}><RotateCcw size={16}/>撤销打开</button>}
-    </div>
+    {!initialClip&&notice}
     <details className={css.recipe}>
       <summary>复用这支短片的提示词</summary>
       <div className={css.notes}>

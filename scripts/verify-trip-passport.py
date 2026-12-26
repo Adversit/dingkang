@@ -64,7 +64,7 @@ def fly(table, out):
     return {'scores': scores, 'seals': seals.all_text_contents()}
 
 
-def save_card(table, out):
+def save_card(table, out, studio):
     table.locator('.cr-games .cr-awards').tap()
     panel = table.locator('.cr-album[open]')
     expect(panel.locator('h2')).to_have_text('乡路纪念卡')
@@ -97,6 +97,10 @@ def save_card(table, out):
     decoded = {reader.__name__: reader().detectAndDecode(art)[0]
                for reader in (cv2.QRCodeDetector, cv2.QRCodeDetectorAruco)}
     assert set(decoded.values()) == {SANDBOX}, decoded
+    if studio:
+        from trip_studio_check import edit_souvenir
+        card_film=edit_souvenir(table,out,'earned',True,video=True)
+        (out/'earned-proof.json').write_text(json.dumps(card_film,ensure_ascii=False,indent=2),encoding='utf8')
     panel.locator('[data-cr=close]').tap()
     expect(panel).to_have_count(0)
     return {'size': [1080, 1440], 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest(),
@@ -217,7 +221,7 @@ def play(browser, args, report):
             table.locator('[data-cr=games]').tap()
             record(key, result)
         report['active'] = 'download'
-        report['card'] = save_card(table, args.out)
+        report['card'] = save_card(table, args.out, args.studio)
         check_list(7)
         menu.locator('[data-cr=close]').tap()
         ready('sandbox')
@@ -238,6 +242,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base', default='http://127.0.0.1:49411')
     parser.add_argument('--out', type=Path, default=Path('outputs/v9/passport'))
+    parser.add_argument('--studio', action='store_true')
     args = parser.parse_args()
     base = args.base.rstrip('/')
     if base not in ('http://127.0.0.1:49411', 'http://localhost:49411', 'http://127.0.0.1:49412', 'https://dingkang.vercel.app'):

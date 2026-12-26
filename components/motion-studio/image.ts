@@ -32,7 +32,7 @@ async function normalizeImage(url:string){
   return image;
 }
 
-export async function importImage(file:File){
+export async function importImage(file:Blob){
   if(file.size>limit)throw Error('请选择 8 MB 以内的图片。');
   const header=new Uint8Array(await file.slice(0,12).arrayBuffer());
   const text=String.fromCharCode(...header);

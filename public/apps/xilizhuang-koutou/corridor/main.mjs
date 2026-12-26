@@ -455,7 +455,7 @@ export function openCorridor(root,world,options){
       void showAlbum('乡路纪念卡',async canvas=>{
         const {drawSouvenir}=await import('./souvenir.mjs');
         if(!signal.aborted)drawSouvenir(canvas,stamps);
-      });
+      },'card');
       return;
     }
     if(cr==='hunt'&&scene){void startHunt();return;}
@@ -465,7 +465,7 @@ export function openCorridor(root,world,options){
       void showAlbum('乡路飞览',canvas=>{
         scene.draw({view,progress,evening,high,airborne:true,seconds:reducedMotion?0:progress/airspeed,photo:true});
         landscape(canvas,land,progress,evening);
-      });
+      },'photo');
       return;
     }
     if(cr==='route'||cr==='ride'){close(cr);return;}

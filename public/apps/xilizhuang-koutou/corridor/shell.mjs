@@ -124,7 +124,10 @@ export function shell({points,path,stops},stamps){
       <header><h2 id="cr-photo-title">乡路纪念卡</h2>${tool('close','close','关闭')}</header>
       <img alt="旅程纪念图" hidden>
       <p role="status"></p>
-      <a download hidden>${mark('save')}保存图片</a>
+      <div class="cr-photo-actions">
+        <a download hidden>${mark('save')}保存图片</a>
+        <button type="button" data-film hidden>${mark('play',17)}做成短片</button>
+      </div>
     </dialog>
     <dialog class="cr-popup cr-share"><header><h2>分享这段乡路</h2>${tool('close','close','关闭')}</header><input aria-label="分享地址" readonly></dialog>
   </div>`;

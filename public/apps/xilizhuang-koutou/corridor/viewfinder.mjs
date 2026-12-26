@@ -128,7 +128,7 @@ export function viewfinder({table,scene,land,queue,exit,music,chime,showAlbum,re
     if(running)queue();
   }
   function album(){
-    void showAlbum('行唐寻影',canvas=>triptych(canvas,frames));
+    void showAlbum('行唐寻影',canvas=>triptych(canvas,frames),'triptych');
   }
   function capture(){
     if(!shot||complete())return;

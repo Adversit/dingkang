@@ -33,9 +33,14 @@ export function landscape(canvas,land,metres,evening){
 export function album(dialog,signal){
   const anchor=dialog.querySelector('a'),preview=dialog.querySelector('img');
   const message=dialog.querySelector('p'),title=dialog.querySelector('h2');
-  let active,url;
+  const makeFilm=dialog.querySelector('[data-film]');
+  const canFilm=window.frameElement?.dataset.tripFilm==='true';
+  let active,url,reel;
+  makeFilm.addEventListener('click',()=>{
+    if(reel)window.parent.postMessage(reel,location.origin);
+  },{signal});
   function release(){
-    active=null;
+    active=null;reel=null;makeFilm.hidden=true;
     if(url)URL.revokeObjectURL(url);
     url=null;
     preview.hidden=anchor.hidden=true;
@@ -45,7 +50,7 @@ export function album(dialog,signal){
   dialog.addEventListener('close',release,{signal});
   signal.addEventListener('abort',release,{once:true});
 
-  return async function show(name,draw){
+  return async function show(name,draw,kind){
     if(dialog.open||signal.aborted)return;
     const canvas=active=document.createElement('canvas');
     message.textContent='正在准备图片…';
@@ -61,6 +66,10 @@ export function album(dialog,signal){
       preview.alt=name;
       anchor.download=name+'.png';
       anchor.hidden=preview.hidden=false;
+      if(canFilm&&file.size<=8*1024*1024){
+        reel={type:'hub:trip-film',kind,image:file};
+        makeFilm.hidden=false;
+      }
       message.textContent=matchMedia('(pointer: coarse)').matches?'也可以长按图片保存':'';
     }catch(error){
       if(active===canvas)message.textContent='图片未生成，关闭后可重试。';

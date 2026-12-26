@@ -14,6 +14,7 @@ import {hubRequest,readBackupResponse,readStateResponse,type StoredState} from '
 import {useWorkspaceCalendar} from '@/lib/hub/use-workspace-calendar';
 import {WORKSPACE_CALENDAR_MODULE_ID} from '@/lib/hub/workspace-calendar';
 import WorkspaceCalendar from '@/components/WorkspaceCalendar';
+import {TripStudio} from '@/components/motion-studio/TripStudio';
 import HubThemeSwitcher from '@/components/HubThemeSwitcher';
 import HubCommandPalette from '@/components/HubCommandPalette';
 import HubLaunchpad,{HubArchive} from '@/components/HubLaunchpad';
@@ -77,8 +78,12 @@ function ModuleFrame({module,place,teaching,frameRef,onLoad}:{
     if(module.id==='agent-architecture-journey'&&teaching)return module.path+'#teach';
     return module.path;
   });
-  return <iframe ref={frameRef} data-module={module.id} src={src} title={module.name}
-    allow="fullscreen; clipboard-write; autoplay" onLoad={onLoad}/>;
+  const hometown=module.id===hometownId;
+  return <>
+    <iframe ref={frameRef} data-module={module.id} data-trip-film={hometown||undefined} src={src} title={module.name}
+      allow="fullscreen; clipboard-write; autoplay" onLoad={onLoad}/>
+    {hometown&&<TripStudio frameRef={frameRef}/>}
+  </>;
 }
 
 export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){

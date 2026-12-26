@@ -368,6 +368,11 @@ def exercise(browser, args, report):
         path=args.out/(name+".png")
         received.value.save_as(path)
         report["art"]=inspect_png(path)
+        if args.file:
+            expect(modal.locator('[data-film]')).to_be_hidden()
+        elif args.studio and name in ("phone","desk","small","wide"):
+            from trip_studio_check import edit_souvenir
+            report["film"]=edit_souvenir(table,args.out,name+'-film',touch,video=name in ('phone','desk'))
         press(close)
         cues=table.evaluate("()=>window.cues")
         report["cues"]=cues
@@ -405,6 +410,7 @@ def main():
     endpoints.add_argument("--file", type=Path)
     ap.add_argument("--out",required=True,type=Path)
     ap.add_argument("--cases",nargs="+",choices=SIZES,default=list(SIZES))
+    ap.add_argument("--studio",action="store_true")
     args=ap.parse_args()
     if args.base:
         args.base=args.base.rstrip("/")
