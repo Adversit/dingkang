@@ -15,6 +15,9 @@ type Props={
   preview:ReturnType<typeof reviewCalendar>|null;
   authenticated:boolean;
   blocked:boolean;
+  checking:boolean;
+  checkIssue:string;
+  checkUpdates:()=>void;
 };
 type Day=ReturnType<typeof availableDays>[number];
 
@@ -42,7 +45,7 @@ function downloadMeeting(slot:MeetingSlot) {
   saveCalendarFile(body,'待确认会面-'+slot.date);
 }
 
-function Planner({existing,preview,selectedDate,authenticated,close}:Props&{close:()=>void}) {
+function Planner({existing,preview,selectedDate,authenticated,checking,checkIssue,checkUpdates,close}:Props&{close:()=>void}) {
   const dialog=useRef<HTMLDialogElement>(null);
   const text=useRef<HTMLTextAreaElement>(null);
   const [now,setNow]=useState(nowInBeijing);
@@ -54,7 +57,7 @@ function Planner({existing,preview,selectedDate,authenticated,close}:Props&{clos
   const [week,setWeek]=useState(0);
   const [shift,setShift]=useState(0);
   const [picked,setPicked]=useState<string[]>();
-  const [notice,setNotice]=useState('');
+  const [notice,setNotice]=useState<{invitation:string;message:string}>();
   const chosen=preview?.chosen??[];
   const first=meetingDay(from,7*week);
   const last=meetingDay(first,6);
@@ -62,7 +65,7 @@ function Planner({existing,preview,selectedDate,authenticated,close}:Props&{clos
   const days=availableDays([...plans,...chosen],{first,now,duration,period,weekends,shift});
   const suggestions=selectSuggestions(days);
   const selection=picked?days.flatMap(d=>d.choices.filter(c=>picked.includes(id(c)))):suggestions;
-  const invitation=meetingText(selection);
+  const invitation=checking||checkIssue?'':meetingText(selection);
 
   useLayoutEffect(()=>{
     const node=dialog.current!;
@@ -83,17 +86,17 @@ function Planner({existing,preview,selectedDate,authenticated,close}:Props&{clos
 
   function reset(nextShift=0) {
     setPicked(undefined);
-    setNotice('');
+    setNotice(undefined);
     setShift(nextShift);
   }
   async function copy() {
     try {
       await navigator.clipboard.writeText(invitation);
-      setNotice('已复制，可粘贴到聊天中。');
+      setNotice({invitation,message:'已复制，可粘贴到聊天中。'});
     } catch {
       text.current?.focus();
       text.current?.select();
-      setNotice('浏览器无法复制，请手动复制上面的文字。');
+      setNotice({invitation,message:'浏览器无法复制，请手动复制上面的文字。'});
     }
   }
   return <dialog className={s.planner} ref={dialog} aria-labelledby="meeting-heading"
@@ -146,7 +149,7 @@ function Planner({existing,preview,selectedDate,authenticated,close}:Props&{clos
                 aria-pressed={active} onClick={()=>{
                   const ids=selection.map(id);
                   setPicked(active?ids.filter(v=>v!==id(slot)):[...ids,id(slot)]);
-                  setNotice('');
+                  setNotice(undefined);
                 }}>
                 {active&&<Check/>}{slot.start}–{slot.end}
               </button>;
@@ -157,22 +160,26 @@ function Planner({existing,preview,selectedDate,authenticated,close}:Props&{clos
       </div>
       <div className={s.tools}>
         <button type="button" disabled={!days.some(d=>d.alternate)} onClick={()=>reset(shift+1)}><RefreshCw/>换一组</button>
-        <button type="button" disabled={!suggestions.length} onClick={()=>{setPicked(selection.length?[]:undefined);setNotice('');}}>
+        <button type="button" disabled={!suggestions.length} onClick={()=>{setPicked(selection.length?[]:undefined);setNotice(undefined);}}>
           {selection.length?'清空选择':'选推荐时间'}
         </button>
       </div>
       {days.some(d=>d.uncertain)&&<p className={s.tip}>无时刻按整天占用，只有开始时刻按当日余下时间占用。</p>}
-      {!suggestions.length?<p className={s.tip}>这一周没有符合条件的时段。可缩短会面、换到晚间或查看后七天。</p>:
+      {checking||checkIssue?null:!suggestions.length?<p className={s.tip}>这一周没有符合条件的时段。可缩短会面、换到晚间或查看后七天。</p>:
         selection.length?<label className={s.message}>邀请文字
           <textarea ref={text} readOnly rows={Math.min(selection.length+1,5)} value={invitation}/>
         </label>:<p className={s.tip}>点选上方时段，生成只含时间的邀请。</p>}
     </div>
     <div className={s.footer}>
+      {checking?<p className={s.tip} role="status">正在核对最新安排…</p>:checkIssue?<><p className={s.tip} role="alert">{checkIssue}</p>
+        <button className={s.copy} type="button" onClick={checkUpdates}>重新核对</button>
+      </>:<>
       {selection.length===1?<button className={s.download} onClick={()=>downloadMeeting(selection[0])} type="button">
         <Download/>下载 ICS
       </button>:<span>选中一段可下载日历</span>}
       <button className={s.copy} onClick={copy} disabled={!selection.length} type="button"><Copy/>复制邀请{selection.length?' · '+selection.length:''}</button>
-      {notice&&<p className={s.tip} role="status">{notice}</p>}
+      {notice?.invitation===invitation&&<p className={s.tip} role="status">{notice.message}</p>}
+      </>}
     </div>
   </dialog>;
 }

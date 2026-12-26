@@ -4,6 +4,18 @@ export const maxBytes=32*1024*1024;
 export const maxItems=50;
 type Named={name:string;size:number};
 
+/** Stop at the first file that does not fit so "前 N 份" always matches the visible order. */
+export function fittingCount(chosen:readonly {size:number}[], available:readonly {size:number}[]) {
+  let bytes=chosen.reduce((sum,item)=>sum+item.size,0);
+  let count=0;
+  for (const item of available) {
+    if (chosen.length+count>=maxItems||bytes+item.size>maxBytes) break;
+    bytes+=item.size;
+    count++;
+  }
+  return count;
+}
+
 export function checkBundle(items:readonly {size:number}[]) {
   if (!items.length) return '请先选择资料。';
   if (items.length>maxItems) return '一次最多打包 50 份，请分批选择。';

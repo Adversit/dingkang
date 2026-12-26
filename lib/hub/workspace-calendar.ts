@@ -351,11 +351,15 @@ export function createCalendarPlans(months: CalendarStateMap, input: readonly Ne
   return {months:next,touched:[...touched]};
 }
 
-export function matchesCalendarChange(months: CalendarStateMap, operation: CalendarOperation) {
-  if (operation.type==='create-plans') return batchStatus(months,operation.input)==='saved';
+export function calendarTarget(months: CalendarStateMap, operation: Exclude<CalendarOperation,{type:'create-plans'}>) {
   const plan=operation.type==='upsert-plan'||operation.type==='delete-plan';
   const id='input' in operation?operation.input.id:operation.id;
-  const entry=originalEntry(months,bucket=>plan?bucket.plans:bucket.records,id);
+  return plan?originalEntry(months,bucket=>bucket.plans,id):originalEntry(months,bucket=>bucket.records,id);
+}
+
+export function matchesCalendarChange(months: CalendarStateMap, operation: CalendarOperation) {
+  if (operation.type==='create-plans') return batchStatus(months,operation.input)==='saved';
+  const entry=calendarTarget(months,operation);
   if (!('input' in operation)) return !entry;
   return !!entry && entry.date===operation.input.date && entry.title===operation.input.title.trim() &&
     entry.note===operation.input.note.trim() &&

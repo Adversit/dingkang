@@ -108,7 +108,7 @@ def guest(p, env, name):
 
 def file_data(n, title):
     return dict(id=f'10000000-0000-4000-8000-{n:012}',moduleId='hub-preferences',name=title,
-                size=12345678,createdAt='2026-12-19T00:00:00Z',mimeType='application/pdf')
+                size=len(b'unique bytes') if n==1 else 12345678,createdAt='2026-12-19T00:00:00Z',mimeType='application/pdf')
 
 
 def intercept(route, env):

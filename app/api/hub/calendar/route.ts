@@ -1,11 +1,37 @@
 import { z } from 'zod';
-import { failure, HubError, json, readJson, readState, requireMutation, requireUser, writeState } from '@/lib/hub/server';
+import { database, failure, HubError, json, readJson, readState, requireMutation, requireUser, writeState } from '@/lib/hub/server';
 import {
   CalendarDataError, createCalendarPlans, deleteWorkPlan, deleteWorkRecord, isValidDateKey, parseCalendarValues, serializeCalendarValues,
   upsertWorkPlan, upsertWorkRecord, WORKSPACE_CALENDAR_MODULE_ID, type CalendarOperation, type CalendarStateMap,
 } from '@/lib/hub/workspace-calendar';
 
 export const dynamic = 'force-dynamic';
+
+/** Recheck a known personal calendar without transferring or parsing unchanged month buckets. */
+export async function GET(request: Request) {
+  try {
+    const owner = requireUser(request).userId;
+    const known = request.headers.get('X-Hub-Calendar-Revision');
+    if (!request.headers.has('X-Hub-User-Id') || new URL(request.url).search || !known ||
+        !/^(0|[1-9]\d*)$/.test(known) || !Number.isSafeInteger(Number(known))) {
+      throw new HubError('请使用当前账号和日历版本核对。');
+    }
+    const revision = Number(known);
+    const row = await database().prepare(
+      'SELECT revision,updated_at,CASE WHEN revision>? THEN values_json END AS values_json ' +
+      'FROM hub_states WHERE owner_id=? AND module_id=?',
+    ).bind(revision, owner, WORKSPACE_CALENDAR_MODULE_ID)
+      .first<{revision: number; updated_at: string; values_json: string | null}>();
+    if ((row?.revision ?? 0) === revision) {
+      return new Response(null, {status: 204, headers: {'Cache-Control': 'private, no-store'}});
+    }
+    if (!row || row.revision < revision) throw new HubError('云端版本暂时落后，请稍后重新核对。', 409);
+    if (!row.values_json) throw new HubError('无法读取最新日历，请重试。', 503);
+    return json({values: JSON.parse(row.values_json), revision: row.revision, updatedAt: row.updated_at});
+  } catch (error) {
+    return failure(error);
+  }
+}
 
 const date = z.string().refine(isValidDateKey);
 const id = z.string().refine(value => value.trim().length > 0);
