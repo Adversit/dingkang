@@ -26,6 +26,7 @@ const games = load('../lib/hub/game-catalog.ts', {'./catalog':catalog,'./theme':
 const project = load('../components/motion-studio/project.ts');
 const studio = load('../components/motion-studio/MotionStudio.tsx',{
   './project':project,
+  './paper':load('../components/motion-studio/paper.ts'),
   './soundtrack':load('../components/motion-studio/soundtrack.ts'),
   './media':load('../components/motion-studio/media.ts', {'./project':project}),
   '@/lib/hub/tide-media':load('../lib/hub/tide-media.ts'),

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {modules} from '../lib/hub/catalog.ts';
-import {launchpadEntries, matchesAction, matchesPurpose} from '../lib/hub/launchpad.ts';
+import {launchpadEntries, matchesAction, matchesPurpose, directoryResults} from '../lib/hub/launchpad.ts';
 import {applyFrameAppearance,canOpenHubCommands} from '../components/hub-viewport.ts';
 
 test('the landing directory groups registered games in one hall and keeps the other six active entries unique', () => {
@@ -83,4 +83,28 @@ test('作品可通过交付物或口述的乡镇名直接找到',()=>{
   for(const q of ['西庄','葛头镇','逛行唐','摘红枣','想玩印花布','西李庄','西里庄','西里 庄村','口头镇','口头水库','河北行唐路线']){
     assert.deepEqual(launchpadEntries(modules,'all',q,[]).entries.map(item=>item.id),['xilizhuang-koutou']);
   }
+});
+
+test('提交读取最新的键入词，空白、多个结果、收藏范围不会被越过',()=>{
+  const results=(q,section='portfolio',favorites=[])=>directoryResults(modules,section,q,favorites);
+  assert.equal(results('').entries.length,5);
+  assert.equal(results('  ').target,null);
+  assert.equal(results('  SpecKit ').target.id,'evopm-workbench');
+  assert.equal(results('知证').target.id,'zhizheng-research');
+  assert.equal(results('SpecKit','favorites').target,null);
+  assert.equal(results('知证','favorites',['zhizheng-research']).target.id,'zhizheng-research');
+  assert.equal(results('动态工坊','favorites').target,null);
+  assert.equal(results('demo').target,null);
+  assert.equal(results('游戏大厅').target,'play');
+  assert.equal(results('日历').target,'personal');
+  assert.equal(results('沿路飞览').target.id,'xilizhuang-koutou');
+});
+
+test('短片制作直达动态工坊，潮汐剧场按名称打开，泛动画保留选择',()=>{
+  for(const q of ['动态工坊','做个 GIF','导出 MP4','做一支宣传片','产品短片','做动图','动态短片','生成视频','制作视频','动效工坊']){
+    assert.ok(matchesAction('motion-studio',q),q);
+    assert.equal(directoryResults(modules,'all',q,[]).target,'motion-studio',q);
+  }
+  assert.equal(directoryResults(modules,'all','潮汐剧场',[]).target,'tide');
+  assert.equal(directoryResults(modules,'all','动画',[]).target,null);
 });

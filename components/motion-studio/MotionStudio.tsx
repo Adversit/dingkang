@@ -5,6 +5,7 @@ import {ArrowDownToLine, Check, Clipboard, Clapperboard, Download, FileUp, Film,
 import {downloadFile} from '@/lib/hub/tide-media';
 import {palettes, readClip, recipe, safeName, samples, scenes, stamp, type Clip, type Painter, type Scene} from './project';
 import {drawFrame, recordLive, still} from './media';
+import {paper} from './paper';
 import {score, wav} from './soundtrack';
 import css from './MotionStudio.module.css';
 
@@ -13,7 +14,7 @@ type ExportState={format:Format;progress:number};
 type Loaded={template:Scene;paint:Painter};
 
 async function loadScene(template:Scene):Promise<Loaded>{
-  const paint=template==='paper'?(await import('./paper')).paper:
+  const paint=template==='paper'?paper:
     template==='orbit'?(await import('./orbit')).orbit:(await import('./harbor')).harbor;
   return {template,paint};
 }

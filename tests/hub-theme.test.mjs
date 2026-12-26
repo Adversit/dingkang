@@ -34,6 +34,7 @@ function harness(){
     favRef:{current:[]},recentRef:{current:[]},stored:{current:{values:{unrelated:'retained'},revision:4}},
     shortGameRef:{current:null},setClassicGame(){},openRef:{current:{id:'game-a'}},frameRef:{current:{contentWindow:{}}},
     acceptedUrl:{current:'/?style=cozy&from=bookmark&app=game-a'},section:'all',
+    searchRef:{current:null},setStudioRequest(update){state.studioRequest=update(state.studioRequest??0);},
     catalogViewRef:{current:{section:'all',search:''}},catalogReturn:{current:null},pendingCatalogScroll:{current:null},Math,
     window:{location:{origin:'https://hub.test'},scrollY:0,scrollTo({top}){this.scrollY=top;}},
     location:{origin:'https://hub.test',pathname:'/',search:'?style=cozy&from=bookmark&app=game-a'},
@@ -51,7 +52,7 @@ function harness(){
       return {values:{appearance:JSON.stringify({theme:'kinetic',motion:false})},revision:8};
     },
   };
-  context.history.replaceState=(value,_unused,url)=>{context.history.state=value;const parsed=new URL(url,'https://hub.test');context.location.pathname=parsed.pathname;context.location.search=parsed.search;};
+  context.history.replaceState=(value,_unused,url)=>{context.history.state=value;const parsed=new URL(url,'https://hub.test');context.location.pathname=parsed.pathname;context.location.search=parsed.search;context.location.hash=parsed.hash;};
   context.history.pushState=context.history.replaceState;
   Object.defineProperty(context,'moduleToolsOpen',{get:()=>state.moduleToolsOpen});
   vm.createContext(context);vm.runInContext(script,context);
@@ -375,4 +376,31 @@ test('failed departure restores the latest destination; successful back and forw
   const out=new URLSearchParams(c.routeSearch.current);
   assert.equal(out.has('map'),false);assert.equal(out.get('from'),'book');
   await c.queue.current;
+});
+
+test('opening a module during a pending render remembers the native query and clears it on a space change',async()=>{
+  const {context:c}=harness();
+  c.openRef.current=null;
+  c.searchRef.current={value:'SpecKit'};
+  c.catalogViewRef.current={section:'all',search:'Spec'};
+  assert.equal(await c.navigateTo({id:'evopm-workbench'}),true);
+  assert.equal(c.catalogReturn.current.search,'SpecKit');
+  assert.equal(await c.navigateTo(null,'play'),true);
+  assert.equal(c.searchRef.current.value,'');
+});
+
+test('studio actions retain the in-page anchor on appearance changes and remove it on leaving play',async()=>{
+  const {context:c,state}=harness();
+  c.openRef.current=null;
+  assert.equal(await c.navigateTo(null,'motion-studio'),true);
+  assert.equal(new URLSearchParams(c.location.search).get('space'),'play');
+  assert.equal(c.location.hash,'#motion-studio');
+  assert.equal(state.studioRequest,1);
+  c.section='play';
+  c.changeTheme('kinetic');
+  assert.equal(c.location.hash,'#motion-studio');
+  assert.equal(await c.navigateTo(null,'play','pop','classic','?space=play'),true);
+  assert.equal(state.studioRequest,2);
+  assert.equal(await c.navigateTo(null,'all'),true);
+  assert.equal(c.location.hash,'');
 });

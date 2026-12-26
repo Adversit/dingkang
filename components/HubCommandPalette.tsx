@@ -32,6 +32,7 @@ const actions = [
   {name: '手摇八音盒 · 打孔纸谱', section: 'music-box', icon: Sparkles},
   {name: '音乐瓷 · 八拍做瓷器', section: 'porcelain', icon: Sparkles},
   {name: '光蝶星云 · 光绘请柬', section: 'bloom', icon: Sparkles},
+  {name: '动态工坊 · 短片与动图', section: 'motion-studio', icon: Sparkles},
   {name: '潮汐剧场 · 动画片头', section: 'tide', icon: Sparkles},
   {name: '数据中心', section: 'data', icon: FolderOpen},
 ];

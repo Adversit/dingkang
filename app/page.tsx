@@ -90,6 +90,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   const [selectedWork,setSelectedWork]=useState<WorkId>(()=>workFor(firstRouteValue(params.work)).id);
   const [instrumentReturn,setInstrumentReturn]=useState<'portfolio'|'show'|'play'>('play');
   const inExhibition=section==='show'&&!open;
+  const [studioRequest,setStudioRequest]=useState(0);
   const [commandsOpen,setCommandsOpen]=useState(false);
   const [calendarFocusRequest,setCalendarFocusRequest]=useState(0);
   const [cozyDirectoryOpen,setCozyDirectoryOpen]=useState(false),[catalogRequest,setCatalogRequest]=useState(0);
@@ -224,14 +225,19 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     if(navigationLock.current){if(mode==='pop')history.replaceState({},'',acceptedUrl.current);return false;}
     navigationLock.current=true;setNavigating(true);
     try{
+      const studio=nextSection==='motion-studio'||(mode==='pop'&&!target&&nextSection==='play'&&location.hash==='#motion-studio');
+      if(studio)nextSection='play';
       const previous=openRef.current;
       if(previous&&previous.id!==target?.id)await flushHubModule(frameRef.current?.contentWindow??null,previous.id,window.location.origin,shortGameRef.current===previous.id?'native':undefined);
-      if(target&&!previous){catalogReturn.current={...catalogViewRef.current,scrollY:pendingCatalogScroll.current??Math.max(0,window.scrollY)};pendingCatalogScroll.current=null;}
+      if(target&&!previous){catalogReturn.current={...catalogViewRef.current,search:searchRef.current?.value??catalogViewRef.current.search,scrollY:pendingCatalogScroll.current??Math.max(0,window.scrollY)};pendingCatalogScroll.current=null;}
       const returning=!target&&previous&&catalogReturn.current&&(!nextSection||(mode==='pop'&&nextSection===catalogReturn.current.section))?catalogReturn.current:null;
       openRef.current=target;setOpen(target);setFrameLoading(!!target&&target.id!==previous?.id);
       if(previous?.id!==target?.id){setModuleToolsOpen(false);setClassicGame(false);}
       if(returning){setSection(returning.section);setSearch(returning.search);pendingCatalogScroll.current=returning.scrollY;}
-      else if(nextSection){setSection(nextSection);setSearch('');pendingCatalogScroll.current=null;}
+      else if(nextSection){
+        if(searchRef.current)searchRef.current.value='';
+        setSection(nextSection);setSearch('');pendingCatalogScroll.current=null;
+      }
       const destinationSection=returning?.section||nextSection||catalogViewRef.current.section;
       const query=new URLSearchParams(sectionSearch(destinationSection,nextSearch));
       if(destinationSection==='show'||destinationSection==='portfolio'){
@@ -244,11 +250,12 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
         setToast(null);
         setMapPlace(hometownPlace(target?.id,query));
       }
-      const url=moduleUrl(target,nextTheme,query.toString());
-      if(!target&&!returning&&nextSection)window.scrollTo({top:0,behavior:'instant'});
+      const url=moduleUrl(target,nextTheme,query.toString())+(studio?'#motion-studio':'');
+      if(!target&&!returning&&nextSection&&!studio)window.scrollTo({top:0,behavior:'instant'});
       if(mode==='push')history.pushState({hubSection:destinationSection},'',url);
-      else if(location.pathname+location.search!==url)history.replaceState({hubSection:destinationSection},'',url);
+      else if(location.pathname+location.search+(location.hash||'')!==url)history.replaceState({hubSection:destinationSection},'',url);
       acceptedUrl.current=url;routeSearch.current=new URL(url,location.origin).search;explicitTheme.current=nextTheme;
+      if(studio)setStudioRequest(count=>count+1);
       setAppearance(appearanceForRoute(appearanceRef.current,nextTheme));
       if(target&&target.id!==previous?.id&&catalogViewRef.current.section!=='show')persist({recents:[target.id,...recentRef.current.filter(id=>id!==target.id)].slice(0,8)});
       return true;
@@ -278,7 +285,8 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   function changeTheme(id:HubThemeId){
     if((!inExhibition&&!readyRef.current)||navigationLock.current||importLock.current)return;
     explicitTheme.current=id;
-    const url=moduleUrl(openRef.current,id,routeSearch.current);
+    const url=moduleUrl(openRef.current,id,routeSearch.current)
+      +(!openRef.current&&section==='play'&&location.hash==='#motion-studio'?location.hash:'');
     history.replaceState({...history.state},'',url);acceptedUrl.current=url;routeSearch.current=new URL(url,location.origin).search;
     setAppearance(appearanceForRoute(appearanceRef.current,id));
     if(!inExhibition)persist({appearance:{...appearanceRef.current,theme:id}});
@@ -390,7 +398,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
     }
     explicitTheme.current=parseThemeId(initialUrl.searchParams.get('style'));routeSearch.current=initialUrl.search;
     setAppearance(appearanceForRoute(appearanceRef.current,explicitTheme.current));
-    openRef.current=selected;setOpen(selected);acceptedUrl.current=location.pathname+location.search;
+    openRef.current=selected;setOpen(selected);acceptedUrl.current=location.pathname+location.search+location.hash;
     // A deep-linked iframe may have finished before React attached its load listener.
     const initialDocument=frameRef.current?.contentDocument;
     if(selected&&initialDocument?.readyState==='complete'&&initialDocument.URL!=='about:blank')restoreFrame();
@@ -735,7 +743,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
           </section>
           </>}
         </div>:<>
-          <HubLaunchpad theme={theme} entrySearch={routeSearch.current} motion={isShowcase(section)?appearance.motion&&!reducedMotion:moving} section={section} search={search} searchRef={searchRef} favorites={favorites.filter(id=>!moduleById(id)?.archived)} recents={recents}
+          <HubLaunchpad theme={theme} studioRequest={studioRequest} entrySearch={routeSearch.current} motion={isShowcase(section)?appearance.motion&&!reducedMotion:moving} section={section} search={search} searchRef={searchRef} favorites={favorites.filter(id=>!moduleById(id)?.archived)} recents={recents}
             disabled={controlsDisabled} allowPublicStudios={!ready&&!busy} hidden={cozyHome&&!cozyDirectoryOpen} onCloseDirectory={()=>setCozyDirectoryOpen(false)} onExplore={exploreCatalog}
             selectedWork={selectedWork} onSelectWork={chooseWork} onShareWorks={shareCollection}
             onEditArtwork={keepArtwork} onInstrument={tryInstrument} instrumentReturn={instrumentReturn}

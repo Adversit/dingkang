@@ -36,3 +36,17 @@
 - 22:51–22:53　访客 handoff 与 spaces 4 主题 × 2 视口共 16/16，见 visitors-A/results.json。两尺寸七条合成身份回归 14/14，见 identity-A.log。全程游戏 390/1440/320/844 四组与 390/844 两组无 WebGL 通过，详见 route-A/results.json、flat-A/results.json，照片、双人两指/键盘、逐圈、重开、分享和回村。
 - 22:53　Chrome 159 的 switch-A.log 两种宽度从游客→甲→游客→乙→游客→甲→游客，每轮原页面回返 6 次、写入 0 次，使用虚拟身份。offline-A.log 对 17 文件同一包的 7 组任务均通过，含 15 种布局、七作、相片、模拟离线与失败回程。此轮使用手机视口模拟。
 - 22:52–22:54　集成版本 pnpm build:vercel、pnpm build 均退出 0，见 nightA-next.log、nightA-vinext.log。构建和离线实测包 SHA-256 一致，为 bd6497e99de5869f13a5ef7d404795afe32480ae055352ef312fc47a3c2e8657。316 个改动文件 UTF-8 扫描未命中替代字符或连续问号，git diff --check 通过。当前部署状态需与托管服务核对。
+
+## A 版投产
+
+- 22:55　GitHub main 从 a971084 快进至 e2940513b63b1eebfa1f04566d7aa88dccac60ed。22:58　[生产域名](https://dingkang.vercel.app) 与部署的提交同为 e294051，Vercel READY，Supabase ACTIVE_HEALTHY。见 outputs/v9/release-A.json。
+- 22:58–23:00　正式站 390、1440、320 和 844 浏览器模拟全部达标，liveA-t/results.json。liveA-passport/results.json 新匿名访客同 iframe 实际通关八章，0 键鼠，153 次触摸，约 122 秒，双读码器从下载图识别出正式站沙盘入口。尚无物理手机验收。
+- 23:00–23:03　[动态工坊](https://dingkang.vercel.app/?space=play#motion-studio) 四主题四视口均实际导出 PNG、8 秒 GIF 与 MP4 并重新解码（liveA-films/checked.json）。231/231 公开页面、拒绝匿名私有访问和资源字节检查完成（v-http.json），正式匿名会话身份为空，站主登录入口，无 ChatGPT 成员按钮。liveA-flat 中无 WebGL 两组通过。桌面浏览器按 Enter 打开 SpecKit 与知证失败，见 liveA-workspace/results.json，需要单独诊断。
+- 23:05–23:09　正式站访客全组 27/30。四主题换肤及空间 16/16 手机与桌面一致，手机两条相同工具路径通过，另有 390-classic-motion 在 home 断言失败。一次回车复现时 DOM 尚有 5 条旧结果，随后收为 1 条，第二次回车能启动，见 debugA-visits.log。Vite 本机同操作没有复现。
+- 23:10–23:11　Next 16.3.4 本地生产构建 49412 和线上重复取样。SpecKit 从输入事件到回车为 9–10 毫秒，输入框的值短暂还原为空，随后恢复。第二次进入成功。详见 nextA-visit.log 和 liveA-visit2.log。
+- 23:12–23:14　线上 390 搜索以外的工坊路径再次测得间歇异常。liveA-motion2.log 第二轮停在打开新页面；liveA-motion3.log 独立复现一次主文档 net::ERR_CONNECTION_CLOSED，一次已登录界面就绪的匿名用户加载多张封面耗时 7.5–10.5 秒，16 秒时编辑区画布仍隐藏。Next 本机 motion 两尺寸路径可用。分开跟进网络与首屏资源的影响。
+- 23:14–23:15　catalog-b1.log 50/50，visits-b1.log Vite 两尺寸工坊与两个编辑器 6/6。catalog-check-b1.log 提示 matchesAction 递归推断 TS7023，改为独立意图判断。已开始本地 Next 生产构建复核。
+- 23:15–23:16　catalog-b2.log 50/50。pnpm typecheck 通过，pnpm build:vercel 成功，见 nextB1-ts.log、nextB1-build.log。接入 scripts/verify-catalog-enter.py 检查逐键输入、IME、动图关键词、同页换肤和页面就绪后断网首绘。
+- 23:16–23:17　本机 Next 生产构建。nextB1-edit 六组首次进入、操作、换肤和返回全部通过。nextB1-offline 中首页账户状态就绪后断网，经典和暖居各两尺寸进入工坊、画面取样和标题编辑全部通过，命令按钮开始到画面非空与锚点可见为 516–953 ms，Chrome 159，多套浏览器并行。排除首次加载首页的耗时。
+- 23:17–23:18　首次补充换肤测试错误定位了手机折叠菜单中的桌面按钮（nextB1-search）。改为从顶部可见的换肤工具直接切换。原断言保留，四主题 × 两视口 nextB2-search 8/8，次序覆盖连续输入、合成确认、多结果、清空、工坊快捷进入、已有标题、收藏过滤、返回和前进。nextB2-offline 8/8，从命令搜索到断网画面非空 500–969 ms，口径同上。
+- 23:18–23:19　Next 本地正式构建完整访客 30/30（nextB2-visitor/results.json），含手机、桌面、目录快速提交后返回以及工坊分享。pnpm build 成功（nextB2-vite.log），改动的 TS/TSX/MJS ESLint 0 错 3 个原生图片标签警告（nextB2-lint.log）。

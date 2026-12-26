@@ -11,6 +11,8 @@ import {MotionStudio} from './motion-studio/MotionStudio';
 import styles from './GameHall.module.css';
 
 type Props = {
+  searching?:boolean;
+  studioRequest?:number;
   favorites: readonly string[];
   recentIds: readonly string[];
   disabled?: boolean;
@@ -64,7 +66,7 @@ function TravelMark({flight}: {flight: boolean}) {
   </svg>;
 }
 
-export default function GameHall({favorites,recentIds,disabled=false,allowPublicStudios=false,onLaunch,onToggleFavorite,onShare,theme,onSection}: Props) {
+export default function GameHall({searching,studioRequest,favorites,recentIds,disabled=false,allowPublicStudios=false,onLaunch,onToggleFavorite,onShare,theme,onSection}: Props) {
   const hydrated=useHydrated();
   const previewReady=hydrated&&allowPublicStudios;
   const [savedOnly,setSavedOnly]=useState(false);
@@ -88,7 +90,7 @@ export default function GameHall({favorites,recentIds,disabled=false,allowPublic
       window.removeEventListener('hashchange',openStudio);
       cancelAnimationFrame(frame);
     };
-  },[]);
+  },[studioRequest]);
 
   function poster(game:GameCatalogEntry) {
     const saved=favorites.includes(game.id);
@@ -114,7 +116,7 @@ export default function GameHall({favorites,recentIds,disabled=false,allowPublic
     </article>;
   }
 
-  return <section className={styles.hall} aria-label="游戏大厅">
+  return <section className={styles.hall} hidden={searching} aria-label="游戏大厅">
     <div className={styles.index}>
       {savedOnly ? <h2>收藏的游戏</h2> : <div className={styles.jumps}>
         <button type="button" disabled={disabled||!hydrated} onClick={()=>focusArea('play-rounds')}><Gamepad2 size={19}/>小游戏</button>
@@ -143,7 +145,7 @@ export default function GameHall({favorites,recentIds,disabled=false,allowPublic
           {experiences.map(({app,image,action,publicStudio})=>
             <button key={app.id} data-kinetic-interactive="true" type="button"
               disabled={disabled&&!(previewReady&&publicStudio)} onClick={()=>onSection(app.id)} className={app.id+'-cover'}>
-              <Image src={image} alt="" width={320} height={180} loading="eager" unoptimized/>
+              <Image src={image} alt="" width={320} height={180} loading="lazy" fetchPriority="low" unoptimized/>
               <strong>{app.name}</strong>
               <span>{action}</span>
             </button>)}

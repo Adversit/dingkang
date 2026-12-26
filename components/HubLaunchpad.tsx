@@ -7,7 +7,7 @@ import {isShowcase, porcelainReturn} from '@/lib/hub/space-navigation';
 import type {WorkId} from '@/lib/hub/portfolio';
 import {moduleArtwork, type HubTheme} from '@/lib/hub/theme';
 import {shortGames} from '@/lib/short-games/registry';
-import {launchpadEntries,matchesAction} from '@/lib/hub/launchpad';
+import {directoryResults} from '@/lib/hub/launchpad';
 import PersonalStage from './hub-scenes/PersonalStage';
 import ClassicStage from './hub-scenes/ClassicStage';
 import NightHarborStage from './hub-scenes/NightHarborStage';
@@ -39,6 +39,7 @@ type Props = {
   section: string;
   entrySearch: string;
   search: string;
+  studioRequest:number;
   searchRef: RefObject<HTMLInputElement | null>;
   favorites: readonly string[];
   recents: readonly string[];
@@ -73,7 +74,7 @@ export function HubArchive({disabled,onLaunch}: Pick<Props,'disabled'|'onLaunch'
 }
 
 export default function HubLaunchpad({
-  theme, motion, section, search, searchRef, favorites, recents, disabled, allowPublicStudios, hidden,
+  theme, motion, section, search, searchRef, studioRequest, favorites, recents, disabled, allowPublicStudios, hidden,
   entrySearch, selectedWork, onSelectWork, onShareWorks, onInstrument, onEditArtwork, instrumentReturn, onCloseDirectory, onExplore, onSearch, onSection, onLaunch, onFavorite, onShare, authenticated,
 }: Props) {
   const query=search.trim();
@@ -83,8 +84,9 @@ export default function HubLaunchpad({
   const play=section==='play';
   const personal=section==='personal';
   const directory=section==='all'&&theme.id==='cozy';
-  const scope=query&&!favoriteView?'all':section==='all'&&!directory?'portfolio':section;
-  const {entries,showGameHall}=launchpadEntries(modules,scope,query,favorites,shortGames);
+  const scope=section==='all'&&!directory?'portfolio':section;
+  const lookup=(text:string)=>directoryResults(modules,scope,text,favorites,shortGames);
+  const {entries,actions,showHallLink}=lookup(query);
   const title=favoriteView?'我的收藏':play?'游戏与 Demo':personal?'个人管理':directory?'应用目录':'技术作品集';
   const recent=recents.map(moduleById).filter((item):item is HubModule=>!!item&&!item.archived).slice(0,3);
   const [aiReady,setAiReady]=useState(false);
@@ -109,14 +111,6 @@ export default function HubLaunchpad({
     });
     return ()=>cancelAnimationFrame(frame);
   },[section]);
-  const boxMatch=query&&!favoriteView&&matchesAction('music-box',query);
-  const porcelainMatch=query&&!favoriteView&&matchesAction('porcelain',query);
-  const astraMatch=query&&!favoriteView&&matchesAction('astra',query);
-  const bloomMatch=query&&!favoriteView&&matchesAction('bloom',query);
-  const demoMatch=query&&!favoriteView&&matchesAction('tide',query);
-  const lanternMatch=query&&!favoriteView&&matchesAction('lantern',query);
-  const calendarMatch=query&&!favoriteView&&matchesAction('personal',query);
-  const showHallLink=showGameHall||(!favoriteView&&query&&matchesAction('play',query));
   useEffect(()=>()=>{current.current?.abort();},[query,authenticated]);
   useEffect(()=>{
     if(!authenticated)return;
@@ -148,6 +142,13 @@ export default function HubLaunchpad({
       aria-label={(saved?'取消收藏':'收藏')+module.name} onClick={()=>onFavorite(module.id)}>
       <Star size={18} fill={saved?'currentColor':'none'}/></button>;
   }
+  function clearSearch(){
+    if(searchRef.current){
+      searchRef.current.value='';
+      searchRef.current.focus();
+    }
+    onSearch('');
+  }
   if (hidden) return null;
   if (section==='lantern') return <Suspense fallback={<p className="hub-content" role="status">正在进入灯港…</p>}>
     <LanternGame motion={motion} onBack={()=>onSection('play')} onShare={()=>onShare()}/>
@@ -175,20 +176,17 @@ export default function HubLaunchpad({
   const Stage=stageFor[theme.id];
   const searchBox=<div className="hub-catalog-search" role="search">
           <Search size={20}/><input type="search" ref={searchRef} aria-label="搜索应用" maxLength={200}
-            placeholder={favoriteView?'搜索收藏':personal?'搜索应用或操作':play?'试试「去赶集」或「灯塔邮航」':'想做什么？试试「我想查论文」'} value={search}
+            placeholder={favoriteView?'搜索收藏':personal?'搜索应用或操作':play?'试试「去赶集」或「灯塔邮航」':'想做什么？试试「我想查论文」'} defaultValue={search}
             onKeyDown={event=>{
-              if(event.key!=='Enter'||event.nativeEvent.isComposing||disabled||!query)return;
-              if(calendarMatch)onSection('personal');
-              else if(lanternMatch&&!entries.length)onSection('lantern');
-              else if(boxMatch&&!entries.length)onSection('music-box');
-              else if(porcelainMatch&&!entries.length)onSection('porcelain');
-              else if(astraMatch&&!entries.length)onSection('astra');
-              else if(bloomMatch&&!entries.length)onSection('bloom');
-              else if(demoMatch&&!entries.length)onSection('tide');
-              else if(showHallLink)onSection('play');
-              else if(entries.length===1)onLaunch(entries[0],query);
+              if(event.key!=='Enter'||event.nativeEvent.isComposing||event.keyCode===229||disabled)return;
+              const value=event.currentTarget.value.trim();
+              const {target}=lookup(value);
+              if(!target)return;
+              event.preventDefault();
+              if(typeof target==='string')onSection(target);
+              else onLaunch(target,value);
             }} onChange={event=>onSearch(event.target.value)}/>
-          {search&&<button aria-label="清除搜索" onClick={()=>{onSearch('');searchRef.current?.focus();}}><X size={17}/></button>}
+          {search&&<button aria-label="清除搜索" onClick={clearSearch}><X size={17}/></button>}
           {query&&!favoriteView&&authenticated&&aiReady&&<button className="hub-suggest" disabled={disabled||busy} onClick={()=>void suggest()}
             title="将输入交给模型推荐应用">{busy?<LoaderCircle className="hub-spin" size={16}/>:<Sparkles size={16}/>}AI 推荐</button>}
         </div>;
@@ -210,18 +208,13 @@ export default function HubLaunchpad({
     {query&&<div className="hub-results" role="status">
       {message&&<p>{message}</p>}
       {suggestion&&<button className="hub-button primary" onClick={()=>onLaunch(suggestion)}>AI 推荐 · {suggestion.name}<ArrowRight size={16}/></button>}
-      {lanternMatch&&<button className="hub-button" onClick={()=>onSection('lantern')}>进入潮汐灯港</button>}
-      {calendarMatch&&<button className="hub-button" onClick={()=>onSection('personal')}>打开日历</button>}
-      {boxMatch&&<button className="hub-button" onClick={()=>onSection('music-box')}>打开手摇八音盒</button>}
-      {porcelainMatch&&<button className="hub-button" onClick={()=>onSection('porcelain')}>做一件音乐瓷</button>}
-      {astraMatch&&<button className="hub-button" onClick={()=>onSection('astra')}>打开万花琴</button>}
-      {bloomMatch&&<button className="hub-button" onClick={()=>onSection('bloom')}>打开光蝶星云</button>}
-      {demoMatch&&<button className="hub-button" onClick={()=>onSection('tide')}>打开潮汐剧场</button>}
+      {actions.map(item=><button type="button" className="hub-button" disabled={disabled} key={item.section}
+        onClick={()=>onSection(item.section)}>{item.label}</button>)}
     </div>}
-    {exhibition?null:play&&!query?
-      <GameHall favorites={favorites} recentIds={recents} disabled={disabled} allowPublicStudios={allowPublicStudios} theme={theme.id} onSection={onSection}
+    {play&&<GameHall searching={!!query} studioRequest={studioRequest} favorites={favorites} recentIds={recents} disabled={disabled} allowPublicStudios={allowPublicStudios} theme={theme.id} onSection={onSection}
         onLaunch={onLaunch} onToggleFavorite={onFavorite} onShare={onShare}/>
-    :(!personal||query)&&<div className="hub-launch-grid">
+    }
+    {!exhibition&&(!(personal||play)||query)&&<div className="hub-launch-grid">
       {entries.map((module,index)=>{
         const project=projects[module.id];
         return <article key={module.id} data-module={module.id} className="hub-launch-card" data-kinetic-interactive="true"
@@ -241,10 +234,10 @@ export default function HubLaunchpad({
         </article>;
       })}
       {showHallLink&&<button className="hub-button" onClick={()=>onSection('play')}><Gamepad2 size={20}/>进入游戏大厅<ArrowRight size={18}/></button>}
-      {!entries.length&&!showHallLink&&!demoMatch&&!astraMatch&&!boxMatch&&!porcelainMatch&&!bloomMatch&&!lanternMatch&&!calendarMatch&&!suggestion&&<div className="hub-launch-empty" role="status">
+      {!entries.length&&!showHallLink&&!actions.length&&!suggestion&&<div className="hub-launch-empty" role="status">
         <h2>{query?'没有找到匹配的应用':'还没有收藏应用'}</h2>
         {!query&&<p>点应用上的星标，把它放到这里。</p>}
-        <button className="hub-button" onClick={()=>query?onSearch(''):onSection('portfolio')}>{query?'清除搜索':'查看技术作品'}</button>
+        <button className="hub-button" onClick={()=>query?clearSearch():onSection('portfolio')}>{query?'清除搜索':'查看技术作品'}</button>
       </div>}
     </div>}
   </section>;
