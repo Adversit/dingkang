@@ -11,7 +11,40 @@
 }
 .stage,.canvas,.edgeShade,.fallback {position:absolute; inset:0}
 .sceneBackdrop {position:absolute; inset:-24px; background-position:center; background-size:cover; filter:blur(20px)}
-.canvas {touch-action:pan-y; outline-offset:-5px}
+.canvas {touch-action:pan-y; outline-offset:-5px; overflow:hidden}
+.landmarks {
+  position:absolute; z-index:1; left:50%; top:50%;
+  aspect-ratio:1672/941; pointer-events:none
+}
+.landmarks>* {position:absolute; transform:translate(-50%,-50%)}
+.number,.doorLight {
+  flex:none; display:grid; place-items:center; width:25px; height:25px;
+  border-radius:50%; background:#39503e; color:#fff8da; font:700 16px/1 Georgia,serif;
+  border:1px solid #fae0ac
+}
+.landmarks .number {
+  /* Fade in a number only once its full tap target fits in the viewport. */
+  opacity:clamp(0,(var(--pin-limit) - abs(var(--pin-x) - var(--view-x))) * 150,1);
+  width:34px; height:34px; font-size:18px; color:#382313; background:#ffeab7;
+  border:2px solid #fff7dc; box-shadow:inset 0 0 0 1px #bd8a45,0 0 0 2px #704e2b,0 4px 13px #44230ca6
+}
+.landmarks .number[data-active=true] {background:#fbd471; box-shadow:0 0 0 3px #7f502a,0 0 20px 9px #ffdb68a8}
+.doorLight {
+  width:11px; height:11px; background:#fff0aa; border:2px solid #9c622d;
+  box-shadow:0 0 0 3px #fff3d8e6,0 1px 8px 4px #4b2a1380
+}
+.doorLight[data-active=true],.scene[data-lamplit=true] .doorLight {
+  background:#fff9d7; border-color:#f7c263; box-shadow:0 0 0 3px #ffe5a08a,0 0 14px 5px #ffb846
+}
+.scene[data-motion=on] .doorLight[data-active=true] {animation:beacon 1.5s ease-in-out infinite alternate}
+@keyframes beacon {to{box-shadow:0 0 0 9px #ffe5a033,0 0 18px 8px #ffb846}}
+.scene[data-lamplit=true] .sceneBackdrop {filter:blur(20px) brightness(.39) saturate(.76) hue-rotate(172deg)}
+.scene[data-lamplit=true] .fallback {filter:brightness(.58) sepia(.13) saturate(.92)}
+.scene[data-lamplit=true] .edgeShade {background:linear-gradient(0deg,#141c34a3,transparent 25%)}
+.scene[data-lamplit=true] .air i {width:4px; box-shadow:0 0 13px 4px #ffd67699}
+.scene[data-lamplit=true] .portrait {filter:sepia(.16) brightness(.87)}
+.scene[data-lamplit=true] .roomTab[data-lit=true] .portrait {filter:brightness(1.1)}
+
 .canvas canvas,.fallback {display:block; width:100%; height:100%}
 .fallback {object-fit:cover; object-position:69% center}
 .scene:not([data-room="island"]) .fallback {object-position:50% center}
@@ -36,21 +69,30 @@
 }
 
 .header {position:absolute; z-index:4; inset:12px var(--gutter) auto; display:flex; align-items:center; justify-content:space-between; gap:8px; pointer-events:none}
-.heading,.toolbar,.dock,.nameplate,.rooms,.objectList,.soundNote,.fallbackNote {
+.heading,.toolbar,.dock,.toolTray,.rooms,.objectList,.soundNote,.fallbackNote {
   background:var(--paper); border:var(--edge); box-shadow:var(--shadow); backdrop-filter:blur(14px);
 }
 .heading,.toolbar {display:flex; align-items:center; min-height:44px; border-radius:28px}
 .heading {gap:3px; min-width:0; padding:0 14px; pointer-events:auto}
 .heading:has(button) {padding-left:2px}
 .scene .heading h1 {margin:0; font:600 clamp(17px,1.6vw,23px)/1.3 'Noto Serif SC','Songti SC',serif; color:#344839; white-space:nowrap}
-.toolbar {gap:2px; padding:2px; pointer-events:auto}
+.toolbar {gap:2px; padding:2px; pointer-events:auto; white-space:nowrap; flex:none}
 .scene button {border:0; background:transparent; color:inherit; cursor:pointer; font:inherit}
 .scene :is(.toolButton,.iconButton,.enterButton,.roomTab),.scene .dock button {
   display:inline-flex; align-items:center; justify-content:center; gap:7px;
   min-height:44px; border-radius:24px; padding:6px 12px; font-size:14px; line-height:1.45; font-weight:550;
 }
 .scene .iconButton {width:44px; padding:0}
+.scene .lightSwitch {
+  display:inline-flex; align-items:center; justify-content:center; gap:4px;
+  min-height:44px; min-width:44px; border-radius:24px; padding:4px 12px 4px 8px;
+  font-size:16px; color:#644127; background:#f3e1b7
+}
+.scene .lightSwitch[aria-pressed=true] {color:#ffedb6; background:#243849}
+.lightSwitch[aria-pressed=true] svg {filter:drop-shadow(0 0 4px #ffb24c)}
+.scene[data-motion=on] .lightSwitch:active svg {transform:rotate(-12deg);transform-origin:50% 0}
 .scene button:hover:not(:disabled) {background:#e7e8d6}
+.scene .lightSwitch[aria-pressed=true]:hover:not(:disabled) {background:#395065}
 .scene .iconButton[aria-pressed="true"],.scene .roomTab[aria-pressed="true"] {background:#dee6cd; color:#304939}
 .scene button:focus-visible,.canvas:focus-visible {outline:3px solid #765823; outline-offset:2px}
 .scene button:disabled {opacity:.55; cursor:wait}
@@ -59,24 +101,41 @@
 .fallbackNote {margin:0; padding:4px 10px; font-size:14px; line-height:1.4}
 .bottomHud {pointer-events:none; position:absolute; z-index:4; inset:auto var(--gutter) var(--bottom); display:grid; justify-items:center; gap:8px}
 .hint {border-radius:16px; padding:2px 12px; color:white; background:#24362bba; font-size:14px; text-shadow:0 1px 2px #193826}
-.dock,.nameplate {display:flex; align-items:center; max-width:100%; border-radius:999px; pointer-events:auto}
+.dock {display:flex; align-items:center; max-width:100%; border-radius:999px; pointer-events:auto}
 .dock {padding:4px; gap:2px}
 .dock svg,.roomTab svg,.toolButton svg {flex-shrink:0; color:#66724e}
 .dock button {white-space:nowrap}
 .scene .dock button:first-child,.scene .enterButton {background:#415c45; color:#fff9e7}
 .scene .dock button:first-child svg {color:inherit}
 .scene .dock button:first-child:hover:not(:disabled),.scene .enterButton:hover:not(:disabled) {background:#314c37}
-.nameplate {gap:3px; padding:3px}
-.nameplate>strong {margin-inline:12px}
-.nameplate strong,.listHeading h2 {font:600 17px/1.35 'Noto Serif SC','Songti SC',serif}
-.scene .enterButton {flex-shrink:0; padding-inline:14px}
-.scene .openItem {display:flex; gap:6px; align-items:center; justify-content:center; min-width:0; min-height:44px; padding:3px 10px; border-radius:16px; line-height:1.3}
-.openItem svg {flex:none}
-.openItem span {min-width:0}
-.openItem strong {display:block; font-size:16px}
+.toolTray {
+  max-width:100%; min-width:0; pointer-events:auto; padding:5px;
+  background:linear-gradient(110deg,#fffdf5f5,#fcecccfa); border-radius:16px;
+  border:1px solid #fff8df; box-shadow:0 3px 0 #907242,0 7px 18px #1e180c52
+}
+.preview {display:flex; align-items:center; gap:5px; margin-bottom:4px; padding-left:10px}
+.preview strong,.listHeading h2 {font:600 17px/1.35 'Noto Serif SC','Songti SC',serif}
+.scene .enterButton {margin-left:auto; flex-shrink:0; padding-inline:14px}
+.toolStrip {display:flex; gap:4px; align-items:stretch}
+.scene .toolStrip button {
+  display:flex; align-items:center; justify-content:center; gap:9px; min-height:50px; min-width:0;
+  padding:5px 16px; border-radius:10px; font-size:16px; line-height:1.4; font-weight:600;
+  scroll-margin-block:90px
+}
+.scene .toolStrip button[data-active=true],.scene .toolStrip button:hover:not(:disabled) {
+  background:#355440; color:#fffbde
+}
+.scene .toolStrip button:is([data-active=true],:hover:not(:disabled)) small {color:#f2e6c7}
+.scene .toolStrip button:is([data-active=true],:hover:not(:disabled)) .number {color:#483111;background:#ffd888}
+.scene .resume {
+  pointer-events:auto; display:flex; align-items:center; justify-content:center; gap:7px;
+  background:#234434ee; color:#fff9d8; padding:7px 16px; min-height:44px;
+  font-size:16px; border-radius:24px; border:1px solid #ffefd1
+}
+.scene .resume:hover:not(:disabled) {background:#294838}
 .scene small {display:block; font:400 14px/1.4 'Noto Sans SC','PingFang SC',sans-serif; color:#596144}
 .rooms,.objectList {position:absolute; z-index:6; right:var(--gutter); top:70px; padding:6px; border-radius:18px; max-width:calc(100% - 2 * var(--gutter)); max-height:calc(100% - 140px - var(--bottom)); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin}
-.rooms {display:grid; width:212px; gap:3px; background:#fff9e9ed; border:1px solid #fffbed; box-shadow:0 4px 0 #96733e80,0 10px 26px #56422833}
+.rooms {display:grid; width:240px; gap:3px; background:#fff9e9ed; border:1px solid #fffbed; box-shadow:0 4px 0 #96733e80,0 10px 26px #56422833}
 .scene .roomTab {justify-content:flex-start; text-align:left; border-radius:12px; gap:10px; padding:6px; font:600 17px/1.5 'Noto Serif SC','Songti SC',serif; white-space:nowrap}
 .roomTab>svg {margin-left:auto}
 .portrait {flex:none; display:block; width:50px; aspect-ratio:1; border-radius:50% 50% 10px 10px; background-color:#dfc89e; background-size:auto 300%; box-shadow:0 0 0 2px #fff7df,0 2px 4px #45260055}
@@ -86,6 +145,7 @@
 .scene[data-motion=on] .roomTab[data-lit=true] .portrait {animation:welcome .35s ease-out}
 @keyframes welcome {from {filter:brightness(1.6) saturate(1.4)}}
 .scene:not([data-room=island]) :is(.canvas,.fallback) {height:calc(100% - max(0px,165px + var(--bottom) - 14svh))}
+.scene[data-room=games] :is(.canvas,.fallback) {height:calc(100% - max(0px,197px + var(--bottom) - 14svh))}
 .objectList {width:308px}
 .listHeading {display:flex; align-items:center; justify-content:space-between; min-height:44px; padding-inline:10px}
 .listHeading h2 {margin:0}
@@ -108,12 +168,40 @@
   .rooms[data-open=true]+.bottomHud>:first-child {display:none}
 }
 @media (max-width:640px) {
+  /* Keep the four doorways in view above the navigation on a portrait phone. */
+  .scene[data-room=island] :is(.canvas,.fallback) {
+    height:min(100%,137vw);
+    mask-image:linear-gradient(#000 83%,transparent);
+  }
+  .scene[data-room=island] .stage {
+    background:linear-gradient(#89ada6 50%,#509d98 70%,#317476)
+  }
+  .scene[data-room=island][data-lamplit=true] .stage {
+    background:linear-gradient(#364c6b 50%,#1d395e 70%,#152a44)
+  }
+  .scene[data-room=island] .fallback {object-position:84% center}
+  .scene[data-room=island] .sceneBackdrop {background-position:70% bottom; opacity:.26}
   .header {top:8px}
   .heading {padding-inline:10px}
+  .toolbar {gap:0}
+  .scene .toolButton {gap:4px; padding-inline:8px}
+  .scene .lightSwitch {gap:2px; padding-inline:6px; font-size:14px}
   .dock {max-width:100%; gap:1px}
   .scene .dock button {flex-direction:column; gap:1px; min-width:0; padding:4px 9px; border-radius:19px; line-height:1.25}
   .rooms,.objectList,.soundNote {top:64px}
-  .scene .openItem {padding-inline:4px}
+  .scene .toolStrip button {padding:4px 5px;flex-direction:column;gap:2px;flex:auto}
+  .scene .toolTray {width:100%;max-width:396px}
+  .scene .toolTray[data-room-tools=games] small {display:none}
+  .scene .toolTray[data-room-tools=games] button {padding-inline:2px}
+  .scene .toolTray[data-room-tools=games] .enterButton {padding-inline:12px}
+  .scene .toolTray[data-room-tools=life] .toolStrip button {flex-direction:row;gap:8px}
+  .scene .toolTray[data-room-tools=life] small {display:inline;margin-left:8px}
+  .scene .number {width:22px;height:22px;font-size:14px}
+  .scene .landmarks .number {width:30px;height:30px;font-size:16px}
+}
+@media (max-height:700px) and (max-width:640px) {
+  .rooms[data-open=false]:has(+.bottomHud .preview) {display:none}
+  .rooms[data-open=false]+.bottomHud .toolTray {margin-bottom:0}
 }
 @media (max-height:599px) {
   .rooms[data-open=false],.hint {display:none}
@@ -125,19 +213,37 @@
   .scene:not([data-room=island]) .stage {top:52px}
   .scene:not([data-room=island]) :is(.canvas,.fallback) {height:calc(100% - 114px - var(--bottom))}
   .scene:not([data-room=island]) .sceneBackdrop {inset:-76px -24px -24px}
-  .openItem small {display:none}
+  .scene .toolStrip small {display:none}
+  .scene .toolStrip button {padding:4px 7px; gap:4px; min-height:44px}
 }
 @media (min-width:700px) and (max-height:440px) {
+  .scene[data-room=island] .toolTray {justify-self:start; max-width:46vw}
+  .scene[data-room=island] .toolStrip button {padding-inline:4px; flex:auto}
   .scene:not([data-room=island]) .stage {top:0}
-  .scene:not([data-room=island]) :is(.canvas,.fallback) {height:calc(100% - var(--bottom) - 34px)}
-  .scene:not([data-room=island]) .nameplate {position:absolute; bottom:65px; left:0; max-width:160px; border-radius:20px; flex-wrap:wrap; justify-content:center}
-  .scene .openItem {order:-1; width:100%; font-size:14px}
-  .openItem svg {display:none}
+  .scene:not([data-room=island]) :is(.canvas,.fallback) {height:calc(100% - var(--bottom) - 47px)}
+  .scene:not([data-room=island]) .toolTray {position:absolute; bottom:65px; left:0; max-width:152px}
+  .scene:not([data-room=island]) .toolStrip {display:grid;grid-template-columns:1fr}
+  .scene[data-room=games] .toolStrip {grid-template-columns:1fr 1fr}
+  .scene:not([data-room=island]) .toolStrip button {gap:3px;padding:2px 4px}
+  .scene[data-room=games] .toolStrip button {flex-direction:column; min-width:56px; font-size:14px}
+  .scene[data-room=games] .toolStrip .number {width:19px;height:19px;font-size:14px}
+}
+@media (max-width:850px) {
+  .scene .toolStrip button {padding-inline:5px}
+}
+@media (max-width:740px) {
+  .scene .toolStrip button {gap:3px}
+  .scene .toolTray[data-room-tools=games] small {display:none}
 }
 @media (max-width:360px) {
   .scene {--gutter:8px}
   .scene .dock button {padding-inline:6px}
   .scene .heading h1 {font-size:16px}
-  .scene .toolButton {padding-inline:8px}
-  .openItem svg {display:none}
+  .scene:not([data-room=island]) .toolButton {min-width:44px}
+  .scene:not([data-room=island]) .toolButton span {display:none}
+  .scene .lightSwitch {padding-inline:4px}
+  .scene .lightSwitch span {display:none}
+  .scene .toolStrip {gap:1px}
+  .scene .toolStrip button {padding-inline:1px}
+  .scene .toolTray[data-room-tools=games] .toolStrip button {font-size:16px}
 }

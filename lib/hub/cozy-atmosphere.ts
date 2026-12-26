@@ -9,9 +9,44 @@ export function createWaterMask(T:Runtime):Three.CanvasTexture {
   const texture=new T.CanvasTexture(canvas);texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;return texture;
 }
 export function createArtMaterial(T:Runtime,texture:Three.Texture,mask:Three.Texture,lights:readonly(readonly[number,number,number])[],room=false):Three.ShaderMaterial {
-  const lightArray=Array.from({length:16},(_,i)=>new T.Vector3(...(lights[i]||[-2,-2,.001])));
-  return new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uArt:{value:texture},uWater:{value:mask},uTime:{value:0},uOpacity:{value:1},uMotion:{value:1},uRoom:{value:room?1:0},uLights:{value:lightArray}},vertexShader:vertex,fragmentShader:`
-    varying vec2 vUv;uniform sampler2D uArt,uWater;uniform float uTime,uOpacity,uMotion,uRoom;uniform vec3 uLights[16];
+  const lightArray=lights.map(light=>new T.Vector3(...light));
+  return new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uArt:{value:texture},uWater:{value:mask},uTime:{value:0},uOpacity:{value:1},uMotion:{value:1},uRoom:{value:room?1:0},uNight:{value:0},uLights:{value:lightArray}},vertexShader:vertex,fragmentShader:`
+    varying vec2 vUv;uniform sampler2D uArt,uWater;uniform float uTime,uOpacity,uMotion,uRoom,uNight;
+    uniform vec3 uLights[${lights.length}];
+    float grain(vec2 p){
+      vec3 seed=fract(p.xyx*vec3(.1031,.11369,.13787));
+      seed+=dot(seed,seed.yzx+19.19);
+      return fract((seed.x+seed.y)*seed.z);
+    }
+    vec3 moonlight(vec2 p,vec3 paint,float water){
+      // Work in the same linear colour space as the painting. Leave the grain in the shadows.
+      float luma=dot(paint,vec3(.2126,.7152,.0722));
+      vec3 blue=vec3(.018,.054,.126)*luma+vec3(.001,.004,.014);
+      vec3 night=blue+paint*mix(vec3(.028,.072,.18),vec3(.15,.12,.16),uRoom);
+      if(uRoom<.5){
+        vec2 moon=(p-vec2(.226,.138))*vec2(1.777,1.);
+        float distance2=dot(moon,moon);
+        float sky=(1.-smoothstep(.26,.44,p.x))*(1.-smoothstep(.17,.31,p.y));
+        if(sky>0.){
+          vec2 tile=moon*36.;
+          float seed=grain(floor(tile));
+          vec2 delta=fract(tile)-(.12+.76*fract(vec2(37.,127.)*seed));
+          float star=step(.78,seed)*exp(-dot(delta,delta)*490.)*(.4+.16*sin(seed*53.+uTime));
+          float disc=(1.-smoothstep(.00082,.00105,distance2))*(.77+.09*sin(73.*moon.x+sin(moon.y*220.)));
+          night+=sky*(vec3(.022,.047,.13)*exp(-distance2*22.)+vec3(.93,.83,.63)*(disc+.15*exp(-distance2*245.)+star));
+        }
+        if(water>0.){
+          // Break the reflection into short staggered crests, dimmer away from the moon.
+          float row=p.y*115.+.21*sin(moon.x*58.+uTime*.53);
+          float seed=grain(vec2(floor(row),.42));
+          float beam=moon.x+(.5-seed)*.14+.02*sin(p.y*102.+uTime*.6);
+          float crest=exp(-pow(abs(fract(row)-.5)*8.,2.))*(.6+.4*cos(beam*105.+seed*53.-uTime*.71));
+          night+=water*vec3(.34,.44,.55)*(.04*exp(-moon.x*moon.x*55.)+crest*seed*.52*exp(-beam*beam*200.));
+        }
+        night+=vec3(.067,.022,.02)*exp(-abs(p.y-.23)*20.)*luma;
+      }
+      return night;
+    }
     void main(){
       vec2 uv=vUv;float water=texture2D(uWater,uv).r*(1.-uRoom);
       if(uRoom<.5){vec2 flow=vec2(sin(uv.y*155.+uTime*.6)+sin(uv.x*119.-uTime*.28),cos(uv.x*130.+uv.y*50.-uTime*.5));
@@ -30,13 +65,27 @@ export function createArtMaterial(T:Runtime,texture:Three.Texture,mask:Three.Tex
       float sparkle=pow(max(0.,sin(uv.x*870.+uTime*.7)*cos(uv.y*1230.-uTime*.8)),16.);
       color+=vec3(.28,.36,.32)*(ripple*.027+sparkle*.08)*water*uMotion;
       vec2 p=vec2(vUv.x,1.-vUv.y);
-      for(int i=0;i<16;i++){vec2 d=p-uLights[i].xy;d.x*=1.777;float d2=dot(d,d),r2=uLights[i].z*uLights[i].z;if(d2<r2*9.){float g=exp(-d2/r2);float flicker=.82+.1*sin(uTime*2.1+float(i)*2.)+.06*sin(uTime*3.7+float(i));color+=vec3(1.,.56,.16)*g*.055*flicker;}}
+      vec3 paint=color;
+      if(uNight>0.)color=mix(paint,moonlight(p,paint,water),uNight);
+      for(int i=0;i<${lights.length};i++){
+        vec2 d=p-uLights[i].xy;
+        d.x*=1.777;
+        float r=dot(d,d)/(uLights[i].z*uLights[i].z);
+        if(r<25.){
+          float flicker=.9+uMotion*(.06*sin(uTime*2.1+float(i)*2.)+.04*sin(uTime*3.7+float(i)));
+          float glow=exp(-r);
+          // Nearby illuminated wood and window panes retain their original detail.
+          float lit=smoothstep(.12,.9,paint.r);
+          color+=vec3(1.,.56,.16)*glow*.055*flicker;
+          color+=uNight*flicker*(paint*vec3(1.6,.88,.31)*exp(-r*.19)+vec3(1.,.42,.09)*(glow*(.21+.72*lit)+.057*exp(-r*.24)));
+        }
+      }
       gl_FragColor=vec4(color,uOpacity);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`});
 }
-export type Atmosphere={update:(time:number,opacity:number,motion:boolean)=>void};
+export type Atmosphere={update:(time:number,opacity:number,motion:boolean,night:number)=>void};
 export function createAtmosphere(T:Runtime,parent:Three.Group,room=false):Atmosphere {
   const layer=new T.Group();layer.position.z=.08;parent.add(layer);
   const cloudMaterial=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uOpacity:{value:0}},vertexShader:vertex,fragmentShader:`
@@ -55,5 +104,5 @@ export function createAtmosphere(T:Runtime,parent:Three.Group,room=false):Atmosp
   let fallMaterial:Three.ShaderMaterial|null=null;
   if(!room){fallMaterial=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uOpacity:{value:1}},vertexShader:vertex,fragmentShader:`varying vec2 vUv;uniform float uTime,uOpacity;void main(){float side=sin(vUv.y*15.)*.07;float band=exp(-pow((vUv.x-.5-side)*4.5,2.));float strands=.4+.6*pow(sin(vUv.x*65.+vUv.y*6.),2.);float falling=.55+.45*sin(vUv.y*65.+uTime*7.);float fade=smoothstep(0.,.17,vUv.y)*(1.-smoothstep(.8,1.,vUv.y));gl_FragColor=vec4(.8,.94,1.,band*strands*falling*fade*.27*uOpacity);}`});const waterfall=new T.Mesh(new T.PlaneGeometry(.026*COZY_ART_ASPECT,.098),fallMaterial);waterfall.position.set((.73-.5)*COZY_ART_ASPECT,.5-.776,.015);waterfall.rotation.z=-.23;waterfall.renderOrder=6;layer.add(waterfall);}
   const birdGeometry=new T.BufferGeometry(),birdPositions=new Float32Array(36);birdGeometry.setAttribute('position',new T.BufferAttribute(birdPositions,3));const birdMaterial=new T.LineBasicMaterial({color:'#72796e',transparent:true,opacity:.35});const birds=new T.LineSegments(birdGeometry,birdMaterial);birds.visible=!room;layer.add(birds);
-  return {update:(time,opacity,motion)=>{cloudMaterial.uniforms.uTime.value=time;cloudMaterial.uniforms.uOpacity.value=opacity;dustMaterial.uniforms.uTime.value=time;dustMaterial.uniforms.uOpacity.value=opacity*(motion?1:.35);if(fallMaterial){fallMaterial.uniforms.uTime.value=time;fallMaterial.uniforms.uOpacity.value=opacity*(motion?1:0);}birdMaterial.opacity=opacity*.4;for(let i=0;i<3;i++){const x=(.15+(time*.006+i*.065)%.3-.5)*COZY_ART_ASPECT,y=.5-(.17+i*.025+Math.sin(time*.1+i)*.012),wing=.0025+Math.sin(time*2.5+i)*.0018;const start=i*12;birdPositions[start]=x-.005;birdPositions[start+1]=y+wing;birdPositions[start+2]=.04;birdPositions[start+3]=x;birdPositions[start+4]=y;birdPositions[start+5]=.04;birdPositions[start+6]=x;birdPositions[start+7]=y;birdPositions[start+8]=.04;birdPositions[start+9]=x+.005;birdPositions[start+10]=y+wing;birdPositions[start+11]=.04;}birdGeometry.attributes.position.needsUpdate=true;}};
+  return {update:(time,opacity,motion,night)=>{cloudMaterial.uniforms.uTime.value=time;cloudMaterial.uniforms.uOpacity.value=opacity*(1-night*.87);dustMaterial.uniforms.uTime.value=time;dustMaterial.uniforms.uOpacity.value=opacity*(motion?1:.35);if(fallMaterial){fallMaterial.uniforms.uTime.value=time;fallMaterial.uniforms.uOpacity.value=opacity*(motion?1:0);}birdMaterial.opacity=opacity*.4*(1-night);for(let i=0;i<3;i++){const x=(.15+(time*.006+i*.065)%.3-.5)*COZY_ART_ASPECT,y=.5-(.17+i*.025+Math.sin(time*.1+i)*.012),wing=.0025+Math.sin(time*2.5+i)*.0018;const start=i*12;birdPositions[start]=x-.005;birdPositions[start+1]=y+wing;birdPositions[start+2]=.04;birdPositions[start+3]=x;birdPositions[start+4]=y;birdPositions[start+5]=.04;birdPositions[start+6]=x;birdPositions[start+7]=y;birdPositions[start+8]=.04;birdPositions[start+9]=x+.005;birdPositions[start+10]=y+wing;birdPositions[start+11]=.04;}birdGeometry.attributes.position.needsUpdate=true;}};
 }

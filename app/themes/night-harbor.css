@@ -1,43 +1,73 @@
+.theme-night-harbor {
+  --harbor-gold: #ffdc99;
+  --harbor-title: "STSong","Songti SC","SimSun",serif;
+}
+.theme-night-harbor :is(.hub-topbar,.hub-launchpad-head,.hub-launch-grid,.works-directory,.hub-command-dialog,#hub-workspace-calendar) {
+  --hub-accent: var(--harbor-gold);
+}
 .theme-night-harbor .hub-topbar {
-  background: rgb(6 16 19 / 90%);
+  background: #07151bf2;
+  border-color: #ffdfab26;
 }
 .theme-night-harbor .hub-topnav {
   background: none;
-  border-radius: 0;
+  gap: 0;
+  padding: 0;
 }
 .theme-night-harbor .hub-topnav button {
+  position: relative;
+  height: 44px;
   border-radius: 0;
+  font-size: 16px;
   background: none;
-  border-bottom: 2px solid transparent;
+  color: #bfd2d9;
 }
-.theme-night-harbor .hub-topnav button[aria-current],
-.theme-night-harbor .hub-topnav button:hover {
-  color: var(--hub-accent);
-  background: none;
-  border-color: currentColor;
+.theme-night-harbor .hub-topnav button:is([aria-current],:hover,:focus-visible) {
+  color: var(--harbor-gold);
+  background: linear-gradient(0deg,#ffdc9910,transparent 72%);
+}
+.theme-night-harbor .hub-topnav button[aria-current]::after {
+  content: "";
+  position: absolute;
+  inset: auto 14% 0;
+  height: 2px;
+  background: linear-gradient(90deg,transparent,var(--harbor-gold) 32% 68%,transparent);
+  box-shadow: 0 -1px 12px #ffe29c33;
+}
+.theme-night-harbor .hub-topbar :focus-visible {outline-offset: 0}
+.theme-night-harbor .hub-topbar:not(:has(.hub-topnav [aria-current])) .hub-wordmark {
+  color: var(--harbor-gold);
 }
 .theme-night-harbor .hub-launchpad {padding-top: 0}
 .theme-night-harbor:not(.module-open) #hub-main {container-type: inline-size}
-.theme-night-harbor .harbor-stage {
+
+/* Keep this frame separate from the interactive screening room in Portfolio. */
+.theme-night-harbor .hub-launchpad-head.harbor-stage {
   --edge: max(var(--portal-gutter), (100cqw - var(--portal-width)) / 2);
+  --panel: clamp(276px, 36.5cqw - var(--edge), 432px);
   margin-inline: calc(-1 * var(--edge));
-  padding: 32px var(--edge);
-  min-height: clamp(206px, 21vw, 320px);
+  padding: 24px var(--edge);
+  min-height: clamp(160px,15.5vw,242px);
+  margin-bottom: 18px;
   background: #10252d;
   overflow: hidden;
 }
-.theme-night-harbor .harbor-stage[data-home=true] {
-  min-height: clamp(362px, 34vw, 70svh);
-  margin-bottom: 36px;
+.theme-night-harbor .harbor-stage[data-home=true][data-searching=false] {
+  min-height: clamp(352px,34vw,70svh);
+  padding-block: 32px;
+  margin-bottom: 26px;
+  flex-direction: column;
+  align-items: start;
+  justify-content: center;
+  gap: 14px;
 }
-.harbor-stage::before, .harbor-frame, .harbor-lights {
+.harbor-stage[data-home]::before, .harbor-frame, .harbor-lights, .harbor-beacon {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
 }
-/* The frame crops the panorama. Moon, windows and boat share the same 3:1 plane. */
 .harbor-frame {
   z-index: -2;
   container-type: size;
@@ -50,77 +80,143 @@
   width: max(100cqw, 300cqh);
   aspect-ratio: 3;
   background:
-    radial-gradient(circle at 59.2% 12%, #fffde8 .45%, #eff8f8 1.32%, #dcf5ffbd 1.38%, #ade0ff57 1.5%, #89d5ff20 4.8%, transparent 13%),
-    linear-gradient(175deg, #04153270, transparent 40%, #0d3f5d19 74%, transparent),
+    radial-gradient(circle at 59.2% 12%,#fffde8 .45%,#eff8f8 1.32%,#dcf5ffbd 1.38%,#ade0ff57 1.5%,#89d5ff20 4.8%,transparent 13%),
+    linear-gradient(175deg,#04153270,transparent 40%,#0d3f5d19 74%,transparent),
     url(/assets/hub/night-harbor.webp) center / cover no-repeat;
 }
-.harbor-stage::before {
-  content: '';
+.harbor-stage[data-home]::before {
+  content: "";
   z-index: -1;
-  background: linear-gradient(90deg,#030c108f,transparent 54%),
+  background: linear-gradient(90deg,#030c10a6,transparent 42%),
               linear-gradient(0deg,#071014,transparent 16%);
 }
 .harbor-intro {
-  width: min(41%,480px);
+  width: var(--panel);
   display: grid;
-  gap: 22px;
+  gap: 14px;
 }
 .harbor-intro h1 {
-  font: 600 clamp(35px,4vw,56px)/1.25 "STSong","Songti SC","SimSun",serif;
+  font: 600 clamp(34px,3.5vw,48px)/1.2 var(--harbor-title);
   color: #fff9eb;
-  letter-spacing: .065em;
+  letter-spacing: .055em;
   margin: 0;
   text-shadow: 0 4px 28px #011317;
 }
-.harbor-stage[data-home=true] h1 {font-size: clamp(41px,5.3vw,84px)}
-.theme-night-harbor .harbor-intro .hub-catalog-search {
-  background: #06171ed9;
-  border: 1px solid #e6f5ee54;
-  border-radius: 8px;
-  backdrop-filter: blur(16px);
+.harbor-stage[data-home=true][data-searching=false] h1 {
+  font-size: min(clamp(40px,4.9vw,74px),var(--panel) / 5.5);
+  margin-bottom: 10px;
+}
+.theme-night-harbor .hub-catalog-search {
+  background: #06171edb;
+  border: 1px solid #e6f5ee5e;
+  border-radius: 9px;
+  backdrop-filter: blur(14px);
+  color: #c6dbdd;
   width: 100%;
 }
-.harbor-intro input[type=search]::placeholder {color: #c7d9e0;opacity: 1}
-.harbor-stage .harbor-continue {
+.theme-night-harbor .hub-catalog-search:focus-within {
+  outline: 2px solid var(--harbor-gold);
+  outline-offset: 1px;
+}
+.theme-night-harbor .hub-catalog-search input {text-overflow: ellipsis}
+.theme-night-harbor .hub-catalog-search input::placeholder {color: #c7d9e0;opacity: 1}
+.theme-night-harbor .hub-catalog-search button:not(.hub-suggest) {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -8px;
+}
+.harbor-dock {
   display: flex;
-  gap: 16px;
-  padding: 16px 20px;
+  width: var(--panel);
   align-items: center;
-  text-align: left;
-  align-self: end;
-  background: linear-gradient(115deg,#193337f2,#081719dc);
-  backdrop-filter: blur(16px);
-  border: 1px solid #ffdfae5c;
-  border-radius: 8px;
-  color: #c0d3cf;
-  box-shadow: 0 8px 36px #04101150;
-  min-width: min(265px,42%);
+  background: linear-gradient(115deg,#132d34eb,#07161bd9);
+  backdrop-filter: blur(14px);
+  border: 1px solid #ffdfae4d;
+  border-radius: 10px;
+  box-shadow: 0 12px 34px #00131c54;
 }
-.harbor-continue svg {color: var(--hub-accent);flex: none}
-.harbor-continue svg:first-child {
-  color: #ffdc95;
-  filter: drop-shadow(0 0 8px #ffbd5766);
-}
-.harbor-continue span {font-size: 14px;display: grid;gap: 4px;min-width: 0}
-.harbor-continue strong {color: var(--hub-text);font-size: 18px}
-.harbor-continue svg:last-child {margin-left: auto}
-.harbor-stage .harbor-continue:enabled:hover {border-color: var(--hub-accent)}
-.harbor-stage .harbor-continue:enabled:active {background: #254649}
-.theme-night-harbor .hub-launch-action:focus-visible {outline-offset: -4px}
-.theme-night-harbor .hub-launch-action:enabled:active {background: #94edff17}
-@media(prefers-reduced-motion: no-preference) {
-  .theme-night-harbor[data-motion=on] .harbor-continue svg:last-child {
-    transition: transform .3s var(--ease-out-expo);
-  }
-  .theme-night-harbor[data-motion=on] .harbor-continue:hover svg:last-child {
-    transform: translate(3px,-3px);
-  }
-}
-.theme-night-harbor .hub-launch-grid {gap: 18px}
-.theme-night-harbor .hub-launch-grid .hub-launch-card {
+.harbor-dock button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  color: #f6efe0;
+  min-height: 68px;
+  gap: 5px;
+  font-size: 16px;
+  line-height: 1.25;
+  width: 21%;
   border-radius: 9px;
-  --poster-light: color-mix(in srgb,var(--app-accent) 46%,#193c48);
-  background: radial-gradient(ellipse 86% 68% at 50% 28%,var(--poster-light),transparent 98%),#09181d;
+  touch-action: manipulation;
+}
+.harbor-dock button + button {
+  position: relative;
+}
+.harbor-dock button + button::before {
+  content: "";
+  position: absolute;
+  inset: 21% auto 21% 0;
+  width: 1px;
+  background: #ffdfae38;
+}
+.harbor-dock .harbor-continue {
+  flex: 1;
+  flex-direction: row;
+  justify-content: start;
+  gap: 13px;
+  padding: 8px 16px;
+  min-width: 0;
+  text-align: left;
+}
+.harbor-dock svg {color: var(--harbor-gold)}
+.harbor-continue svg {
+  width: 38px;
+  height: 38px;
+  padding: 9px;
+  background: #ffcc6c1a;
+  border: 1px solid #fddd984d;
+  border-radius: 50%;
+}
+.harbor-continue span {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  color: #c1d7dc;
+  font-size: 14px;
+}
+.harbor-continue strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fff7de;
+  font-size: 18px;
+}
+.harbor-dock button:enabled:is(:hover,:focus-visible) {background: #fff2ca12}
+.harbor-dock button:enabled:active {background: #ffcb7933}
+.harbor-dock button:focus-visible {outline-offset: -2px}
+.theme-night-harbor .harbor-stage[data-home=false] .harbor-dock {
+  width: min(33%,270px);
+  align-self: end;
+}
+.theme-night-harbor .hub-launchpad > header[data-layout=night-harbor] {
+  border-radius: 0 0 14px 14px;
+  border-bottom: 1px solid #ffdfae40;
+}
+.theme-night-harbor .hub-launchpad[data-section=favorites] > .hub-button {margin-bottom: 12px}
+.theme-night-harbor .works-directory {margin: 22px 0 14px}
+.theme-night-harbor .works-directory h2 {
+  font-family: var(--harbor-title);
+  color: #fff7de;
+  letter-spacing: .02em;
+}
+.theme-night-harbor .hub-launch-grid {gap: 16px}
+.theme-night-harbor .hub-launch-grid .hub-launch-card {
+  border-radius: 12px;
+  border-color: #ccf4ff33;
+  --poster-light: color-mix(in srgb,var(--app-accent) 38%,#1a414b);
+  background: radial-gradient(ellipse 88% 198px at 50% 74px,var(--poster-light),transparent 98%),#09181d;
 }
 .theme-night-harbor .hub-launch-action .project-print {
   color: #edfcf7;
@@ -128,7 +224,7 @@
   filter: drop-shadow(0 4px 10px #00151c66);
 }
 .theme-night-harbor .hub-launch-action h2 {
-  font-family: "STSong","Songti SC","SimSun",serif;
+  font-family: var(--harbor-title);
   color: #fff9eb;
   letter-spacing: .01em;
   text-shadow: 0 2px 8px #021013;
@@ -136,43 +232,205 @@
 .theme-night-harbor .hub-launch-action span,
 .theme-night-harbor .project-actions {color: #c3d9dd}
 .theme-night-harbor .hub-launch-action:is(:hover,:focus-visible) span,
-.theme-night-harbor .project-actions details[open] summary {color: var(--hub-accent)}
+.theme-night-harbor .project-actions details[open] summary {color: var(--harbor-gold)}
+.theme-night-harbor .hub-launch-card :focus-visible {outline-offset: -3px}
+.theme-night-harbor .hub-launch-action:enabled:active {background: #94edff17}
+.theme-night-harbor .hub-launch-favorite {width: 44px;height: 44px}
+@media(prefers-reduced-motion: no-preference) {
+  .theme-night-harbor[data-motion=on] .harbor-dock button {
+    transition: background .25s ease-out;
+  }
+}
 @media(min-width:1021px) {
-  .theme-night-harbor .hub-launch-grid {grid-template-columns: repeat(5, minmax(0, 1fr))}
+  .theme-night-harbor .hub-topbar {gap: 18px}
+  .theme-night-harbor .hub-top-actions {gap: 10px}
+  .theme-night-harbor .hub-topnav button {padding-inline: 10px}
+  .theme-night-harbor .hub-theme-pill button {padding-inline: 8px}
+  .theme-night-harbor .hub-command-trigger {max-width: 212px}
+  .theme-night-harbor .hub-launch-grid {grid-template-columns: repeat(5,minmax(0,1fr))}
   .theme-night-harbor .hub-launch-grid .hub-launch-card:nth-child(n) {grid-column: span 1}
   .theme-night-harbor .hub-launch-action h2 {font-size: clamp(18px,1.52vw,22px);margin: 0 14px 6px}
-  .theme-night-harbor .hub-launch-action span {margin-inline: 12px;gap: 4px}
-  .theme-night-harbor .project-actions {margin-inline: 12px}
-  .theme-night-harbor .hub-launch-action :is(.project-print,img) {height: clamp(138px,12vw,172px)}
+  .theme-night-harbor .hub-launch-action span {margin-inline: 14px;gap: 4px}
+  .theme-night-harbor .project-actions {margin-inline: 14px}
+  .theme-night-harbor .hub-launch-action :is(.project-print,img) {height: clamp(138px,11.2vw,162px)}
+}
+@media(min-width:576px) and (max-width:1020px) {
+  .theme-night-harbor .hub-launch-grid {grid-template-columns: repeat(6,minmax(0,1fr));gap: 12px}
+  .theme-night-harbor .hub-launch-grid .hub-launch-card:nth-child(n) {grid-column: span 2}
+  .theme-night-harbor .hub-launch-grid .hub-launch-card:is(:nth-child(1):nth-last-child(5),:nth-child(2):nth-last-child(4)) {grid-column: span 3}
+  .theme-night-harbor .hub-launch-action :is(.project-print,img) {height: clamp(96px,13vw,125px)}
+  .theme-night-harbor .hub-launch-action h2 {margin-block: 5px 3px}
+  .theme-night-harbor .hub-launch-action span {margin: 0 10px 10px;font-size: 15px}
+  .theme-night-harbor .project-actions {margin-inline: 10px}
+}
+@media(min-width:801px) and (max-width:1020px) {
+  .harbor-view {left: 35%;transform: translate(-35%,-58%)}
+}
+@media(max-width:1050px) {
+  .theme-night-harbor .hub-launch-action h2 {font-size: 17px;margin-inline: 10px}
+
+  .theme-night-harbor .hub-topnav button {font-size: 15px;padding-inline: 9px}
+  .harbor-dock .harbor-continue {padding-inline: 10px;gap: 8px}
+  .harbor-continue strong {font-size: 16px}
 }
 @media(max-width:800px) {
-  .theme-night-harbor .harbor-stage {
-    flex-direction: column;
-    align-items: start;
-    padding-block: 22px;
-    min-height: 162px;
+  .theme-night-harbor .hub-topbar {gap: 2px;padding-block: 6px 0}
+  .theme-night-harbor .hub-topnav button {font-size: 16px;padding-inline: 0}
+  .theme-night-harbor .hub-topbar .hub-wordmark {min-height: 44px}
+  .theme-night-harbor .hub-topbar .hub-wordmark::before {
+    content: "";
+    width: 16px;
+    height: 16px;
+    background: var(--harbor-gold);
+    clip-path: polygon(0 42%,50% 0,100% 42%,100% 100%,64% 100%,64% 64%,36% 64%,36% 100%,0 100%);
   }
-  .theme-night-harbor .harbor-stage[data-home=true] {
-    min-height: clamp(330px,46svh,440px);
-    padding-block: 28px 12px;
-    margin-bottom: 20px;
+  .theme-night-harbor .hub-topbar .hub-monogram {display:none}
+  .theme-night-harbor .hub-topbar:has(.hub-topnav [aria-current]) .hub-command-trigger {
+    width: 44px;
+    height: 44px;
+    color: var(--harbor-gold);
+    background: #ffcc6c0a;
+    border-color: #ffdc9959;
   }
-  .harbor-stage::before {background: linear-gradient(110deg,#06141a99,transparent 50%),linear-gradient(0deg,#071014,transparent 22%)}
-  .harbor-stage[data-home=true] h1 {font-size: clamp(35px,10.5vw,46px)}
-  .harbor-intro {width: min(100%,410px);gap: 14px}
-  .harbor-stage .harbor-continue {padding: 10px 14px;width: min(100%,315px);gap: 10px}
-  .harbor-continue span {display: flex;align-items: center;gap: 8px;white-space: nowrap}
-  .harbor-continue strong {font-size: 16px;min-width: 0;overflow: hidden;text-overflow: ellipsis}
+  .theme-night-harbor .hub-topbar .hub-command-trigger svg {width: 20px;height: 20px}
+  .theme-night-harbor .hub-launchpad-head.harbor-stage {
+    --panel: min(100%,410px);
+    padding-block: 13px;
+    min-height: 114px;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .theme-night-harbor .harbor-stage[data-home=true][data-searching=false] {
+    min-height: clamp(320px,41svh,408px);
+    margin-bottom: 12px;
+    padding-block: 16px 0;
+    justify-content: space-between;
+  }
+  .harbor-stage[data-home=true] .harbor-frame {height: calc(100% - 30px)}
+  .harbor-stage[data-searching=true] .harbor-frame {height: 100%}
+  .harbor-stage[data-home]::before {
+    background: linear-gradient(110deg,#06141a99,transparent 50%),linear-gradient(0deg,#071014,transparent 22%);
+  }
+  .harbor-intro {gap: 8px}
+  .harbor-intro h1 {font-size: 28px}
+  .harbor-stage[data-home=true] h1,
+  .harbor-stage[data-home=true][data-searching=false] h1 {font-size: clamp(32px,9.6vw,42px);margin-bottom: 0}
+  .theme-night-harbor .harbor-stage[data-home=true][data-searching=true] {padding-top: 16px}
+  .theme-night-harbor .hub-catalog-search {min-height: 46px}
+  .harbor-dock button {min-height: 62px}
+  .theme-night-harbor .harbor-stage[data-home=false] .harbor-dock {width: 100%;align-self: start}
+  .harbor-stage[data-home=false] .harbor-continue {min-height: 48px}
+  .harbor-stage[data-home=false] .harbor-continue svg {height: 22px;width: 22px;padding: 0;border: none;background: none}
+  .harbor-stage[data-home=false] .harbor-continue span {display:flex;gap:10px;align-items:center;white-space:nowrap}
+  .theme-night-harbor .works-directory {
+    display: grid;
+    grid-template-columns: auto minmax(0,1fr);
+    align-items: center;
+    gap: 10px;
+    margin: 14px 0 10px;
+  }
+  .theme-night-harbor .works-directory h2 {font-size: 18px}
+  .theme-night-harbor .hub-launchpad > header[data-layout=night-harbor] {
+    margin-inline: calc(-1 * var(--portal-gutter));
+    padding: 12px var(--portal-gutter);
+    border-radius: 0;
+  }
 }
 @media(max-width:575px) {
-  .theme-night-harbor .hub-launch-grid {gap: 12px}
+  /* One existing card per row. Principle text still expands to the full width. */
+  .theme-night-harbor .hub-launch-grid {gap: 6px}
   .theme-night-harbor .hub-launch-grid .hub-launch-card {
-    background: radial-gradient(ellipse 53% 88% at 11% 30%,var(--poster-light),transparent),#09181d;
+    --control-width: 164px;
+    background: radial-gradient(ellipse 100px 75px at 0 34px,var(--poster-light),transparent),#0c1d23;
+    border-radius: 9px;
   }
-  .theme-night-harbor .hub-launch-action {grid-template-columns: 29% 1fr}
-  .theme-night-harbor .hub-launch-action h2 {font-size: clamp(18px,5.3vw,21px);margin-left: 8px}
-  .theme-night-harbor .hub-launch-action span {margin-left: 8px;font-size: 16px}
+  .theme-night-harbor .hub-launch-grid .hub-launch-card:not(:has(details)) {--control-width: 88px}
+  .theme-night-harbor .hub-launch-card:not(:has(details)) .hub-launch-action {padding-inline: 8px;column-gap: 6px}
+  .theme-night-harbor .hub-launch-action {
+    grid-template-columns: 50px minmax(0,1fr);
+    width: calc(100% - var(--control-width));
+    min-height: 64px;
+    padding-block: 7px;
+  }
+  .theme-night-harbor .hub-launch-action :is(.project-print,img) {
+    min-height: 0;
+    height: 44px;
+    align-self: center;
+    object-fit: cover;
+    border-radius: 6px;
+  }
+  .theme-night-harbor .hub-launch-action h2 {
+    font-family: inherit;
+    font-size: 16px;
+    margin: 0 0 3px 2px;
+    letter-spacing: -.025em;
+    text-wrap: balance;
+    line-height: 1.3;
+  }
+  .theme-night-harbor .hub-launch-action span {
+    font-size: 14px;
+    margin: 0 0 0 2px;
+    line-height: 1.35;
+  }
+  .theme-night-harbor .hub-launch-action span svg {display: none}
+  .theme-night-harbor .hub-launch-favorite {
+    position: absolute;
+    top: 10px;
+    left: calc(100% - var(--control-width));
+    right: auto;
+    margin: 0;
+    background: none;
+    border: none;
+    color: #cedde0;
+  }
+  .theme-night-harbor .hub-launch-favorite[aria-pressed=true] {color: var(--harbor-gold)}
+  .theme-night-harbor .project-actions {position: static;display: block;margin: 0;min-height: 0;border: 0}
+  .theme-night-harbor .project-actions :is(button,summary) {
+    position: absolute;
+    top: 10px;
+    min-height: 44px;
+    border-radius: 6px;
+  }
+  .theme-night-harbor .project-actions summary {right: 44px;width: 76px;gap: 2px;justify-content: center}
+  .theme-night-harbor .project-actions button {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: 44px max-content;
+    justify-items: center;
+    width: 44px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .theme-night-harbor .project-actions button svg {height: 18px;width: 18px}
+  .theme-night-harbor .project-actions details[open] {padding: 12px;border-top: 1px solid #ffffff24}
+  .theme-night-harbor .project-actions p {margin-bottom: 0}
+}
+@media(min-width:375px) and (max-width:389px) {
+  .theme-night-harbor .hub-launch-action {grid-template-columns: 34px minmax(0,1fr)}
+  .theme-night-harbor .hub-launch-action .project-print {transform: scale(1.15)}
+}
+@media(max-width:374px) {
+  .theme-night-harbor .hub-topnav button {font-size: 14px}
+  .theme-night-harbor .hub-topbar .hub-wordmark::before {display:none}
+  .theme-night-harbor .hub-launch-card:has(details) .hub-launch-action {
+    grid-template-columns: 1fr;
+    padding-left: 8px;
+  }
+  .theme-night-harbor .hub-launch-action .project-print {display:none}
+}
+@media(max-height:500px) and (min-width:576px) {
+  .harbor-stage[data-home=true][data-searching=false] .harbor-view {left: 0;top: 30%;transform: translateY(-30%)}
+}
+@media(max-height:500px) and (min-width:576px) and (max-width:800px) {
+  .theme-night-harbor .harbor-stage[data-home=true][data-searching=false] {
+    --panel: max(228px,36.5cqw - var(--edge));
+    justify-content: center;
+  }
+  .harbor-stage[data-home=true] .harbor-frame {height: 100%}
+  .harbor-dock .harbor-continue {padding-inline: 6px;gap: 6px}
+  .harbor-continue svg {width: 30px;height: 30px;padding: 6px}
 }
 @media(max-height:500px) {
-  .theme-night-harbor .harbor-stage[data-home=true] {min-height: 216px;margin-bottom: 12px}
+  .theme-night-harbor .harbor-stage[data-home=true][data-searching=false] {min-height: 220px;margin-bottom: 12px;padding-block: 10px}
+  .harbor-stage[data-home=true][data-searching=false] h1 {font-size: 34px;margin-bottom: 0}
 }

@@ -1,12 +1,12 @@
 'use client';
 
 import {useEffect, useRef} from 'react';
-import {isHarborWater, skiffPosition, waveRings} from './harbor-water';
+import {beacon, beamTarget, isHarborWater, skiffPosition, waveRings, type HarborTap} from './harbor-water';
 
 const windows = [[1142,435,29],[1364,330,65],[1445,440,34],[1675,469,65],[1766,230,90],[1923,243,52]];
 const reflections = [[1144,497,96,9],[1346,519,179,27],[1446,518,62,12],[1698,513,140,24]];
 
-export default function HarborLights() {
+export default function HarborLights({showBeacon=false}:{showBeacon?:boolean}) {
   const ref=useRef<HTMLCanvasElement>(null);
   useEffect(()=>{
     const canvas=ref.current;
@@ -15,7 +15,8 @@ export default function HarborLights() {
     if(!ctx || !canvas || !stage)return;
     let aspect=1, frame=0, last=0, time=0, visible=false;
     let focusX=-1000, focusY=-1000;
-    const ripples:{x:number;y:number;t:number;pressed:boolean}[]=[];
+    let tap:HarborTap|undefined;
+    const ripples:(HarborTap & {pressed:boolean})[]=[];
     const leave=()=>{focusX=focusY=-1000;};
     const locate=(event:PointerEvent)=>{
       if(event.target instanceof Element && event.target.closest('button,[role="search"]'))return leave();
@@ -23,9 +24,11 @@ export default function HarborLights() {
       focusX=(event.clientX-rect.left)*2172/rect.width;
       focusY=(event.clientY-rect.top)*724/rect.height;
       const pressed=event.type==='pointerdown';
-      if(isHarborWater(focusX,focusY) && (pressed || !ripples.length || time-ripples[ripples.length-1].t>.16)){
-        ripples.push({x:focusX,y:focusY,t:time,pressed});
-      }
+      if(!isHarborWater(focusX,focusY))return;
+      if(!pressed && ripples.length && time-ripples[ripples.length-1].time<.16)return;
+      const pulse={x:focusX,y:focusY,time,pressed};
+      if(pressed && showBeacon)tap=pulse;
+      ripples.push(pulse);
     };
     const resize=new ResizeObserver(()=>{
       aspect=stage.clientWidth/stage.clientHeight;
@@ -54,6 +57,36 @@ export default function HarborLights() {
         ctx.fillRect(x-length/2+w*Math.cos(i*16+time)*.65,y+t*h,length,1.8);
       }
     };
+    const shine=()=>{
+      const target=beamTarget(time,tap);
+      const dx=target.x-beacon.x,dy=target.y-beacon.y;
+      const length=Math.hypot(dx,dy);
+      ctx.save();
+      ctx.translate(beacon.x,beacon.y);
+      ctx.rotate(Math.atan2(dy,dx));
+      const beam=ctx.createLinearGradient(0,0,length,0);
+      beam.addColorStop(0,'#fff4ce');
+      beam.addColorStop(.44,'#ffda9059');
+      beam.addColorStop(1,'#ffda9000');
+      ctx.fillStyle=beam;
+      // Feather the outer edge of the beam without a full-canvas blur.
+      for(let i=0;i<6;i++){
+        ctx.globalAlpha=target.intensity*.18;
+        const spread=length*(.04+i*.02);
+        ctx.beginPath();
+        ctx.moveTo(0,-5);
+        ctx.lineTo(length,-spread);
+        ctx.lineTo(length,spread);
+        ctx.lineTo(0,5);
+        ctx.fill();
+      }
+      ctx.restore();
+      glow(beacon.x,beacon.y,70,target.intensity*.66,'255,204,123');
+      shimmer(beacon.x,485,151,15,target.intensity*.88,'255,211,143');
+      if(isHarborWater(target.x,target.y)){
+        shimmer(target.x,target.y-18,38,23,target.intensity*.62,'255,216,139');
+      }
+    };
     const draw=(now:number)=>{
       frame=requestAnimationFrame(draw);
       if(now-last<32)return;
@@ -78,6 +111,8 @@ export default function HarborLights() {
         const near=Math.max(0,1-Math.abs(focusX-x)/280);
         shimmer(x,y,h,w,.46+near*.5,'255,198,118');
       }
+
+      if(showBeacon)shine();
 
       // The bow pushes two wakes away from the lantern as the skiff turns.
       const {x,y,speed}=skiffPosition(time,aspect);
@@ -113,9 +148,9 @@ export default function HarborLights() {
       shimmer(0,0,70,11,.92,'255,187,88');
       ctx.restore();
 
-      while(ripples.length&&time-ripples[0].t>1.91)ripples.shift();
+      while(ripples.length&&time-ripples[0].time>1.91)ripples.shift();
       for(const pulse of ripples){
-        const seconds=time-pulse.t;
+        const seconds=time-pulse.time;
         if(pulse.pressed && seconds<.5)glow(pulse.x,pulse.y,36,.5-seconds,'145,226,255');
         for(const {radius,opacity} of waveRings(seconds,pulse.pressed)){
           ctx.strokeStyle='rgba(174,237,255,'+opacity+')';
@@ -147,6 +182,6 @@ export default function HarborLights() {
       stage.removeEventListener('pointercancel',leave);
       document.removeEventListener('visibilitychange',sync);
     };
-  },[]);
+  },[showBeacon]);
   return <canvas ref={ref} className="harbor-lights"/>;
 }

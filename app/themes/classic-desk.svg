@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="252" viewBox="0 0 250 252" fill="none">
+  <defs>
+    <pattern id="grid" width="21" height="21" patternUnits="userSpaceOnUse">
+      <path d="M0 21V0H21" stroke="#82bfff" stroke-opacity=".22"/>
+    </pattern>
+    <linearGradient id="fade" x2="0" y2="1">
+      <stop stop-color="white" stop-opacity="0"/>
+      <stop offset=".56" stop-color="white"/>
+    </linearGradient>
+    <mask id="sheet"><rect width="250" height="252" fill="url(#fade)"/></mask>
+  </defs>
+  <rect width="250" height="252" fill="url(#grid)" mask="url(#sheet)"/>
+  <g stroke="#94c6f7" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Construction lines, then a drawing board and a folding lamp. -->
+    <path opacity=".48" stroke-dasharray="3 5" d="M-8 167 145 90 270 153M84 24v170m121-88v77M-6 150l164 82m26-134L12 184m231-27L97 230"/>
+    <g fill="#1d497c">
+      <path d="m30 166 91-45 97 48v8l-91 45-97-48Z"/>
+      <path d="m30 166 97 48 91-45m-91 45v8"/>
+      <path d="m44 168 56-28 70 35-56 28Z"/>
+      <path d="m54 168 46-23 59 30-45 23Z"/>
+      <path d="m66 167 26-13 15 7-26 13Zm20 10 26-13 11 5-26 13Z" fill="#326192"/>
+      <path d="m102 185 26-13 19 9m-36 0 20 10m-8-16 19 9m-35 3 13 6 10-5M94 160v8m-12-9 13 6"/>
+      <path d="m145 138 29-14 38 19v10l-29 14-38-19Z"/>
+      <path d="M145 138l38 19 29-14m-29 14v10m3-7 23-11m-23 14 23-11"/>
+      <path d="m142 129 31-15 38 19v8l-31 15-38-19Z"/>
+      <path d="m142 129 38 19 31-15m-31 15v8m4-6 24-12m-36-20 14 7-13 6-14-7Z"/>
+      <path d="m99 146 44 22 5 6-8-1-43-22Z" fill="#feb56a" stroke="#ffc989"/>
+      <ellipse cx="83" cy="129" rx="25" ry="11"/>
+      <ellipse cx="83" cy="125" rx="25" ry="11" fill="#2b5888"/>
+      <path d="m80 126-21-49 6-2 21 49q-1 4-6 2Zm6-3L66 76m-6 2 45-30 4 4-45 30Z"/>
+      <circle cx="62" cy="77" r="6"/>
+      <circle cx="62" cy="77" r="2"/>
+      <path d="m104 53 5-10q2-4 8 0l6 9-11 8Z"/>
+      <path d="m100 82 5-26q13-13 24-5l18 18Z" fill="#295e97"/>
+      <ellipse cx="123.5" cy="75.5" rx="24" ry="9" transform="rotate(-16 123.5 75.5)" stroke="#ffc989" fill="#234878"/>
+      <path d="M117 78q8-13 16-4-7 5-16 4Z" fill="#ffbf78" stroke="#ffbf78"/>
+    </g>
+    <path d="m111 92-3 19m22-21 15 23m-24-19 4 21" stroke="#ffd09b" stroke-dasharray="2 4"/>
+    <path d="M188 74v16m-8-8h16M35 112v8m-4-4h8" opacity=".75"/>
+  </g>
+</svg>

@@ -1,9 +1,9 @@
 /** Local, quiet ambience. Creating this controller does not create or start audio. */
-export type CozyAudioController={enable:()=>Promise<boolean>;stop:()=>void;setRoom:(inside:boolean)=>void;door:()=>void;dispose:()=>void};
+export type CozyAudioController={enable:()=>Promise<boolean>;stop:()=>void;setRoom:(inside:boolean)=>void;setNight:(lit:boolean)=>void;door:()=>void;dispose:()=>void};
 
 export function createCozyAudio(onPlaying:(playing:boolean)=>void):CozyAudioController {
   let context:AudioContext|null=null,master:GainNode|null=null,inside=false,disposed=false,generation=0;
-  let birdTimer:number|null=null;
+  let birdTimer:number|null=null,night=false;
   const sources=new Set<AudioScheduledSourceNode>(),nodes=new Set<AudioNode>();
   const track=<T extends AudioNode>(node:T):T=>{nodes.add(node);return node;};
   const canPlay=()=>!disposed&&!document.hidden&&context?.state==='running';
@@ -28,7 +28,7 @@ export function createCozyAudio(onPlaying:(playing:boolean)=>void):CozyAudioCont
     source.start(start);source.stop(start+duration+.02);
   }
   function queueBird(){
-    clearBird();if(!canPlay()||inside)return;
+    clearBird();if(!canPlay()||inside||night)return;
     birdTimer=window.setTimeout(()=>{
       birdTimer=null;if(!canPlay()||inside||!context)return;
       const now=context.currentTime;
@@ -70,7 +70,16 @@ export function createCozyAudio(onPlaying:(playing:boolean)=>void):CozyAudioCont
     if(!canPlay()||!context)return;
     const now=context.currentTime;tone('triangle',185,115,now,.32,.025);tone('sine',96,54,now+.23,.17,.075);
   }
+  function setNight(lit:boolean){
+    night=lit;
+    queueBird();
+    if(!canPlay()||!context)return;
+    const time=context.currentTime;
+    tone('sine',659,658,time,.73,.06);
+    const second=lit?494:988;
+    tone('sine',second,second-1,time+.13,1.18,.045);
+  }
   function visibility(){if(document.hidden)stop();}
   document.addEventListener('visibilitychange',visibility);
-  return {enable,stop,setRoom,door,dispose:()=>{if(disposed)return;disposed=true;document.removeEventListener('visibilitychange',visibility);stop();}};
+  return {enable,stop,setRoom,setNight,door,dispose:()=>{if(disposed)return;disposed=true;document.removeEventListener('visibilitychange',visibility);stop();}};
 }
