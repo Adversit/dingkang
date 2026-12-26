@@ -75,6 +75,8 @@ yarn-error.log*
 /public/downloads/xingtang.zip
 /public/samples/shanli.html
 /public/downloads/xingtang.zip.*.tmp
+/public/apps/xilizhuang-koutou/corridor/wind-video.mjs
+/public/apps/xilizhuang-koutou/corridor/wind-video.mjs.*.tmp
 /public/apps/xilizhuang-koutou/live.html
 /public/apps/xilizhuang-koutou/live/
 /public/apps/xilizhuang-koutou/data/atlas.kmz

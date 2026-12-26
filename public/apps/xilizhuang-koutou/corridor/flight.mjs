@@ -17,7 +17,7 @@ export function flight(length,players){
     m:length*((i+1)/(pairs.length+.8)),lanes,seal:i%5===4?seals[(i-4)/5]:null,
   }));
   const lanes=[0,0];
-  const state={m:0,players,gates,lanes,next:0,streak:0,high:0,score:0,hits:0,seals:[],done:false};
+  const state={m:0,players,gates,lanes,next:0,streak:0,high:0,score:0,hits:0,song:[],seals:[],done:false};
   function steer(id,lane){
     if(id>=0&&id<players&&!state.done&&Number.isFinite(lane))lanes[id]=clamp(Math.round(lane),-1,1);
   }
@@ -29,6 +29,7 @@ export function flight(length,players){
       const gate=gates[state.next++];
       const hits=gate.lanes.map((lane,i)=>i>=players||lane===lanes[i]);
       const ok=hits.every(Boolean);
+      state.song.push([lanes[0],players===2?lanes[1]:gate.lanes[1],Number(hits[0])+2*Number(hits[1])]);
       if(ok){
         state.streak++;
         state.high=Math.max(state.high,state.streak);

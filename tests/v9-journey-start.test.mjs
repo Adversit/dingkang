@@ -45,7 +45,8 @@ test('only the first view gets hints, including the exact set of map layers and 
 
 test('each stop, ride and photo hunt remain playable on demand and have no network edge to a third party',async()=>{
   const {scripts,warm}=await build;
-  const lazy=[...games.map(({id})=>'stops/'+id+'/main.mjs'),'ride/main.mjs','corridor/viewfinder.mjs'];
+  const lazy=[...games.map(({id})=>'stops/'+id+'/main.mjs'),'ride/main.mjs','corridor/viewfinder.mjs',
+    'corridor/wind-editor.mjs','corridor/wind-print.mjs','corridor/wind-song.mjs','components/motion-studio/mp4.ts'];
   const reachable=new Set();
   function visit(name){
     if(reachable.has(name))return;

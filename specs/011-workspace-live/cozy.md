@@ -28,7 +28,8 @@
 - [x] C03 [US3] 双房间工具与两类游戏地图
 - [x] C04 专项 Node、类型与 lint、UTF-8 读回和差异检查
 - [x] C05 匿名 Chrome 桌面及触屏模拟、异常和截图
-- [ ] C06 实体手机、用户手动验收和发布分开记录
+- [x] C06 主站集成、实站桌面与移动布局见 [测试记录](TEST-RECORD.md)。
+- [ ] 实体手机和用户手动验收。
 
 ## 实现与复查
 
@@ -68,6 +69,6 @@ Chrome 启动参数含 `--enable-unsafe-swiftshader`。除 motion 外启用减�
 
 最终共 51 张 JPG。首页按宽度和上表文件名组合，例如 [390 点灯](../../outputs/v9/cozy/final/390-lit.jpg)、[1440 点灯](../../outputs/v9/cozy/final/1440-lit.jpg)、[390 游戏室](../../outputs/v9/cozy/final/390-games.jpg)。两种主宽度的三空间文件名后缀为 short、journey、portfolio、study-map、workshop-map、personal、public，例如 [390 漫游](../../outputs/v9/cozy/final/390-journey.jpg) 与 [1440 工坊](../../outputs/v9/cozy/final/1440-workshop-map.jpg)。before、first、second、third、issues 为前序排查材料。
 
-### 未验范围和交接
+### 独立开发结束时的未验范围和交接
 
 等待用户代码 review 与手动验收。未测实体手机、各平台真实 GPU、实际听感、真实账号及跨账号、在线校园会话与天气、分享发送或所有应用内部业务。亮灯选择随小镇实例卸载清除。未运行全仓构建和全量测试，没有暂存、提交、推送或发布。主控统一集成、构建和发布。

@@ -4,17 +4,20 @@
 
 [个人管理](https://dingkang.vercel.app/?space=personal) · [技术作品集](https://dingkang.vercel.app/?space=portfolio) · [游戏与 Demo](https://dingkang.vercel.app/?space=play)
 
-**5 个技术项目 · 晚灯与日历 · 9 个游戏入口 · 2 个新作品 · 3 个归档 · 4 种外观**
+[经典工作台](https://dingkang.vercel.app/?style=classic) · [夜航实验室](https://dingkang.vercel.app/?style=night-harbor) · [灵感轨道](https://dingkang.vercel.app/?style=kinetic) · [暖居小镇](https://dingkang.vercel.app/?style=cozy)
 
-[澄明手札](https://dingkang.vercel.app/?style=classic) · [夜航港湾](https://dingkang.vercel.app/?style=night-harbor) · [脉冲轨道](https://dingkang.vercel.app/?style=kinetic) · [暖居海岛](https://dingkang.vercel.app/?style=cozy)
-
-[部署与访问](#部署与访问) · [应用目录](#应用目录) · [架构](#一处修改四种外观共同生效) · [本地运行](#本地运行) · [维护文档](#维护约定与文档)
+[部署与访问](#部署与访问) · [应用目录](#应用目录) · [架构](#一处修改四种外观共同生效) · [本地运行](#本地运行) · [开发与验收](specs/011-workspace-live/tasks.md)
 
 </div>
 
-[![暖居海岛：暖阳海岛与可进入的小屋](docs/screenshots/v5/cozy.jpg)](https://dingkang.vercel.app/?style=cozy)
+| [行唐飞行](https://dingkang.vercel.app/?app=xilizhuang-koutou&map=kite) | [风过行唐](https://dingkang.vercel.app/?app=xilizhuang-koutou&map=kite) | [枣礼样册](https://dingkang.vercel.app/samples/shanli.html) | [会面邀请](https://dingkang.vercel.app/?space=personal#workspace-calendar) |
+|---|---|---|---|
+| [![行唐飞行](docs/screenshots/v9/kite.jpg)](https://dingkang.vercel.app/?app=xilizhuang-koutou&map=kite) | [![风过行唐](docs/screenshots/v9/song.jpg)](https://dingkang.vercel.app/?app=xilizhuang-koutou&map=kite) | [![枣礼样册](docs/screenshots/v9/gift.jpg)](https://dingkang.vercel.app/samples/shanli.html) | [![会面邀请](docs/screenshots/v9/meet.jpg)](https://dingkang.vercel.app/?space=personal#workspace-calendar) |
+| 单人或两人同屏穿过 20 个风圈。 | 点「先试一曲」，改音高，存下配乐。 | 拖动看四层结构，换纸色，下载离线样册。 | 从日历找空档，给对方一张可选时间的邀请卡。 |
 
-首页展示技术作品。输入“我想查论文”并回车，可以直接进入知证。个人管理集中处理日程、晚灯、收藏和文件。游戏与 Demo 支持单独分享作品，访客在支持试玩的游戏里可以直接开始。
+**从西李庄村到口头镇。** 在[全程三维沙盘](https://dingkang.vercel.app/?app=xilizhuang-koutou&map=sandbox)选一站，或跟着[沿路飞览](https://dingkang.vercel.app/?app=xilizhuang-koutou&map=flight)收集三张风景照。玩[蓝印对花](https://dingkang.vercel.app/?app=xilizhuang-koutou&map=indigo)得到的纹样可以印上[立体礼盒](https://dingkang.vercel.app/?space=play&film=gift#motion-studio)，导出模型和短片。飞完纸鸢后点「听这次飞行」，两只纸鸢走过的航道会变成两条旋律。支持视频编码的设备可以直接导出带配乐的 8 秒竖屏 MP4。
+
+**给自己用。** 在工作台输入「我想查论文」并回车，打开知证。用[日历](https://dingkang.vercel.app/?space=personal#workspace-calendar)排跨天值班，用[晚灯](https://dingkang.vercel.app/?app=wandeng-evening)伴读，留一张摘句书签。邀请示例使用虚构时段，选择时间后由收件人自行发送回复。
 
 | [潮汐灯港](https://dingkang.vercel.app/?space=play&demo=lantern) | [潮汐剧场](https://dingkang.vercel.app/?space=play&demo=tide) |
 |---|---|
@@ -39,21 +42,19 @@ ChatGPT Sites 的 Worker 日志和 D1 数据按站点项目查看。Sites 版使
 
 ## 四种外观，同一份工作空间
 
-| 澄明手札 · `classic` | 夜航港湾 · `night-harbor` |
+| [经典工作台](https://dingkang.vercel.app/?style=classic) | [夜航实验室](https://dingkang.vercel.app/?style=night-harbor) |
 |---|---|
-| [![澄明手札实际截图](docs/screenshots/v5/classic.jpg)](https://dingkang.vercel.app/?style=classic) | [![夜航港湾实际截图](docs/screenshots/v5/night-harbor.jpg)](https://dingkang.vercel.app/?style=night-harbor) |
-| 澄明手札使用日光纸面、几何棱镜和应用目录。 | 夜航港湾使用山海背景、海面光影和浮灯。 |
+| [![经典工作台桌面版](docs/screenshots/v9/classic.jpg)](https://dingkang.vercel.app/?style=classic) | [![夜航实验室桌面版](docs/screenshots/v9/night-harbor.jpg)](https://dingkang.vercel.app/?style=night-harbor) |
+| 从侧栏切换空间，项目列表旁可直接开始 25 分钟专注。 | 在海湾灯塔前进入剧场，沿下方项目卡片查看技术原理。 |
 
-| 脉冲轨道 · `kinetic` | 暖居海岛 · `cozy` |
+| [灵感轨道](https://dingkang.vercel.app/?style=kinetic) | [暖居小镇](https://dingkang.vercel.app/?style=cozy) |
 |---|---|
-| [![脉冲轨道实际截图](docs/screenshots/v5/kinetic.jpg)](https://dingkang.vercel.app/?style=kinetic) | [![暖居海岛实际截图](docs/screenshots/v5/cozy.jpg)](https://dingkang.vercel.app/?style=cozy) |
-| 脉冲轨道采用深色背景、轨道几何和指针反馈。 | 暖阳海岛、细腻小屋与风云水光；选中建筑，进入房间，触碰物件打开应用。 |
+| [![灵感轨道桌面版](docs/screenshots/v9/kinetic.jpg)](https://dingkang.vercel.app/?style=kinetic) | [![暖居小镇桌面版](docs/screenshots/v9/cozy.jpg)](https://dingkang.vercel.app/?style=cozy) |
+| 切换 2D 和 3D。左右拖动转台，点击模型进入工具。 | 点亮海岛，选择建筑，在房间里点物件打开应用。 |
 
-手机实景（390 × 844）：[澄明手札](docs/screenshots/v5/mobile-classic.jpg) · [夜航港湾](docs/screenshots/v5/mobile-night-harbor.jpg) · [脉冲轨道](docs/screenshots/v5/mobile-kinetic.jpg) · [暖居海岛](docs/screenshots/v5/mobile-cozy.jpg)。
+移动端预览（390 × 844）　[经典工作台](docs/screenshots/v9/mobile-classic.jpg) · [夜航实验室](docs/screenshots/v9/mobile-night-harbor.jpg) · [灵感轨道](docs/screenshots/v9/mobile-kinetic.jpg) · [暖居小镇](docs/screenshots/v9/mobile-cozy.jpg)。图片来自正式站未登录窗口，桌面视口为 1440 × 900，手机为浏览器触屏模拟。
 
-在顶栏切换主题。按 **Ctrl/Cmd + K** 或 **/** 可以搜索工具、游戏、历史归档与工作台操作。工作日历支持快速新增和跨月改期。前端设计与验收见 [V5 方案](specs/007-three-spaces/plan.md) 和 [验证记录](specs/007-three-spaces/TEST-RECORD.md)。
-
-四种外观可以直接切换，已打开的应用保持挂载，游戏与工作内容不因换主题而重载。暖居采用**高精度烘焙美术与实时 WebGL 局部动态结合的固定视角 2.5D 场景**：保留木纹、石材、玻璃和织物的细节，让海水、薄云、微风与灯光在各自区域轻轻变化。镜头提供有限视差与横向观察，不提供任意角度自由漫游。环境音默认关闭，由用户主动开启；页面隐藏或离开场景时暂停声音与动态，动效遵循系统减少动效设置。WebGL 不可用时仍可从辅助清单使用应用。
+在顶栏切换外观，已打开的应用保持挂载。按 **Ctrl/Cmd + K** 或 **/** 可以搜索工具、游戏与历史归档。暖居小镇的海岛采用固定视角美术和 WebGL 局部动态，水面、薄云和灯光会随游览变化。环境音由用户开启，离开场景或切到后台会暂停。无 WebGL 时可用清单打开应用。
 
 ## 把应用，安放进房间里
 
@@ -61,18 +62,9 @@ ChatGPT Sites 的 Worker 日志和 D1 数据按站点项目查看。Sites 版使
 
 上图为游戏中使用的室内环境美术；海岛与四种外观展示使用实际页面截图。选中轮廓、物件标签与动态效果请在站点中体验。
 
-推开研习书屋的门，知流是窗边的星象仪，知证是桌上的研究手稿，Agent 架构实验室成为墙上的架构图。走进冒险收藏室，精灵玻璃花园、战争沙盘、邮船和山水卷轴各自通向一段游戏旅程。
+推开研习书屋的门，知流是窗边的星象仪，知证是桌上的研究手稿，Agent 架构实验室藏在墙上的架构图里。造物工坊可以开始研发或写作，日常小屋里有晚灯。进到冒险收藏室，旅行手册通往吉大校园，木箱里装着西李庄的纪念册。窄屏也能通过房间清单打开应用。
 
-| 房间 | 应用物件 | 空间里的入口 |
-|---|---:|---|
-| 研习书屋 | 3 | 星象仪、研究手稿、架构图 |
-| 造物工坊 | 4 | 灵感画架、演进齿轮、开发工作台、故事手稿台 |
-| 日常小屋 | 2 | 晚灯、钥匙架 |
-| 冒险收藏室 | 8 | 风景画、玻璃花园、街机、沙盘、邮船、卷轴、将旗、旅行手册 |
-
-先在岛上选中建筑，查看暖金轮廓与房间名称，再确认进入。房间内的墙画、玻璃花园、落地灯和桌上手稿都按实际画面标注点击范围，悬停可辨认对应应用。窄屏可横向观察并聚焦物件，也可直接使用“房间物件”清单；“列表与搜索”默认收起，需要时再展开。退出应用仍先等待存档保存，成功后回到本次会话中的原房间；刷新页面回到基地总览。
-
-所有物件调用同一个应用打开流程，继续使用同一套账号、API 和存档。完整物件对应关系与控制说明见 [暖居海岛与房间](docs/cozy-base.md)。室内素材使用内置图像生成工具制作，后续美术沿用 [场景美术规范](docs/design/cozy-art-direction.md) 与 [实际生成提示词](docs/design/cozy-room-art-prompts.md)。
+所有物件调用同一个应用打开流程，继续使用同一套账号、API 和存档。完整物件对应关系与控制说明见 [暖居小镇的海岛与房间](docs/cozy-base.md)。室内素材使用内置图像生成工具制作，后续美术沿用 [场景美术规范](docs/design/cozy-art-direction.md) 与 [实际生成提示词](docs/design/cozy-room-art-prompts.md)。
 
 ## 应用目录
 
@@ -87,15 +79,17 @@ ChatGPT Sites 的 Worker 日志和 D1 数据按站点项目查看。Sites 版使
 | 归档 | [AI 研发协作](https://dingkang.vercel.app/?app=ai-dev-collaboration-workbench) | 需求、执行、交付与验收，承接造物流程 |
 | 个人管理 | [晚灯](https://dingkang.vercel.app/?app=wandeng-evening) | 数字陪伴、对话与轻复盘 |
 | 归档 | [同住](https://dingkang.vercel.app/?app=roommate-housekeeper) | 合租账单、家务和共同日常；保留原演示家庭模式 |
-| 游戏与 Demo | [西李庄到口头集](https://dingkang.vercel.app/?space=play&app=xilizhuang-koutou) | 公开路网步行、三个委托、纪念册与可旋转的立体时光手记。见[本地运行与验收](specs/006-xilizhuang-koutou/TEST-RECORD.md)。 |
+| 游戏与 Demo | [西李庄到口头集](https://dingkang.vercel.app/?space=play&app=xilizhuang-koutou) | [三维地图](https://dingkang.vercel.app/?app=xilizhuang-koutou&map=sandbox)、纸鸢与八款沿途游戏、八印纪念卡、[灯下投壶](https://dingkang.vercel.app/?app=xilizhuang-koutou&map=touhu)和离线展台。地图取自公开地理数据和艺术布景，路线供游戏体验。 |
 | 游戏与 Demo | [吉大校园漫游](https://dingkang.vercel.app/?app=jlu-campus) | 校园地图、多人同步与建设 |
-| 游戏与 Demo | [逐风奇旅](https://dingkang.vercel.app/?app=cloudrush-runner) | 跑者、坐骑与浮空岛 |
-| 游戏与 Demo | [星屿同行](https://dingkang.vercel.app/?app=starfall-creature-isles) | 精灵伙伴与群岛探索 |
-| 游戏与 Demo | [口袋游乐场](https://dingkang.vercel.app/?app=pocket-arcade-ten) | 小游戏合集、月灯接力与灰烬远征 |
-| 游戏与 Demo | [YourWar](https://dingkang.vercel.app/?app=yourwar-battle-forge) | 自由布阵的战争沙盘 |
-| 游戏与 Demo | [雾海来信](https://dingkang.vercel.app/?app=mistbound-letters) | 邮船、群岛与故事 |
-| 游戏与 Demo | [月下问仙录](https://dingkang.vercel.app/?app=moonlit-immortal-chronicle) | 奇遇、宗门与文字修仙 |
-| 游戏与 Demo | [云阙三国](https://dingkang.vercel.app/?app=yunque-sanguo) | 武将招募、阵容与关卡 |
+| 归档 | [逐风奇旅](https://dingkang.vercel.app/?app=cloudrush-runner) | 跑者、坐骑与浮空岛 |
+| 游戏与 Demo | [星屿大营救](https://dingkang.vercel.app/?app=starfall-creature-isles) | 连线和画圈救援 |
+| 游戏与 Demo | [星海三章](https://dingkang.vercel.app/?app=pocket-arcade-ten) | 选航线、收星星、奏风铃 |
+| 归档 | [YourWar](https://dingkang.vercel.app/?app=yourwar-battle-forge) | 自由布阵的战争沙盘 |
+| 游戏与 Demo | [灯塔邮航](https://dingkang.vercel.app/?app=mistbound-letters) | 绕过礁石向灯塔送信 |
+| 归档 | [月下问仙录](https://dingkang.vercel.app/?app=moonlit-immortal-chronicle) | 奇遇、宗门与文字修仙 |
+| 归档 | [云阙三国](https://dingkang.vercel.app/?app=yunque-sanguo) | 武将招募、阵容与关卡 |
+
+可单独分享的互动作品还有 [光蝶星云](https://dingkang.vercel.app/?space=play&demo=bloom)、[Astra 万花琴](https://dingkang.vercel.app/?space=play&demo=astra)、[音乐瓷](https://dingkang.vercel.app/?space=play&demo=porcelain) 和 [手摇八音盒](https://dingkang.vercel.app/?space=play&demo=music-box)。
 
 应用目录的唯一数据源是 [`lib/hub/catalog.ts`](lib/hub/catalog.ts)。游戏货币、角色、关卡和业务项目保持模块独立，不做跨应用混合。
 
@@ -222,8 +216,8 @@ pnpm run build
 
 - [统一站点与存储说明](docs/unification.md)
 - [统一存储 API](lib/hub/README.md)
-- [暖居海岛、房间与应用物件](docs/cozy-base.md)
-- [脉冲轨道整页动态设计与验证范围](docs/design/kinetic-motion.md)
+- [暖居小镇、房间与应用物件](docs/cozy-base.md)
+- [轨道动态设计与历史验证范围](docs/design/kinetic-motion.md)
 - [场景美术规范与提示词模板](docs/design/cozy-art-direction.md) · [室内实际生成提示词](docs/design/cozy-room-art-prompts.md)
 - [本轮验证记录与待复核项](docs/verification-2026-10-24.md)
 - [存档面板与离开保护](docs/storage-panel.md)

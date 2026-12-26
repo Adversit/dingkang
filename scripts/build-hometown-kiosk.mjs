@@ -3,6 +3,7 @@ import {readFile,writeFile,rename,mkdir} from 'node:fs/promises';
 import {dirname,extname,join,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {build} from 'vite';
+import {browserEncoder,windMovie} from './hometown-movie.mjs';
 import {buildAtlas} from './build-hometown-atlas.mjs';
 import {zipSync,unzipSync} from 'three/addons/libs/fflate.module.js';
 
@@ -25,7 +26,7 @@ const policy="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-
 async function script(entry) {
   const result=await build({
     configFile:false,envFile:false,publicDir:false,logLevel:'error',root,
-    resolve:{alias:[
+    resolve:{alias:[windMovie,
       {find:/^three$/,replacement:join(vendor,'three.module.js')},
       {find:'/apps/yourwar-battle-forge/assets/vendor',replacement:vendor},
     ]},
@@ -113,7 +114,7 @@ export async function buildKiosk({check=false}={}) {
   const result=Buffer.from(zipSync(Object.fromEntries(files),{mtime:new Date(1980,0,1),level:6}));
   const unpacked=unzipSync(result);
   for(const [name,data] of files)if(!data.equals(unpacked[name]))throw Error('展台原件校验失败 '+name);
-  for(const [file,bytes] of [[join(home,atlas),files.get(atlas)],[target,result]]) {
+  for(const [file,bytes] of [[join(home,atlas),files.get(atlas)],[join(home,'corridor/wind-video.mjs'),await browserEncoder()],[target,result]]) {
     if(check) {
       if(!bytes.equals(await readFile(file)))throw Error('发布包已变化，请重新构建 '+file);
     }else {

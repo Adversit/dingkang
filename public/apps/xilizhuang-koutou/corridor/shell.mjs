@@ -66,13 +66,15 @@ export function shell({points,path,stops},stamps){
       <h2>纸鸢同行</h2>
       <p>左右移动，穿过风圈。两只纸鸢一起穿过金圈，就能合印。</p>
       <div><button data-cr="solo">单人开飞</button><button data-cr="duo">双人同屏</button></div>
+      <button class="cr-print" data-cr="sample-song">${mark('song')}先试一曲</button>
       <small><span class="cr-touch-tip">单人有同伴接应，双人各滑半屏</span><span class="cr-key-tip">单人用方向键，双人用 A / D 和 ← / →</span></small>
     </div>
     <div class="cr-result" hidden>
       <h2>飞抵口头镇</h2>
       <strong></strong><p></p><div class="cr-seals"></div>
       <div><button data-cr="again">再飞一次</button><button data-cr="challenge">玩下一站</button></div>
-      <button class="cr-print" data-cr="souvenir">${mark('diary')}保存纪念卡</button>
+      <div class="cr-rewards"><button class="cr-print" data-cr="my-song">${mark('song')}听这次飞行</button>
+        <button class="cr-print" data-cr="souvenir">${mark('diary')}保存纪念卡</button></div>
     </div>
     <footer class="cr-bottom">
       <div class="cr-strip">

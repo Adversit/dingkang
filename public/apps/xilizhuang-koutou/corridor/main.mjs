@@ -69,6 +69,23 @@ export function openCorridor(root,world,options){
       if(!signal.aborted)drawSouvenir(canvas,stamps);
     },'card');
   }
+  let windDraft;
+  async function arrange(button){
+    const current=run;
+    button.disabled=true;
+    try{
+      const {windEditor}=await import('./wind-editor.mjs');
+      if(signal.aborted||mode!=='kite'||current!==run||one('dialog[open]'))return;
+      button.disabled=false;
+      button.focus({preventScroll:true});
+      windEditor(table,{run:current?.state,draft:windDraft,save:song=>{windDraft=song;},signal,reduced,mark});
+    }catch(error){
+      if(!signal.aborted){
+        console.error('风谱未能打开',error);
+        notice('风谱未能打开，请重试。');
+      }
+    }finally{button.disabled=false;}
+  }
   let evening=false,high=false;
   let hunt,preparing,resumeFlight=false;
   function shootingMusic(on,seconds){
@@ -285,7 +302,7 @@ export function openCorridor(root,world,options){
     endHunt();
     mode=next;
     fingers.clear();
-    run=undefined;progress=0;full=next==='sandbox';selected=full?-1:0;
+    windDraft=undefined;run=undefined;progress=0;full=next==='sandbox';selected=full?-1:0;
     feedback.textContent='';status.hidden=true;
     publish(next);
     playback(next==='flight'&&!reducedMotion);
@@ -301,6 +318,7 @@ export function openCorridor(root,world,options){
   }
   function start(players){
     fingers.clear();
+    windDraft=undefined;
     run=flight(path.length,players);
     progress=0;selected=0;feedback.textContent='';
     playback(!reducedMotion);
@@ -473,6 +491,7 @@ export function openCorridor(root,world,options){
       playback(false);one('.cr-games').showModal();return;
     }
     if(!ready)return;
+    if(cr==='sample-song'||cr==='my-song'){void arrange(button);return;}
     if(lane!==undefined){steer(+button.parentElement.dataset.pilot,+lane);return;}
     switch(cr){
       case 'music':void soundToggle();break;

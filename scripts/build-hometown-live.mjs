@@ -2,6 +2,7 @@ import {mkdir,readFile,readdir,unlink,writeFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {build} from 'vite';
+import {windMovie} from './hometown-movie.mjs';
 
 const site=fileURLToPath(new URL('../public/',import.meta.url));
 const home=join(site,'apps/xilizhuang-koutou');
@@ -14,7 +15,7 @@ const chunkName=/^[\w.-]+-[\w-]{8,}\.js$/;
 export async function journeyFiles(){
   const output=await build({
     configFile:false,envFile:false,publicDir:false,logLevel:'error',root:site,
-    resolve:{alias:[
+    resolve:{alias:[windMovie,
       {find:/^three$/,replacement:join(vendor,'three.module.js')},
       {find:'/apps/yourwar-battle-forge/assets/vendor',replacement:vendor},
     ]},

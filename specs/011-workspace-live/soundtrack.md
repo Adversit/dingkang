@@ -27,7 +27,8 @@ US1 · P1 选择作品后可以听到匹配画面节奏的八秒配乐。改片�
 - [x] S2 合成三首配乐及点题音效，编码 WAV。
 - [x] S3 自动化验证、独立解码、交付试听。
 - [x] S4 静态校验、范围和 UTF-8 核查。
-- [ ] S5 编辑器与导出联调、扬声器听感、用户验收由主控后续确认。
+- [x] S5 试听与导出、AAC 和静音提示见 [测试记录](TEST-RECORD.md) 的 d-audio-1 和导出解码结果。
+- [ ] 实际扬声器听感与用户验收。
 
 ## 专项验证记录
 
@@ -47,6 +48,6 @@ US1 · P1 选择作品后可以听到匹配画面节奏的八秒配乐。改片�
 - 12:07 AC4。运行 `node node_modules/typescript/bin/tsc --noEmit --strict --skipLibCheck --target es2017 --lib esnext,dom --module esnext --moduleResolution bundler --isolatedModules components/motion-studio/soundtrack.ts` 及 `node node_modules/eslint/bin/eslint.js components/motion-studio/soundtrack.ts tests/v9-soundtrack.test.mjs` 均为 0 项诊断。
 - 12:08 AC4。源码、测试与本文三个文件 UTF-8 严格复读、异常字符及行尾空白扫描通过。工作成果按范围保留在工作区，未暂存或提交。样本和临时脚本在指定目录，Git 状态中未列入。
 
-## 交接
+## 独立开发阶段交接
 
 编辑器按需调用 `const pcm = score(clip.template, clip.seed)`，预览和导出可复用这一份，让 `wav(pcm)` 输出独立无损配乐。等待用户代码 review 和听感验收。尚未验证主控编辑器播放、音画合成后的时序、AAC 兼容与真实设备外放。
