@@ -23,7 +23,7 @@
   var values = Object.create(null);
   var userId = null, cacheKey = null, revision = 0, updatedAt = null;
   var initialized = false, dirty = false, disabled = false, replacing = false, mutationVersion = 0;
-  var initializationFailed = false, pendingCache = false;
+  var initializationFailed = false, pendingCache = false, unconfirmed = false;
   var conflict = null, inFlight = null, timer = null, retryTimer = null, retryDelay = 5000;
   var status = { state: 'loading', revision: 0, updatedAt: null };
   var api = '/api/hub/state/' + encodeURIComponent(moduleId);
@@ -158,15 +158,32 @@
     if (json) result['Content-Type'] = 'application/json';
     return result;
   }
-  function parseState(body, fallbackValues) {
+  function parseState(body) {
     var state = body && body.current ? body.current : body;
     if (!state || !Number.isSafeInteger(state.revision) || state.revision < 0) throw fault('The server returned invalid storage metadata.');
-    return { values: checkedValues(state.values === undefined ? fallbackValues : state.values), revision: state.revision, updatedAt: state.updatedAt || null };
+    return { values: checkedValues(state.values), revision: state.revision, updatedAt: state.updatedAt || null };
+  }
+  // Keep the deadline active until the body is read. No callback below changes storage.
+  async function request(url, options, timeout) {
+    var controller = new AbortController(), deadline;
+    var limit = new Promise(function (_, reject) {
+      deadline = setTimeout(function () {
+        reject(fault('连接超时，请重新连接存档。', 'TimeoutError'));
+        controller.abort();
+      }, timeout);
+    });
+    try {
+      var read = fetch(url, Object.assign({signal:controller.signal}, options)).then(async function (response) {
+        var body = response.ok || response.status === 409 ? await response.json() : null;
+        return {ok:response.ok, status:response.status, body:body};
+      });
+      return await Promise.race([read, limit]);
+    } finally { clearTimeout(deadline); }
   }
   async function session(allowGuest) {
-    var response = await fetch('/api/hub/session', { credentials: 'same-origin', cache: 'no-store' });
+    var response = await request('/api/hub/session', { credentials: 'same-origin', cache: 'no-store' }, 12000);
     if (!response.ok) throw fault('暂时无法核实工作空间账号，请稍后重试。');
-    var account = await response.json();
+    var account = response.body;
     if (account && account.authenticated === false && account.userId === null) {
       if (allowGuest) return null;
       throw fault('请先登录工作空间。', 'SecurityError');
@@ -190,13 +207,13 @@
     }
   }
   async function getCloud() {
-    var response = await fetch(api, { credentials: 'same-origin', cache: 'no-store', headers: headers(false) });
+    var response = await request(api, { credentials: 'same-origin', cache: 'no-store', headers: headers(false) }, 20000);
     if (response.status === 401 || response.status === 403) {
       disabled = true;
       throw fault('Your account no longer has access. Reload to sign in.', 'SecurityError');
     }
     if (!response.ok) throw fault('Cloud data could not be restored (' + response.status + ').');
-    return parseState(await response.json());
+    return parseState(response.body);
   }
   function cancelRetry() {
     if (retryTimer !== null) clearTimeout(retryTimer);
@@ -204,7 +221,7 @@
     retryDelay = 5000;
   }
   function queueRetry() {
-    if (retryTimer !== null || conflict || disabled || !dirty) return;
+    if (retryTimer !== null || unconfirmed || conflict || disabled || !dirty) return;
     retryTimer = setTimeout(function () {
       retryTimer = null;
       flush().catch(function () {});
@@ -213,7 +230,7 @@
   }
   function queueSave() {
     if (timer !== null) clearTimeout(timer);
-    if (conflict || disabled) return;
+    if (unconfirmed || conflict || disabled) return;
     timer = setTimeout(function () { timer = null; flush().catch(function () {}); }, 650);
   }
   function changed() {
@@ -221,7 +238,7 @@
     dirty = true;
     mutationVersion += 1;
     persist();
-    publish(conflict ? 'conflict' : 'pending');
+    publish(conflict ? 'conflict' : unconfirmed ? 'offline' : 'pending');
     queueSave();
   }
   function setValue(key, value) {
@@ -284,42 +301,50 @@
     if (timer !== null) clearTimeout(timer);
     timer = null;
     var snapshot = copy(values), version = mutationVersion, expected = revision;
+    var attempted = false, remote;
     try {
       await assertSession();
-      var body = JSON.stringify({ values: snapshot, expectedRevision: expected });
-      var response = await fetch(api, {
-        method: 'PUT', credentials: 'same-origin', headers: headers(true),
-        // Fetch limits keepalive bodies to 64 KiB, while the state API accepts
-        // 2 MiB. Ordinary saves must not consume the browser's unload budget.
-        body: body, keepalive: keepalive === true && new TextEncoder().encode(body).byteLength <= 64 * 1024
-      });
-      if (response.status === 401 || response.status === 403) {
-        disabled = true;
-        throw fault('Your account no longer has access. Reload to sign in.', 'SecurityError');
+      if (unconfirmed) {
+        remote = await getCloud();
+        if (remote.revision < expected) throw fault('云端版本暂时落后，请稍后重新连接存档。');
       }
-      if (response.status === 409) {
-        var remote = parseState(await response.json());
-        // A lost response may make a successful previous write look like a conflict.
-        if (same(remote.values, snapshot)) {
-          revision = remote.revision; updatedAt = remote.updatedAt;
-          dirty = mutationVersion !== version;
-          persist(); cancelRetry(); publish(dirty ? 'pending' : 'saved');
-          if (dirty) queueSave();
-          return exportData();
+      if (!remote || (remote.revision === expected && !same(remote.values, snapshot))) {
+        var body = JSON.stringify({ values: snapshot, expectedRevision: expected });
+        attempted = true;
+        var response = await request(api, {
+          method: 'PUT', credentials: 'same-origin', headers: headers(true),
+          // Only unloads with bodies within Fetch's 64 KiB budget use keepalive.
+          body: body, keepalive: keepalive === true && new TextEncoder().encode(body).byteLength <= 64 * 1024
+        }, 20000);
+        if (response.status === 401 || response.status === 403) {
+          disabled = true;
+          throw fault('Your account no longer has access. Reload to sign in.', 'SecurityError');
         }
+        if (!response.ok && response.status !== 409) throw fault('云端保存未确认，请重新连接存档。');
+        remote = parseState(response.body);
+        if (remote.revision < expected || (response.ok && (remote.revision !== expected + 1 || !same(remote.values, snapshot)))) {
+          throw fault('保存回执与提交内容不符，请重新连接存档。');
+        }
+      }
+      unconfirmed = false;
+      if (!same(remote.values, snapshot)) {
         conflict = remote;
         persist(); cancelRetry(); publish('conflict', 'Cloud data changed in another session. Choose which copy to keep.');
         throw fault('Cloud data changed in another session.', 'ConflictError');
       }
-      if (!response.ok) throw fault('Cloud save failed (' + response.status + ').');
-      var saved = parseState(await response.json(), snapshot);
-      revision = saved.revision; updatedAt = saved.updatedAt;
+      revision = remote.revision; updatedAt = remote.updatedAt;
       dirty = mutationVersion !== version;
       persist(); cancelRetry(); publish(dirty ? 'pending' : 'saved');
       if (dirty) queueSave();
       return exportData();
     } catch (error) {
       if (error.name !== 'ConflictError') {
+        if (attempted) {
+          unconfirmed = true;
+          cancelRetry();
+          if (timer !== null) clearTimeout(timer);
+          timer = null;
+        }
         publish(disabled ? 'error' : 'offline', error.message || 'Cloud is unavailable; changes remain queued on this device.');
         persist(); queueRetry();
       }
@@ -417,7 +442,7 @@
       catch (error) {
         if (!cached || error.name === 'SecurityError') throw error;
         values = cached.values; revision = cached.revision; updatedAt = cached.updatedAt;
-        dirty = cached.pending; initialized = true;
+        dirty = cached.pending; unconfirmed = dirty; initialized = true;
         publish('offline', 'Cloud is unavailable. Using this account\'s saved device copy.');
         queueRetry();
         return bridge;
@@ -428,7 +453,10 @@
         if (remote.revision !== cached.revision) {
           conflict = remote;
           publish('conflict', 'Queued changes and cloud data differ. Choose which copy to keep.');
-        } else { publish('pending'); queueSave(); }
+        } else {
+          // The v1 pending flag covers both drafts and writes with a lost receipt.
+          unconfirmed = true; publish('offline', '本机存档尚待确认，请重新连接存档。');
+        }
       } else {
         values = remote.values; revision = remote.revision; updatedAt = remote.updatedAt;
         dirty = false; publish('saved');
@@ -463,6 +491,6 @@
     window.addEventListener('pageshow', function (event) { if (event.persisted) verifyOwner(); });
     document.addEventListener('visibilitychange', function () { if (!document.hidden) verifyOwner(); });
   }
-  window.addEventListener('online', function () { if (initialized && dirty && !conflict && !disabled) flush().catch(function () {}); });
-  window.addEventListener('pagehide', function () { if (initialized && dirty && !conflict && !disabled) flush(true).catch(function () {}); });
+  window.addEventListener('online', function () { if (initialized && dirty && !unconfirmed && !conflict && !disabled) flush().catch(function () {}); });
+  window.addEventListener('pagehide', function () { if (initialized && dirty && !unconfirmed && !conflict && !disabled) flush(true).catch(function () {}); });
 }());

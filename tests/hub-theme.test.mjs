@@ -43,7 +43,8 @@ function harness(){
     setToast:update=>{state.toast=update(state.toast);},friendly:error=>error.message,
     setNavigating(){},setFrameLoading(){},setSearch(){},setSection(){},setSaving(){},setFavorites(){},setRecents(){},
     setOpen:value=>{state.opened=value;state.openedCalls++;},setAppearance:value=>{state.theme=value;},setError:value=>{state.error=value;},
-    result:async response=>response,
+    hubRequest:(url,options,read)=>context.fetch(url,options).then(read),
+    readStateResponse:async state=>state,
     fetch:async(url,options)=>{
       state.fetches.push({url,options});
       if(options?.method==='PUT'){const body=JSON.parse(options.body);state.saved.push(body);return {values:body.values,revision:body.expectedRevision+1};}
@@ -132,6 +133,15 @@ test('a preference conflict leaves the route style visible and does not invent a
   const {context:c,state}=harness();c.fetch=async()=>{throw Error('conflict');};c.changeTheme('kinetic');await c.queue.current;
   assert.equal(c.stored.current.revision,4);assert.equal(state.theme.theme,'kinetic');assert.equal(c.preferenceSaveError.current,'conflict');
   assert.equal(new URLSearchParams(c.location.search).get('style'),'kinetic');
+});
+
+test('a failed preference acknowledgement stops the remaining queue until the cloud version is read',async()=>{
+  const {context:c,state}=harness();const fetch=c.fetch;let calls=0;
+  c.fetch=async()=>{calls++;throw Error('uncertain');};
+  c.persist({favorites:['game-a']});c.persist({favorites:['game-b']});await c.queue.current;
+  assert.equal(calls,1);assert.equal(c.preferencesReady.current,false);assert.equal(c.stored.current.revision,4);
+  c.fetch=fetch;await c.loadPreferences();c.persist({favorites:['game-a']});await c.queue.current;
+  assert.equal(state.saved.length,1);assert.equal(state.saved[0].expectedRevision,8);
 });
 
 
