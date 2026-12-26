@@ -244,3 +244,8 @@
 - 05:39–41　w15-play 五路包含 Chromium、Firefox 真正调用音源、原生回放及暂停续播、明确拒绝声音时的处理，以及 Windows WebKit 无解码时的保存与退出。w16 本次代码已通过 pnpm typecheck、pnpm build、CIRCLE_NODE_TOTAL=5 pnpm build:vercel 和生产包 /api/hub/session 200。增量 lint 279 个文件，现有 5 个警告，无新增警告或错误。WSL Ubuntu 22.04 Node 22.14，233 个测试文件 1624/1624，用时 54.456 秒，见 linux-w16.log。未把 WSL 结果记作原生 Windows 全量。正式站 L 上 liveL-home 用无登录浏览器在 1440×900 与 390×844 访问四个外观，8 次均无横溢和页面脚本异常。
 - 05:41–43　生产构建上的 nw16 通过 390 与 1440 单双人、焦点、改奏还原、取消重开及音视频。nw16-road 在 320 和横屏 844 的两种人数均 3490。nw16-small 320/568/844 无 WebGL 与编码器可改曲、存 WAV。nw16-engines 五组通过对应能力检查，nw16-life 两次真实隐藏保持位置，释放声音，没有半成品。w16-pack 解压 17 项，15 种尺寸、平面、三维、八款沿路游戏及拍照、加载中退出通过。nw16-stand 独立入口与 w16-off 390 断网从含中文空格的路径完成改曲与视频，连同 nw16 手机与桌面共 4 份完整解码，各 8 秒 240 帧、AAC 48kHz、与 WAV 相关 0.999030。README 展示图取自 liveL-home 的 8 张浏览器实站界面，liveK-cloth 样册、liveL 合成时间卡，另有 w11-real 本地飞行与改奏两张。复制 12 张原始 JPG 后逐一比较相同，合计 1,656,533 字节。
 - 05:44　对照 catalog.ts 的 18 个应用及 6 个互动作品核对 README 入口、名称及归档。README、规格索引和十项清单的 57、61、16 个相对路径全部存在，含目录。检查本次 39 个文件清单，文本逐份 UTF-8 复读无异常，Git diff --check 无空白错误，排除 Python 运行缓存。正式部署、别名、数据库健康和主站回归在本机 outputs/v9/RELEASE.md M 行更新。
+
+## N · 行唐三景
+
+- 05:46–49　M 已部署，正式域名与 GitHub 27d3897 一致，Supabase ACTIVE_HEALTHY，公开页与权限 254/254。实飞 57.156 秒与八印三灯 88.69 秒分开完成，来源及解码见 outputs/v9/RELEASE.md。三段来自实站的公开游戏与样册，不含私有数据。
+- 05:54–55　N 仅增加静态分享页与演示媒体。公开版 3,843,070 字节，FFprobe 解码计数 H.264 540×960 共 720 帧、AAC 48 kHz、各 24 秒。screen-node 32/32、pnpm typecheck、pnpm build:vercel 通过。screen-n 的脚本字符串等待方式受到页面 CSP 限制，改用元素属性和媒体状态，保留原策略。scripts/verify-xingtang-reel.py 在本机生产包 screen-n2 390/1440/320/844 均通过实际点按或键盘、播放、三段位置与六条目标地址，390 下载与原件相同。最终部署证据另见本机发布记录。

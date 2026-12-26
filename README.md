@@ -15,6 +15,8 @@
 | [![行唐飞行](docs/screenshots/v9/kite.jpg)](https://dingkang.vercel.app/?app=xilizhuang-koutou&map=kite) | [![风过行唐](docs/screenshots/v9/song.jpg)](https://dingkang.vercel.app/?app=xilizhuang-koutou&map=kite) | [![枣礼样册](docs/screenshots/v9/gift.jpg)](https://dingkang.vercel.app/samples/shanli.html) | [![会面邀请](docs/screenshots/v9/meet.jpg)](https://dingkang.vercel.app/?space=personal#workspace-calendar) |
 | 单人或两人同屏穿过 20 个风圈。 | 点「先试一曲」，改音高，存下配乐。 | 拖动看四层结构，换纸色，下载离线样册。 | 从日历找空档，给对方一张可选时间的邀请卡。 |
 
+**[看 24 秒的《行唐三景》](https://dingkang.vercel.app/samples/xingtang.html)**，随时切到纸鸢、枣礼或乡路，进入相应的游戏和创作工具。
+
 **从西李庄村到口头镇。** 在[全程三维沙盘](https://dingkang.vercel.app/?app=xilizhuang-koutou&map=sandbox)选一站，或跟着[沿路飞览](https://dingkang.vercel.app/?app=xilizhuang-koutou&map=flight)收集三张风景照。玩[蓝印对花](https://dingkang.vercel.app/?app=xilizhuang-koutou&map=indigo)得到的纹样可以印上[立体礼盒](https://dingkang.vercel.app/?space=play&film=gift#motion-studio)，导出模型和短片。飞完纸鸢后点「听这次飞行」，两只纸鸢走过的航道会变成两条旋律。支持视频编码的设备可以直接导出带配乐的 8 秒竖屏 MP4。
 
 **给自己用。** 在工作台输入「我想查论文」并回车，打开知证。用[日历](https://dingkang.vercel.app/?space=personal#workspace-calendar)排跨天值班，用[晚灯](https://dingkang.vercel.app/?app=wandeng-evening)伴读，留一张摘句书签。邀请示例使用虚构时段，选择时间后由收件人自行发送回复。
