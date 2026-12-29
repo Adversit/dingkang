@@ -40,6 +40,7 @@ export function settleGrains(grains, dt) {
 export function soundBox(button, icon) {
   let ctx
   let on = false
+  const playing = new Set()
   function mark() {
     button.setAttribute('aria-pressed', String(on))
     button.innerHTML = on ? icon('sound')+'音效开' : icon('mute')+'音效关'
@@ -52,7 +53,10 @@ export function soundBox(button, icon) {
   }
   function play(notes) {
     if (!on || document.hidden) return
-    if (ctx.state === 'suspended') ctx.resume().catch(unavailable)
+    if (ctx.state === 'suspended') {
+      const active = ctx
+      active.resume().catch(() => { if (active === ctx) unavailable() })
+    }
     notes.forEach((hz,i) => {
       const start = ctx.currentTime + i*.094
       for (const [ratio,volume,decay] of [[1,.14,.46],[2.74,.028,.071]]) {
@@ -64,13 +68,24 @@ export function soundBox(button, icon) {
         amp.gain.exponentialRampToValueAtTime(volume,start+.008)
         amp.gain.exponentialRampToValueAtTime(.0001,start+decay)
         tone.connect(amp).connect(ctx.destination)
+        playing.add(tone)
+        tone.onended = () => playing.delete(tone)
         tone.start(start)
         tone.stop(start+decay+.01)
       }
     })
   }
+  function silence() {
+    for (const tone of playing) {
+      tone.disconnect()
+      tone.stop()
+    }
+    playing.clear()
+    if (on && ctx.state === 'running') void ctx.suspend()
+  }
   function close() {
     on = false
+    silence()
     if (ctx && ctx.state !== 'closed') void ctx.close()
     ctx = null
   }
@@ -85,5 +100,5 @@ export function soundBox(button, icon) {
     mark()
   }
   if (!window.AudioContext) unavailable()
-  return {toggle, play, close, silence(){ if (on && ctx.state === 'running') void ctx.suspend() }}
+  return {toggle, play, close, silence}
 }

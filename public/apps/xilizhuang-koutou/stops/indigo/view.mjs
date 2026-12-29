@@ -11,6 +11,9 @@ const icons = {
   gift:'M2 8h20v4H2zM4 12v9h16v-9M12 8v13M12 8C4 9 4 2 8 3c2 0 3 3 4 5 1-2 2-5 4-5 4-1 4 6-4 5',
   save:'M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5',
   check:'M5 12l5 5 9-10',
+  brush:'M13 14 21 5Q22 1 18 3L8 11M5 13Q9 11 11 15Q13 21 3 20Q5 18 5 13Z',
+  phone:'M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2Zm4 17h2',
+  undo:'M8 5l-5 5 5 5M3 10h10q8 0 8 9',
   flower:'M12 7C7-4 0 7 7 10C-4 13 6 23 10 17C10 26 22 21 17 15C28 13 21 2 16 8C20 0 8 0 12 7ZM14 12a2 2 0 1 1-4 0a2 2 0 1 1 4 0',
 }
 export const icon = name => `<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="${icons[name]}"/></svg>`
@@ -24,7 +27,7 @@ function leaves(side) {
 }
 
 export const markup = `<style>${style}</style>
-  ${leaves('')}${leaves('bottom')}
+  <div class="ind-leaves">${leaves('')}${leaves('bottom')}</div>
   <div class="ind-space">
     <header>
       <button data-action="exit">${icon('back')}返回沙盘</button>
@@ -41,22 +44,42 @@ export const markup = `<style>${style}</style>
           <div class="ind-strip" aria-hidden="true">
             ${'<i><canvas width="120" height="120"></canvas></i>'.repeat(5)}
           </div>
+          <div class="ind-tools" hidden>
+            <button data-action="edit">${icon('brush')}画花边</button>
+            <button data-action="wall" aria-label="预览手机壁纸">${icon('phone')}壁纸</button>
+          </div>
+          <button data-action="cancel" hidden>放弃修改</button>
         </div>
         <p class="ind-instruction" role="status"></p>
         <div class="ind-actions">
           <button data-action="flower" class="ind-main">${icon('flower')}换团花</button>
           <button data-action="left" hidden>${icon('left')}左转</button>
-          <button data-action="right" class="ind-main" hidden>${icon('right')}右转</button>
+          <button data-action="right" hidden>${icon('right')}右转</button>
           <button data-action="hint">${icon('hint')}提示<small>−30</small></button>
           <button data-action="save" class="ind-main" hidden>${icon('save')}保存图片</button>
           <button data-action="gift" hidden>${icon('gift')}做成礼盒</button>
           <button data-action="again" hidden>${icon('right')}再来一幅</button>
+          <button data-action="preset" hidden>${icon('right')}<span></span></button>
+          <button data-action="undo" hidden>${icon('undo')}撤一笔</button>
+          <button data-action="apply" class="ind-main" hidden>${icon('check')}<span>用花边</span></button>
         </div>
         <p class="ind-keys">方向键移动　空格旋转　回车落印</p>
         <div class="ind-swatches" role="group" aria-label="染色">
           <b>染色</b>
           ${dyes.map(({name,ink},i)=>`<button data-dye="${i}" style="--swatch:${ink}"><span>${icon('check')}</span>${name}</button>`).join('')}
         </div>
+        <div class="ind-counts" role="group" aria-label="每边重复次数" hidden>
+          <b>每边</b>
+          ${[4,6,8].map(n=>`<button data-repeats="${n}">${n} 朵</button>`).join('')}
+        </div>
       </section>
     </div>
-  </div>`
+  </div>
+  <dialog class="ind-wall" aria-label="手机壁纸">
+    <canvas width="0" height="0" aria-label="山水窗前的蓝印花布"></canvas>
+    <div>
+      <p aria-live="polite">手机壁纸 · 1440 × 2560</p>
+      <button data-action="download">${icon('save')}保存壁纸</button>
+      <button data-action="close">返回花布</button>
+    </div>
+  </dialog>`

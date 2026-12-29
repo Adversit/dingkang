@@ -1,4 +1,5 @@
-import { distance, nearest } from './rules.mjs'
+import { distance, nearest, pitch, targets, dialRadius } from './rules.mjs'
+import { frameCloth, proof } from './loom.mjs'
 
 const tau = 2 * Math.PI
 const white = '#faf5de'
@@ -271,6 +272,31 @@ function weave(c, tile) {
   c.restore()
 }
 
+function bearing(c, slot, engaged, piece) {
+  const aligned = engaged && slot.turn === piece.turn
+  const brass = aligned ? '#88ffd4' : '#ffd265'
+  const shade = '#061834'
+  c.save()
+  c.translate(slot.x,slot.y)
+  if (engaged) {
+    ring(c,0,0,151,25,shade+'dc')
+    ring(c,0,0,151,3,'#ffe09590')
+    const step = pitch(piece.kind)
+    for (let i=0; i<4; i+=step) {
+      const a = i*Math.PI/2
+      const lit = i===piece.turn
+      dot(c,151*Math.cos(a),151*Math.sin(a),lit ? 17 : 6,lit ? '#fffce4' : '#86b0ca')
+    }
+  }
+  c.rotate(slot.turn*Math.PI/2)
+  c.translate(dialRadius,0)
+  dot(c,1,3,39,shade+'d8')
+  dot(c,0,0,33,brass)
+  ring(c,0,0,34,3,'#fff6c5')
+  carve(c,'M-19 0L18 0 M3 -15 L18 0 L3 15',shade,10)
+  c.restore()
+}
+
 // Cache the relief once per placement. Dragging redraws only a sprite and the scattered dye.
 export function printShop(canvas) {
   const base = fabric(1600)
@@ -279,6 +305,7 @@ export function printShop(canvas) {
   const wash = fabric(240)
   const mask = wash.getContext('2d',{willReadFrequently:true})
   const tile = threads()
+  const stencil = fabric(684)
   const view = canvas.getContext('2d')
   const floor = base.getContext('2d')
   const print = cloth.getContext('2d')
@@ -291,6 +318,12 @@ export function printShop(canvas) {
 
   function prepare(game, dye, refresh = false) {
     if (refresh) paper(floor, dye, game.blossom)
+    print.save()
+    if (game.border) {
+      frameCloth(print,dye,game.border,stencil)
+      print.translate(129,129)
+      print.scale(.742,.742)
+    }
     print.drawImage(base,0,0,1000,1000)
     for (const slot of game.slots) {
       const fixed = game.placed.has(slot.id)
@@ -299,7 +332,7 @@ export function printShop(canvas) {
       figure(print, slot, fixed ? white : '#96e5fa', dye.ink, game.blossom)
       if (aim) ring(print, slot.x, slot.y, 151, 4.5, '#c8f8ff',[7,12])
     }
-    print.globalAlpha = 1
+    print.restore()
     weave(print,tile)
     if (!game.piece) return
     shape.clearRect(0,0,360,360)
@@ -335,7 +368,11 @@ export function printShop(canvas) {
         life:1, fade:1.25+Math.random()*.8, size:4+Math.random()*5, color: i%4 ? white : '#91dbff'})
     }
   }
-  function draw(game, grains, angle, held, impression) {
+  function draw(game, grains, angle, held, impression, editor, dye) {
+    if (editor) {
+      proof(view,dye,editor,stencil)
+      return
+    }
     view.drawImage(cloth, 0, 0, 1000,1000)
     if (impression) {
       view.save()
@@ -373,16 +410,10 @@ export function printShop(canvas) {
       if (near) view.globalAlpha = held ? .84 : .82
       view.drawImage(piece,-180,-180,360,360)
       view.restore()
-      if (near && held) {
-        ring(view,target.x,target.y,155,8,'#fff49b')
-      } else if (near) {
-        view.save()
-        view.translate(p.x,p.y)
-        view.rotate(target.turn * Math.PI/2)
-        ring(view,0,0,155,4,'#ffce64',[5,11])
-        carve(view,'M164 -21 L193 0 L164 21Z','#ffcf55')
-        view.restore()
-      } else {
+      if (p.kind !== 'flower') {
+        for (const slot of targets(game)) bearing(view,slot,near && slot===target,p)
+      } else if (near) ring(view,target.x,target.y,155,8,'#fff49b')
+      if (!near) {
         ring(view,p.x,p.y,158,held ? 5 : 3,'#ffd470',[14,18])
         for (let i=0; i<4; i++) {
           const a = i*Math.PI/2
@@ -398,7 +429,7 @@ export function printShop(canvas) {
   }
 
   function dispose() {
-    for (const surface of [base,cloth,piece,tile,wash,canvas]) surface.width = 0
+    for (const surface of [base,cloth,piece,tile,wash,canvas,stencil]) surface.width = 0
   }
   return { prepare, draw, dispose, cloth, transfer }
 }
