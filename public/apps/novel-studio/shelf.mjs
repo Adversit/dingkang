@@ -65,6 +65,8 @@ new ResizeObserver(updateProgress).observe(section);
 function turn(n,initial=false) {
   index=n;
   const ch=story.chapters[n];
+  byId('trailer').href='trailer.html?book='+story.id+'&chapter='+(n+1);
+  byId('trailer').hidden=false;
   byId('by').textContent=story.genre+' · '+story.count.toLocaleString('zh-CN')+' 字 · AI 创作';
   const heading=element('h2');
   const label=element('span');
@@ -127,6 +129,7 @@ async function select(locationData) {
   const {book,index:n}=locationData || {book:shelf[0],index:0};
   current=book;
   story=null;
+  byId('trailer').hidden=true;
   index=n;
   byId('name').textContent=book.title;
   byId('by').textContent=book.genre+' · '+book.length+' 章 · AI 创作';

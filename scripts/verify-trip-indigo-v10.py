@@ -217,14 +217,25 @@ def play(page,root,cdp,record):
     if not record['audio']:
         expect(sound).to_be_disabled()
     else:
+        # Start the meter at the click. The two chimes can finish before an
+        # overloaded browser returns the Playwright input acknowledgement.
+        sound.evaluate("""button=>button.addEventListener('click',()=>{
+          window.chimeProbe=new Promise(resolve=>{
+            const start=performance.now();
+            function measure(){
+              const v=peak(), elapsed=performance.now()-start;
+              if(v>.001||elapsed>2500){
+                resolve({v,elapsed,notes:log.notes,states:[...meters.keys()].map(c=>c.state)});
+              }else requestAnimationFrame(measure);
+            }
+            requestAnimationFrame(measure);
+          });
+        },{capture:true,once:true})""")
         press(sound)
         expect(sound).to_have_attribute('aria-pressed','true')
-        measured = board.evaluate("""async()=>{for(let i=0; i<30; i++){
-          await new Promise(requestAnimationFrame);
-          const v=peak();
-          if(v>.001)return v;
-        }return 0}""")
-        assert measured>.001, measured
+        probe = board.evaluate("()=>window.chimeProbe")
+        measured = probe['v']
+        assert measured>.001, probe
         record['peak'] = round(measured,3)
     snap(root,'first')
     if not cdp:

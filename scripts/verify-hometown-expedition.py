@@ -732,6 +732,43 @@ def background(t):
         print('real switch', origin, snapshot, read('[position(),renderCount,scoreMeter[0].notes]'))
 
 
+def keys(t):
+    """Control the character from the actual embedded game with no account."""
+    t.start()
+    assert not t.direct
+    key = t.page.keyboard
+    compass = t.el('.bell-course')
+    heading = compass.get_attribute('style')
+    assert heading and 'rotate' in heading
+    key.down('q')
+    try:
+        expect(compass).not_to_have_attribute('style', heading)
+    finally:
+        key.up('q')
+    key.press('r')
+    t.shot('center', 720)
+    key.press('Space')
+    t.shot('jump', 260)
+    key.down('w')
+    try:
+        expect(t.el('.bell-do')).to_have_text('对话', timeout=33000)
+    finally:
+        key.up('w')
+    t.shot('walked')
+    key.press('f')
+    expect(t.btn('take')).to_be_focused()
+    key.press('Enter')
+    expect(t.el('.bell-task')).to_contain_text('小驴')
+    key.press('m')
+    expect(t.btn('to-sandbox')).to_be_visible()
+    t.shot('bag')
+    key.press('Escape')
+    expect(t.el('.bell-dialog[open]')).to_have_count(0)
+    expect(t.el('.bell-world')).to_be_focused()
+    t.shot('return')
+
+
+
 def run():
     parser = argparse.ArgumentParser()
     parser.add_argument('--base', required=True)
@@ -740,6 +777,7 @@ def run():
     parser.add_argument('--cases', nargs='+', default=['manual'])
     opt = parser.parse_args()
     cases = {
+        'keys': (keys, 1440, 900, {}),
         'background': (background, 1440, 900, {}),
         'taps': (taps, 390, 844, {}),
         'routes': (routes, 390, 844, {}),

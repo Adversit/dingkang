@@ -87,7 +87,7 @@ function setup(t,mode='ok'){
       this.cancel?.(new DOMException('closed','AbortError'));
     }
   };
-  const run=input=>encodeMp4(720,1280,()=>state.drawn++,controller.signal,n=>state.progress.push(n),input);
+  const run=(input,duration)=>encodeMp4(720,1280,()=>state.drawn++,controller.signal,n=>state.progress.push(n),input,duration);
   return {state,controller,run};
 }
 
@@ -166,3 +166,38 @@ for(const mode of ['codec','pending','encode','no-config','wrong-channels','gap'
     assert.ok(!state.progress.includes(1));
   });
 }
+
+for(const mode of ['ok','priming'])test('independent 8 / 16 / 24 second clocks, with and without sound: '+mode,async t=>{
+  const {run,state}=setup(t,mode);
+  const seconds=[16,8,24,16];
+  const data=await Promise.all(seconds.map((duration,i)=>
+    run(i===3?undefined:new Float32Array(48000*duration).fill(.25),duration)));
+  assert.equal(state.opened,state.closed);
+  assert.equal(state.released,3);
+  assert.equal(state.drawn,64*30);
+  for(const [i,video] of data.entries()){
+    const bytes=Buffer.from(await video.arrayBuffer());
+    const duration=seconds[i];
+    const ticks=duration*30000;
+    for(const box of ['mvhd','mdhd'])assert.equal(bytes.readUInt32BE(bytes.indexOf(box)+20),ticks);
+    assert.equal(bytes.readUInt32BE(bytes.indexOf('tkhd')+24),ticks);
+    assert.equal(bytes.readUInt32BE(bytes.indexOf('stts')+12),duration*30);
+    assert.equal(bytes.includes('mp4a'),i!==3);
+    if(i===3)continue;
+    const second=name=>bytes.indexOf(name,bytes.indexOf(name)+4);
+    assert.equal(bytes.readUInt32BE(second('tkhd')+24),ticks);
+    assert.equal(bytes.readUInt32BE(second('mdhd')+20),duration*48000+(mode==='priming'?1024:0));
+    if(mode==='priming')assert.equal(bytes.readUInt32BE(bytes.indexOf('elst')+12),ticks);
+    else assert.ok(!bytes.includes('elst'));
+  }
+});
+
+test('duration must match a supported whole clip and the PCM before any frame is opened',async t=>{
+  const {run,state}=setup(t);
+  for(const duration of [0,null,9,-8,Infinity,NaN,'8',25,16.1]){
+    await assert.rejects(run(undefined,duration),RangeError);
+  }
+  await assert.rejects(run(pcm(),16),RangeError);
+  await assert.rejects(run(new Float32Array(48000*16),24),RangeError);
+  assert.equal(state.opened+state.drawn,0);
+});

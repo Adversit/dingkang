@@ -58,7 +58,8 @@ def visit(browser, args, width, theme):
         gallery.shot(page, tag + '-gallery')
         navigation = area.get_by_role('navigation', name='已发布的作品')
         targets = [link.get_attribute('href') for link in navigation.get_by_role('link').all()]
-        assert works.SHELF in targets and '/studio/foil' in targets
+        trailer = '/apps/novel-studio/trailer.html'
+        assert works.SHELF in targets and '/studio/foil' in targets and trailer in targets
         for path in targets:
             assert path.startswith(('/apps/', '/studio/')) and urlsplit(path).path == path
             if path == works.SHELF:
@@ -66,8 +67,13 @@ def visit(browser, args, width, theme):
             with ctx.expect_page() as opened:
                 gallery.click(navigation.locator('a[href="' + path + '"]'), width)
             child = opened.value
-            expect(child).to_have_url(args.base + path, timeout=35000)
+            destination = path + ('?book=whale&chapter=1' if path == trailer else '')
+            expect(child).to_have_url(args.base + destination, timeout=35000)
             child.wait_for_load_state('domcontentloaded')
+            if path == trailer:
+                expect(child.locator('#title')).to_have_value('九楼的鲸')
+                expect(child.locator('#export')).to_be_enabled()
+                assert child.evaluate("window.opener===null&&document.referrer===''")
             if path == '/studio/foil':
                 expect(child.locator('iframe').first).to_be_attached()
                 expect(child.locator('body')).to_contain_text('下载互动请柬')

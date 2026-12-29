@@ -90,6 +90,11 @@ function tram(c,t){
   c.save();
   c.translate(392+Math.sin(t*.147-1.1)*232,720-Math.sin(t*.147-1.1)*24);
   c.rotate(-.105);
+  tramBody(c);
+  c.restore();
+}
+
+export function tramBody(c){
   for(const x of [-92,-76,56,79]) dot(c,x,-7,12,'#10213f');
   box(c,-151,-27,55,8,'#132745');
   for(const x of [-305,-124]) {
@@ -117,7 +122,6 @@ function tram(c,t){
   spark(c,135,-23,14,'#fffdd1');
   dot(c,135,-23,5,'#ffffff');
   stroke(c,'M-5 -88L-41 -118L8 -141 M-56 -141H33','#0e2346',3);
-  c.restore();
 }
 
 function ridge(c) {

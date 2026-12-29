@@ -1,7 +1,6 @@
 const FPS = 30;
-const FRAMES = FPS * 8;
 const TIMESCALE = 30_000;
-const DURATION = FRAMES * (TIMESCALE / FPS);
+type Seconds = 8 | 16 | 24;
 const timestamp = (i:number) => Math.round(i * 1_000_000 / FPS);
 
 function config(width:number, height:number):VideoEncoderConfig {
@@ -23,7 +22,6 @@ export async function canEncodeMp4(width:number, height:number):Promise<boolean>
 }
 
 const AUDIO_RATE = 48_000;
-const PCM_LENGTH = AUDIO_RATE * FRAMES / FPS;
 const AAC_FRAME = 1024;
 const aacConfig = {
   codec:'mp4a.40.2', numberOfChannels:1, sampleRate:AUDIO_RATE,
@@ -124,7 +122,7 @@ async function encodeAac(pcm:Float32Array, signal:AbortSignal):Promise<AudioTrac
   signal.addEventListener('abort',close,{once:true});
   try {
     encoder.configure(aacConfig);
-    // The whole clip is 375 complete AAC-LC frames. Flush once to avoid padding between blocks.
+    // Each eight seconds uses 375 complete AAC-LC frames. Flush once to avoid padding.
     for (let i=0;i<pcm.length;i+=AAC_FRAME) {
       signal.throwIfAborted();
       const frame = new AudioData({
@@ -146,7 +144,7 @@ async function encodeAac(pcm:Float32Array, signal:AbortSignal):Promise<AudioTrac
     // Compare in PCM units: each packet spans a non-integral number of microseconds.
     const position = (chunk:EncodedAudioChunk)=>Math.round(chunk.timestamp*AUDIO_RATE/1_000_000);
     const trim = -position(chunks[0]);
-    if (trim<0 || chunks.length*AAC_FRAME<PCM_LENGTH+trim ||
+    if (trim<0 || chunks.length*AAC_FRAME<pcm.length+trim ||
         chunks.some((chunk,i)=>!chunk.byteLength || position(chunk)+trim!==i*AAC_FRAME)) {
       throw new Error('AAC 配乐缺帧或时间顺序异常。');
     }
@@ -184,9 +182,10 @@ function sampleTable(entry:Uint8Array, sizes:number[], step:number, offset:numbe
   return box('stbl',stsd,stts,stss,stsc,stsz,stco);
 }
 
-function mux(width:number, height:number, samples:Sample[], audio?:AudioTrack):Blob {
+function mux(width:number, height:number, samples:Sample[], seconds:Seconds, audio?:AudioTrack):Blob {
+  const duration = TIMESCALE * seconds;
   const decoder = samples[0]?.decoder;
-  if (samples.length!==FRAMES || samples[0].chunk.type!=='key' || !decoder?.description) {
+  if (samples.length!==seconds*FPS || samples[0].chunk.type!=='key' || !decoder?.description) {
     throw new Error('视频帧不完整或缺少 H.264 解码配置。');
   }
   const record = configBytes(decoder.description);
@@ -212,9 +211,9 @@ function mux(width:number, height:number, samples:Sample[], audio?:AudioTrack):B
 
   const ftyp = box('ftyp',text('isom'),u32(512),text('isomiso2avc1mp41'));
   const identity = u32(0x10000,0,0,0,0x10000,0,0,0,0x40000000);
-  const clock = u32(0,0,TIMESCALE,DURATION);
+  const clock = u32(0,0,TIMESCALE,duration);
   const mvhd = full('mvhd',0,clock,u32(0x10000),u16(0x100),zeros(10),identity,zeros(24),u32(audio?3:2));
-  const tkhd = full('tkhd',3,u32(0,0,1,0,DURATION),zeros(16),identity,u32(width*65536,height*65536));
+  const tkhd = full('tkhd',3,u32(0,0,1,0,duration),zeros(16),identity,u32(width*65536,height*65536));
   const mdhd = full('mdhd',0,clock,u16(0x55c4,0)); // language "und"
   const hdlr = full('hdlr',0,u32(0),text('vide'),zeros(12),text('VideoHandler\0'));
   const vmhd = full('vmhd',1,zeros(8));
@@ -234,14 +233,14 @@ function mux(width:number, height:number, samples:Sample[], audio?:AudioTrack):B
     if (!audio || !mp4a) return box('moov',mvhd,video);
 
     const length = audioSizes.length*AAC_FRAME;
-    const soundHeader = full('tkhd',3,u32(0,0,2,0,DURATION),zeros(12),u16(0x100,0),identity,zeros(8));
+    const soundHeader = full('tkhd',3,u32(0,0,2,0,duration),zeros(12),u16(0x100,0),identity,zeros(8));
     const soundClock = full('mdhd',0,u32(0,0,AUDIO_RATE,length),u16(0x55c4,0));
     const handler = full('hdlr',0,u32(0),text('soun'),zeros(12),text('SoundHandler\0'));
     const soundTable = sampleTable(mp4a,audioSizes,AAC_FRAME,offset);
     const soundInfo = box('minf',full('smhd',0,u32(0)),dinf,soundTable);
     // Some encoders emit priming packets before zero. Keep them for decoding but edit them out of playback.
-    const edit = length===PCM_LENGTH ? zeros(0)
-      : box('edts',full('elst',0,u32(1,DURATION,audio.trim,0x10000)));
+    const edit = length===seconds*AUDIO_RATE ? zeros(0)
+      : box('edts',full('elst',0,u32(1,duration,audio.trim,0x10000)));
     const sound = box('trak',soundHeader,edit,box('mdia',soundClock,handler,soundInfo));
     return box('moov',mvhd,video,sound);
   }
@@ -262,11 +261,13 @@ function mux(width:number, height:number, samples:Sample[], audio?:AudioTrack):B
 export async function encodeMp4(
   width:number, height:number,
   draw:(ctx:CanvasRenderingContext2D,seconds:number)=>void,
-  signal:AbortSignal, progress:(ratio:number)=>void, pcm?:Float32Array,
+  signal:AbortSignal, progress:(ratio:number)=>void, pcm?:Float32Array, seconds:Seconds=8,
 ):Promise<Blob> {
   signal.throwIfAborted();
-  if (pcm!==undefined && (!(pcm instanceof Float32Array) || pcm.length!==PCM_LENGTH || !pcm.every(Number.isFinite))) {
-    throw new RangeError('配乐须为完整的 8 秒、48 kHz 单声道 PCM。');
+  if (seconds!==8 && seconds!==16 && seconds!==24) throw new RangeError('视频时长可选 8、16 或 24 秒。');
+  const frames = seconds * FPS;
+  if (pcm!==undefined && (!(pcm instanceof Float32Array) || pcm.length!==seconds*AUDIO_RATE || !pcm.every(Number.isFinite))) {
+    throw new RangeError(`配乐须为完整的 ${seconds} 秒、48 kHz 单声道 PCM。`);
   }
   const supported = await canEncodeMp4(width,height);
   signal.throwIfAborted();
@@ -295,7 +296,7 @@ export async function encodeMp4(
   signal.addEventListener('abort',close,{once:true});
   try {
     encoder.configure(config(width,height));
-    for (let i=0;i<FRAMES;i++) {
+    for (let i=0;i<frames;i++) {
       signal.throwIfAborted();
       if (ctx.reset) ctx.reset();
       else canvas.width=width;
@@ -315,10 +316,10 @@ export async function encodeMp4(
         await encoder.flush();
         signal.throwIfAborted();
         if (failure) throw failure;
-        if (i+1<FRAMES) progress(audioShare+(1-audioShare)*(i+1)/FRAMES);
+        if (i+1<frames) progress(audioShare+(1-audioShare)*(i+1)/frames);
       }
     }
-    const blob = mux(width,height,samples,audio);
+    const blob = mux(width,height,samples,seconds,audio);
     progress(1);
     signal.throwIfAborted();
     return blob;
