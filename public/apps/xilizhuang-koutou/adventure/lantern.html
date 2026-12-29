@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="zh-CN" class="lit">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>一盏行唐 · 枣铃赶集</title>
+<style>
+* {box-sizing:border-box}
+:root {
+  --ink:#132e44; --coal:#311e29; --cream:#ffebbd; --red:#c13a23;
+  --paper:url(#silk); --motif:#125671; --cut:#143b52;
+  --length:clamp(86px,min(33vw,(100dvh - 217px)*.31),208px);
+  --a:0deg;
+  font:16px/1.6 "Microsoft YaHei","PingFang SC",sans-serif;
+}
+:root.lit { --motif:#ac3123; --cut:#542032; --paper:url(#glow) }
+body {margin:0;color:#ffeece;background:#102838}
+#defs {position:absolute;width:0;height:0;overflow:hidden}
+main {
+  min-height:100dvh;display:flex;flex-direction:column;align-items:center;
+  background:
+    radial-gradient(ellipse at 50% 47%,#357d8c,transparent 65%),
+    linear-gradient(#172634,#193545 48%,#071d29);
+  position:relative;isolation:isolate;overflow:hidden;
+}
+main::before, main::after {
+  position:absolute;content:"";inset:0;z-index:-1;pointer-events:none;
+}
+main::before {
+  background:radial-gradient(closest-side, #ffca5899, #f97c3533 61%, transparent 99%);
+  opacity:0;transition:opacity 420ms;
+}
+main::after {
+  background:radial-gradient(ellipse at 7% 35%,#ffb25652 0 1%,transparent 8%),
+             radial-gradient(ellipse at 98% 66%,#f58f4944 1%,transparent 9%);
+  filter:blur(13px);
+}
+.lit main::before {opacity:1}
+h1,h2,p {margin:0;text-wrap:balance}
+header {padding:25px 10px 0;display:grid;place-items:center;gap:7px}
+header h1 {font:700 clamp(25px,4vmin,44px)/1.4 "STKaiti",KaiTi,"Songti SC",serif;letter-spacing:.14em}
+header p {font-size:15px;color:#f4c899}
+#sky {position:absolute;inset:0;width:100%;height:100%;z-index:-1;color:#132837}
+#sky circle {fill:#ffe6a7}
+.scene {
+  flex:1;width:100%;display:grid;place-items:center;perspective:1070px;
+  min-height:calc(var(--length)*2.89);isolation:isolate;overflow:hidden;touch-action:pan-y;
+  cursor:grab;user-select:none;-webkit-user-select:none;
+}
+.scene:active {cursor:grabbing}
+:root:not(.frame) .scene::after {
+  content:"";position:absolute;top:4px;left:50%;transform:translateX(-50%) rotate(45deg);
+  width:9px;height:9px;background:#ffd595;border:2px solid #cd5624;
+}
+.drum {
+  width:var(--length);height:calc(var(--length)*2);position:relative;
+  transform-style:preserve-3d;
+  transform:translateZ(calc(var(--length)*-.8660254)) rotateX(-6deg) rotateY(var(--a));
+  transition:transform 600ms cubic-bezier(.19,.75,.26,1.04);
+}
+.held .drum {transition:none}
+.facet {
+  position:absolute;inset:0;width:100%;height:100%;
+  transform:rotateY(calc(var(--i)*60deg)) translateZ(calc(var(--length)*.8660254));
+  backface-visibility:hidden;
+}
+.hex {
+  width:200%;height:86.60254%;position:absolute;left:-50%;top:-43.30127%;
+  clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);
+  background:repeating-radial-gradient(closest-side,#512420 0 25%,#a45025 26% 28%,#59251c 29% 76%,#ffbd56 77% 79%,#742817 80% 100%);
+  transform:rotateX(90deg);
+}
+.hex.low{top:56.69873%;transform:rotateX(-90deg)}
+.thread,.fringe {position:absolute;left:50%;transform:translateX(-50%);pointer-events:none}
+.thread {background:#dd683a;width:3px;bottom:100%;height:142%;box-shadow:1px 0 #ffcf65}
+.fringe {width:20%;top:100%;height:25%}
+h2 {font:700 21px/1.3 "STKaiti",KaiTi,serif;letter-spacing:.08em}
+.caption {max-width:min(93%,35em);text-align:center;z-index:1;display:grid;gap:4px;color:var(--cream)}
+.caption p {font-size:16px;line-height:1.6}
+nav {display:flex;gap:9px;padding:14px 10px max(19px,env(safe-area-inset-bottom));align-items:center}
+button {
+  font:inherit;font-weight:600;display:inline-grid;place-items:center;min-height:46px;min-width:46px;
+  padding:0 20px;border-radius:26px;background:#204554cc;color:#ffe8b7;border:1px solid #b8b484;
+  cursor:pointer;touch-action:manipulation;
+}
+button:hover {background:#396679}
+button:active {transform:scale(.94)}
+button:focus-visible,.scene:focus-visible {outline:3px solid #99ffff;outline-offset:-4px}
+#light {background:#ffdc8b;color:#623018;min-width:108px}
+.turn {padding:0}
+.turn svg {width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2}
+.print {display:none}
+.frame header,.frame #print {display:none}
+.frame {--length:clamp(70px,min(33vw,(100dvh - 124px)*.339),160px)}
+@media(max-width:420px){nav{gap:6px}button:not(.turn){padding:0 13px}}
+@media(max-width:365px){
+  nav{gap:5px}
+  #light{min-width:80px}
+  button:not(.turn){padding-inline:10px}
+}
+@media(max-height:570px){
+  nav {padding:8px 8px max(7px,env(safe-area-inset-bottom))}
+  header {padding-top:2px}
+  header p {display:none}
+  .caption {gap:0}
+  :root{--length:clamp(61px,min(31vw,(100dvh - 159px)*.329),163px)}
+  .frame{--length:clamp(56px,min(32vw,(100dvh - 120px)*.333),154px)}
+  h2{font-size:18px}
+  .caption p{font-size:15px}
+}
+@media(prefers-reduced-motion:reduce){.drum,main::before{transition:none}}
+@page {size:A4 landscape;margin:12mm}
+@media print {
+  * {print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  :root, :root.lit{color-scheme:light;background:white;--paper:#fff6d8;--motif:#134a67;--cut:#102e54}
+  body {color:#112e4c;background:white;font-size:11pt}
+  .print, .print h2, .print #pattern text, #defs text, #pattern .tab {font-family:"Microsoft YaHei","PingFang SC",sans-serif;font-weight:400}
+  #defs text {font-size:32px}
+  main {display:none}
+  .print {margin:0 auto;width:256mm;display:block;padding-top:2mm}
+  .print h2 {font-size:19pt;border-bottom:.5mm solid #155075;padding-bottom:2mm}
+  .print p {margin:4mm 0;line-height:1.45}
+  #pattern {display:flex;width:256mm;margin:8mm 0 5mm;position:relative;outline:.22mm solid #193859}
+  #pattern svg {width:41mm;height:82mm;flex:none}
+  .tab {width:10mm;writing-mode:vertical-rl;text-align:center;line-height:10mm;font:12pt/10mm serif;letter-spacing:.34em}
+  .fold {position:absolute;height:90mm;top:-4mm;border-left:1px dashed #697d83}
+  .seal {display:flex;justify-content:space-between;align-items:center;border-top:.4mm solid #193859;margin:5mm 0 0}
+  .slips {display:grid;grid-template-columns:repeat(3,1fr);margin:4mm 0 0;gap:3mm}
+  .slips span {border:.29mm dashed #647780;display:block;padding:3mm;font-size:10pt}
+  .measure {border-inline:.3mm solid;border-top:.3mm solid;width:50mm;display:block;text-align:center}
+}
+</style>
+</head>
+<body>
+<svg id="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <radialGradient id="glow" r=".71">
+    <stop stop-color="#ffffc7"/><stop offset=".38" stop-color="#ffe498"/>
+    <stop offset=".74" stop-color="#ffb34e"/><stop offset=".94" stop-color="#e3732d"/>
+    <stop offset="1" stop-color="#b34729"/>
+  </radialGradient>
+  <linearGradient id="silk" x2=".77" y2="1">
+    <stop stop-color="#7caaa8"/><stop offset=".28" stop-color="#d9e3ca"/>
+    <stop offset=".62" stop-color="#dae9d2"/><stop offset="1" stop-color="#7cbecc"/>
+  </linearGradient>
+  <path id="blossom" d="M0 -2C-16 -18 -7 -26 0 -16C7 -26 16 -18 0 -2Z"/>
+  <g id="flower">
+    <use href="#blossom"/><use href="#blossom" transform="rotate(72)"/>
+    <use href="#blossom" transform="rotate(144)"/><use href="#blossom" transform="rotate(216)"/>
+    <use href="#blossom" transform="rotate(288)"/><circle r="3"/>
+  </g>
+  <g id="star">
+    <path d="M0-10Q2-1 9 0Q2 1 0 10Q-1 2-9 0Q-1-2 0-10"/>
+  </g>
+  <pattern id="weave" patternUnits="userSpaceOnUse" width="40" height="28">
+    <path fill="#aa4323" d="M0 0H40V28H0z"/>
+    <path fill="none" stroke="#fcd293" stroke-width="2" d="M-20 14L0 1L20 14L40 1L60 14L40 27L20 14L0 27z"/>
+    <path fill="#ffd07c" d="M-10 14L0 7L10 14L0 21zM30 14L40 7L50 14L40 21z"/>
+  </pattern>
+  <path id="edge" d="M18 65Q42 66 43 43H196Q198 63 222 65V412Q198 414 196 435H43Q42 416 18 412Z"/>
+  <g id="cloud" fill="none" stroke-width="4" stroke-linecap="round">
+    <path d="M-49 0H20Q51 -2 37 -16Q30 -24 23 -17Q7 -48 -10 -18H-22Q-31 -18 -31 -11Q-31 -6 -25 -6H-1M-16 8H41"/>
+  </g>
+  <g id="paper">
+    <rect width="240" height="480" fill="var(--paper)"/>
+    <rect width="240" height="29" fill="url(#weave)"/>
+    <rect y="451" width="240" height="29" fill="url(#weave)"/>
+    <path d="M0 0H240V5H0ZM0 475H240V480H0ZM0 25H240V34H0ZM0 445H240V453H0ZM0 28H9V450H0ZM231 28H240V450H231Z" fill="var(--cut)"/>
+    <use href="#edge" fill="none" stroke="var(--motif)" stroke-width="4"/>
+    <use href="#edge" fill="none" stroke="var(--motif)" stroke-width="1.5" transform="translate(-5.5 -5.6) scale(1.046 1.024)"/>
+    <g fill="var(--motif)">
+      <use href="#flower" transform="translate(26 49) scale(.57)"/>
+      <use href="#flower" transform="translate(214 49) scale(.57)"/>
+      <use href="#flower" transform="translate(26 428) scale(.57)"/>
+      <use href="#flower" transform="translate(214 428) scale(.57)"/>
+    </g>
+    <circle cx="120" cy="172" r="89" fill="#fff6c2" opacity=".42"/>
+    <g stroke="var(--motif)" opacity=".68">
+      <use href="#cloud" transform="translate(53 129) scale(.63)"/>
+      <use href="#cloud" transform="translate(171 148) scale(.84)"/>
+    </g>
+    <g fill="var(--motif)">
+      <use href="#star" x="131" y="106"/><use href="#star" x="209" y="193"/>
+      <use href="#star" x="36" y="217"/><use href="#star" x="56" y="94"/>
+      <path d="M18 303L31 289L41 292L73 253L100 282L124 268L147 282L180 233L211 263L222 259V335H18Z" opacity=".35"/>
+    </g>
+  </g>
+  <g id="grass" fill="var(--cut)">
+    <path d="M18 333Q61 306 123 327Q176 348 222 318V366H18Z"/>
+    <path d="M21 346Q20 312 48 280Q41 306 32 324Q54 300 65 300Q43 319 42 348ZM222 346Q220 309 199 284Q202 309 211 324Q192 311 181 314Q202 332 207 347Z"/>
+    <g stroke="#ecae6e" stroke-width="3" fill="none" stroke-linecap="round">
+      <path d="M62 341H142M125 349H177M80 355H115"/>
+    </g>
+    <path d="M30 390H73M167 390H210" stroke="var(--motif)" stroke-width="3"/>
+    <use href="#flower" transform="translate(48 390)scale(.59)"/>
+    <use href="#flower" transform="translate(192 390)scale(.59)"/>
+  </g>
+  <g id="cloth">
+    <path fill="var(--cut)" d="M42 320L49 172H57L61 321ZM174 323L177 169H187L194 327Z"/>
+    <path d="M24 180Q126 193 216 174" fill="none" stroke="var(--cut)" stroke-width="5"/>
+    <path d="M65 179Q114 185 172 178L165 273Q112 286 73 273Z" fill="var(--motif)"/>
+    <g fill="#ffe5a2">
+      <use href="#flower" transform="translate(119 228)scale(1.4)"/>
+      <use href="#star" x="83" y="211"/><use href="#star" x="153" y="243"/>
+      <use href="#star" x="151" y="209"/><use href="#star" x="86" y="247"/>
+    </g>
+    <path d="M70 192Q120 199 168 192M75 264Q115 272 164 264" stroke="#ffd16c" fill="none" stroke-width="4"/>
+    <path d="M64 301Q112 316 175 301L163 332H76Z" fill="var(--cut)"/>
+  </g>
+  <path id="swallow" d="M8 19Q30 17 42 31Q67 18 93 0Q83 24 54 37L64 45L57 48L64 59L45 50Q47 71 31 90Q30 60 27 47L0 62L17 42L2 32L27 35Z"/>
+  <g id="birds">
+    <g fill="var(--cut)">
+      <use href="#swallow" transform="translate(48 142)rotate(10)scale(1.38)"/>
+      <use href="#swallow" transform="translate(187 218)scale(-.89 .89)"/>
+    </g>
+    <path fill="var(--motif)" d="M28 327Q82 260 164 301Q196 312 209 275L222 311V340H27Z"/>
+    <path fill="none" stroke="#ffc464" stroke-width="4" d="M36 322Q97 276 144 309Q184 328 208 304"/>
+  </g>
+  <g id="dates">
+    <path d="M73 329Q116 289 101 244L80 208L55 201L39 169L62 188L81 193L70 165L74 143L85 171L94 205L117 229L144 206L159 173L186 157L166 185L158 209L190 194L173 213L131 240L126 278L145 327Z" fill="var(--cut)"/>
+    <g fill="var(--motif)">
+      <path d="M83 179Q109 160 104 136Q113 155 112 167Q127 145 154 160Q135 176 83 179M155 183Q123 174 116 197Q144 203 155 183M89 200Q66 214 53 238Q76 231 89 200M142 222Q164 256 187 245Q176 224 142 222"/>
+      <ellipse cx="73" cy="143" rx="11" ry="16" transform="rotate(-17 73 143)"/>
+      <ellipse cx="120" cy="184" rx="10" ry="14" transform="rotate(25 120 184)"/>
+      <ellipse cx="52" cy="213" rx="12" ry="15" transform="rotate(30 52 213)"/>
+      <ellipse cx="193" cy="212" rx="11" ry="14" transform="rotate(-32 193 212)"/>
+      <ellipse cx="159" cy="246" rx="10" ry="14"/>
+      <ellipse cx="173" cy="152" rx="10" ry="14"/>
+    </g>
+    <g fill="#ffe7a1">
+      <circle cx="69" cy="138" r="3"/><circle cx="118" cy="178" r="3"/>
+      <circle cx="49" cy="209" r="3"/><circle cx="187" cy="208" r="3"/>
+      <circle cx="155" cy="241" r="3"/><circle cx="170" cy="147" r="3"/>
+    </g>
+  </g>
+  <g id="bridge">
+    <path d="M25 266Q118 157 213 266V304H189Q124 210 48 304H25Z" fill="var(--cut)"/>
+    <path d="M27 262Q115 151 211 261M32 239Q113 129 208 241" stroke="var(--motif)" stroke-width="7" fill="none"/>
+    <path d="M39 229V282M69 198V246M104 183V230M137 183V232M172 201V243M199 222V269" stroke="var(--cut)" stroke-width="6"/>
+    <circle fill="var(--motif)" cx="108" cy="173" r="7"/>
+    <circle fill="var(--motif)" cx="135" cy="173" r="7"/>
+    <g fill="none" stroke="var(--motif)" stroke-width="4" stroke-linecap="round">
+      <path d="M62 305H146M89 316H188M78 288H191M64 330H114"/>
+    </g>
+    <path d="M95 266Q110 254 127 265L145 283H77ZM105 262V235L140 261Z" fill="var(--motif)"/>
+  </g>
+  <g id="donkey">
+    <path fill="var(--cut)" d="M38 293Q27 244 57 231Q63 228 80 227H108Q143 224 151 189L169 195L157 241Q151 258 146 274L159 319H146L132 280L117 327H106L116 266H81L94 324H83L68 277L55 319H43L55 254Q36 267 48 290L35 309Q30 298 38 293"/>
+    <path d="M155 195Q125 160 133 138Q153 141 162 180Q169 142 190 137Q192 162 171 181Q192 193 203 215Q209 242 179 232L156 218L148 208Z" fill="var(--cut)"/>
+    <path d="M137 209Q140 227 162 227M174 214L190 201" fill="none" stroke="#f18b41" stroke-width="5"/>
+    <circle cx="175" cy="199" r="4" fill="#fff0b6"/><circle cx="154" cy="237" r="7" fill="#ffb031"/>
+    <path d="M71 214H119V251Q91 261 72 251Z" fill="var(--motif)" stroke="#ffb65b" stroke-width="2"/>
+    <g fill="#ffe4a1"><use href="#flower" transform="translate(95 235)scale(.77)"/></g>
+  </g>
+  <g id="stage">
+    <path d="M24 195Q75 210 109 162H131Q171 207 216 195Q202 232 158 223H80Q34 230 24 195Z" fill="var(--cut)"/>
+    <path d="M35 209Q80 225 119 181Q161 222 205 209" stroke="#fac771" stroke-width="4" fill="none"/>
+    <path d="M42 215V326H58V215ZM182 215V325H198V215ZM69 220V294H80V220ZM159 220V294H170V220Z" fill="var(--motif)"/>
+    <path d="M39 295H200V325H39Z" fill="var(--cut)"/>
+    <path d="M41 299H199M41 313H199" stroke="#ffce77" stroke-width="4"/>
+    <path d="M37 292Q124 244 202 292M49 224H192V244Q107 236 49 246Z" fill="var(--motif)"/>
+    <path d="M140 282Q126 265 141 247Q157 259 143 282L151 296H127ZM100 282Q84 262 98 247Q117 255 103 282L115 296H90Z" fill="var(--cut)"/>
+    <circle cx="145" cy="256" r="8" fill="#ffcc8a"/><circle cx="101" cy="256" r="7" fill="#fff1a1"/>
+    <path d="M92 226H148V243H92Z" fill="var(--cut)"/>
+    <path d="M103 234H137" stroke="#fbd67f" stroke-width="5"/>
+    <g fill="var(--motif)"><use href="#flower" transform="translate(71 158)scale(.77)"/><use href="#flower" transform="translate(174 160)scale(.73)"/></g>
+  </g>
+  <g id="leaf-cloth">
+    <use href="#paper"/><use href="#cloth"/><use href="#grass"/>
+    <text x="120" y="403" text-anchor="middle" font-size="34" font-weight="bold" font-family="STKaiti,KaiTi,serif" fill="var(--cut)">染布</text>
+  </g>
+  <g id="leaf-birds">
+    <use href="#paper"/><use href="#birds"/><use href="#grass"/>
+    <text x="120" y="403" text-anchor="middle" font-size="34" font-weight="bold" font-family="STKaiti,KaiTi,serif" fill="var(--cut)">引燕</text>
+  </g>
+  <g id="leaf-dates">
+    <use href="#paper"/><use href="#dates"/><use href="#grass"/>
+    <text x="120" y="403" text-anchor="middle" font-size="34" font-weight="bold" font-family="STKaiti,KaiTi,serif" fill="var(--cut)">打枣</text>
+  </g>
+  <g id="leaf-bridge">
+    <use href="#paper"/><use href="#bridge"/><use href="#grass"/>
+    <text x="120" y="403" text-anchor="middle" font-size="34" font-weight="bold" font-family="STKaiti,KaiTi,serif" fill="var(--cut)">搭桥</text>
+  </g>
+  <g id="leaf-donkey">
+    <use href="#paper"/><use href="#donkey"/><use href="#grass"/>
+    <text x="120" y="403" text-anchor="middle" font-size="34" font-weight="bold" font-family="STKaiti,KaiTi,serif" fill="var(--cut)">赶集</text>
+  </g>
+  <g id="leaf-stage">
+    <use href="#paper"/><use href="#stage"/><use href="#grass"/>
+    <text x="120" y="403" text-anchor="middle" font-size="34" font-weight="bold" font-family="STKaiti,KaiTi,serif" fill="var(--cut)">开戏</text>
+  </g>
+</defs>
+</svg>
+<main>
+  <svg id="sky" viewBox="0 0 420 780" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <path fill="#132838" opacity=".66" d="M0 550L42 517L67 526L98 488L145 552L217 613L306 537L361 572L420 476V780H0Z"/>
+    <path fill="#112e40" d="M0 575L36 539L96 631L149 598L230 641L283 572L317 549L362 598L420 523V780H0Z"/>
+    <path fill="#0b202d" d="M0 601L45 579L114 648L151 613L201 675L254 617L291 649L340 581L388 627L420 591V780H0Z"/>
+    <circle cx="101" cy="133" r="2.1"/><circle cx="64" cy="164" r="1"/><circle cx="335" cy="148" r="1.7"/>
+    <circle cx="312" cy="93" r="1.2"/><circle cx="37" cy="267" r="1.7"/>
+    <circle cx="392" cy="225" r="1.4"/><circle cx="14" cy="382" r="1.6"/>
+    <circle cx="35" cy="431" r="2.5"/><circle cx="390" cy="526" r="2.25"/>
+  </svg>
+  <header><h1>一盏行唐</h1><p>西李庄村 · 口头集</p></header>
+  <div class="scene" role="group" tabindex="0" aria-label="六面灯，左右滑动或按方向键转面">
+    <div class="drum" aria-hidden="true">
+      <div class="thread"></div><div class="hex"></div><div class="hex low"></div>
+      <svg class="fringe" viewBox="0 0 24 60">
+        <path d="M12 0V29" fill="none" stroke="#faa124" stroke-width="3"/>
+        <path d="M12 11L2 22L12 33L22 22Z" fill="#dd4930" stroke="#f9b242" stroke-width="1.6"/>
+        <path d="M9 30H15L20 54H4Z" fill="#b53124"/>
+        <path d="M11 34L8 52M13 34L14 52" stroke="#ff7941" stroke-width="2"/>
+        <circle cx="12" cy="22" r="3" fill="#fff1af"/>
+      </svg>
+      <svg class="facet" viewBox="0 0 240 480" style="--i:0"><use href="#leaf-cloth"/></svg>
+      <svg class="facet" viewBox="0 0 240 480" style="--i:1"><use href="#leaf-birds"/></svg>
+      <svg class="facet" viewBox="0 0 240 480" style="--i:2"><use href="#leaf-dates"/></svg>
+      <svg class="facet" viewBox="0 0 240 480" style="--i:3"><use href="#leaf-bridge"/></svg>
+      <svg class="facet" viewBox="0 0 240 480" style="--i:4"><use href="#leaf-donkey"/></svg>
+      <svg class="facet" viewBox="0 0 240 480" style="--i:5"><use href="#leaf-stage"/></svg>
+    </div>
+  </div>
+  <div class="caption" aria-live="polite" aria-atomic="true"><h2>染布</h2><p>兰姨把天上的蓝，晾在了门外。</p></div>
+  <nav aria-label="纸灯">
+    <button class="turn" id="prev" aria-label="前一面"><svg viewBox="0 0 24 24"><path d="M16 4L8 12L16 20"/></svg></button>
+    <button id="light" aria-pressed="true">熄灯</button>
+    <button class="turn" id="next" aria-label="后一面"><svg viewBox="0 0 24 24"><path d="M8 4L16 12L8 20"/></svg></button>
+    <button id="print">打印图纸</button>
+  </nav>
+</main>
+<section class="print">
+  <h2>一盏行唐　·　六面纸灯</h2>
+  <p>按实尺打印在 A4 横向纸上。先沿外框裁下整条，再沿六条虚线向里折，图案朝外。把右侧粘边贴在「染布」背后。</p>
+  <div id="pattern">
+    <svg viewBox="0 0 240 480" aria-label="染布"><use href="#leaf-cloth"/></svg>
+    <svg viewBox="0 0 240 480" aria-label="引燕"><use href="#leaf-birds"/></svg>
+    <svg viewBox="0 0 240 480" aria-label="打枣"><use href="#leaf-dates"/></svg>
+    <svg viewBox="0 0 240 480" aria-label="搭桥"><use href="#leaf-bridge"/></svg>
+    <svg viewBox="0 0 240 480" aria-label="赶集"><use href="#leaf-donkey"/></svg>
+    <svg viewBox="0 0 240 480" aria-label="开戏"><use href="#leaf-stage"/></svg>
+    <div class="tab">粘边</div>
+    <i aria-hidden="true" class="fold" style="left:41mm"></i>
+    <i aria-hidden="true" class="fold" style="left:82mm"></i>
+    <i aria-hidden="true" class="fold" style="left:123mm"></i>
+    <i aria-hidden="true" class="fold" style="left:164mm"></i>
+    <i aria-hidden="true" class="fold" style="left:205mm"></i>
+    <i aria-hidden="true" class="fold" style="left:246mm"></i>
+  </div>
+  <p>把折好的纸灯放到桌上，里面可以放一盏电池小灯。请远离火源。转一圈，让一声枣铃从西李庄捎到口头集。</p>
+  <div class="slips"><span>染布　兰姨把天上的蓝，晾在了门外。</span><span>引燕　一长两短，燕子飞过柳梢。</span><span>打枣　谁把一树酸甜，摇进我的口袋？</span><span>搭桥　敲三下木板，河上有了路。</span><span>赶集　听见那铃铛了吗？主角来了。</span><span>开戏　灯亮了，最后一声留给你。</span></div>
+  <div class="seal"><p>枣铃赶集　／　行唐故事</p><span class="measure">5 厘米</span></div>
+</section>
+<script>
+const story=Array.from(document.querySelectorAll('.slips span'),slip=>slip.textContent.split('　'));
+const page=document.documentElement;
+const scene=document.querySelector('.scene');
+const light=document.querySelector('#light');
+if(window.parent!==window)page.classList.add('frame');
+let face=0,held=null;
+function step(delta){
+  page.classList.remove('held');
+  held=null;
+  face+=delta;
+  const [name,line]=story[(face%6+6)%6];
+  page.style.setProperty('--a',(-60*face)+'deg');
+  document.querySelector('.caption h2').textContent=name;
+  document.querySelector('.caption p').textContent=line;
+}
+function illuminate(){
+  const on=page.classList.toggle('lit');
+  light.setAttribute('aria-pressed',String(on));
+  light.textContent=on?'熄灯':'点灯';
+}
+light.addEventListener('click',illuminate);
+document.querySelector('#print').addEventListener('click',()=>window.print());
+document.querySelector('#prev').addEventListener('click',()=>step(-1));
+document.querySelector('#next').addEventListener('click',()=>step(1));
+document.addEventListener('keydown',e=>{
+  if(e.metaKey||e.altKey||e.ctrlKey)return;
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+    e.preventDefault();step(e.key==='ArrowRight'?1:-1);
+  }
+});
+scene.addEventListener('pointerdown',e=>{
+  if(held||e.button!==0)return;
+  scene.setPointerCapture(e.pointerId);
+  held={id:e.pointerId,x:e.clientX};
+  page.classList.add('held');
+});
+scene.addEventListener('pointermove',e=>{
+  if(held?.id!==e.pointerId)return;
+  const rotation=Math.min(58,Math.max(-58,(e.clientX-held.x)*.43));
+  page.style.setProperty('--a',(rotation-60*face)+'deg');
+});
+scene.addEventListener('pointerup',e=>{
+  if(held?.id!==e.pointerId)return;
+  const dx=e.clientX-held.x;
+  if(Math.abs(dx)<6)illuminate();
+  step(Math.abs(dx)<19?0:-Math.sign(dx));
+});
+scene.addEventListener('lostpointercapture',()=>{if(held)step(0);});
+</script>
+</body>
+</html>

@@ -13,6 +13,7 @@ from xml.etree import ElementTree
 from urllib.parse import parse_qsl, urlsplit
 
 from PIL import Image, ImageStat
+from hometown_checks import enter_fair
 from playwright.sync_api import sync_playwright, expect
 
 MODULE = 'xilizhuang-koutou'
@@ -123,6 +124,8 @@ class Visit:
             self.app = frame.element_handle(timeout=READY).content_frame()
         expect(self.el('html')).to_have_attribute('data-game-ready', 'true', timeout=READY)
         self.geo = self.el('section#geo')
+        if not shared and place in (None, 'unknown'):
+            enter_fair(self.app)
 
     def el(self, selector):
         return self.app.locator(selector)

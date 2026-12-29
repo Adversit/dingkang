@@ -47,7 +47,7 @@ def check(browser, theme, width, height, place, name, fail=False):
         expect(page.locator('.hub-game-bar')).to_have_attribute('aria-busy','false',timeout=40000)
         expect(layer).to_have_count(0)
         frame=page.frame_locator('iframe[data-module=xilizhuang-koutou]')
-        expect(frame.locator('#hometown' if place=='story' else '#geo')).to_have_attribute('data-view','three',timeout=40000)
+        expect(frame.locator('#bell' if place=='story' else '#geo')).to_have_attribute('data-view','three',timeout=40000)
         assert not errors and (cozy not in paths or theme=='cozy'), (errors,paths)
         print(place,theme,width,'resumed','missing illustration' if fail else 'illustrated',flush=True)
     finally:

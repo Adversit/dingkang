@@ -2,6 +2,7 @@
 from argparse import ArgumentParser
 from pathlib import Path
 import json, statistics
+from hometown_checks import enter_fair
 from playwright.sync_api import sync_playwright, expect
 
 PROBE = """()=>{
@@ -47,6 +48,7 @@ def run(browser,base,width,out):
     page.goto(base+'/?app=xilizhuang-koutou&style=cozy',wait_until='domcontentloaded')
     expect(page.locator('.hub-game-bar')).to_have_attribute('aria-busy','false',timeout=45000)
     app=page.locator('iframe[src*="xilizhuang-koutou"]').element_handle().content_frame()
+    enter_fair(app)
     expect(app.locator('.fair-wait')).to_be_hidden(timeout=50000)
     expect(app.locator('#hometown')).to_have_attribute('data-view','three')
     page.wait_for_timeout(2200)

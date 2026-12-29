@@ -1,6 +1,10 @@
 import {PLACES,NOTES,FRUIT,motifs} from './rules.mjs';
 
 const shapes={
+  bag:'M4 19V9a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2ZM9 5V4a3 2 0 0 1 6 0v1M4 9q8 7 16 0M12 12v3M8 18h8',
+  bell:'M17 8a5 5 0 0 0-10 0c0 5-2 7-3 9h16c-1-2-3-4-3-9M9 20q3 4 6 0M2 7l1-3m18 0 1 3',
+  jump:'M4 18h3m10 0h3M6 13l6-7 6 7M12 7v13M8 3h8',
+  stop:'M6 6h12v12H6z',
   bike:'M9 16a4 4 0 1 1-8 0 4 4 0 1 1 8 0M23 16a4 4 0 1 1-8 0 4 4 0 1 1 8 0M5 16l4-8h7l-5 8H5Zm6 0L8 5H6m13 11L15 4h3',
   village:'M2 10l10-8 10 8M4 9v12h16V9M10 21v-7h4v7M2 10h20',
   orchard:'M12 9C8 5 3 8 3 13c0 6 4 9 9 7 5 2 9-1 9-7 0-5-5-8-9-4Zm0 0c0-5 4-7 8-7-1 4-4 6-8 7Zm0 1C11 6 9 4 7 3',

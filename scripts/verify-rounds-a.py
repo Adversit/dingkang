@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 from urllib.parse import urlsplit
 
+from hometown_checks import enter_fair
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -24,6 +25,7 @@ def check_view(frame, game):
         frame.locator('#miniMapButton').click()
         expect(frame.locator('#mapDialog')).to_be_visible()
     elif game == 'xilizhuang-koutou':
+        enter_fair(frame)
         expect(frame.locator('#hometown')).to_have_attribute('data-view', 'three', timeout=30000)
         expect(frame.locator('.fair-wait')).to_be_hidden(timeout=30000)
         expect(frame.locator('[data-fair="activity"]:visible').first).to_be_enabled()

@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 import json
 import re
-import time
+from trusted_tab import trusted_tab
 
 from playwright.sync_api import sync_playwright, expect
 
@@ -184,47 +184,7 @@ def reader(browser, base, out, w, h):
     print(w,h,'display, pause, night, link, history, switching OK')
 
 def visibility(browser,base,pump):
-    # Managed Playwright tabs keep focus emulation on. Use a clean unmanaged
-    # target to observe Chrome's trusted visibility events during a real switch.
-    session=browser.new_browser_cdp_session()
-    send=session.send
-    context=send('Target.createBrowserContext')['browserContextId']
-    tab={'url':'about:blank','browserContextId':context}
-    first=send('Target.createTarget',tab)['targetId']
-    target=send('Target.attachToTarget',{'targetId':first})['sessionId']
-    results={}
-
-    def receive(event):
-        payload=json.loads(event['message'])
-        if 'id' in payload:
-            results[payload['id']]=payload
-
-    session.on('Target.receivedMessageFromTarget',receive)
-
-    def call(method, **params):
-        command=json.dumps({'id':1,'method':method,'params':params})
-        send('Target.sendMessageToTarget',{'sessionId':target,'message':command})
-        deadline=time.monotonic()+15
-        while 1 not in results:
-            assert time.monotonic()<deadline, method
-            pump.wait_for_timeout(10)
-        answer=results.pop(1)
-        assert 'result' in answer, answer
-        return answer['result']
-
-    def read(expr):
-        reply=call('Runtime.evaluate',expression=expr,returnByValue=True)
-        assert 'exceptionDetails' not in reply, reply
-        return reply['result'].get('value')
-
-    def wait(expr):
-        deadline=time.monotonic()+40
-        while not read(expr):
-            assert time.monotonic()<deadline, expr
-            pump.wait_for_timeout(80)
-
-    try:
-        call('Page.enable')
+    with trusted_tab(browser, pump) as (call, read, wait, switch):
         call('Page.addScriptToEvaluateOnNewDocument',source=MONITOR)
         call('Page.navigate',url=base+ROUTE)
         wait("document.querySelector('#chapter p')&&document.querySelector('canvas').width>300")
@@ -233,30 +193,27 @@ def visibility(browser,base,pump):
         for kind in ['mousePressed','mouseReleased']:
             call('Input.dispatchMouseEvent',type=kind,button='left',clickCount=1,**point)
         wait("audioRuns.length && audioRuns[0].state==='running' && level()>.001")
-        other=send('Target.createTarget',tab)['targetId']
-        send('Target.activateTarget',{'targetId':other})
+        switch(True)
         wait("document.hidden && audioRuns[0].state==='suspended'")
         read("window.beforeImage=document.querySelector('canvas').toDataURL();true")
         pump.wait_for_timeout(250)
         assert read("beforeImage===document.querySelector('canvas').toDataURL()")
-        send('Target.activateTarget',{'targetId':first})
+        switch(False)
         wait("!document.hidden && audioRuns[0].state==='running' && level()>.001")
         wait("beforeImage!==document.querySelector('canvas').toDataURL()")
         assert read('events')==[[True,True],[True,False]]
         print('trusted tab switch froze and resumed sound and canvas')
-    finally:
-        send('Target.disposeBrowserContext',{'browserContextId':context})
-        session.detach()
 
 
 def failures(browser,base):
     session,p,errors=open_reader(browser,(375,830))
     requests=[]
     session.route("**/stories/scale.md", lambda route: requests.append(route))
-    p.goto(base+ROUTE+'?book=scale')
-    assert requests
+    with p.expect_request("**/stories/scale.md"):
+        p.goto(base+ROUTE+'?book=scale')
     p.locator('[data-id=whale]').click()
     expect(p.locator('#chapter p').first).to_be_visible()
+    assert len(requests)==1
     requests[0].fulfill(status=500,body='Failed!')
     expect(p.locator('#name')).to_have_text('九楼的鲸')
     expect(p.locator('#retry')).to_be_hidden()

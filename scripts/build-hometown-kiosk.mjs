@@ -17,11 +17,11 @@ const hash=b=>createHash('sha256').update(b).digest('hex');
 const text=async path=>(await readFile(path,'utf8')).replaceAll('\r\n','\n');
 const readText=name=>text(join(home,name));
 const mime={'.mjs':'text/javascript','.json':'application/json','.bin':'application/octet-stream',
-  '.txt':'text/plain;charset=utf-8','.png':'image/png','.glb':'model/gltf-binary',
+  '.html':'text/html;charset=utf-8','.txt':'text/plain;charset=utf-8','.png':'image/png','.glb':'model/gltf-binary',
   '.kml':'application/vnd.google-earth.kml+xml','.kmz':'application/vnd.google-earth.kmz'};
 const sources=['SOURCES','FOOTPRINTS','TERRAIN','COVER'].map(name=>'data/'+name+'.txt');
 const maps=['data/route.kml','data/roads.json','data/footprints.json','data/footprints-extra.json'];
-const policy="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob: data:; worker-src blob:; connect-src blob: data:; media-src blob:; base-uri 'none'; form-action 'none'";
+const policy="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob: data:; worker-src blob:; connect-src blob: data:; media-src blob:; frame-src blob:; base-uri 'none'; form-action 'none'";
 
 async function script(entry) {
   const result=await build({
@@ -80,11 +80,11 @@ export async function kioskFiles() {
     .map(([,id,sha])=>['fair/models/'+id,sha]));
   if(models.size!==20)throw Error('请先复核模型署名和清单');
   const common=[...sources,...maps,'fair/models/SOURCES.txt'];
-  const village=[...common,'data/terrain.bin','data/cover.png','data/clearance.bin','fair/encounter-png.mjs',...models.keys()];
+  const village=[...common,'data/terrain.bin','data/cover.png','data/clearance.bin','fair/encounter-png.mjs','adventure/lantern.html',...models.keys()];
   const compare=['compare/village.bin','compare/town.bin'];
   const body=new Map();
   for(const file of [...village,...compare]){
-    const bytes=/\.(?:mjs|txt|json|kml)$/.test(file)
+    const bytes=/\.(?:mjs|txt|html|json|kml)$/.test(file)
       ? Buffer.from(await readText(file)) : await readFile(join(home,file));
     if(models.has(file)&&hash(bytes)!==models.get(file))throw Error('模型校验失败 '+file);
     body.set(file,bytes);

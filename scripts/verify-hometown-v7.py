@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from hometown_checks import enter_fair
 from playwright.sync_api import sync_playwright, expect
 
 MODULE = 'xilizhuang-koutou'
@@ -74,6 +75,7 @@ def open_game(page, direct=False, mode='three'):
     else:
         app = page.main_frame
     if mode:
+        enter_fair(app, flat=mode=='flat')
         expect(app.locator('#hometown')).to_have_attribute('data-view', mode, timeout=30000)
         if mode == 'three':
             expect(app.locator('.fair-wait')).to_be_hidden(timeout=30000)
@@ -392,6 +394,7 @@ def storage(page):
     assert stored['fair']['encounters']==1
     assert stored['fair']['picked']==16 and stored['fair']['print']==0x96cc
     page.reload(wait_until='domcontentloaded')
+    enter_fair(app)
     expect(app.locator('#hometown')).to_have_attribute('data-scene','orchard')
     target(app,'activity').click()
     expect(app.locator('.picking em')).to_have_text('1 / 5')
@@ -416,6 +419,7 @@ def storage(page):
     del old['fair']
     cloud.update(revision=cloud['revision']+1,values={KEY:json.dumps(old)})
     page.reload(wait_until='domcontentloaded')
+    enter_fair(app)
     expect(app.locator('.fair-collection')).to_contain_text('0/4')
     assert app.evaluate('HubBeforeLeave()')
     assert 'fair' not in json.loads(cloud['values'][KEY])
@@ -424,6 +428,7 @@ def storage(page):
     page.reload(wait_until='domcontentloaded')
     expect(app.locator('[data-action=guest]')).to_be_visible()
     app.locator('[data-action=guest]').click()
+    enter_fair(app)
     expect(app.locator('#hometown')).to_be_visible()
     target(app,'time').click()
     assert app.evaluate('HubBeforeLeave()')

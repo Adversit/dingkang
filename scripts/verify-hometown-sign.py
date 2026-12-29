@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from hometown_checks import enter_fair
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -77,6 +78,8 @@ def run(browser, args, case):
         else:
             page.goto(args.base.rstrip('/') + '/?app=xilizhuang-koutou', wait_until='domcontentloaded')
             app = page.locator('iframe[src*="xilizhuang-koutou"]').element_handle(timeout=30000).content_frame()
+        if not kiosk:
+            enter_fair(app)
         loc = app.locator
         expect(loc('.fair-wait')).to_be_hidden(timeout=30000)
         road = loc('.fair-dock [data-fair=road]')

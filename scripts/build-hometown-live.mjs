@@ -23,8 +23,9 @@ export async function journeyFiles(){
       lib:{entry:join(home,'game.mjs'),formats:['es']},
       rolldownOptions:{output:{entryFileNames:'[name]-[hash].js',chunkFileNames:'[name]-[hash].js',
         codeSplitting:{groups:[
-          {name:'village',test:/\/xilizhuang-koutou\/(scene|corridor\/main|game)\.mjs$/,priority:2},
-          {name:'terrain',test:/\/xilizhuang-koutou\/corridor\/scene\.mjs$/,priority:1},
+          {name:'village',test:/\/xilizhuang-koutou\/(scene|game)\.mjs$/,priority:2},
+          {name:'terrain',test:/\/xilizhuang-koutou\/corridor\/(scene|main)\.mjs$/,priority:1},
+          {name:'three',test:/\/vendor\/three\.module\.js$/,priority:3},
         ]}}},
     },
   });
@@ -34,45 +35,56 @@ export async function journeyFiles(){
     scripts.set(item.fileName,item);
   }
   // Use the generated static graph. No walking into the other games' dynamic imports.
-  const warm=new Set();
-  function add(file){
-    if(warm.has(file))return;
-    warm.add(file);
-    for(const child of scripts.get(file).imports)add(child);
-  }
-  for(const source of immediate){
-    const found=[...scripts.values()].find(item=>item.moduleIds.some(id=>resolve(id)===join(home,source)));
-    if(!found)throw Error('缺少首屏模块 '+source);
-    add(found.fileName);
+  const entry=[...scripts.values()].find(m=>m.isEntry).fileName;
+  function collect(sources){
+    const files=new Set();
+    function add(file){
+      if(files.has(file))return;
+      files.add(file);
+      for(const child of scripts.get(file).imports)add(child);
+    }
+    add(entry);
+    for(const source of sources){
+      const found=[...scripts.values()].find(item=>item.moduleIds.some(id=>resolve(id)===join(home,source)));
+      if(!found)throw Error('缺少首屏模块 '+source);
+      add(found.fileName);
+    }
+    return files;
   }
   const index=await read('index.html');
   const styles=[...index.matchAll(/<link rel="stylesheet" href="\.\/([^"]+)"/g)].map(m=>m[1]);
   const css=(await Promise.all(styles.map(read))).join('\n');
-  const entry=[...scripts.values()].find(m=>m.isEntry).fileName;
-  add(entry);
   // Start the existing no-store identity handshake before map downloads compete with it.
   const external='<script src="/hub-storage.js" data-module="xilizhuang-koutou"></script>';
   const bridge=(await readFile(join(site,'hub-storage.js'),'utf8')).replaceAll('\r\n','\n');
   if(index.split(external).length!==2||/<\/script/i.test(bridge))throw Error('存储脚本或标签有变，需复查启动顺序');
-  const links=[
-    '<script data-module="xilizhuang-koutou">'+bridge+'</script>',
-    ...[...warm].map(name=>'<link rel="modulepreload" href="./live/'+name+'">'),
-    ...layers.map(name=>'<link rel="preload" href="./data/'+name+'" as="fetch" crossorigin>'),
-  ];
-  const html=index.replace(external,'').replace(/<link rel="stylesheet"[\s\S]*?<\/head>/,
-    ()=>links.join('\n  ')+'\n  <style>'+css+'</style>\n</head>')
-    .replace('src="./game.mjs"','src="./live/'+entry+'"');
-  if(!css||!html.includes('src="./live/'+entry+'"')||!html.includes('data-module="xilizhuang-koutou"')||
-    html.includes('primeRide(')||html.includes('src="./game.mjs"'))throw Error('行唐网页入口有变，请检查打包规则');
-  return {scripts,warm,html};
+  function document(files,assets){
+    const links=[
+      '<script data-module="xilizhuang-koutou">'+bridge+'</script>',
+      ...[...files].map(name=>'<link rel="modulepreload" href="./live/'+name+'">'),
+      ...assets.map(name=>'<link rel="preload" href="./'+name+'" as="fetch" crossorigin>'),
+    ];
+    const html=index.replace(external,'').replace(/<link rel="stylesheet"[\s\S]*?<\/head>/,
+      ()=>links.join('\n  ')+'\n  <style>'+css+'</style>\n</head>')
+      .replace('src="./game.mjs"','src="./live/'+entry+'"');
+    if(!css||!html.includes('src="./live/'+entry+'"')||!html.includes('data-module="xilizhuang-koutou"')||
+      html.includes('primeRide(')||html.includes('src="./game.mjs"'))throw Error('行唐网页入口有变，请检查打包规则');
+    return html;
+  }
+  const warm=collect(immediate);
+  const html=document(warm,layers.map(name=>'data/'+name));
+  const adventure=document(collect(['game.mjs','scene.mjs','adventure/main.mjs']),
+    ['data/roads.json','fair/models/Donkey.glb','fair/models/ShibaInu.glb']);
+  return {scripts,warm,html,adventure};
 }
 
 export async function buildJourney(){
-  const {scripts,warm,html}=await journeyFiles();
+  const {scripts,warm,html,adventure}=await journeyFiles();
   const dir=join(home,'live');
   await mkdir(dir,{recursive:true});
   for(const [name,{code}] of scripts)await writeFile(join(dir,name),code);
   await writeFile(join(home,'live.html'),html);
+  await writeFile(join(home,'bell.html'),adventure);
   for(const name of await readdir(dir)){
     if(chunkName.test(name)&&!scripts.has(name))await unlink(join(dir,name));
   }

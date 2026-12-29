@@ -2,6 +2,7 @@
 from argparse import ArgumentParser
 from pathlib import Path
 import json
+from hometown_checks import enter_fair
 from playwright.sync_api import sync_playwright, expect
 
 sizes={320:568,390:844,812:375,1440:900}
@@ -219,6 +220,7 @@ def run(browser,case,width):
         page.goto(args.base.rstrip('/')+'/?app=xilizhuang-koutou&style=cozy',wait_until='domcontentloaded')
         expect(page.locator('.hub-game-bar')).to_have_attribute('aria-busy','false',timeout=35000)
         app=page.locator('iframe[src*="xilizhuang-koutou"]').element_handle().content_frame()
+        enter_fair(app)
         expect(app.locator('.fair-wait')).to_be_hidden(timeout=35000)
         expect(app.locator('#hometown')).to_have_attribute('data-view','flat' if case=='paper' else 'three')
         if case in ['meet','paper']:summary=meet(page,app,prefix,mobile)

@@ -8,9 +8,13 @@ import {walking} from './walking.mjs';
 import {encounters} from './encounters.mjs';
 import {mountEncounter} from './encounter-ui.mjs';
 
-export function createFair(root,state,{reduced,save,onRoad,onMap}) {
+export function createFair(root,state,{reduced,save,onRoad,onMap,onAdventure}) {
   root.innerHTML=shell();
   const one=selector=>root.querySelector(selector);
+  if(onAdventure){
+    one('.fair-name').dataset.fair='adventure';
+    one('.fair-name span').innerHTML=icon('back',17)+'回到探险';
+  }
   const fair=state.fair,sound=fairMusic();
   const placeButtons=[...root.querySelectorAll('.fair-dock [data-place]')];
   const person=one('.fair-person'),meeting=one('.fair-encounter');
@@ -257,6 +261,7 @@ export function createFair(root,state,{reduced,save,onRoad,onMap}) {
           location.replace(start);
         }
         break;
+      case 'adventure': onAdventure();break;
       case 'sound': void toggleSound();break;
       case 'time':
         fair.night=!fair.night;

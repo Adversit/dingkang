@@ -251,7 +251,8 @@ def routes(browser, args):
                     else:
                         expect(scene).to_have_attribute('data-houses','2846',timeout=30000)
                 else:
-                    expect(content.locator('#hometown button:visible').first).to_be_visible(timeout=30000)
+                    root='#hometown[data-view=flat]' if args.flat else '#bell[data-view=three]'
+                    expect(content.locator(root+' button:visible').first).to_be_visible(timeout=30000)
                 layer='flat' if args.flat else 'scene'
                 snap(page,args.out,f'{theme}-{width}-{layer}-{mode or "village"}')
                 results.append({'width':width,'mode':mode,'src':path})

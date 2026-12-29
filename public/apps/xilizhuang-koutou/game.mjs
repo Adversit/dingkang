@@ -28,7 +28,9 @@ import { createScore } from '../game-score.mjs';
 const music = createScore('village');
 const road = document.querySelector('.xk-app');
 const town = document.querySelector('#hometown');
-let fair;
+const bell=document.querySelector('#bell');
+let fair,adventure;
+let returnToAdventure=false,openingAdventure=false;
 
 const canvas = document.querySelector('#village-world'),
   mapCanvas = document.querySelector('#route-map');
@@ -98,7 +100,7 @@ let frameId = 0,
   lastPaint = 0,
   dirty = false,
   lastMove = false;
-const reduced = () => motion.matches || document.documentElement.dataset.hubMotion === 'off';
+const reduced = () => motion.matches || ['off','reduce'].includes(document.documentElement.dataset.hubMotion);
 let noticeEnd = 0;
 function notify(message, duration = 4) {
   setText('notice', message);
@@ -129,6 +131,8 @@ function syncSave() {
   };
   const text = offline ? '离线展台 · 本次有效' : guest ? '访客试玩 · 本次有效' : labels[status] || '准备存档';
   setText('save', text);
+  adventure?.status(status==='conflict'&&!guest?'存档冲突 · 选择版本':text,
+    guest||offline?'guest':status);
   fair?.status(status === 'conflict' ? '存档冲突 · 在更多里打开存档与同步' : text,
     !guest && ['conflict', 'error', 'offline'].includes(status));
   findPanel('pause').querySelector('[data-action="retry"]').hidden = guest;
@@ -149,6 +153,7 @@ function safeSave() {
   try {
     persist();
   } catch (error) {
+    if (!bell.hidden) adventure?.notice(`存档尚未保存。${error.message}`);
     if (!town.hidden) fair?.notice(`存档尚未保存。${error.message}`);
     notify(`存档尚未保存。${error.message}`, Infinity);
   }
@@ -704,7 +709,7 @@ const hudResize = new ResizeObserver(() => {
 for (const el of walkControls) hudResize.observe(el);
 
 function showRoad(pause) {
-  fair.hide();
+  fair?.hide();
   road.hidden = false;
   if (!state.sound && music.enabled) void music.setEnabled(false);
   setPanel(pause ? 'pause' : null);
@@ -718,6 +723,7 @@ function returnFromRide(destination) {
     showGeography();
     return;
   }
+  if (!destination && returnToAdventure) return showAdventure();
   showTown();
   if (destination === 'market') fair.arrive(destination);
   town.querySelector('[data-fair=ride]').focus({ preventScroll: true });
@@ -736,7 +742,7 @@ async function startRide() {
     root.hidden = true;
     root.replaceChildren();
     returnFromRide();
-    fair.notice('骑行未能打开，请检查网络后重试。');
+    (bell.hidden?fair:adventure)?.notice('骑行未能打开，请检查网络后重试。');
   }
 }
 
@@ -755,6 +761,7 @@ async function showCorridor(place, revealCard) {
       return;
     }
     publish(null);
+    if (returnToAdventure) return showAdventure();
     showTown();
     town.querySelector('[data-fair=sandbox]').focus({ preventScroll: true });
   }
@@ -764,12 +771,12 @@ async function showCorridor(place, revealCard) {
   } catch (error) {
     console.error('家乡沙盘未能打开', error);
     leave();
-    fair.notice('沙盘未能打开，请检查网络后重试。');
+    (bell.hidden?fair:adventure)?.notice('沙盘未能打开，请检查网络后重试。');
   }
 }
 
 function showGeography(place = 'route', revealCard = false) {
-  fair.hide();
+  fair?.hide();
   if (corridorPlaces.has(place)) {
     void showCorridor(place, revealCard);
     return;
@@ -790,6 +797,7 @@ function showGeography(place = 'route', revealCard = false) {
         showRoad(false);
         return;
       }
+      if (!destination && returnToAdventure) return showAdventure();
       showTown();
       if (destination) fair.arrive(destination);
       town.querySelector('.fair-overview').focus({ preventScroll: true });
@@ -797,7 +805,45 @@ function showGeography(place = 'route', revealCard = false) {
   });
 }
 
-function showTown(entry = null) {
+function enterVillage(message){
+  const entry=mapEntry();
+  if(entry){
+    showTown(entry);
+    if(message)fair.notice(message);
+  }else void showAdventure(message);
+}
+
+async function syncJourney(action){
+  if(guest||offline||unreadableSave)return;
+  persist();
+  if(action==='retry'){
+    await bridge.flush();
+    if(bridge.status.state==='offline')location.reload();
+  }else{
+    await bridge.resolveConflict(action==='keep-local'?'local':'cloud');
+  }
+  syncSave();
+}
+
+function visitFromAdventure(destination){
+  safeSave();
+  if(destination==='fair'){
+    showTown();
+    town.querySelector('.fair-name').focus({preventScroll:true});
+    return;
+  }
+  returnToAdventure=true;
+  showGeography(destination);
+}
+
+function fallbackToFair(message){
+  bell.hidden=true;
+  showTown();
+  fair.notice(message);
+}
+
+function leaveRoad() {
+  returnToAdventure=false;
   keys.clear();
   touches.clear();
   guide = [];
@@ -808,6 +854,41 @@ function showTown(entry = null) {
   safeSave();
   road.hidden = true;
   music.pause(true);
+}
+
+async function showAdventure(message){
+  if(openingAdventure)return;
+  openingAdventure=true;
+  leaveRoad();
+  fair?.hide();
+  try{
+    if(!adventure){
+      bell.style.visibility='hidden';
+      bell.hidden=false;
+      const {openAdventure}=await import('./adventure/main.mjs');
+      adventure=await openAdventure(bell,state,{
+        reduced,change(){dirty=true;},flush:safeSave,sync:syncJourney,visit:visitFromAdventure,
+        unavailable(visible){
+          adventure=undefined;
+          if(visible)fallbackToFair('探险画面已断开，点左上角可重新进村。');
+        },
+      });
+    }
+    town.hidden=true;
+    bell.style.removeProperty('visibility');
+    adventure.show();
+    syncSave();
+    if(message)adventure.notice(message);
+  }catch(error){
+    console.warn('探险场景未能打开',error);
+    fallbackToFair('三维探险未能打开。可先逛乡集，或点左上角重试。');
+  }finally{
+    openingAdventure=false;
+  }
+}
+
+function showTown(entry = null) {
+  leaveRoad();
   town.hidden = false;
   fair ||= createFair(town, state, {
     reduced,
@@ -817,6 +898,7 @@ function showTown(entry = null) {
     },
     onRoad: showRoad,
     onMap: showGeography,
+    onAdventure: showAdventure,
   });
   if (entry) {
     showGeography(entry);
@@ -852,11 +934,11 @@ road.addEventListener('click', async (e) => {
       guest = true;
       retryNeeded = false;
       setPanel(null);
-      showTown();
-      fair.notice('本次临时试玩，原存档已保留。');
+      enterVillage('临时试玩，原存档已保留。');
       return;
     } else if (unreadableSave) return;
     else if (a === 'fair') {
+      if (returnToAdventure) return showAdventure();
       showTown();
       town.querySelector('.fair-dock [data-fair=road]').focus({ preventScroll: true });
       return;
@@ -865,10 +947,8 @@ road.addEventListener('click', async (e) => {
       showTown('route');
       return;
     } else if (a === 'retry') {
-      persist();
-      await bridge.flush();
-      if (bridge.status.state === 'offline') location.reload();
-      else setText('pause-save', '旅程已同步到账号。');
+      await syncJourney('retry');
+      if (bridge.status.state === 'saved') setText('pause-save', '旅程已同步到账号。');
     } else if (a === 'diorama') {
       if (guest) sessionStorage.setItem(detourKey(bridge.userId), serialize(world, state));
       else {
@@ -923,8 +1003,7 @@ road.addEventListener('click', async (e) => {
       music.chime([67, 74]);
       notify(state.sound ? '音乐与音效已开启' : '音乐与音效已关闭');
     } else if (a === 'keep-local' || a === 'use-cloud') {
-      await bridge.resolveConflict(a === 'keep-local' ? 'local' : 'cloud');
-      syncSave();
+      await syncJourney(a);
     }
   } catch (error) {
     const message = a === 'diorama' ? `旅程未能保存，请重试后再打开手记。${error.message}` : error.message;
@@ -1022,7 +1101,7 @@ async function boot() {
     guest = true;
     state = newJourney(world);
     document.documentElement.dataset.gameReady = 'true';
-    showTown(mapEntry());
+    enterVillage();
     return;
   }
   let returned;
@@ -1067,7 +1146,7 @@ async function boot() {
   }
   document.documentElement.dataset.gameReady = 'true';
   if (!unreadableSave && !fromDiorama) {
-    showTown(mapEntry());
+    enterVillage();
     return;
   }
   road.hidden = false;

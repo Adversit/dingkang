@@ -58,6 +58,7 @@ function help(saveInfo,flat,loading) {
     <div class="fair-options">
       ${tool('geo','真实路线','route')}${flat?'':tool('atlas','故事全景','overview')}
       ${tool('road','沿路走','route')}${tool('album','乡集手记','diary')}
+      ${tool('story','听本地故事','talk')}
       <button data-fair="switch" ${loading?'disabled':''}>${icon('repeat')}${loading?'正在载入三维':flat?'打开三维村镇':'切到轻量画面'}</button>
       ${offline?tool('restart','重新开场','repeat'):tool('sync','存档与同步','save')}
     </div>

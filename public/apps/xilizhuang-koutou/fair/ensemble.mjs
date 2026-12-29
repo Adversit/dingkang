@@ -109,10 +109,23 @@ export function fairMusic() {
       if(!ctx||muted||asleep||document.hidden||ctx.state!=='running')return;
       const now=ctx.currentTime;
       if(event==='step')return tap(.22,490);
+      if(event==='land')return tap(.74,310);
+      if(event==='hoof')return tap(1.16,810);
+      if(event==='wood'){
+        tap(.67,1160);
+        pluck(note,now,.63,.37);
+        return;
+      }
+      if(event==='bell'){
+        pluck(83,now,.87,.136);
+        pluck(90,now+.072,.71,.077);
+        return;
+      }
+      if(event==='flute')return pluck(note,now,.96,.26,true);
       if(event==='stamp')tap(1.9,820);
       if(event==='fabric')tap(1.4,2400);
       const tune=({
-        reply:[note],stamp:[62,69,74,78,81],fruit:[note, note+7],
+        hop:[64,71],reply:[note],stamp:[62,69,74,78,81],fruit:[note, note+7],
         greet:[71,74],glide:[76,81],miss:[59,57],fabric:[74,78],change:[69,74],
       })[event];
       if(tune)tune.forEach((pitch,i)=>pluck(pitch,now+i*.096,.78,event==='reply'?.29:.195));

@@ -54,8 +54,8 @@ def check(browser, theme, width, request, location, action):
             expect(frame.locator('#geo')).to_have_attribute('data-place',location,timeout=45000)
             expect(frame.locator('.geo-loading')).to_be_hidden(timeout=45000)
         else:
-            expect(frame.locator('#hometown')).to_be_visible(timeout=45000)
-            expect(frame.locator('.fair-wait')).to_be_hidden(timeout=45000)
+            expect(frame.locator('#bell[data-view=three]')).to_be_visible(timeout=45000)
+            expect(frame.locator('.bell-do')).not_to_be_empty(timeout=45000)
         params = parse_qs(urlsplit(page.url).query)
         assert params['app']==[key] and params['style']==[theme] and marker not in unquote(page.url)
         assert params.get('map') == ([location] if location else None)

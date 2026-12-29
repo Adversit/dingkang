@@ -1,3 +1,4 @@
+import {newExpedition, readExpedition} from './adventure/story.mjs';
 import {newFair, readFair} from './fair/rules.mjs';
 
 export const SAVE_KEY = 'xilizhuang-koutou.v1';
@@ -132,7 +133,7 @@ export function regionAt(world, p) {
   return 'road';
 }
 export function newJourney(world) {
-  return { position: atNode(world, world.route[0].id), facing: 'E', pages: [], keepsakes: [], sound: false, fair: newFair() };
+  return { position: atNode(world, world.route[0].id), facing: 'E', pages: [], keepsakes: [], sound: false, fair: newFair(), expedition: newExpedition() };
 }
 export function nearbyStop(world, position) {
   return STOPS.find((stop) => distance(position, world.nodes.get(stop.node)) <= 45);
@@ -274,6 +275,7 @@ export function serialize(world, state) {
     keepsakes: state.keepsakes,
     sound: state.sound,
     fair: state.fair,
+    expedition: state.expedition,
   });
 }
 export function restore(world, raw) {
@@ -303,6 +305,7 @@ export function restore(world, raw) {
   if (['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'].includes(input.facing)) state.facing = input.facing;
   state.sound = input.sound === true;
   state.fair = readFair(input.fair);
+  state.expedition = readExpedition(input.expedition);
   if (input.map === world.data.version) {
     const edge = world.nodes.get(p.from)?.links.find((e) =>
       (e.a.id === p.from && e.b.id === p.to) || (e.a.id === p.to && e.b.id === p.from));

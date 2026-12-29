@@ -28,6 +28,10 @@ const nextConfig: NextConfig = vercel ? {
         source: '/apps/xilizhuang-koutou/index.html',
         has: [{ type: 'query', key: 'map', value: '(sandbox|flight|kite)' }],
         destination: '/apps/xilizhuang-koutou/live.html',
+      }, {
+        source: '/apps/xilizhuang-koutou/index.html',
+        missing: [{ type: 'query', key: 'map' }],
+        destination: '/apps/xilizhuang-koutou/bell.html',
       }],
       afterFiles: [
         { source: '/apps/pocket-arcade-ten/rogue', destination: '/apps/pocket-arcade-ten/rogue/index.html' },
