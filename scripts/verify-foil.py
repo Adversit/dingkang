@@ -277,7 +277,7 @@ def recovery(browser):
         expect(button(page,'下载互动请柬')).to_be_disabled()
         expect(button(page,'批量制卡')).to_be_disabled()
         frame.evaluate('completeFailure()')
-        expect(page.get_by_role('alert')).to_contain_text('图片生成失败')
+        expect(page.locator('main').get_by_role('alert')).to_contain_text('图片生成失败')
         picture = download(page, button(page,'保存背面图'), 390, 'flat-back.png')
         check_png(picture,False)
         html = download(page, button(page,'下载互动请柬'),390,'flat-invite.html')

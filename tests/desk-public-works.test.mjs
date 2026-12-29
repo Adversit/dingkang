@@ -17,6 +17,7 @@ test('public work links are clean origin-relative destinations and contain no cu
     assert.equal(target.search+target.hash,'');
   }
   assert.equal(publicWorks.find(item=>item.symbol==='shelf').href,'/apps/novel-studio/shelf.html');
+  assert.deepEqual(findPublication('流金请柬'),{label:'打开流金请柬',href:'/studio/foil'});
 });
 
 test('every cover leads to its own first chapter and the displayed quotation belongs to that story',()=>{
