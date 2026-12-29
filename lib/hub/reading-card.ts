@@ -107,9 +107,9 @@ export async function saveReadingCard(cover:SVGSVGElement,book:SampleBook,theme:
   ctx.font='600 42px '+sans;
   ctx.fillText('丁康的短篇书架 · AI 创作',66,1564);
   ctx.textAlign='center';
-  ctx.fillText('扫码读全文',836,1572);
+  ctx.fillText('扫码读全文',850,1590);
   // At 360 px display width each QR module occupies exactly three pixels on the public site.
-  if(!drawShareQr(ctx,book.href,633,1116,405))throw new Error('Unavailable QR target');
+  if(!drawShareQr(ctx,book.href,630,1098,441))throw new Error('Unavailable QR target');
 
   const png=await new Promise<Blob>((resolve,reject)=>{
     canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('PNG unavailable')),'image/png');

@@ -21,7 +21,7 @@ BOOKS={'whale':'九楼的鲸','snow':'十七秒的雪','scale':'木头秤'}
 def scan(path,href):
     pixels=cv2.imdecode(np.frombuffer(path.read_bytes(),np.uint8),cv2.IMREAD_COLOR)
     assert pixels.shape==(1620,1080,3),pixels.shape
-    for width in (1080,540,390,360,320):
+    for width in (1080,540,390,360,320,240):
         view=pixels if width==1080 else cv2.resize(pixels,(width,width*3//2),interpolation=cv2.INTER_AREA)
         for reader in (cv2.QRCodeDetector,cv2.QRCodeDetectorAruco):
             address=reader().detectAndDecode(view)[0]

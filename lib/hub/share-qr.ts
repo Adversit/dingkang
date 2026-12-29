@@ -82,7 +82,7 @@ export function drawShareQr(ctx: CanvasRenderingContext2D, href: string | URL, x
   // Keep the public address intact. Two consecutive segments avoid the dense
   // patterns seen on these closely related URLs, while retaining automatic masking.
   const qr = brief || url.searchParams.has('book')
-    ? QrCode.encodeSegments([url.origin, url.pathname + url.search].flatMap(part => QrSegment.makeSegments(part)), brief ? Ecc.QUARTILE : Ecc.MEDIUM)
+    ? QrCode.encodeSegments([url.origin, url.pathname + url.search].flatMap(part => QrSegment.makeSegments(part)), Ecc.QUARTILE)
     : QrCode.encodeText(link, url.searchParams.get('demo') === 'porcelain' ? Ecc.QUARTILE : Ecc.MEDIUM);
   let step = Math.floor(side / (qr.size + 8));
   // WorkBrief embeds a 360px square at 120px. Give each module whole pixels at both scales.
