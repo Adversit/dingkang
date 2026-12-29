@@ -102,7 +102,7 @@ const weekday = new RegExp('^('+dateToken.source+')\\s*[(（](?:周|星期)([一
 const speaker = new RegExp('^(?:\\[\\d{1,2}[:：]\\d{2}\\]\\s*)?[^\\s:：\\d]{1,12}[：:]\\s*(?='+
   dateToken.source+'|'+period.source+'|'+shorthand.source+'|\\d{1,2}(?:[:：]|点))');
 const banner = /^(?:【(?:[^】]{0,10}通知|日程安排|议程|排期|群公告)】|(?:会议通知|紧急通知|日程安排|议程|排期|群公告)[：:])\s*/;
-const noteLine = /^(?:地点|地址|会议地点|会议室|链接|参会人|参会人员|主持人|备注|联系人|注意事项)\s*[：:]|(?:会议号|会议\s*ID|会议链接|入会码|邀请码|密码|口令|令牌|\b(?:passcode|password|meeting\s*ID|token)\b)(?:\s*[：:=＝]|\s+\S)|https?:\/\//i;
+const noteLine = /^(?:地点|地址|会议地点|会议室|链接|参会人|参会人员|主持人|备注|联系人|注意事项)\s*[：:]|(?:会议号|会议\s*ID|会议链接|入会码|邀请码|密码|口令|令牌|\b(?:passcode|password|meeting\s*ID|token)\b)(?:\s*[：:=＝#]|\s+\S|[是为]\s*\S|(?=\d{3,}))|https?:\/\//i;
 
 export function isMeetingDetail(source:string) {
   return noteLine.test(source);

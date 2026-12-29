@@ -158,7 +158,7 @@ export default function WorkspaceCalendarComposer({calendar,theme,existing,authe
   const {draft,series,selectedDate,today,loading,saving,conflict,readError}=calendar;
   const input=useRef<HTMLTextAreaElement>(null);
   const {kind,text,manual,hasDetails,quick,preview}=review;
-  const blocked=!!(loading||saving||conflict);
+  const blocked=!!(loading||saving||conflict||calendar.pendingDay);
   const readOnly=!!readError;
   const showPreview=!!(preview && (preview.assisted||draft?.fromSearch||(!authenticated&&text.trim())));
   const chosen=preview?.chosen??[];

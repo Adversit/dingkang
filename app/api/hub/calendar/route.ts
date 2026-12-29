@@ -1,8 +1,9 @@
 import { z } from 'zod';
-import { database, failure, HubError, json, readJson, readState, requireMutation, requireUser, writeState } from '@/lib/hub/server';
+import { database, failure, HubError, json, readJson, readState, readStateRevision, requireMutation, requireUser, writeState } from '@/lib/hub/server';
+import {applyDaySchedule} from '@/lib/hub/calendar-day';
 import {
   CalendarDataError, createCalendarPlans, deleteWorkPlan, deleteWorkRecord, isValidDateKey, parseCalendarValues, serializeCalendarValues,
-  upsertWorkPlan, upsertWorkRecord, WORKSPACE_CALENDAR_MODULE_ID, type CalendarOperation, type CalendarStateMap,
+  scheduleDurations, upsertWorkPlan, upsertWorkRecord, WORKSPACE_CALENDAR_MODULE_ID, type CalendarOperation, type CalendarStateMap, type DaySchedule,
 } from '@/lib/hub/workspace-calendar';
 
 export const dynamic = 'force-dynamic';
@@ -39,10 +40,16 @@ const entry = z.object({ id, date, title: z.string().trim().min(1), note: z.stri
 const plans = z.array(z.object({
   id: z.string().trim().min(1).max(100), date, title: z.string().trim().min(1).max(120),
 })).min(2).max(12).refine(items => new Set(items.map(item => item.id)).size === items.length);
+const clock = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
+const slots = z.array(z.object({
+  id:z.string().min(1).max(100),start:clock,end:clock,
+}).strict()).min(1).max(12).refine(items=>new Set(items.map(item=>item.id)).size===items.length);
 const command = z.object({
   expectedRevision: z.number().int().nonnegative().safe(),
   operation: z.discriminatedUnion('type', [
     z.object({ type: z.literal('create-plans'), input: plans }),
+    z.object({type:z.literal('schedule-day'),direction:z.enum(['assign','undo']),date,
+      duration:z.number().refine(minutes=>scheduleDurations.includes(minutes)),slots}).strict(),
     z.object({ type: z.literal('upsert-record'), input: entry }),
     z.object({ type: z.literal('upsert-plan'), input: entry.extend({ sourceDate: date.optional(), status: z.enum(['todo', 'in_progress', 'done']) }) }),
     z.object({ type: z.literal('delete-record'), id, date }),
@@ -50,7 +57,7 @@ const command = z.object({
   ]),
 });
 
-function applyOperation(months: CalendarStateMap, op: CalendarOperation) {
+function applyOperation(months: CalendarStateMap, op: Exclude<CalendarOperation,DaySchedule>) {
   switch (op.type) {
     case 'create-plans': return createCalendarPlans(months, op.input);
     case 'upsert-record': return upsertWorkRecord(months, op.input);
@@ -69,12 +76,20 @@ export async function PATCH(request: Request) {
     const parsed = command.safeParse(await readJson(request));
     if (!parsed.success) throw new HubError('请检查日历日期、标题和保存版本，再次提交。');
     const { expectedRevision, operation } = parsed.data;
+    if (operation.type==='schedule-day'&&!request.headers.has('X-Hub-User-Id')) {
+      throw new HubError('请用当前登录账号重新预览。',401);
+    }
     const current = await readState(owner, WORKSPACE_CALENDAR_MODULE_ID);
     if (current.revision !== expectedRevision) {
       throw new HubError('日历有新版本，请先核对云端内容。', 409, { current });
     }
     const originals = new WeakMap<object, unknown>();
-    const result = applyOperation(parseCalendarValues(current.values, originals), operation);
+    const months = parseCalendarValues(current.values, originals);
+    const previous = operation.type==='schedule-day'&&operation.direction==='undo'&&expectedRevision>1
+      ? await readStateRevision(owner, WORKSPACE_CALENDAR_MODULE_ID, expectedRevision-1) : null;
+    const result = operation.type==='schedule-day'
+      ? applyDaySchedule(months,operation,originals,previous?parseCalendarValues(previous.values,originals):undefined)
+      : applyOperation(months,operation);
     if (!result.touched.length) return json(current);
     const values = serializeCalendarValues(current.values, result.months, result.touched, originals);
     return json(await writeState(owner, WORKSPACE_CALENDAR_MODULE_ID, { expectedRevision, values }));

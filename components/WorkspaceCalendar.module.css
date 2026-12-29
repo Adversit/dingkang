@@ -84,6 +84,12 @@
 }
 .dates {padding:clamp(14px,1.6cqw,22px)}
 .agenda {gap:0}
+@media (min-height:780px) {
+  @container daybook (min-width:920px) {
+    .rail:not(:has(.next,.dates[data-expanded=true])) {position:sticky;top:96px}
+  }
+}
+.workspace .alert {scroll-margin-top:120px;scroll-margin-bottom:20px}
 .compose,.list,.history,.next {padding:var(--inset);min-width:0}
 .list {padding-top:0}
 .dateHead {flex-wrap:wrap;gap:4px 10px;margin-bottom:12px}

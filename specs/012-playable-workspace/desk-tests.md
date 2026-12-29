@@ -58,3 +58,38 @@ pnpm typecheck
 ```
 
 本批为工作树独立本机验证，未发布、未操作线上数据库、未动真实账户或外部存储。真实设备扫码、手机浏览器保存到相册、正式部署和用户代码及手动验收另计。局部对照脚本放在忽略目录 work/v10/；随源提交的回归入口为 scripts/verify-desk.py、scripts/verify-desk-works.py 和 Node 测试。
+
+## 第二批　已保存待办排时
+
+本机分支 `codex/v10-desk`，基于 `bc2da6e`，北京时间 2026 年 12 月 30 日。日志前缀 `outputs/v10/desk/d2-`，合成数据。
+
+- 00:52–00:57　`node --experimental-sqlite --experimental-strip-types --test lib/hub/server.test.mjs`。原 22/22（before-server），先加 3 项新契约测试后 22 通过、3 失败（red）。实现服务端重算、版本与身份核验、历史撤销后 25/25（api-a）。测试内存库，不接线上。
+- 00:54–00:55　`node --experimental-strip-types --test tests/desk-calendar.test.mjs`。新增直连时长、会议口令后 10/11（rules-red），改写用户主动排时下的后缀识别和口令保护后 11/11（rules-green）。
+- 00:54–00:56　`node --experimental-strip-types --test tests/desk-schedule.test.mjs`。实现前模块缺失（pure-red），实现后 3/4（pure-a）。ICS 测试把原计划直接当作导出项，修正夹具以复用产品的 `calendarEntry` 转换后 4/4（pure-b）。
+
+- 01:05–01:07　`node_modules/.bin/tsc.cmd -p work/v10/tsconfig.json --pretty false` 初次检查报预览可能为空（ts-a）。为默认时长读取加上空值分支后 TS 通过（ts-b）。`node_modules/.bin/eslint.cmd app/api/hub/calendar/route.ts components/WorkspaceCalendar.tsx components/WorkspaceCalendarComposer.tsx components/WorkspaceCalendarPlanner.tsx components/WorkspaceDaySchedule.tsx lib/hub/calendar-day.ts lib/hub/calendar-intent.ts lib/hub/calendar-openings.ts lib/hub/server.test.mjs lib/hub/use-workspace-calendar.ts lib/hub/workspace-calendar.ts tests/desk-calendar.test.mjs tests/desk-schedule.test.mjs` 初查通过（lint-a）。Chrome 159.0.8154.113 `python -B -X utf8 scripts/verify-desk-schedule.py http://127.0.0.1:49421 --area flow --theme classic --width 390` 在触控模拟下执行预览、时长更改、取消、重排、保存、下载和撤销，一组通过（flow-a），PATCH 版本为 3、4，核对导出顺序与无外发备注明文。
+
+- 01:07–01:08　`python -B -X utf8 scripts/verify-desk-schedule.py http://127.0.0.1:49421 --area flow` 在 4 个主题 × 390／1440／320 像素共 12 组通过（flow-b）。主动查看 `gallery390.png`、`gallery1440.png`、`gallery320.png`，发现经典和轨道已占用与建议色块色相接近、桌面日期栏滚出、轨道宽屏图例折行。后续视觉调整另记。
+
+- 01:09–01:10　区分占用色与块高，给经典、轨道和暖居的大屏日历加随滚动停留，压缩宽度不足时的排版，控制首次展开、取消、确认、撤销与错误焦点。复跑 `python -B -X utf8 scripts/verify-desk-schedule.py http://127.0.0.1:49421 --area flow` 12/12（flow-c）。增加首开时可见比例、日期栏和焦点断言，按下 Enter 及触屏点击分别走完整提交。逐张比对 `d2-fit1440.png`、`d2-fit320.png` 与首轮，确认原位日期可见、图例对齐、建议色块与已占用同时有颜色与高度差。截图为模拟设备。
+- 01:10–01:11　`python -B -X utf8 scripts/verify-desk-schedule.py http://127.0.0.1:49421 --area faults` 10/10（faults-a），模拟 503、已写丢回执、无效回执、409、401、422、延后回执、失败后重读、撤销丢回执和撤销冲突。重试保留同一操作与版本，丢回执后获取到相符的云端记录，版本只增一次。409 保留对方改动，禁止覆盖。401 清空本地展示。
+- 01:11　`python -B -X utf8 scripts/verify-desk-schedule.py http://127.0.0.1:49421 --area updates` 2/2（updates-a）。通过真实 BroadcastChannel 触发 5 次复核，验证新版本使预览失效、核对失败锁定保存、同版本保留撤销、新版本关闭撤销及全天保护项。另 `--area draft` 2/2（draft-a），分别以访客和成员在桌面及触控模拟中追加命令，保留手动修改、固定会议和未勾选会议号，接着排入空档再统一撤回，未写云端。
+
+- 01:12–01:13　`python -B -X utf8 scripts/verify-personal-api.py --base http://127.0.0.1:49421 --out outputs/v10/desk/api --themes classic` 10/10（api-web-a），覆盖 320 与 1440 的双页、重新连接、长清单、错误和文件中断。测试脚本默认缩短超时。补跑 `node --experimental-sqlite --experimental-strip-types --test tests/transport.test.mjs` 3/4（transport-red），原 PostgresStatement 测试加载器缺少新增模块。
+
+- 01:13–01:14　`python -B -X utf8 scripts/verify-personal-live.py --base http://127.0.0.1:49421 --out outputs/v10/desk/live` 32/32（live-a），四主题 × 320／375／390／1440 × 成员与访客，本地复核会面时段与文件归集。修正路由依赖夹具并增加以实际 PostgresStatement 执行的 PATCH 与撤销用例后，`node --experimental-sqlite --experimental-strip-types --test tests/transport.test.mjs` 5/5（transport-b）。SQL 对接内存 SQLite，不接外部数据库。
+
+- 01:16–01:19　用自带 `/signin-with-chatgpt` 本机入口检查 Sites 开发服，账号为预览内置用户。新工作树首次本地状态查询为 500，只有创建后空白的 D1 数据库，无业务表。停本树开发服，核对真实路径与 sqlite_master 为空，通过 Python sqlite3 按 `drizzle/0000_sad_lucky_pierre.sql` 建立 hub_files、hub_states 和 hub_state_versions 三张本地表。重启后该账号的日历返回 200、版本 0。
+- 01:18–01:19　`python -B -X utf8 work/v10/verify-desk-local.py`（本机临时脚本）。首次从经典界面填入并提交 7 项真实本机日历数据时，测试误把输入顺序当作底层顺序，写入成功后顺序断言失败（int-a）。对照实际存档确认新增时逐项头插，排时采用已存列表的原有顺序，调整测试期望后从刚写好的版本 1 接续，同一浏览器两页通过真实 API 排好 3 项并撤销（int-b）。夜航页同步刷新。另以 SQLite 只读方式核对同一模拟用户日历归档 1、2 和当前 3，7 个 ID 一致，4 条固定事件逐字段相同，3 条依次为 09:30–09:45、10:30–11:00、14:30–15:15，撤销后除更新时间外逐字段还原。截图 `d2-d1-live.png`。这是实际本地 Sites 与 D1 路径，登录身份由项目自带模拟器提供。
+- 01:17　重启后第一次 `python -B -X utf8 scripts/verify-daybook.py http://127.0.0.1:49421 --out outputs/v10/desk/daybook` 在首个页面导航中超出脚本设定的 9 秒（book），未进入交互测试。后续在同一开发服按相同命令重跑（book-b）。
+
+- 01:21–01:23　把已有批量创建时按头插顺序落盘纳入 `tests/desk-schedule.test.mjs`。第二批相关 Node 回归 191/191（node-all），另检查新增测试和所有本批 TS/JS，ESLint 退出 0，无警告（lint-b）。`verify-daybook.py` 原命令重跑通过 117 条（book-b）。
+
+```powershell
+node --experimental-sqlite --experimental-strip-types --test --test-concurrency=1 tests/calendar-daybook.test.mjs tests/calendar-intent.test.mjs tests/calendar-overnight.test.mjs tests/calendar-review.test.mjs tests/desk-calendar.test.mjs tests/desk-public-works.test.mjs tests/hub-launchpad.test.mjs tests/hub-theme.test.mjs tests/lantern-share-qr.test.mjs tests/meeting-card.test.mjs tests/personal-time.test.mjs tests/portfolio-route.test.mjs tests/portfolio-take.test.mjs tests/portfolio-touch.test.mjs tests/portfolio.test.mjs tests/v9-portfolio.test.mjs tests/workspace-calendar.test.mjs tests/desk-schedule.test.mjs lib/hub/server.test.mjs tests/transport.test.mjs tests/hub-session-proxy.test.mjs tests/workspace-auth.test.mjs
+node_modules/.bin/eslint.cmd app/api/hub/calendar/route.ts components/WorkspaceCalendar.tsx components/WorkspaceCalendarComposer.tsx components/WorkspaceCalendarPlanner.tsx components/WorkspaceDaySchedule.tsx lib/hub/calendar-day.ts lib/hub/calendar-intent.ts lib/hub/calendar-openings.ts lib/hub/server.test.mjs lib/hub/use-workspace-calendar.ts lib/hub/workspace-calendar.ts tests/desk-calendar.test.mjs tests/desk-schedule.test.mjs tests/transport.test.mjs
+```
+
+- 01:23–01:25　`python -B -X utf8 scripts/verify-desk.py http://127.0.0.1:49421` 28/28（verify），复核新建草稿、空档与登录边界。`python -B -X utf8 scripts/verify-desk-schedule.py http://127.0.0.1:49421` 全流程 26/26（flow-full），包括四套共 12 组布局与实际下载、10 组异常、2 组版本与保护项、2 组追加。查看 `schedule/member-*-preview.png` 与对应撤销截图。合成用户测试由脚本在浏览器内拦截请求。
+
+- 01:26　停止本树 Vite，`pnpm typecheck` 退出 0（types-full）。本批未操作外部登录、真实设备、线上数据或部署。模拟器的手势、真实本地接口与用户手动验收分开记录，正式环境由主控合并后核查。
