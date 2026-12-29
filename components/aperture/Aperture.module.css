@@ -1,0 +1,507 @@
+.work,.preparing {
+  --base:#fdfcf8;
+  --ink:#1b211f;
+  --muted:#5e635f;
+  --line:#28241b25;
+  --accent:#b93a0b;
+  --hot:#d34b18;
+  --head:72px;
+  --spacing:clamp(26px,3.5vw,72px);
+  --serif:"Songti SC","SimSun",serif;
+  min-height:100svh;
+  font:16px/1.55 "Manrope","PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+  color:var(--ink);
+  background:var(--base);
+  color-scheme:light;
+}
+.preparing {display:grid;place-items:center}
+.work h1,.work h2,.work h3,.work p {margin:0}
+.work :is(a,button) {
+  display:inline-flex;
+  gap:8px;
+  align-items:center;
+  justify-content:center;
+  min-height:44px;
+  min-width:44px;
+  color:inherit;
+  font:inherit;
+  cursor:pointer;
+  text-decoration:none;
+  flex-shrink:0;
+}
+.work button:disabled {opacity:.5;cursor:default}
+.work :is(button,a,input,textarea,[tabindex]):focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+.work button:not(:disabled):active {transform:translateY(1px)}
+.work svg {flex-shrink:0}
+.bar {
+  display:flex;
+  align-items:center;
+  position:relative;
+  min-height:var(--head);
+  padding:0 var(--spacing);
+  border-bottom:1px solid var(--line);
+  gap:clamp(18px,2.3vw,38px);
+}
+.bar > a {font-size:15px;color:var(--muted)}
+.bar h1 {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-right:auto;
+  flex-shrink:0;
+  font-size:21px;
+  font-weight:710;
+  letter-spacing:.02em;
+}
+.bar h1 svg {color:var(--accent)}
+.bar > button {font-size:15px}
+.bar .present {
+  border:1px solid var(--line);
+  padding:0 17px;
+  border-radius:40px;
+  font-weight:600;
+}
+.bar .share {
+  background:var(--ink);
+  color:var(--base);
+  font-weight:620;
+  gap:0;
+  margin-left:-10px;
+  border-radius:40px;
+  padding:0 20px;
+}
+.share svg {margin-right:8px}
+.layout {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) clamp(390px,34vw,556px);
+  min-height:calc(100svh - var(--head));
+}
+.stage {
+  --surface:linear-gradient(145deg,#f4f2ed55 12%,#d5d1c9ba 65%,#e6e3db 88%);
+  position:sticky;
+  top:0;
+  isolation:isolate;
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr) auto auto;
+  min-height:576px;
+  height:calc(100svh - var(--head));
+  background:radial-gradient(ellipse at 32% 10%,#fffefa85,transparent 52%),var(--surface),#dfdbd1;
+  padding:clamp(25px,4.4svh,60px) var(--spacing) clamp(24px,4.3svh,55px);
+}
+.stage::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  background:linear-gradient(119deg,#ffffff25 18%,transparent 43%,#b5997013 69%,#fff2);
+  pointer-events:none;
+}
+.label,.toolbar,.title,.zoom,.parts,.views,.help,.downloads,.linkRow,.sheet header,.timeline {
+  display:flex; align-items:center;
+}
+.label,.toolbar,.title,.sheet header {justify-content:space-between;gap:14px}
+.label {min-height:101px;align-items:flex-start}
+.label h2 {font:600 clamp(40px,4.1vw,72px)/1.23 var(--serif);letter-spacing:.025em}
+.label p {font-size:16px;color:var(--muted);margin-top:5px;max-width:36em}
+.stage[data-split=true] .label h2 {font-size:clamp(29px,2.4vw,42px)}
+.zoom,.parts,.views {gap:3px}
+.zoom button,.views button,.parts button {
+  height:46px; border:1px solid transparent; border-radius:30px;
+  font-size:15px;
+}
+.zoom {gap:10px;padding-top:5px}
+.zoom button {width:46px;background:#fffffe65;border-color:#00000015}
+.mount {
+  position:relative;
+  isolation:isolate;
+  min-width:0;
+  margin:0 calc(var(--spacing)*-.64);
+}
+.mount::before {
+  content:""; position:absolute; z-index:-1;
+  left:10%; right:7%; height:14%; bottom:-1%;
+  background:radial-gradient(ellipse closest-side,#3f2e1d57,#49331d20 62%,transparent 100%);
+  pointer-events:none;
+  transform:rotate(-5deg);
+}
+.stage[data-split=true] .mount::before { transform:none; bottom:4%; opacity:.42 }
+.surface {
+  position:absolute; inset:0;
+  touch-action:none;
+  user-select:none;
+  -webkit-touch-callout:none;
+  cursor:grab;
+  border-radius:12px;
+  -webkit-tap-highlight-color:transparent;
+}
+.surface:active {cursor:grabbing}
+.surface canvas {width:100%;height:100%;display:block}
+.surface[data-pin]::after {
+  content:attr(data-pin);
+  position:absolute;
+  display:grid; place-items:center;
+  width:29px; height:29px;
+  top:clamp(2px,calc(var(--pin-y) - 34%),calc(100% - 32px));
+  left:clamp(2px,calc(var(--pin-x) - 15px),calc(100% - 32px));
+  border-radius:50%;
+  background:var(--accent);
+  color:#fff;
+  box-shadow:0 0 0 3px #ffffffb0;
+  font-size:15px;
+  font-weight:750;
+  pointer-events:none;
+}
+.help {
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:0 15px;
+  min-height:54px;
+  font-size:14px;
+  color:var(--muted);
+}
+.help button {font-size:14px;text-decoration:underline;text-underline-offset:4px}
+.toolbar {margin-top:8px}
+.work .mainButton {
+  min-height:53px;
+  padding:0 26px;
+  border-radius:44px;
+  background:var(--accent);
+  color:white;
+  font-weight:640;
+}
+.toolbar .mainButton {gap:0}
+.toolbar .mainButton svg {margin-right:8px}
+.parts,.views {background:#fffcf78c;padding:4px;border-radius:40px}
+.views button {padding:0 17px;gap:7px;min-width:65px}
+.parts button {width:46px;font-size:16px}
+.parts button[aria-pressed=true] {background:var(--ink);color:var(--base)}
+.fault {position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.fault button {text-decoration:underline}
+
+.console {
+  align-self:center;
+  min-width:0;
+  width:100%;
+  padding:clamp(30px,5svh,75px) var(--spacing);
+}
+.console h3 {
+  font-family:inherit;
+  font-size:21px;
+  font-weight:660;
+  letter-spacing:.02em;
+}
+.title {min-height:44px}
+.title button {font-size:15px;min-width:48px;overflow-wrap:anywhere}
+.title output {color:var(--accent);font-size:29px;font-weight:680;font-variant-numeric:tabular-nums}
+.finish .title h3 span {display:none}
+.finish .title button span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.finish {padding-bottom:clamp(25px,3.5svh,42px);border-bottom:1px solid var(--line)}
+.swatches {display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:18px}
+.swatches button {flex-direction:column;gap:9px;font-size:15px;color:var(--muted)}
+.swatches button[aria-pressed=true] {color:var(--ink);font-weight:650}
+.swatches button span:first-child {
+  width:39px;
+  height:39px;
+  display:grid;
+  place-items:center;
+  border-radius:50%;
+  box-shadow:inset 0 -1px 4px #0002;
+  background-image:linear-gradient(128deg,#fff5,transparent 45%,#0002);
+}
+.swatches button[aria-pressed=true] span:first-child {outline:1.5px solid var(--ink);outline-offset:4px}
+.try {padding-top:clamp(24px,3.4svh,49px)}
+.dial {position:relative; min-height:66px; margin:13px 0 21px}
+.dial input {
+  display:block;
+  appearance:none;
+  margin:0;
+  width:100%;
+  height:66px;
+  padding:0 0 33px;
+  background:none;
+  cursor:pointer;
+}
+.dial input::-webkit-slider-runnable-track {
+  height:3px;background:var(--line);border-radius:9px;
+}
+.dial input::-moz-range-track {height:3px;background:var(--line);border-radius:9px}
+.dial input::-webkit-slider-thumb {
+  appearance:none;width:23px;height:23px;margin-top:-10px;
+  border:4px solid var(--base);border-radius:50%;background:var(--accent);
+  outline:1px solid var(--accent);
+}
+.dial input::-moz-range-thumb {
+  width:17px;height:17px;border:4px solid var(--base);
+  border-radius:50%;background:var(--accent);outline:1px solid var(--accent);
+}
+.dial div {
+  display:flex;
+  justify-content:space-between;
+  position:absolute;
+  left:0;right:0;bottom:2px;
+  color:var(--muted);
+  font-size:15px;
+  pointer-events:none;
+}
+.dial span {
+  width:23px;text-align:center;
+  font-variant-numeric:tabular-nums;
+  position:relative;
+}
+.dial span::before {
+  content:"";width:1px;height:6px;position:absolute;
+  left:50%; top:-9px;
+  background:currentColor;
+}
+.dial span[data-active=true] {font-weight:750;color:var(--accent)}
+.photo {position:relative;isolation:isolate;overflow:hidden;border-radius:12px}
+.photo canvas {width:100%;display:block;aspect-ratio:2/1}
+.photo button {
+  position:absolute;
+  width:50%;top:0;bottom:0;left:0;
+  padding:0 8px 9px;align-items:flex-end;
+  background:linear-gradient(transparent 61%,#070a17ba);
+  color:white;
+  font-size:14px;
+}
+.photo button:last-child {left:50%}
+.photo button svg {position:absolute;left:61%;top:57%;transform:translate(-50%,-50%);filter:drop-shadow(0 1px 3px #0009)}
+.photo button:last-child svg {top:29%;left:49%}
+.photo button[aria-pressed=false] {color:#dddddf}
+.photo button[aria-pressed=false] svg {display:none}
+.photo button[aria-pressed=true] span {font-weight:630}
+.photo button[aria-pressed=true] span::before {content:"";width:7px;height:7px;background:#ff904c;display:inline-block;vertical-align:middle;border-radius:50%;margin-right:6px}
+.photo button:focus-visible {outline:2px solid white;outline-offset:-5px}
+.try p {font-size:16px;margin-top:16px;line-height:1.7}
+.console .disclosure {
+  margin-top:9px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  color:var(--muted);
+  gap:8px;
+  font-size:14px;
+}
+.disclosure button {gap:5px;color:inherit}
+.console .warning {padding:14px 0;font-size:15px;color:var(--accent)}
+
+.sheet {
+  position:fixed;
+  width:min(520px,calc(100vw - 22px));
+  max-height:calc(100dvh - 32px);
+  padding:0;
+  margin:auto;
+  border-radius:17px;
+  border:0;
+  background:var(--base);
+  color:var(--ink);
+  box-shadow:0 16px 60px #1114;
+}
+.sheet::backdrop {background:#0d150fab;backdrop-filter:blur(5px)}
+.sheet > div {padding:24px 30px}
+.sheet header {position:sticky;top:0;z-index:1;margin-bottom:17px;background:var(--base)}
+.sheet h2 {font:650 25px/1.25 var(--serif)}
+.sheet h3 {font-size:18px;font-weight:650; margin-top:15px}
+.sheet p {margin-top:10px;line-height:1.75}
+.sheet :is(input,textarea) {font-size:16px;line-height:1.55;background:white;padding:10px;border:1px solid #aba69e;border-radius:8px;width:100%;min-width:0;margin:8px 0}
+.sheet textarea {resize:vertical}
+.sheet a {display:inline;min-height:0;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.sheet [role=status] {min-height:22px;font-size:15px;color:var(--muted)}
+.sheet .mainButton {min-height:46px;margin-top:15px}
+.downloads,.linkRow {gap:13px;margin-top:16px}
+.downloads .mainButton {margin:0}
+.downloads button {flex:1}
+.linkRow button,.downloads button:last-child {font-size:15px}
+.downloads button:last-child {min-height:46px;border:1px solid var(--line);border-radius:40px}
+.shareBody {display:flex; gap:22px; align-items:center}
+.shareBody h3 {margin:0}
+.shareBody p {font-size:15px;color:var(--muted);margin-top:6px}
+.shareBody canvas {flex-shrink:0;width:164px;height:auto}
+
+.work[data-playing=true] {
+  --base:#12171a;
+  --ink:#fffcf6;
+  --muted:#cbcbca;
+  --accent:#ff9f62;
+  --line:#ffffff41;
+  color-scheme:dark;
+}
+.work[data-playing=true] .stage {
+  --surface:radial-gradient(ellipse at 47% 45%,#333e48,transparent 71%);
+  background:var(--surface),var(--base);
+}
+.work[data-playing=true] .mount::before {background:radial-gradient(ellipse closest-side,#0009,#12171a22 65%,transparent)}
+.work[data-playing=true] .label h2 {font-size:clamp(27px,2.7vw,48px)}
+.work[data-playing=true] .surface::after {color:#181a1d}
+.work[data-playing=true] .try {padding-top:0}
+.timeline {gap:5px}
+.timeline button {min-width:0;flex:1;padding-block:14px}
+.timeline span {width:100%;height:4px;border-radius:8px;background:var(--line)}
+.timeline button[aria-pressed=true] span {background:var(--accent)}
+
+@media (hover:hover) {
+  .bar :is(button:not(.share),a):hover,.title button:hover,.help button:hover,.views button:hover {color:var(--accent)}
+  .work .share:hover,.work .mainButton:hover {filter:brightness(1.13)}
+  .zoom button:hover,.parts button[aria-pressed=false]:hover {background:#fff}
+  .swatches button[aria-pressed=false]:hover span:first-child {outline:1px solid var(--muted);outline-offset:4px}
+}
+@media (min-width:821px) and (max-height:760px) {
+  .work {--head:60px; --spacing:clamp(25px,3.2vw,55px)}
+  .console {padding-block:22px}
+  .finish {padding-bottom:20px}
+  .try {padding-top:17px}
+  .dial {margin:8px 0 14px}
+  .swatches {margin-top:9px}
+  .label {min-height:85px}
+  .label h2 {font-size:40px}
+}
+@media (max-width:1020px) {
+  .work {--spacing:24px}
+  .bar {gap:18px}
+  .bar h1 {font-size:20px}
+  .bar .share,.bar .present {padding-inline:14px}
+  .stage .mainButton {padding:0 18px}
+  .parts {gap:0}
+  .parts button {width:44px}
+  .views button {padding-inline:12px}
+}
+@media (max-width:820px) {
+  .work {--head:58px;--spacing:20px}
+  .bar {gap:10px}
+  .bar .story span,.bar > a span {display:none}
+  .bar .share {margin-left:0}
+  .bar h1 {font-size:19px}
+  .layout {display:block}
+  .stage {height:clamp(425px,55svh,620px);min-height:0;position:relative;padding-block:18px}
+  .label {min-height:78px}
+  .label h2 {font-size:32px}
+  .label p {margin-top:3px;font-size:15px}
+  .console {max-width:580px;margin:auto;padding:21px var(--spacing) max(24px,env(safe-area-inset-bottom))}
+  .finish {padding-bottom:16px}
+  .swatches {margin-top:10px}
+  .swatches button {flex-direction:row;gap:9px}
+  .swatches button span:first-child {width:30px;height:30px}
+  .try {padding-top:14px}
+  .dial {margin:5px 0 14px}
+  .help {min-height:37px}
+  .toolbar {margin-top:0}
+  .stage .mainButton {min-height:48px}
+}
+@media (max-width:555px) {
+  .work {--head:54px;--spacing:16px}
+  .bar {gap:7px;padding:0 10px}
+  .bar > a,.bar .story {gap:0;padding:0;font-size:0}
+  .bar .share span,.bar .present span {display:none}
+  .bar .present,.bar .share {border:0;gap:5px;padding:0 9px;font-size:14px}
+  .bar :is(button,a) svg {margin:0;width:20px;height:20px}
+  .bar h1 svg {display:none}
+  .bar .share svg,.bar .present svg {width:16px;height:16px}
+  .stage {height:clamp(366px,47svh,501px);padding-block:12px}
+  .label {min-height:58px}
+  .label p {font-size:14px;line-height:1.5}
+  .stage[data-split=true] .label h2,.work[data-playing=true] .label h2 {font-size:23px}
+  .zoom {gap:0;padding:0}
+  .zoom button {width:44px;background:#fff4;border:0}
+  .stage[data-split=true] .zoom button:not(:first-child) {display:none}
+  .parts button {width:44px;height:44px}
+  .stage[data-split=true] .toolbar {gap:5px}
+  .stage[data-split=true] .mainButton {padding-inline:14px}
+  .views {gap:0}
+  .views button {padding-inline:9px;min-width:49px;height:44px;font-size:14px}
+  .views button span {display:none}
+  .stage .mainButton {min-height:46px;font-size:15px; padding:0 17px}
+  .console {padding-block:10px 18px}
+  .finish {
+    display:grid;
+    align-items:center;
+    grid-template-columns:minmax(0,.85fr) minmax(174px,1.95fr) minmax(0,.85fr);
+    padding-bottom:10px;
+  }
+  .finish .title {display:contents}
+  .finish .title button {order:3;gap:4px;justify-content:flex-end;font-size:14px}
+  .finish .swatches {order:2;gap:0;margin:0}
+  .swatches button span:last-child {display:none}
+  .try {padding-top:8px}
+  .console h3 {font-size:18px}
+  .title output {font-size:24px}
+  .try p {margin-top:12px}
+  .swatches button {font-size:14px}
+  .swatches button span:first-child {width:27px;height:27px}
+  .sheet > div {padding:15px 18px 18px}
+  .sheet h2 {font-size:22px}
+  .sheet .mainButton {padding-inline:12px}
+  .shareBody {gap:11px}
+  .shareBody canvas {width:123px}
+  .shareBody h3 {font-size:16px}
+  .shareBody p {font-size:14px}
+  .downloads {gap:6px}
+}
+@media (max-width:379px) {
+  .bar {gap:2px;padding:0 6px}
+  .bar h1 {font-size:17px}
+  .stage {height:358px}
+  .stage[data-split=true] .mainButton {padding-inline:12px}
+  .stage[data-split=true] .mainButton :is(svg,span) {display:none}
+  .stage .mainButton {padding:0 13px}
+  .toolbar {gap:6px}
+  .views button {min-width:44px}
+  .swatches button {gap:6px}
+  .swatches button span:first-child {width:22px;height:22px}
+  .sheet .mainButton {font-size:15px}
+}
+@media (max-height:530px) and (min-width:560px) {
+  .work {--head:48px;--spacing:15px}
+  .layout {display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,38vw,350px)}
+  .stage {position:sticky;top:0;min-height:321px;height:calc(100svh - var(--head));padding-block:9px}
+  .label {min-height:58px}
+  .stage .mainButton {font-size:14px;padding:0 11px;min-height:44px}
+  .label h2,.stage[data-split=true] .label h2,.work[data-playing=true] .label h2 {font-size:21px}
+  .label p {font-size:14px;line-height:1.4}
+  .stage[data-split=true] .zoom button:not(:first-child) {display:none}
+  .zoom {gap:0;padding:0}
+  .toolbar {gap:5px}
+  .views button {min-width:45px;height:44px;padding:0 6px}
+  .views span {display:none}
+  .parts button {width:44px;min-width:44px;height:44px}
+  .parts,.views {padding:2px}
+  .console {display:flex;flex-direction:column-reverse;align-self:start;padding-block:9px 20px}
+  .console .disclosure {order:-1}
+  .console h3 {font-size:18px}
+  .title output {font-size:22px}
+  .try {padding-top:0}
+  .try p {font-size:15px; margin-top:8px}
+  .finish {border:0;border-top:1px solid var(--line);padding:0;margin-top:14px}
+  .swatches {gap:6px}
+  .swatches button {flex-direction:column;font-size:14px}
+  .swatches button span:first-child {width:24px;height:24px}
+  .dial {margin:0 0 8px}
+  .help {min-height:28px}
+}
+@media (max-height:530px) and (min-width:560px) and (max-width:635px) {
+  .stage[data-split=true] .mainButton :is(svg,span) {display:none}
+  .stage[data-split=true] .mainButton {padding-inline:9px}
+  .stage[data-split=true] .toolbar {margin-inline:-5px}
+}
+@media (min-width:430px) and (max-width:555px) {
+  .finish .title h3 span {display:inline}
+}
+
+/* In short landscape views the explanation follows the hands-on controls. */
+@media (min-width:560px) and (max-height:368px) {
+  .stage {
+    height:auto;
+    min-height:0;
+    align-self:start;
+    padding-block:6px 12px;
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-rows:44px max(116px,calc(100svh - var(--head) - 148px)) 44px 48px auto;
+  }
+  .stage .label,.stage .label > div:first-child {display:contents}
+  .stage .label h2 {grid-area:1 / 1;align-self:center}
+  .stage .label p {grid-area:5 / 1 / 6 / -1;margin-top:10px}
+  .stage .zoom {grid-area:1 / 2}
+  .stage .mount {grid-area:2 / 1 / 3 / -1}
+  .stage .help {grid-area:3 / 1 / 4 / -1;gap:5px}
+  .stage .toolbar,.stage .timeline {grid-area:4 / 1 / 5 / -1;margin-top:0}
+  .work[data-playing=true] .label h2 {font-size:17px}
+}

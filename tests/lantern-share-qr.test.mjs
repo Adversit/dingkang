@@ -5,6 +5,7 @@ import test from 'node:test';
 import {runInNewContext} from 'node:vm';
 import ts from 'typescript';
 import {build} from 'vite';
+import * as aperture from '../lib/aperture/recipe.ts';
 import * as instrument from '../lib/astra/instrument.ts';
 import * as meetingCard from '../lib/hub/meeting-card.ts';
 import * as theme from '../lib/hub/theme.ts';
@@ -62,6 +63,7 @@ function painter(origin=production) {
     return encode(segments,...args);
   };
   runInNewContext(share,{exports:adapter,URL,location:new URL(origin),require:key=>{
+    if(key==='../aperture/recipe')return aperture;
     if(key==='../porcelain/recipe')return recipe;
     if(key==='../astra/music-box-link')return musicBox;
     if(key==='./theme')return theme;
@@ -288,4 +290,23 @@ test('only reviewed meet fragments with exact times can appear on invitation ima
     'https://elsewhere.example'+href,'https://a:b@dingkang.vercel.app'+href]) assert.equal(draw(path),false,path);
   assert.equal(tiles.length,used);
   assert.equal(painter('https://elsewhere.example').draw(href),false);
+});
+
+test('a lens placard links to four enumerated settings, never an engraving',()=>{
+  const {draw,links,tiles}=painter();
+  for (const code of ['1.0.0.0.0','1.3.7.1.5','1.2.3.1.3']) {
+    const path='/studio/aperture#lens='+code;
+    assert.equal(draw(path),true);
+    assert.equal(links.at(-1),production+path);
+    assert.equal(painter('http://localhost:49441').draw(path),true);
+  }
+  const path='/studio/aperture#lens=1.2.6.1.3';
+  const used=tiles.length;
+  for (const bad of ['/studio/aperture','/studio/aperture#lens=1.0.0.1.6',path+'&text=private',path+'#private',
+    path.replace('#','?engrave=private#'),path.replace('#','?#'),path.replace('#','/#'),
+    path.replace('1.2.6','1.2.8'),'https://elsewhere.example'+path,'https://a:b@dingkang.vercel.app'+path]) {
+    assert.equal(draw(bad),false,bad);
+  }
+  assert.equal(tiles.length,used);
+  assert.equal(painter('https://elsewhere.example').draw(path),false);
 });
