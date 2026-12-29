@@ -1,27 +1,108 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#253f35"><title>吉大校园漫游 · 前卫校园</title><meta name="description" content="走进吉林大学前卫校园，探索真实地理布局，与朋友一起散步。"><link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="/apps/hub-workbench-unified.css"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#253f35"><title>吉大校园漫游 · 前卫校园</title><meta name="description" content="走进吉林大学前卫校园，探索真实地理布局，与朋友一起散步。"><link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="/apps/hub-workbench-unified.css"><link rel="stylesheet" href="./walk.css"><link rel="stylesheet" href="./bird-camera.css"></head>
 <body>
   <main id="world" aria-label="吉林大学像素校园">
     <canvas id="campus" tabindex="0" aria-label="校园漫游，使用方向键或 WASD 移动，E 交互"></canvas>
     <div id="loading" class="loading"><div class="loading-mark">吉</div><strong>正在走进校园</strong><p id="loadingText">读取校园地图…</p><button id="reload" hidden>重新加载</button></div>
+    <button id="watchBird" aria-label="举起相机" hidden><canvas width="80" height="66"></canvas></button>
     <header class="top-left">
-      <button id="connectionButton" class="glass connection" aria-label="打开联机房间"><span id="connectionDot" class="connection-dot"></span><span><strong id="roomTitle">独自漫游</strong><small id="connectionText">连接校园广场…</small></span><span class="chevron">⌄</span></button>
-      <div class="location-pill glass"><span class="location-icon">⌖</span><span id="location">日新楼附近</span><button id="campusSwitch" title="切换校区" aria-label="切换校区">前卫南区⌄</button></div>
-      <div id="navigationPanel" class="navigation-panel glass" hidden><p id="navigationTarget" role="status"></p><div><button id="stopNavigation">停止步行</button><button id="clearMarker">清除标记</button></div></div>
+      <div class="world-panel">
+        <div class="location-pill">
+          <button id="campusSwitch" title="切换校区" aria-label="切换校区">前卫南区⌄</button><span id="location">日新楼附近</span>
+        </div>
+        <button id="connectionButton" class="connection" aria-label="打开联机房间">
+          <span id="connectionDot" class="connection-dot"></span>
+          <strong id="roomTitle">独自漫游</strong><small id="connectionText">连接中</small>
+          <span aria-hidden="true">›</span>
+        </button>
+      </div>
+      <div id="navigationPanel" class="navigation-panel glass" hidden>
+        <p id="navigationTarget" role="status"></p><span id="navigationDistance"></span>
+        <div><button id="stopNavigation">停止步行</button><button id="clearMarker">清除标记</button></div>
+      </div>
     </header>
-    <aside class="mini-wrap"><button id="miniMapButton" class="mini-map glass" aria-label="打开校园地图"><canvas id="miniMap" width="166" height="166"></canvas><span class="map-expand">⤢</span></button><div class="mini-caption"><span id="clock">--:--</span><span id="weatherLabel">晴</span></div></aside>
+    <aside class="mini-wrap">
+      <button id="miniMapButton" class="mini-map" aria-label="打开校园地图">
+        <canvas id="miniMap" width="166" height="166"></canvas><span class="map-expand">⤢</span>
+      </button>
+      <div class="mini-caption"><span id="clock">--:--</span><span id="weatherLabel">晴</span></div>
+    </aside>
     <div class="notice-region" aria-live="polite"><div id="notice" role="status" hidden></div></div>
-    <section id="chat" class="chat-panel glass" aria-label="房间聊天">
-      <div class="chat-heading"><button id="chatToggle" aria-expanded="true">漫游聊天 <span id="chatCount"></span><span id="chatArrow">⌄</span></button><select id="chatScope" aria-label="聊天频道"><option value="plaza">校园广场</option><option value="room">当前房间</option></select></div>
-      <div id="chatBody"><button id="olderMessages" class="history-button" hidden>查看更早消息</button><div id="messages" class="messages" role="log" aria-live="polite"><p class="empty-chat">连上房间后，可以和身边的人聊聊天。</p></div><form id="chatForm"><label class="sr-only" for="messageInput">聊天消息</label><input id="messageInput" maxlength="240" autocomplete="off" placeholder="说点什么…" disabled><button id="sendMessage" type="submit" disabled aria-label="发送消息">↵</button></form></div>
+    <section id="chat" class="chat-panel glass" aria-label="漫游聊天" hidden>
+      <div class="chat-heading">
+        <button id="peopleButton" title="在线伙伴">伙伴<span id="chatCount"></span></button>
+        <select id="chatScope" aria-label="聊天频道"><option value="plaza">校园广场</option><option value="room">当前房间</option></select>
+        <button id="chatClose" aria-label="收起聊天">×</button>
+      </div>
+      <div id="chatBody">
+        <button id="olderMessages" class="history-button" hidden>查看更早消息</button>
+        <div id="messages" class="messages" role="log" aria-live="polite"><p class="empty-chat">连上房间后，可以和身边的人聊聊天。</p></div>
+        <form id="chatForm">
+          <label class="sr-only" for="messageInput">聊天消息</label>
+          <input id="messageInput" maxlength="240" autocomplete="off" placeholder="说点什么…" disabled>
+          <button id="sendMessage" type="submit" disabled aria-label="发送消息">↵</button>
+        </form>
+      </div>
     </section>
-    <div id="nearby" class="nearby glass" hidden><span id="nearbyName"></span><button id="interactButton"><kbd id="keyHint">E</kbd><img id="inputHint" alt="" width="26" height="26" hidden> <span id="interactLabel">进入</span></button></div>
-    <nav class="toolbar glass" aria-label="漫游工具"><button id="mapButton" title="校园地图 M"><span>⌖</span><small>地图</small></button><button id="peopleButton" title="在线伙伴"><span>♙</span><small>伙伴</small></button><button id="soundButton" title="打开校园音乐与环境音" aria-pressed="false"><span id="soundIcon">♩</span><small id="soundText">声音关</small></button><button id="settingsButton" title="设置"><span>⚙</span><small>设置</small></button></nav>
+    <div id="nearby" class="nearby glass" hidden>
+      <span id="nearbyName"></span>
+      <button id="interactButton"><kbd id="keyHint">E</kbd><img id="inputHint" alt="" width="23" height="23" hidden> <span id="interactLabel">进入</span></button>
+    </div>
+    <aside class="photo-controls" aria-label="观鸟摄影">
+      <button id="photoAction" disabled>
+        <span id="photoPortrait"></span><span><strong id="photoName">拍照</strong><small id="photoPlace"></small></span>
+      </button>
+      <button id="touchInteract" class="touch-interact" aria-label="走近出口后离开" title="走近出口后离开" hidden>离开</button>
+      <button id="photoBook"><span>相册</span><small id="photoCount">0/3</small></button>
+    </aside>
+    <nav class="toolbar glass" aria-label="漫游工具">
+      <button id="mapButton" title="校园地图 M">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 6 6-3 8 3 6-3v15l-6 3-8-3-6 3ZM8 3v15m8-12v15"/></svg><small>地图</small>
+      </button>
+      <button id="chatToggle" aria-controls="chat" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16l2 2v11l-2 2H9l-6 4v-4l-1-1V5ZM7 9h10m-10 4h6"/></svg><small>聊天</small>
+      </button>
+      <button id="soundButton" title="打开校园音乐与环境音" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/></svg><small id="soundText">声音关</small>
+      </button>
+      <button id="settingsButton" title="设置">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m4 0h9M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg><small>设置</small>
+      </button>
+    </nav>
     <div class="walk-hint"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span><span><kbd>E</kbd> 交互</span><span><kbd>M</kbd> 地图</span></div>
-    <div id="joystick" class="joystick" aria-label="移动摇杆"><div id="joystickStick"></div></div><button id="touchInteract" class="touch-interact glass" aria-label="交互">交互</button>
+    <div id="joystick" class="joystick" aria-label="移动摇杆">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><path d="m43 15 7-7 7 7m28 28 7 7-7 7M57 85l-7 7-7-7M15 57l-7-7 7-7"/></svg>
+      <div id="joystickStick"></div>
+    </div>
     <footer class="attribution"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><span> · </span><a href="./plan.html" target="_blank">项目计划与来源</a></footer>
   </main>
+  <dialog id="birdCamera" aria-labelledby="birdTitle">
+    <header class="bird-header"><h2 id="birdTitle"></h2><button id="birdClose" aria-label="关闭，继续漫游">×</button></header>
+    <div id="birdPanel"></div>
+    <p id="birdStorage" role="status"></p>
+    <p id="birdMessage" role="status"></p>
+    <div id="birdTools"></div>
+  </dialog>
+  <template id="birdForm">
+    <div class="photo-view">
+      <canvas id="birdLens" width="480" height="432" tabindex="0" aria-label="点鸟抓拍，方向键移动取景框，空格键拍照"></canvas>
+      <div id="birdBeat"></div>
+    </div>
+    <div class="finder-side">
+      <p id="birdWish"></p>
+      <p id="birdGuide" role="status"></p>
+      <div class="finder-options">
+        <button id="birdLight" title="切换光线">晨光</button>
+        <button id="birdZoom" title="切换焦段">远景</button>
+        <button id="birdMotion" aria-pressed="false">定格</button>
+      </div>
+      <button id="birdShutter">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 6 5 0 2-3h6l2 3h5v14H2Z"/><circle cx="12" cy="13" r="4"/></svg>
+        快门
+      </button>
+    </div>
+  </template>
   <dialog id="mapDialog" class="map-dialog"><div class="dialog-header"><div><h1>校园地图</h1><p id="mapSubtitle">前卫南区 · 中心校区</p></div><button class="close" data-close aria-label="关闭地图">×</button></div><div class="map-layout"><div class="big-map-wrap"><div id="mapNavigation" class="map-navigation" hidden><p id="mapNavigationTarget" role="status"></p><div><button id="mapStopNavigation">停止步行</button><button id="mapClearMarker">清除标记</button></div></div><canvas id="bigMap" aria-label="校园全图，拖动平移，滚轮缩放，点选校园地点查看详情"></canvas><div class="map-legend"><span><i class="legend-building"></i>建筑</span><span><i class="legend-water"></i>水域</span><span><i class="legend-player"></i>你的位置</span><span title="室内伙伴显示在楼门口"><i class="legend-peer"></i>同组伙伴</span></div><span class="map-tip">拖动地图 · 点选地点</span><div class="map-controls"><button id="mapZoomIn" aria-label="地图放大">＋</button><button id="mapZoomOut" aria-label="地图缩小">−</button><button id="mapCenter" aria-label="地图回到自己">◎</button><button id="mapReset" aria-label="查看全校地图">全校</button></div></div><aside class="map-sidebar"><label class="search-box"><span>⌕</span><input id="buildingSearch" placeholder="搜索楼名、湖泊、校门…" aria-label="搜索校园地点"></label><div id="selectedBuilding" class="selected-building" hidden></div><div id="buildingList" class="building-list"></div><div class="map-note">地图来自公开 OSM 数据。建筑轮廓保留原始地理关系，室内为游戏化场景。</div></aside></div></dialog>
   <dialog id="roomsDialog" class="small-dialog"><div class="dialog-header"><div><h1>和大家一起逛校园</h1><p id="transportMode">正在检查联机服务</p></div><button class="close" data-close aria-label="关闭联机设置">×</button></div><div class="dialog-content"><div id="currentRoom" class="current-room" hidden></div><div class="section-heading"><h2>漫游房间</h2><button id="refreshRooms" class="text-button">刷新</button></div><div id="roomList" class="room-list"></div><form id="joinForm" class="inline-form"><input id="roomCode" maxlength="6" placeholder="输入朋友的 6 位房间码" aria-label="房间码"><button type="submit" class="primary">加入</button></form><form id="createRoomForm" class="inline-form"><input id="newRoomTitle" maxlength="24" placeholder="给新房间起个名字" aria-label="新房间名称"><button type="submit" class="secondary">新开一组</button></form><p class="field-note">每组最多 8 人。不同组的角色互不可见；校园广场聊天对同校区所有组开放，也可切换为房间聊天。</p><div class="section-heading"><h2>在线伙伴</h2><span id="playerCount">0 人</span></div><div id="playerList" class="player-list"></div><button id="leaveRoom" class="quiet-button" hidden>退出房间，独自漫游</button></div></dialog>
   <dialog id="settingsDialog" class="small-dialog"><div class="dialog-header"><div><h1>漫游设置</h1></div><button class="close" data-close aria-label="关闭设置">×</button></div><form id="settingsForm" class="dialog-content settings-form"><label>你的昵称<input id="nickname" maxlength="16" required placeholder="校园旅人"></label><fieldset><legend>选择形象</legend><div id="avatars" class="avatar-grid"></div></fieldset><label class="setting-row">镜头远近<input id="zoom" type="range" min="0.4" max="2" step="0.05"><output id="zoomValue">1.00×</output></label><label class="setting-row">漫步速度<select id="speed"><option value="1">悠闲漫步</option><option value="1.5">轻快脚步</option><option value="2">小跑一会儿</option></select></label><label class="setting-row">校园时光<select id="timeOfDay"><option value="auto">跟随北京时间</option><option value="day">晴朗白昼</option><option value="sunset">黄昏时分</option><option value="night">静谧夜晚</option></select></label><label class="setting-row">天气<select id="weather"><option value="auto">长春实况（联网）</option><option value="clear">模拟晴天</option><option value="rain">模拟雨天</option><option value="snow">模拟雪天</option></select></label><label class="setting-row"><span>减少动态效果</span><input id="reducedMotion" type="checkbox"></label><p class="field-note">昵称与形象保存到当前漫游身份；镜头、时间和天气是个人显示设置。无需手机号。</p><div class="form-actions"><button type="button" data-close class="secondary">取消</button><button type="submit" class="primary">保存设置</button></div></form></dialog>
