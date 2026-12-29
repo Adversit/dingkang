@@ -1,3 +1,4 @@
+import {aperturePath, readAperture} from '../aperture/recipe';
 import {musicBoxPath, readMusicBox} from '../astra/music-box-link';
 import {porcelainPath, readRecipe} from '../porcelain/recipe';
 import {Ecc, QrCode, QrSegment} from './vendor/qrcodegen';
@@ -27,6 +28,10 @@ function shareTarget(href: string | URL) {
   let target: URL;
   try { target = new URL(href, location.origin); } catch { return null; }
   if (target.origin !== location.origin || target.username || target.password) return null;
+  if (target.pathname === '/studio/aperture') {
+    const lens = readAperture(target.hash);
+    return lens && target.href === target.origin + aperturePath(lens) ? target.href : null;
+  }
   if (target.pathname === '/meet' && !target.search && readMeeting(target.hash)) return target.origin + '/meet' + target.hash;
   if (target.pathname !== '/' || target.hash) return null;
   const query = target.searchParams;
