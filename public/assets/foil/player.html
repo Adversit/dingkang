@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <title>流金请柬</title>
+  <style>
+    :root { color-scheme:dark; --linen:#43534b; --fold:#121e1a; --light:#dbcfb2; }
+    :root[data-design="bloom"] { --linen:#69504a; --fold:#291719; --light:#ebcdbc; }
+    :root[data-design="orbit"] { --linen:#425065; --fold:#141929; --light:#e0d1c0; }
+    * { box-sizing:border-box }
+    body {
+      margin:0; font:16px/1.55 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+      color:#fff6df; background:var(--fold); min-height:100svh;
+    }
+    button,a { color:inherit; text-decoration:none; font:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent }
+    button { margin:0; padding:0; border:0; background:none }
+    button:focus-visible,a:focus-visible { outline:2px solid #ffeac0; outline-offset:5px }
+    svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; stroke-linecap:round }
+    [hidden] { display:none !important }
+    .slab {
+      position:relative; isolation:isolate; height:100svh; min-height:398px; overflow:hidden;
+      display:grid; grid-template-rows:auto auto; align-content:center; align-items:center; row-gap:clamp(31px,6svh,65px); padding-top:42px;
+      background:
+        radial-gradient(ellipse at 35% 23%,transparent 18%,#0002 60%,#05050086 114%),
+        linear-gradient(125deg,var(--fold) -16%,var(--linen) 42%,var(--fold) 94%);
+    }
+    .slab::before,.slab::after,.satin,.satin::after {
+      content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+    }
+    .slab::before {
+      background:
+        repeating-linear-gradient(43deg, #17100522, transparent .9px, #fff1c613 2px, transparent 2.8px),
+        repeating-linear-gradient(126deg, #0002 0, transparent 1px, #eadcbe0d 1.3px, transparent 3.1px);
+      opacity:.5;
+    }
+    .slab::after {
+      background:linear-gradient(134deg,transparent 9%,#0003 11%,transparent 24%,#0504035e 50%,#fff6d419 70%,#0307034a 82%,transparent 87%,#0002);
+      filter:blur(18px);
+    }
+    .satin { background:linear-gradient(115deg,#fff1c626 -6%,transparent 19%,#19140c17 24%,#19140c51 31%,transparent 35%,#fff1c626 44%,transparent 61%,#03070355 84%); }
+    .satin::after {
+      transform:rotate(-36deg) scale(2.2); filter:blur(9px);
+      background:linear-gradient(to right,transparent 25%,#efdeb505 26%,#efdeb542 27%,#efdeb51c 33%,transparent 36%,#fff1c628 37%,#fff1c60e 46%,transparent 47%);
+    }
+    .stage {
+      --w:min(65vw,calc((100svh - 171px)*.714286),552px); position:relative;
+      width:var(--w); aspect-ratio:5/7; margin:auto; perspective:1450px;
+    }
+    .envelope {
+      position:absolute; inset:3% -1%; border-radius:1.5%; overflow:hidden;
+      transform:rotate(-11.5deg) translateX(-3%); box-shadow:-1px -1px 0 #f6dc9b7a, 1px 1px 0 #654324,12px 16px 35px #0006;
+      background:
+        repeating-linear-gradient(-26deg,transparent, #ffdbad10 .65px,transparent .92px,#46281414 1.6px,transparent 2.2px),
+        linear-gradient(134deg,#cfac79,#937046 52%,#533923);
+    }
+    .envelope::before,.envelope::after { content:""; position:absolute; inset:0; }
+    .envelope::before {
+      background:linear-gradient(31deg,transparent 41%,#ffeabc6b 41.1%,#4025088a 41.23%,transparent 41.5%),
+        linear-gradient(-31deg,transparent 41%,#ffeabc42 41.14%,#4025088a 41.25%,transparent 41.5%),
+        linear-gradient(140deg,#49301b91 28%,transparent 70%);
+    }
+    .envelope::after {
+      clip-path:polygon(0 0,100% 0,100% 7%,50% 41%,0 7%);
+      background:linear-gradient(133deg,#d4b58a,#b88e59 48%,#6b492c);
+      border-top:1px solid #f6d3a1;
+    }
+    #card {
+      position:absolute; width:100%; height:100%; display:block; border-radius:3.4% / 2.43%;
+      cursor:grab; transform-style:preserve-3d; touch-action:pan-y pinch-zoom;
+      user-select:none; -webkit-user-select:none; will-change:transform; -webkit-touch-callout:none;
+    }
+    #card:active { cursor:grabbing; }
+    #card::after {
+      content:""; position:absolute; inset:0; border-radius:inherit;
+      box-shadow:inset .6px 1.4px 1px #fff9d771,inset -.6px -.5px .5px #3c260435;
+    }
+    #card canvas { position:absolute; display:block; width:100%; height:100%; inset:0; border-radius:inherit }
+    .tools {
+      padding:0 0 max(12px,env(safe-area-inset-bottom));
+      display:flex; gap:clamp(14px,3.1vw,30px); align-items:center; justify-content:center;
+    }
+    .tools button,.tools a,.hint { display:inline-flex; align-items:center; gap:7px; min-height:44px; font-size:15px; white-space:nowrap }
+    .tools button,.tools a { border-radius:10px; padding:0 7px; transition:background-color .15s }
+    .tools button:hover,.tools a:hover { background:#fff1cc16 }
+    .hint { color:#eee6d3db; font-size:14px }
+    .hint::after { content:""; height:15px; width:1px; margin-left:clamp(8px,2vw,23px); background:#ffeacc50 }
+    #light { width:44px; justify-content:center }
+    #light[aria-pressed=true] .play,#light[aria-pressed=false] .pause { display:none }
+    #recipient { display:flex; align-items:center; gap:10px }
+    #recipient a { color:#fff5d9; border:1px solid #ffe4bb6e; border-radius:8px; padding:0 13px }
+    dialog {
+      max-width:min(86vw,420px); min-width:min(340px,86vw); padding:24px;
+      border:0; border-radius:14px; margin:auto; background:#f6efde; color:#24271d; font-size:16px; line-height:1.78;
+    }
+    dialog::backdrop { background:#070e0ac2 }
+    #letter { white-space:pre-line; overflow-wrap:anywhere; margin:0 0 22px }
+    dialog button { color:white; background:#153e37; border-radius:8px; min-height:44px; padding:0 19px; width:100% }
+    #problem { max-width:25em; margin:auto; padding:25px }
+    .sr { position:absolute; left:-10000px; width:1px; height:1px; overflow:hidden }
+    @media (max-width:600px) {
+      .slab { padding-top:20px; row-gap:clamp(21px,4.5svh,38px) }
+      .stage { --w:min(78vw,max(228px,calc((100svh - 96px)*.714286))) }
+      .tools { padding:0 0 max(7px,env(safe-area-inset-bottom)); gap:10px }
+      .tools button,.tools a { font-size:14px }
+      #recipient { gap:6px }
+      .delivered .hint { display:none }
+      .delivered .tools { align-self:end; gap:5px }
+      #recipient a { padding:0 9px }
+    }
+    @media (max-width:344px) {
+      .tools { gap:5px }
+      .delivered .tools { gap:0 }
+      .delivered #flip svg { display:none }
+    }
+    @media (max-height:490px) and (min-width:601px) {
+      .slab { min-height:348px; grid-template-columns:1fr auto; grid-template-rows:none; row-gap:0; padding:0 6vw }
+      .stage { --w:min(52vw,max(202px,calc((100svh - 58px)*.714286))) }
+      .tools,#recipient { flex-direction:column; gap:5px; padding:0 }
+      .hint::after { display:none }
+    }
+    @media (prefers-reduced-motion:reduce) { * { transition:none !important } }
+  </style>
+</head>
+<body>
+  <main class="slab">
+    <div class="satin"></div>
+    <div class="stage">
+      <div class="envelope"></div>
+      <button type="button" id="card" aria-label="翻到背面" aria-describedby="reading">
+        <canvas aria-hidden="true"></canvas>
+      </button>
+    </div>
+    <div class="tools">
+      <span class="hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-4-4 4 4-4 4M9 8l-4 4 4 4"/></svg><span>拖动看反光</span></span>
+      <button type="button" id="flip">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7V4H9v3M9 18v2h6v-2M5 9c-2 .7-3 1.8-3 3 0 2 4 4 10 4s10-2 10-4c0-1.2-1-2.3-3-3M5 20l3-4-4-3"/></svg>
+        <span>看背面</span>
+      </button>
+      <button type="button" id="light" aria-pressed="true" aria-label="暂停流光" title="暂停流光">
+        <svg class="pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="2.8"/></svg>
+        <svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l12-8Z" fill="currentColor"/></svg>
+      </button>
+      <div id="recipient" hidden>
+        <button type="button" id="read">读文字</button>
+        <a id="calendar" download="invitation.ics">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM8 3v4m8-4v4M3 10h18m-9 3v5m-2.5-2.5h5"/></svg>
+          下载日历
+        </a>
+      </div>
+    </div>
+    <span class="sr" id="reading"></span>
+  </main>
+  <dialog aria-label="请柬信息">
+    <p id="letter"></p>
+    <form method="dialog"><button type="submit">回到请柬</button></form>
+  </dialog>
+  <p role="alert" id="problem" hidden>暂时无法显示请柬，请重试。</p>
+  <script type="application/json" id="invitation"></script>
+  <script type="module">
+/*engraving*/
+/*surface*/
+const one = selector => document.querySelector(selector);
+const button = one('#card'), light = one('#light'), root = document.documentElement;
+const delivery = JSON.parse(one('#invitation').textContent || 'null');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+let canvas = one('canvas'), device, print, design, visibleSide, card, port;
+let target = 'front', turn = 0, auto = true, onscreen = true;
+let frame = 0, last = 0, phase = 0, requested = false, dataChanged = false;
+let x = -.21, y = .08, aim = null, contact = null, dragged = false;
+
+function problem() {
+  cancelAnimationFrame(frame);
+  one('main').hidden = true;
+  one('#problem').hidden = false;
+  port?.postMessage({type:'failure'});
+}
+
+function install(flat) {
+  try {
+    device = surface(canvas,flat);
+    root.dataset.driver = device.mode;
+    if (device.mode === 'canvas') {
+      one('.hint span').textContent = '平面光影 · 可拖动';
+      button.title = '设备使用平面光影，拖动改变光泽，轻点翻面';
+    }
+    canvas.addEventListener('webglcontextlost',replaceSurface,{once:true});
+  } catch (error) {
+    if (flat) throw error;
+    replaceSurface();
+  }
+}
+
+function replaceSurface() {
+  // A canvas cannot change its drawing context once WebGL has claimed it.
+  const fresh = document.createElement('canvas');
+  fresh.setAttribute('aria-hidden','true');
+  canvas.replaceWith(fresh);
+  canvas = fresh;
+  install(true);
+  print = null;
+  schedule();
+}
+
+function schedule() {
+  requested = true;
+  if (!frame && card && onscreen && !document.hidden) frame = requestAnimationFrame(tick);
+}
+
+function updatePrint(side) {
+  if (!print || visibleSide !== side || design !== card.design) {
+    visibleSide = side;
+    design = card.design;
+    root.dataset.side = side;
+    root.dataset.design = design;
+    const scale = Math.max(1.5, Math.min(2.5, button.clientWidth * Math.max(devicePixelRatio,1.7) / 360));
+    print = engraving(design,side,scale);
+    canvas.width = print.paper.width;
+    canvas.height = print.paper.height;
+    dataChanged = true;
+  }
+  if (dataChanged) {
+    print.set(card);
+    device.upload(print);
+    one('#reading').textContent = (side === 'front' ? [
+      card.title, card.when.replace('T',' ')+' 北京时间', card.venue,
+    ] : [card.guest,card.note,card.host]).join('，');
+    dataChanged = false;
+  }
+}
+
+function tick(time) {
+  frame = 0;
+  const delta = Math.min((time-last)/1000,.06);
+  const goal = target === 'back' ? 1 : 0;
+  const running = auto && !reduced.matches && !aim;
+  // Spend fewer frames on the automatic studio light than on a real gesture.
+  if (!requested && turn === goal && running && delta < 1/26) {
+    frame = requestAnimationFrame(tick);
+    return;
+  }
+  last = time;
+  requested = false;
+  if (running) phase += delta*.85;
+  const dest = aim || (running ? {x:.49*Math.sin(phase-.47),y:.28*Math.cos(phase*.85+.41)} : {x,y});
+  const ease = reduced.matches ? 1 : 1-Math.exp(-delta*(aim?19:7.6));
+  x += (dest.x-x)*ease;
+  y += (dest.y-y)*ease;
+  const deltaTurn = (reduced.matches ? 1 : delta/.59);
+  turn += Math.max(-deltaTurn,Math.min(deltaTurn,goal-turn));
+  const progress = .5 - .5*Math.cos(Math.PI*turn);
+  const angle = (progress < .5 ? progress : progress-1)*180;
+  const rx = reduced.matches ? 0 : -y*10;
+  const ry = (reduced.matches ? 0 : x*13) + angle;
+  const rz = reduced.matches ? 0 : 2+x*1.68;
+  button.style.transform = 'rotateZ('+rz+'deg) rotateX('+rx+'deg) rotateY('+ry+'deg)';
+  button.style.boxShadow = '0 1px #d1b17d,0 3px #73502f,0 5px #32251a,'+
+    (11-x*17)+'px '+(20-y*12)+'px 26px #070b09a8,0 28px 55px #030a0873';
+  try {
+    updatePrint(progress < .5 ? 'front' : 'back');
+    device.draw(Math.max(-1,Math.min(1,x + angle*.011)), y, !reduced.matches);
+  } catch {
+    problem();
+    return;
+  }
+  if (turn !== goal || running || Math.abs(dest.x-x)+Math.abs(dest.y-y)>.001) {
+    frame = requestAnimationFrame(tick);
+  }
+}
+
+function show(side) {
+  target = side;
+  const next = side === 'front'?'背面':'正面';
+  one('#flip span').textContent = '看'+next;
+  button.setAttribute('aria-label','翻到'+next);
+  schedule();
+}
+
+function flip() {
+  show(target === 'front' ? 'back' : 'front');
+  port?.postMessage({type:'side',side:target});
+}
+
+function pauseIfHidden() {
+  if (document.hidden || !onscreen) {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    contact = aim = null;
+  } else schedule();
+}
+
+function lighting() {
+  light.hidden = reduced.matches;
+  light.setAttribute('aria-pressed',String(auto));
+  light.title = auto ? '暂停流光' : '播放流光';
+  light.setAttribute('aria-label',light.title);
+  schedule();
+}
+
+function pointer(e) {
+  const bounds = one('.stage').getBoundingClientRect();
+  const normalize = value => Math.min(1,Math.max(-1,value*2-1));
+  aim = {x:normalize((e.clientX-bounds.left)/bounds.width),y:normalize((e.clientY-bounds.top)/bounds.height)};
+  schedule();
+}
+
+button.addEventListener('pointerdown',e => {
+  if (!e.isPrimary || e.button !== 0) return;
+  dragged = false;
+  contact = {x:e.clientX,y:e.clientY,id:e.pointerId};
+  button.setPointerCapture(e.pointerId);
+  pointer(e);
+});
+button.addEventListener('pointermove',e => {
+  if (!e.isPrimary) return;
+  if (contact && Math.hypot(e.clientX-contact.x,e.clientY-contact.y)>6) dragged = true;
+  if (contact || e.pointerType === 'mouse') pointer(e);
+});
+button.addEventListener('pointerup',e => {
+  if (contact?.id !== e.pointerId) return;
+  contact = null;
+  if (e.pointerType !== 'mouse') {
+    aim = null;
+    schedule();
+  }
+});
+button.addEventListener('pointercancel',() => {
+  dragged = true;
+  contact = aim = null;
+  schedule();
+});
+button.addEventListener('pointerleave',() => {
+  if (!contact) { aim = null; schedule(); }
+});
+button.addEventListener('click',e => {
+  if (!dragged || e.detail === 0) flip();
+  dragged = false;
+});
+button.addEventListener('keydown',e => {
+  const delta = {ArrowLeft:[-1,0],ArrowUp:[0,-1],ArrowRight:[1,0],ArrowDown:[0,1]}[e.key];
+  if (!delta) return;
+  e.preventDefault();
+  const nudge = n => Math.min(1,Math.max(-1,n));
+  aim = {x:nudge((aim?.x ?? x)+delta[0]*.27), y:nudge((aim?.y ?? y)+delta[1]*.27)};
+  schedule();
+});
+button.addEventListener('blur',() => { aim = null; schedule(); });
+one('#flip').onclick = flip;
+light.onclick = () => { auto = !auto; aim = null; lighting(); };
+reduced.addEventListener('change',lighting);
+document.addEventListener('visibilitychange',pauseIfHidden);
+new IntersectionObserver(([entry]) => {
+  onscreen = entry.isIntersecting;
+  pauseIfHidden();
+}).observe(button);
+
+function savePrint({card,side,id}) {
+  const finish = blob => port.postMessage({type:'image',id,blob});
+  // Capture the actual light and the requested side. The high-resolution
+  // buffer is needed only while toBlob takes its snapshot.
+  try {
+    const hd = engraving(card.design,side,4);
+    hd.set(card);
+    canvas.width = hd.paper.width;
+    canvas.height = hd.paper.height;
+    device.upload(hd);
+    device.draw(x,y,!reduced.matches);
+    canvas.toBlob(finish,'image/png');
+  } catch {
+    finish(null);
+  } finally {
+    if (print) {
+      canvas.width = print.paper.width;
+      canvas.height = print.paper.height;
+      device.upload(print);
+      device.draw(x,y,!reduced.matches);
+    }
+  }
+}
+
+function start() {
+  install(false);
+  lighting();
+  if (delivery) {
+    card = delivery.card;
+    document.title = card.title+' · 请柬';
+    one('main').classList.add('delivered');
+    one('#recipient').hidden = false;
+    one('#calendar').href = 'data:text/calendar;charset=utf-8,'+encodeURIComponent(delivery.calendar);
+    one('#letter').textContent = [
+      card.title,card.when.replace('T',' ')+' 北京时间',card.venue,'',card.guest,card.note,card.host,
+    ].join('\n');
+    const dialog = one('dialog');
+    one('#read').onclick = () => { dialog.showModal(); onscreen = false; pauseIfHidden(); };
+    dialog.onclose = () => { onscreen = true; pauseIfHidden(); };
+    show('front');
+  } else if (parent !== window) {
+    addEventListener('message',function connect(event) {
+      if (event.source !== parent || event.data !== 'foil:connect-v1' || !event.ports[0]) return;
+      removeEventListener('message',connect);
+      port = event.ports[0];
+      port.onmessage = ({data}) => {
+        if (data.type === 'update') {
+          card = data.card;
+          dataChanged = true;
+          show(data.side);
+        } else if (data.type === 'image') savePrint(data);
+      };
+      port.postMessage({type:'ready'});
+    });
+  } else problem();
+}
+
+try { start(); } catch { problem(); }
+  </script>
+</body>
+</html>
