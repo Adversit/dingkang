@@ -78,3 +78,5 @@
 - 12-30 02:28　C · 镜头命令负例初测按预期失败（2/3），完成 publicWorks 登记后 desk-public-works、lantern-share-qr、v10-aperture 三组 23/23。合并 e42f0f5 后四主题 390 与 1440 共 8 组从工作台逐件进入四件作品，实拆镜头、逐书读卡与章节，Chrome 结果见 outputs/v10/C4-all-workspace-edition/，未再复现入口尺寸错误。
 - 12-30 02:31　C4 · verify-desk-works.py --mode search 和 --mode layout，新增真实镜头入口后 8/8 和 56/56，见 C4-search.log 和 C4-layout.log。D1 · 负例 D-red 尚无摊主模块，加入后 D-vendors 11/11。采样 D-stand 初试定位错过 12–13 米短窗口，改在浏览器逐帧读取可见路标后空集市 D-stand2 两端通过。D-bazaar 抽离预览首次缺共享 game-score.mjs，D-bazaar2 放入主线原件复测中。
 - 12-30 02:33　C4 · Vite 接入后 verify-aperture.py --case all 通过，镜头真实渲染与二维替代、旋转拆解、透明图和展签下载、手机扫码回读、拒绝 WebGL、失焦卸载与重试、刻字网络隔离和演示控制均覆盖。见 C4-aperture.log，正式域名在此批为本机映射。D1 · D-bazaar2 390/1440 完整试走与采样通过。390 在布摊前每帧绘制调用中位数由 61 增至 72，三角形由 106936 增至 114936。同步再查窄屏帽子被篷沿挡住和触控反馈。
+- 12-30 02:33　D1 · 预览 D-tap，模拟触摸 390 在口头集距戏台 13 米处停步，沿布摊正面点摊主，出现「染坊东边有只泥哨。听，像不像燕子？」和回礼动作，调高彩篷后帽子轮廓可见。截图 D-tap/market/reply.jpg，桌面另验。
+- 12-30 02:35　D1 · D-tap 桌面原试点落在左侧布匹，未触发摊主。按画面人物位置修订实点坐标，D-tap2 实测 desktop 1440 / 模拟触控 390 点摊主均回话，重新带路至舞台、开演、收照成功；地面失败提示继续保留。C 合并前校园分支 8858ac5 的 14 项浏览器和 Node 99 项见 campus-tests.md，集成后另做复测。
