@@ -23,6 +23,7 @@ export const style = `
 .xt-indigo :is(button,a):disabled {cursor:default}
 .xt-indigo :focus-visible {outline:3px solid var(--rust);outline-offset:3px}
 .xt-indigo svg {display:block;flex-shrink:0}
+.xt-indigo .ind-leaves {position:absolute;inset:0;overflow:clip;pointer-events:none;z-index:-1}
 .xt-indigo .ind-plant {pointer-events:none;position:absolute;width:clamp(275px,32cqw,600px);right:-5%;top:-3%;mix-blend-mode:multiply;z-index:-1;opacity:.15}
 .xt-indigo .ind-plant.bottom {inset:auto auto -9% -5%;transform:rotate(180deg);opacity:.22}
 .xt-indigo .ind-space {
@@ -87,6 +88,43 @@ export const style = `
 .xt-indigo .ind-actions:has([data-action=left]:not([hidden])) [data-action=hint]:has(small:not([hidden])) svg {display:none}
 .xt-indigo .ind-actions button:hover:enabled {box-shadow:inset 0 0 0 2px #eab169}
 .xt-indigo .ind-actions button:active:enabled {transform:translateY(2px);box-shadow:none}
+.xt-indigo .ind-actions button:disabled {opacity:.53}
+.xt-indigo .ind-tools,.xt-indigo .ind-counts {display:flex;justify-content:space-between;align-items:center;gap:10px}
+.xt-indigo .ind-tools {gap:4px;border:1px solid #a58a6755;border-radius:8px;background:#fffbec}
+.xt-indigo .ind-tools button,.xt-indigo [data-action=cancel] {
+  gap:4px;padding:0 10px;font-size:16px;color:var(--cloth);border-radius:8px
+}
+.xt-indigo .ind-tools button:first-child,.xt-indigo [data-action=cancel] {color:var(--rust)}
+.xt-indigo .ind-tools button+button {background:linear-gradient(var(--edge),var(--edge)) left center / 1px 50% no-repeat}
+.xt-indigo .ind-tools button:hover,.xt-indigo [data-action=cancel]:hover {background-color:#f3e6cd}
+.xt-indigo [data-editor] [data-board] {cursor:crosshair}
+.xt-indigo .ind-counts {gap:5px;border-top:1px solid #ad9a736b;padding-top:6px}
+.xt-indigo .ind-counts b {margin-right:5px}
+.xt-indigo .ind-counts button {flex-grow:1;color:var(--text);border-radius:7px}
+.xt-indigo .ind-counts [aria-pressed=true] {color:var(--cloth);box-shadow:inset 0 0 0 2px var(--cloth);background:#fffaf1}
+@container actions (max-width:330px) {
+  .xt-indigo [data-editor] .ind-actions svg {display:none}
+}
+.xt-indigo .ind-wall {
+  padding:12px;border:0;border-radius:10px;max-width:96%;max-height:98%;
+  background:#f9f3e0;color:var(--ink);margin:auto;box-shadow:0 18px 48px #0a0f1da8
+}
+.xt-indigo .ind-wall[open] {display:flex;flex-direction:column;gap:10px;align-items:center}
+.xt-indigo .ind-wall::backdrop {background:#081324be}
+.xt-indigo .ind-wall canvas {width:min(84cqw,45cqh,430px);height:auto;display:block}
+.xt-indigo .ind-wall div {display:grid;gap:6px;grid-template-columns:1fr 1fr;width:100%}
+.xt-indigo .ind-wall p {font-size:14px;grid-column:1/-1;text-align:center}
+.xt-indigo .ind-wall button {min-width:103px;font-size:16px;gap:3px;border-radius:8px}
+.xt-indigo [data-action=download] {color:#fffdf4;background:var(--cloth)}
+.xt-indigo [data-action=close] {box-shadow:inset 0 0 0 1px var(--cloth)}
+@container indigo (max-height:645px) {
+  .xt-indigo .ind-wall canvas {width:min(84cqw,41cqh)}
+}
+@container indigo (min-aspect-ratio:3/2) {
+  .xt-indigo .ind-wall[open] {flex-direction:row}
+  .xt-indigo .ind-wall canvas {width:min(49cqh,450px)}
+  .xt-indigo .ind-wall div {grid-template-columns:1fr;width:180px}
+}
 .xt-indigo .ind-keys {font-size:14px;color:#565c63;line-height:1.75;margin-top:-10px}
 .xt-indigo .ind-swatches {display:flex;justify-content:space-between;align-items:center;border-top:1px solid #ad9a736b;padding-top:16px}
 .xt-indigo .ind-swatches button {gap:7px;min-width:59px;font-size:15px;padding:0 4px}
@@ -155,5 +193,20 @@ export const style = `
 @container indigo (max-width:620px) and (min-aspect-ratio:11/10) {
   .xt-indigo .ind-studio {grid-template-columns:minmax(0,1fr) 260px;gap:12px}
   .xt-indigo .ind-actions button {font-size:14px}
+}
+@container indigo (max-height:590px) and (max-aspect-ratio:11/10) {
+  .xt-indigo header {min-height:44px}
+  .xt-indigo .ind-studio {gap:13px;padding-top:9px}
+  .xt-indigo .ind-panel {gap:6px}
+  .xt-indigo .ind-swatches {padding-top:0}
+  .xt-indigo .ind-counts {padding-top:0}
+  .xt-indigo .ind-instruction {line-height:1.4;min-height:2.8em}
+}
+@container indigo (max-width:425px) or ((min-aspect-ratio:11/10) and (max-width:890px)) {
+  .xt-indigo .ind-tools button {font-size:14px;padding:0 7px;min-width:46px}
+  .xt-indigo .ind-tools button svg {display:none}
+  .xt-indigo [data-done] h2 {font-size:21px;letter-spacing:0}
+  .xt-indigo [data-done] .ind-title {gap:6px}
+  .xt-indigo [data-done] .ind-count {font-size:14px}
 }
 `

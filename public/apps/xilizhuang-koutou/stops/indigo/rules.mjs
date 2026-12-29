@@ -15,6 +15,7 @@ const twists = [
   [0, 2, 1, 2, -3],
 ]
 export const pitch = kind => kind === 'bird' ? .5 : 1
+export const dialRadius = 158
 
 export function stepsToFit(piece, slot) {
   if (piece.kind === 'flower') return 0
@@ -41,7 +42,10 @@ export function newCloth(round = 0) {
     id, kind, ...rotate(x, y, round % 4), tolerance,
     turn: (turn + round + (id && round % 2 ? 2 : 0)) % 4,
   }))
-  const game = { round, slots, placed: new Set(), misses: 0, hints: 0, guiding: false, blossom: round % 3 }
+  const game = {
+    round, slots, placed: new Set(), misses: 0, hints: 0, guiding: false,
+    blossom: round % 3, sweeps: 0, border: null,
+  }
   game.piece = supply(game)
   return game
 }
@@ -64,6 +68,65 @@ export function move(game, x, y) {
 
 export function nearest(game) {
   return targets(game).sort((a,b) => distance(a,game.piece) - distance(b,game.piece))[0]
+}
+
+// The visible arrow projects beyond the shadow. Its entire disc belongs to that stamp.
+export function hitTarget(game, at) {
+  return targets(game).find(slot => {
+    if (distance(slot,at) <= 150) return true
+    if (slot.kind === 'flower') return false
+    const angle = slot.turn*Math.PI/2
+    return Math.hypot(at.x-slot.x-dialRadius*Math.cos(angle), at.y-slot.y-dialRadius*Math.sin(angle)) <= 48
+  })
+}
+
+// A finger can pick up a loose stamp, or turn it directly from a matching shadow.
+export function grip(game, at) {
+  const piece = game.piece
+  if (!piece) return null
+  const pivot = piece.kind === 'flower' ? null : hitTarget(game,at)
+  const anchor = pivot ?? (distance(at,piece) <= 160 ? piece : at)
+  return {
+    start: at, original: { ...piece }, moved: false, directional: false, pivot,
+    dx: anchor.x-at.x, dy: anchor.y-at.y,
+  }
+}
+
+export function follow(game, gesture, at) {
+  if (!gesture.moved && distance(gesture.start, at) < 12) return
+  gesture.moved = true
+  const x = at.x+gesture.dx
+  const y = at.y+gesture.dy
+  if (!gesture.pivot) {
+    move(game, x, y)
+    if (game.piece.kind === 'flower') return
+    const slot = nearest(game)
+    if (distance(game.piece, slot) > slot.tolerance) return
+    gesture.pivot = slot
+  }
+  const pivot = gesture.pivot
+  move(game, pivot.x, pivot.y)
+  const radius = Math.hypot(x-pivot.x, y-pivot.y)
+  // Distinct thresholds keep the dial steady under a fingertip between notches.
+  if (radius >= 105) {
+    const step = pitch(game.piece.kind)
+    const angle = Math.atan2(y-pivot.y, x-pivot.x)
+    game.piece.turn = (Math.round(angle/(Math.PI/2*step))*step + 4)%4
+    gesture.directional = true
+  } else if (radius <= 62) {
+    game.piece.turn = gesture.original.turn
+    gesture.directional = false
+  }
+}
+
+export function cancel(game, gesture) {
+  Object.assign(game.piece, gesture.original)
+}
+
+export function release(game, gesture) {
+  const result = settle(game)
+  if (gesture?.directional && (result === 'print' || result === 'done')) game.sweeps++
+  return result
 }
 
 export function turn(game, step) {
