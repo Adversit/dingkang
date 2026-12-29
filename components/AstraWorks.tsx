@@ -2,6 +2,7 @@ import {useState} from 'react';
 import {ArrowUpRight, AudioLines, InfinityIcon, Play} from 'lucide-react';
 import {films, type Action} from '@/lib/astra/instrument';
 import AstraDialog from './AstraDialog';
+import AstraLaunch from './AstraLaunch';
 import styles from './AstraStudio.module.css';
 
 type Work = {
@@ -80,10 +81,11 @@ const lessons = {
 } as const;
 
 export type Exhibition = 'works' | keyof typeof lessons;
-type Props = {view: Exhibition; paper:string; onClose(): void; onTry(action: Action): void};
+type Props = {view: Exhibition; paper:string; motion:boolean; onClose(): void; onTry(action: Action): void};
 
-export default function AstraWorks({view, paper, onClose, onTry}: Props) {
+export default function AstraWorks({view, paper, motion, onClose, onTry}: Props) {
   const [issue,setIssue]=useState(0);
+  const archive = issues[issue-1];
   const lesson = view === 'works' ? null : lessons[view];
   return <AstraDialog title={lesson?.title ?? 'GPT-6.3 Astra 案例精选'}
     closeLabel={lesson ? '关闭原理说明' : '关闭案例精选'} onClose={onClose}>
@@ -101,11 +103,14 @@ export default function AstraWorks({view, paper, onClose, onTry}: Props) {
         </div>
       </> : <>
       <div className={styles.issues} role="group" aria-label="2026 年案例日期">
-        {issues.map(({period},i)=><button key={period} type="button" aria-pressed={issue===i}
-          onClick={()=>setIssue(i)}>{period}</button>)}
+        {['12 月 23–29 日',...issues.map(entry=>entry.period)].map((period,i)=>
+          <button key={period} type="button" aria-pressed={issue===i} aria-label={period} onClick={()=>setIssue(i)}>
+            <span>{period}</span><span>{period.replace(' 月 ','/').replace(' 日','')}</span>
+          </button>)}
       </div>
+      {!archive ? <div className={styles.launch}><AstraLaunch motion={motion} onClose={onClose}/></div> : <>
       <p>2026 年 · 点作者看原作，右侧试本站功能。</p>
-      {issues[issue].works.map(({date, title, author, href, text, action}) =>
+      {archive.works.map(({date, title, author, href, text, action}) =>
         <article key={href}>
           <div>
             <h3>{title}</h3>
@@ -131,6 +136,7 @@ export default function AstraWorks({view, paper, onClose, onTry}: Props) {
         <div>{films.map(f => <a href={'https://www.clevelandart.org/art/' + f.art}
           key={f.art} target="_blank" rel="noopener noreferrer">{f.title}<ArrowUpRight size={14}/></a>)}</div>
       </footer>
+      </>}
       </>}
   </AstraDialog>;
 }
