@@ -54,7 +54,8 @@ def visit(browser, args, width, theme):
         area = page.locator('#public-works')
         gallery.click(gallery.button(page, '新作'), width)
         expect(area).to_be_focused()
-        assert not works.targets(area)
+        outside = works.targets(area)
+        assert not outside, (tag, outside)
         gallery.shot(page, tag + '-gallery')
         navigation = area.get_by_role('navigation', name='已发布的作品')
         targets = [link.get_attribute('href') for link in navigation.get_by_role('link').all()]
@@ -181,6 +182,7 @@ if __name__ == '__main__':
     parser.add_argument('--out', required=True, type=Path)
     parser.add_argument('--areas', nargs='+', choices=['works', 'games'], default=['works', 'games'])
     parser.add_argument('--widths', nargs='+', type=int, default=[390, 1440], choices=[390, 1440])
+    parser.add_argument('--themes', nargs='+', choices=['classic', 'kinetic', 'cozy', 'night-harbor'])
     args = parser.parse_args()
     args.base = args.base.rstrip('/')
     if args.base != 'https://dingkang.vercel.app' and not re.fullmatch(r'http://127\.0\.0\.1:\d+', args.base):
@@ -193,8 +195,8 @@ if __name__ == '__main__':
         chrome = pw.chromium.launch(channel='chrome', args=['--enable-unsafe-swiftshader', '--no-proxy-server'])
         for area in args.areas:
             for width in args.widths:
-                theme = 'night-harbor' if width == 390 else 'classic'
-                result = (visit if area == 'works' else games)(chrome, args, width, theme)
-                report.append({'area': area, 'origin': args.base, **result})
-                (args.out / 'results.json').write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding='utf8')
+                for theme in args.themes or ['night-harbor' if width == 390 else 'classic']:
+                    result = (visit if area == 'works' else games)(chrome, args, width, theme)
+                    report.append({'area': area, 'origin': args.base, **result})
+                    (args.out / 'results.json').write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding='utf8')
         chrome.close()

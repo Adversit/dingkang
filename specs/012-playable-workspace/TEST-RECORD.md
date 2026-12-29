@@ -70,4 +70,8 @@
 - 12-30 02:13　C-time2-wind-song 本机应用服务器通过 390 触摸与 1440 键鼠，试玩、试飞，改音、取消、保存短片，音画与恢复。C-time 纯静态页面在两种尺寸均停留于访客选择页，属于测试启动条件差异。
 - 12-30 02:13　C-time-motion-audio 390 与 1440 各 7 类，共 14/14。横竖旧电影 10 份均解码为 8 秒，48 kHz，384000 样本，实际预览声音输入一致。另含两组中断和静音兼容。证据见 outputs/v10/C-time-motion-audio.log 与同名目录。
 - 12-30 02:14　C-local，node --experimental-strip-types --test tests/{v10-trailer,v9-mux,v9-motion-mp4,v10-astra-launch,desk-public-works}.test.mjs（各文件显式传参）51/51。记录排版上限的长输入时，调整标题估算尺寸，避免每次逐字号排整段。去掉开发打样下载函数，只留界面共享的导出。当前相对 1557777 初查 49 个文件，常见敏感格式与 UTF-8 损坏 0，git diff --check 无输出。
-- 12-30 02:16　C-full-novel-trailer 27/27，实际点击画幅、长按/触摸与键盘、导入、项目回读、编码和故障分支详见 trailer.md 与 results.json。C1 TypeScript 通过。ESLint 首次发现一个未使用的颜色导入，删掉该符号后 C1b 129 个文件相对基线原有 3 警告，新增 0 错误 0 警告。
+- 12-30 02:16　C-full-novel-trailer 27/27，实际切换画幅、模拟触摸与键盘、导入、项目回读、编码和故障分支详见 trailer.md 与 results.json。C1 TypeScript 通过。ESLint 首次发现一个未使用的颜色导入，删掉该符号后 C1b 129 个文件相对基线原有 3 警告，新增 0 错误 0 警告。
+- 12-30 02:17　8cb05d6 已与 7db55d0 合到 76c0c67。C-desk-read、C-desk-search 手机和桌面四主题各 8 组通过，含点击直读、复制拒绝、24 个 PNG 的六尺寸双检测。C-release1 跨入口实跳中 390 通过，1440 第一次测量有目标边界断言失败。独立复测 4 主题在 0、180、再 500 毫秒未复现，补详细测量报告继续定位。
+- 12-30 02:20　C · 合并 7db55d0 后，verify-desk-works.py 本地 Vite 阅读 8/8、搜索 8/8、布局 56/56。verify-workspace-edition.py 初次桌面入口命中范围断言失败，增记每个越界控件、尺寸和滚动宽度后原路径 C-release2 两端均通过，四主题 0/180/680ms 采样未复现。保留严格断言及原始失败，新增入口后再验。见 outputs/v10/C-desk-*.log、C-release*-workspace-edition.log。
+- 12-30 02:23　C · verify-workspace-edition.py --areas works --themes classic kinetic cozy night-harbor，Vite 实际匿名访客两尺寸 8/8，每组从「新作」逐个打开清单，并下载三个二维码、进对应作品核对开头。现有清单为书架、流金请柬和小说预告片。结果 outputs/v10/C-gallery-workspace-edition/results.json，包含 24 次读书卡输出。
+- 12-30 02:27　D · 改动前对照。静态服务器 49415，390×844 和 1440×900 同机 Chrome，沿主线实际输入，gate、bridge、town、stage、song 通过 WebGL2 draw 调用采样。gate 绘制中位数 85/91、stage 72/81。town 取样靠近戏台，另加进集市停驻点。见 outputs/v10/D-empty/{cost,largecost}/draws.json。此机非实体手机性能。
