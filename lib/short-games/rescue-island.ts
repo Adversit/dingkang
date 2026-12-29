@@ -222,6 +222,28 @@ export function drawIsland(c:CanvasRenderingContext2D, view:IslandView,songPosit
       fruit(232+i*9,227+Math.sin(i*1.5)*10,.85);
   } else canopy(265,235,.56);
 
+  if(home.garden) {
+    const places=[[129,205],[155,223],[186,224],[208,234],[163,278],[194,267],[189,182]];
+    for(const [i,bud] of home.garden.buds.entries()){
+      const [x,y]=places[i];
+      const bloom=!bud.layers;
+      const angle=.1*Math.sin(2.1*t+i*1.6);
+      oval(x,y+9,11,4,'#18564652');
+      c.save();c.translate(x,y+9);c.rotate(angle);
+      box(-1,-15,2.5,15,1,'#1e6d45');
+      oval(-4,-4,6,2.4,'#498e4e',.58);oval(4,-6,6,2.6,'#94c748',-.64);
+      c.translate(0,-15);
+      if(bloom){
+        halo(0,0,15,'#ffe994aa');
+        for(let j=0;j<6;++j) {
+          c.rotate(tau/6);oval(0,-6,3.6,5,'#fff7d1');
+          oval(0,-5,2.6,4,bud.paired?'#d78eff':i%2?'#ff8e79':'#ffc464');
+        }
+        oval(0,0,4,4,'#d96b31');oval(0,-1,3,3,'#fff44b');
+      } else oval(0,1,4,7,bud.layers===2?'#60c8ff':'#b0d84e');
+      c.restore();
+    }
+  }
   for(const [i,{x,y,count}] of home.residents.entries()) {
     const active=i===selected;
     if(!count) {

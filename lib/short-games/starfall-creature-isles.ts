@@ -1,4 +1,4 @@
-import type {RescueHome, ShortDefinition, ShortHost, ShortRound} from './types';
+import type {RescueGarden, RescueHome, ShortChapter, ShortDefinition, ShortHost, ShortRound} from './types';
 
 const side = 6, size = 54, target = 40;
 const colors = ['#3d986a','#d56635','#277fb8','#9166c4'];
@@ -16,6 +16,52 @@ const notes = [72,76,79,81,84,88,91,93];
 const X = (i:number) => 45 + i%side * size;
 const Y = (i:number) => 108 + Math.floor(i/side) * size;
 const near = (i:number,j:number) => Math.abs(i%side-j%side)+Math.abs(Math.floor(i/side)-Math.floor(j/side))===1;
+
+// Roots stay put while the inhabitants above them fall. Two linked roots
+// need a single rescue spanning both ends, including any companion team.
+type Garden = ShortChapter & {
+  rows: string[];
+  seed: number;
+  moves: number;
+  buds: number[];
+  frozen: number[];
+  pair: number[];
+};
+const gardens: Garden[] = [
+  {
+    id:'lantern',name:'花信谷',highlight:'花园',hint:'救出花苞上或旁边的伙伴，让花开放。',
+    rows:['033212','300221','000131','233311','220003','133222'],
+    seed:173,moves:6,buds:[1,5,10,18,21,28,33],frozen:[],pair:[],
+  },{
+    id:'frost',name:'霜花溪',hint:'在冰花附近救两次，先破冰，再开花。',
+    rows:['221331','300311','300112','321122','003233','202221'],
+    seed:230,moves:8,buds:[20],frozen:[1,7,11,24,28,34],pair:[],
+  },{
+    id:'twins',name:'双生湾',hint:'用同一步点亮连线两端。试试长按金框。',
+    rows:['133301','100112','100312','223132','230030','330111'],
+    seed:78,moves:8,buds:[],frozen:[8,22,26,30,35],pair:[12,4],
+  },
+];
+
+function supplyFor(plan:Garden) {
+  const tape=Array.from(plan.rows.join(''),Number);
+  let seed=plan.seed;
+  while(tape.length<side*side*(1+plan.moves)){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    tape.push(seed>>>30);
+  }
+  return tape;
+}
+
+function tended(garden:RescueGarden, group:number[]) {
+  const touched=garden.buds.filter(b=>b.layers&&group.some(i=>i===b.slot||near(i,b.slot)));
+  const together=touched.filter(b=>b.paired).length===2;
+  return touched.filter(b=>!b.paired||together).map(b=>b.slot);
+}
+
+function openCount(garden:RescueGarden) {
+  return garden.buds.filter(b=>!b.layers).length;
+}
 
 function cluster(board:number[], start:number) {
   const group = [start];
@@ -85,18 +131,27 @@ class Rescue implements ShortRound {
   private flights: {x:number;y:number;kind:number;age:number}[]=[];
   private supplies: number[];
   private cursor = 0;
+  private recentBuds:number[]=[];
 
-  constructor(host: ShortHost, supplies:number[]=[], rival?:number) {
+  constructor(host: ShortHost, supplies?:number[], rival?:number) {
     this.host = host;
-    this.supplies = supplies;
+    const plan=gardens[(host.grove??0)-1];
+    this.supplies = supplies??(plan?supplyFor(plan):[]);
     this.board = Array.from({length:36},()=>this.pick());
-    for (const i of this.suggested) this.board[i]=0;
+    if(!plan)for (const i of this.suggested) this.board[i]=0;
     this.home={
       rival, turns:[], assisted:false, ring:[], visiting:-1, name:'', message:instruction,
       residents:neighbors.map(({name},i)=>({
         name, count:0, remaining:this.board.filter(v=>v===i).length, x:54+i*84, y:34,
       })),
     };
+    if(plan){
+      this.moves=plan.moves;
+      const buds=[...plan.buds,...plan.frozen,...plan.pair].map(slot=>({
+        slot,layers:plan.frozen.includes(slot)?2:1,paired:plan.pair.includes(slot),
+      }));
+      this.home={...this.home,garden:{name:plan.name,buds},message:plan.hint};
+    }
     if (typeof Image !== 'undefined') {
       this.atlas = new Image();
       this.atlas.src = '/apps/starfall-creature-isles/assets/creature-atlas.webp';
@@ -118,6 +173,12 @@ class Rescue implements ShortRound {
     const {team,support,age}=this.press;
     if(this.home.ring.includes(this.path[0]))return this.home.message;
     if(team.length<3)return '这几只还凑不成一队，找找金框。';
+    if(this.home.garden){
+      const preview=tended(this.home.garden,age>=charge?team.concat(support):team);
+      const wait=age<charge&&support.length>0;
+      const effect=preview.length?'照亮 '+preview.length+' 处':'还没碰到花苞';
+      return wait?effect+'，按住可多救一队。':effect+'。松手营救。';
+    }
     if(!support.length)return `松手救出 ${team.length} 只，沿同类划一圈能全救。`;
     return age>=charge?
       `双星同行！松手救 ${team.length+support.length} 只，移开取消。`:
@@ -125,13 +186,16 @@ class Rescue implements ShortRound {
   }
 
   get status() {
-    const goal = `营救 ${this.rescued}/${target} · 剩 ${this.moves} 步`;
+    const {garden}=this.home;
+    const counter=garden?`开花 ${openCount(garden)}/${garden.buds.length}`:`营救 ${this.rescued}/${target}`;
+    const goal = counter+` · 剩 ${this.moves} 步`;
     const rival=this.home.rival;
     if(this.result&&rival!==undefined){
       const lead=this.score-rival;
       const comparison=lead===0?'同分':(lead>0?'领先 ':'落后 ')+Math.abs(lead)+' 分';
-      return `营救 ${this.rescued}/${target} · 好友 ${rival} 分 · ${comparison}`;
+      return `${counter} · 好友 ${rival} 分 · ${comparison}`;
     }
+    if(this.result&&garden)return counter+(this.moves?' · 余步 +'+this.moves*70+' 分':' · 救回 '+this.rescued+' 只');
     if (this.result) return goal+` · 围圈 ${this.home.turns.filter(turn=>turn.loop).length} 次`;
     if (this.loop) return goal+' · 围圈成功！';
     if (this.path.length>1) return goal+` · ${this.path.length} 连`;
@@ -169,7 +233,7 @@ class Rescue implements ShortRound {
     this.host.chime(...neighbors[kind].call);
   }
 
-  private refill(group:number[]) {
+  private refill(group:number[],garden?:RescueGarden) {
     const removed = new Set(group);
     for (let x=0;x<side;x++) {
       let bottom = x+30;
@@ -185,13 +249,14 @@ class Rescue implements ShortRound {
         this.fall[i]=gaps;
       }
     }
-    let best:number[]=[];
+    let best:number[]=[],bestValue=0;
     const seen=new Set<number>();
     for (let i=0;i<36;i++) {
       if(seen.has(i)) continue;
       const g=cluster(this.board,i);
       for(const id of g) seen.add(id);
-      if(g.length>best.length) best=g;
+      const value=g.length+(garden&&g.length>=3?tended(garden,g).length*36:0);
+      if(value>bestValue){best=g;bestValue=value;}
     }
     if(best.length<3) {
       this.board[1]=this.board[2]=this.board[0];
@@ -205,14 +270,20 @@ class Rescue implements ShortRound {
     this.path=[];this.loop=false;this.press=undefined;
   }
 
-  private release() {
+  private selection() {
     const {path,board,home,press}=this;
     const loop=this.loop||(path.length===1&&home.ring.includes(path[0]));
-    this.cancel();
-    if(!path.length) return;
     const support=press&&press.age>=charge?press.support:[];
     const group = loop ? board.flatMap((v,i)=>v===board[path[0]]?[i]:[]) :
       press ? press.team.concat(support) : path.length===1 ? cluster(board,path[0]) : path;
+    return {loop,support,group};
+  }
+
+  private release() {
+    if(!this.path.length)return;
+    const {board,home}=this;
+    const {loop,support,group}=this.selection();
+    this.cancel();
     this.idle=0;
     if (group.length<3) {
       this.feedback='至少相连 3 只';
@@ -233,10 +304,22 @@ class Rescue implements ShortRound {
       this.flights.push({x:X(i),y:Y(i),kind:board[i],age:0});
       for(let j=0;j<3;j++) this.sparks.push({x:X(i),y:Y(i),angle:i+j*2.094,age:0});
     }
-    this.refill(group);
-    const won=this.rescued>=target;
+    let garden=home.garden,flowers=0;
+    if(garden){
+      this.recentBuds=tended(garden,group);
+      const buds=garden.buds.map(b=>{
+        if(!this.recentBuds.includes(b.slot))return b;
+        if(b.layers===1)flowers++;
+        return {...b,layers:b.layers-1};
+      });
+      garden={...garden,buds};
+      this.score+=40*flowers;
+      this.feedback=flowers?'开花 +'+flowers:this.recentBuds.length?'冰晶融化':'救出 '+n+' 只';
+    }
+    this.refill(group,garden);
+    const won=garden?openCount(garden)===garden.buds.length:this.rescued>=target;
     const finished=won||!this.moves;
-    const turn={kind,total:n,loop};
+    const turn=flowers?{kind,total:n,loop,flowers}:{kind,total:n,loop};
     const turns=[...home.turns,companion?{...turn,companion}:turn];
     const residents=home.residents.map((r,i)=>({
       name:r.name, count:r.count+(i===kind?n-support.length:i===companion?.kind?support.length:0),
@@ -245,22 +328,37 @@ class Rescue implements ShortRound {
     }));
     const leader=residents.reduce((a,r,i)=>r.count>residents[a].count?i:a,0);
     const ready=!home.assisted&&residents.some(r=>r.count&&r.remaining>=4);
-    const message=finished?'点岛上的伙伴，看看他们带回了什么。':
+    const message=garden?this.gardenHint(garden,finished,won,ready):
+      finished?'点岛上的伙伴，看看他们带回了什么。':
       ready?(this.charged?'点发光的伙伴，帮你聚成金圈。每局一次。':'点发光的伙伴聚圈，围圈可补回合救。'):
       this.charged?'点相连的 3 只，或长按合救。划一圈能救出所有同类。':
       '沿同类划一圈，救出全部同类并补回合救。';
-    this.home={...home,ring:[],residents,turns,message,name:neighbors[leader].island};
+    this.home={...home,garden,ring:[],residents,turns,message,name:garden?.name??neighbors[leader].island};
     if(finished) {
+      if(garden&&won)this.score+=this.moves*70;
       this.offset=0;
       this.sparks=[];this.flights=[];
       const pairs=turns.filter(t=>'companion' in t).length;
       const story=pairs?`双星同行 ${pairs} 次`:`围圈 ${turns.filter(t=>t.loop).length} 次`;
-      this.result={won,text:`${turns.length} 步救回 ${this.rescued} 只伙伴，${story}。`};
+      const text=garden?`${garden.name} · ${turns.length} 步开了 ${openCount(garden)} 朵花，救回 ${this.rescued} 只伙伴。`:
+        `${turns.length} 步救回 ${this.rescued} 只伙伴，${story}。`;
+      this.result={won,text};
       this.host.chime(...(won?[72,76,79,84,88,91]:[69,64,60]));
+    } else if(this.recentBuds.length){
+      this.host.chime(...(flowers?[72,79,84,88,91,96].slice(0,Math.min(6,3+flowers)):[84,88,84]));
     } else if(companion){
       const a=neighbors[kind].call,b=neighbors[companion.kind].call;
       this.host.chime(a[0],b[0],a[1],b[1],a[2],b[2]);
     } else this.host.chime(...(loop?[72,79,84,88,91]:neighbors[kind].call.slice(0,3)));
+  }
+
+  private gardenHint(garden:RescueGarden,finished:boolean,won:boolean,ready:boolean) {
+    if(finished)return won?garden.name+'开满了花！点伙伴领礼物。':
+      '还差 '+(garden.buds.length-openCount(garden))+' 朵。试试聚圈或长按合救。';
+    if(garden.buds.some(b=>b.layers&&b.paired))return '两朵紫花要同时开。试试长按合救或围圈。';
+    if(garden.buds.some(b=>b.layers===2))return '冰花要救两次。先融冰，再让花开放。';
+    if(ready)return '救花苞旁的伙伴。点顶上发光的头像可聚圈。';
+    return '救出花苞上或旁边的伙伴，让花开放。';
   }
 
   pointer(type:'down'|'move'|'up'|'cancel',x:number,y:number) {
@@ -275,7 +373,11 @@ class Rescue implements ShortRound {
       this.cancel();this.feedback='已取消合救';this.idle=0;
       return;
     }
-    if(type==='up'){this.release();return;}
+    if(type==='up'){
+      if(outside)this.cancel();
+      else this.release();
+      return;
+    }
     if(outside)return;
     if(type==='down') {
       this.flights=[];
@@ -364,7 +466,13 @@ class Rescue implements ShortRound {
       return;
     }
     const sky=c.createLinearGradient(0,0,0,420);
-    sky.addColorStop(0,'#80dcec');sky.addColorStop(.18,'#ffeab6');sky.addColorStop(.19,'#65d3cd');sky.addColorStop(1,'#08768e');
+    const [top,rim,water,deep,floor]=[
+      ['#80dcec','#ffeab6','#65d3cd','#08768e','#256776'],
+      ['#82d08d','#fde68d','#87c667','#276862','#28675a'],
+      ['#4386cf','#dfedff','#7bdcfe','#455dbc','#234067'],
+      ['#4c307d','#fea89e','#967bd0','#481554','#42265f'],
+    ][this.host.grove??0];
+    sky.addColorStop(0,top);sky.addColorStop(.18,rim);sky.addColorStop(.19,water);sky.addColorStop(1,deep);
     c.fillStyle=sky;c.fillRect(0,0,360,420);
     circle(274,53,42,'#fff8cb77');circle(274,53,30,'#fff8cb');
     for (const x of [0,130,342]){
@@ -398,9 +506,9 @@ class Rescue implements ShortRound {
     box(8,66,344,347,23,'#f8e49f');
     box(10,68,340,343,21,'#197181');
     box(13,74,334,334,18,'#114761');
-    box(15,76,330,330,16,'#256776');
+    box(15,76,330,330,16,floor);
     box(18,63,324,10,5,'#11465b');
-    const progressX=320*Math.min(1,this.rescued/target);
+    const progressX=320*(home.garden?openCount(home.garden)/home.garden.buds.length:Math.min(1,this.rescued/target));
     if(progressX)box(20,65,progressX,6,3,'#ffd660');
     for(let i=0;i<5;i++){
       const x=20+i*80;
@@ -492,6 +600,13 @@ class Rescue implements ShortRound {
       circle(x,y,a,'#ffca40');circle(x,y,a*.63,'#fffede');
     }
     c.restore();
+    if(home.garden&&this.host.drawGarden){
+      const {group}=this.selection();
+      this.host.drawGarden(c,{
+        garden:home.garden,preview:group.length>=3?tended(home.garden,group):[],
+        recent:this.recentBuds,age:this.host.reducedMotion?Infinity:this.idle,time:this.host.reducedMotion?0:this.time,
+      });
+    }
     for(const f of this.flights){
       const to=home.residents[f.kind],t=f.age/.57;
       const hue=recent?.companion?.kind===f.kind?'#85faff':'#ffe66c';
@@ -511,6 +626,7 @@ class Rescue implements ShortRound {
 
 export default {
   title:'星屿大营救',
+  chapters:[{id:'isles',name:'星屿',hint:'9 步救回 40 只伙伴'},...gardens],
   instruction,
   accent:'#145d55',background:'#e7f8ec',bpm:108,
   arrangement:'grove',

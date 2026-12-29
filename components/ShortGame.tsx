@@ -1,21 +1,26 @@
 'use client';
 
 import {useEffect,useRef,useState,type CSSProperties} from 'react';
-import {ArrowUpRight,Download,Music2,Pause,Play,RotateCcw,Square,Volume2,VolumeX} from 'lucide-react';
+import {ArrowUpRight,ChevronRight,Download,Map as MapIcon,MousePointer2,Music2,Pause,Play,RotateCcw,Square,Volume2,VolumeX} from 'lucide-react';
 import {shortGames} from '@/lib/short-games/registry';
 import {downloadBlob,downloadCard,resultCard} from '@/lib/short-games/card';
 import {soundtrack} from '@/lib/short-games/audio';
 import {drawIsland} from '@/lib/short-games/rescue-island';
+import {drawGarden} from '@/lib/short-games/garden';
+import {drawWhale} from '@/lib/short-games/whales';
+import ShortAtlas,{Miniature} from './ShortAtlas';
+import ShortLandscape from './ShortLandscape';
 import {islandSong,songWav,type IslandSong} from '@/lib/short-games/rescue-song';
 import type {IslandView, ShortRound, VoyageView} from '@/lib/short-games/types';
 import s from './ShortGame.module.css';
 
 type Props={moduleId:string;onClassic:()=>void;paused:boolean;reducedMotion:boolean};
-type Display=Pick<ShortRound,'score'|'status'|'instruction'|'result'|'progress'|'home'>;
+type Display=Pick<ShortRound,'score'|'status'|'instruction'|'result'|'progress'|'home'|'tapSail'>&{chapter:number;started:boolean};
 type Controls={
   pause:(value:boolean)=>void;
   replay:()=>void;
-  restart:(mode?:'next'|'friend')=>void;
+  toggleSail:()=>void;
+  restart:(mode?:'next'|'friend'|number)=>void;
   saveCard:()=>void;
   sound:(value:boolean)=>void;
   visit:(index:number)=>void;
@@ -30,13 +35,22 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
   const harborCanvas=useRef<HTMLCanvasElement>(null);
   const control=useRef<Controls|null>(null);
   const reduced=useRef(reducedMotion);
-  const [hud,setHud]=useState<Display>({score:0,status:''});
+  const [hud,setHud]=useState<Display>({score:0,status:'',chapter:0,started:false});
+  const [atlas,setAtlas]=useState(false);
+  const [best,setBest]=useState<Record<number,number>>({});
   const [frozen,setFrozen]=useState(false),[muted,setMuted]=useState(false);
   const [message,setMessage]=useState('');
   const [playing,setPlaying]=useState(false);
   const atHome=!!(hud.result&&hud.home);
   const nextVoyage=hud.result?.nextVoyage;
   const quiet=message===soundUnavailable;
+  const chapters=game.chapters??[];
+  const featured=chapters.find(c=>c.highlight);
+  const activeChapter=chapters[hud.chapter];
+  const sailing=game.arrangement==='coast';
+  const special=Boolean(activeChapter&&hud.status&&(hud.home?.garden||sailing&&hud.tapSail===undefined));
+  const nextGarden=atHome&&hud.result?.won?chapters[hud.chapter+1]:undefined;
+  const chartName=sailing?'航海图':'选岛';
 
   useEffect(()=>{reduced.current=reducedMotion;},[reducedMotion]);
   useEffect(()=>{
@@ -50,18 +64,23 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
       setMessage(soundUnavailable);
     });
     let recording:IslandSong|undefined;
+    let chapter=Math.max(0,game.chapters?.findIndex(c=>location.hash==='#chart='+c.id)??0);
     const layer=harborCanvas.current;
     const load=new AbortController();
     let harbor: Awaited<ReturnType<typeof import('@/lib/short-games/harbor').createHarbor>>;
     const host={
       random:Math.random,
-      voyage:0,
+      get voyage(){return chapter;},
+      get grove(){return chapter;},
       signal:music.signal,
+      whaleSong:music.whaleSong,
       voyageSong(notes:readonly number[],beat:number){
         music.voyageSong(notes,beat);
-        wake(performance.now());
+        if(!rendering)wake(performance.now());
       },
       chime:music.chime,
+      drawGarden,
+      drawWhale,
       drawIsland(context:CanvasRenderingContext2D,view:IslandView) {
         drawIsland(context,view,reduced.current||view.snapshot?-1:music.songPosition());
       },
@@ -73,16 +92,29 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
         return ready;
       }
     };
-    let round=game.create(host), started=false, stopped=false, last=0, frame=0;
+    let round=game.create(host), started=false, stopped=false, rendering=false, last=0, frame=0;
     let active:number|null=null, prior:Display|undefined;
+    let landfall:ImageData|undefined;
     function draw() {
       if(!ctx)return;
-      ctx.save();
-      ctx.clearRect(0,0,360,420);
-      round.draw(ctx);
-      ctx.restore();
-      if(!prior||prior.score!==round.score||prior.status!==round.status||prior.instruction!==round.instruction||prior.result!==round.result||prior.home!==round.home) {
-        prior={score:round.score,status:round.status,instruction:round.instruction,result:round.result,progress:round.progress,home:round.home};
+      const settled=round.voyageReplay&&!round.voyageReplay.active&&!host.reducedMotion;
+      if(settled&&landfall){
+        // Reuse the exact painted sea when playback stops. Re-rasterising
+        // translucent gradients after a tab switch can give different pixels.
+        ctx.putImageData(landfall,0,0);
+      }else{
+        ctx.save();
+        ctx.clearRect(0,0,360,420);
+        round.draw(ctx);
+        ctx.restore();
+        if(settled)landfall=ctx.getImageData(0,0,ctx.canvas.width,ctx.canvas.height);
+      }
+      if(!prior||prior.chapter!==chapter||prior.started!==started||prior.tapSail!==round.tapSail||prior.score!==round.score||prior.status!==round.status||prior.instruction!==round.instruction||prior.result!==round.result||prior.home!==round.home) {
+        if(round.result?.won&&round.result!==prior?.result){
+          const key=chapter,score=round.score;
+          setBest(old=>old[key]>=score?old:{...old,[key]:score});
+        }
+        prior={chapter,started,tapSail:round.tapSail,score:round.score,status:round.status,instruction:round.instruction,result:round.result,progress:round.progress,home:round.home};
         setHud(prior);
       }
     }
@@ -93,6 +125,9 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
         frame=requestAnimationFrame(render);
         return;
       }
+      // A tap-to-sail leg may finish inside this frame. Reuse this RAF chain
+      // for its replay rather than scheduling a second animation loop.
+      rendering=true;
       if(round.voyageReplay?.active) {
         // Match the scheduled ship horns even when a frame is dropped.
         round.tick(last?(now-last)/1000:0);
@@ -100,6 +135,7 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
         round.tick(last?Math.min(round.home ? .1 : .05,(now-last)/1000):0);
         if(started&&!round.result)music.tick(round.score);
       }
+      rendering=false;
       last=now;
       draw();
       if(!round.result||round.voyageReplay?.active||homeScene&&!host.reducedMotion)frame=requestAnimationFrame(render);
@@ -113,6 +149,7 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
       if (layer) layer.dataset.modelReady='false';
       harbor?.dispose();
       harbor=undefined;
+      landfall=undefined;
       draw();
     }
     if (layer) {
@@ -122,6 +159,7 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
           if(load.signal.aborted) { result?.dispose(); return; }
           if(!result){ noModel(); return; }
           harbor=result;
+          landfall=undefined;
           draw();
         })
         .catch(error=>{
@@ -132,6 +170,7 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
     }
     function resize(){
       if(!node || !ctx)return;
+      landfall=undefined;
       const scale=Math.min(3,Math.max(1,devicePixelRatio*node.clientWidth/360));
       node.width=Math.round(360*scale);
       node.height=Math.round(420*scale);
@@ -155,7 +194,7 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
     function pause(value:boolean){
       if(value)rest();
       else{
-        if(started&&!round.voyageReplay)music.unlock();
+        if(started&&!round.result)music.unlock();
         wake();
       }
       stopped=value;
@@ -227,7 +266,12 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
     observer.observe(node);
     resize();
     wake();
-    control.current={pause,visit,replay(){
+    control.current={pause,visit,toggleSail(){
+      if(stopped||round.result||active!==null)return;
+      round.toggleSail?.();
+      draw();
+      node.focus({preventScroll:true});
+    },replay(){
       if(stopped||document.hidden||!round.voyageReplay)return;
       music.unlock();
       round.voyageReplay.play();
@@ -264,12 +308,16 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
       }
     },restart(mode){
       cancel();
-      if(mode==='next'&&round.result?.nextVoyage)host.voyage=round.result.nextVoyage.index;
+      if(mode==='next'&&round.result?.nextVoyage)chapter=round.result.nextVoyage.index;
+      if(typeof mode==='number')chapter=mode;
+      const tapSail=round.tapSail;
       round=mode==='friend'&&round.rematch ? round.rematch() : game.create(host);
+      if(tapSail&&round.tapSail===false)round.toggleSail?.();
       started=false;
       stopped=false;
       music.dispose();
       recording=undefined;
+      landfall=undefined;
       setPlaying(false);
       setMessage('');
       draw();
@@ -299,15 +347,24 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
       music.dispose();
     };
   },[game]);
-  useEffect(()=>control.current?.pause(paused||frozen),[paused,frozen]);
+  useEffect(()=>control.current?.pause(paused||frozen||atlas),[paused,frozen,atlas]);
 
-  return <section className={s.game} data-short-game={moduleId} style={{'--accent':game.accent,'--paper':game.background} as CSSProperties}>
+  return <section className={s.game} data-short-game={moduleId} data-chapter={chapters[hud.chapter]?.id} style={{'--accent':game.accent,'--paper':game.background} as CSSProperties}>
+    {chapters.length>0&&<ShortLandscape id={chapters[hud.chapter].id} sea={sailing}
+      still={!!hud.result||frozen||atlas||paused||reducedMotion}/>}
     <div className={s.layout} data-island={atHome||undefined} data-voyage={nextVoyage?true:undefined}>
       <header className={s.summary}>
         <div className={s.row}>
-          {atHome||nextVoyage?<h2>{hud.result?.won?'挑战成功':'本局结束'}</h2>:<h1>{game.title}</h1>}
+          {atHome||nextVoyage?<h2>{hud.result?.won?'挑战成功':'本局结束'}</h2>:
+            <h1 className={special?s.mission:undefined}>{special?activeChapter.name:game.title}</h1>}
           <b className={s.score}>{hud.score} 分</b>
+          {!hud.result&&hud.tapSail!==undefined&&<button type="button" className={s.tapSail} aria-pressed={hud.tapSail}
+            aria-label="点按航行" title="点海面就能直航" disabled={frozen} onClick={()=>control.current?.toggleSail()}>
+            <MousePointer2/>点航
+          </button>}
           {quiet&&!nextVoyage&&<span role="status" className={s.quiet}>声音暂不可用</span>}
+          {(atHome||nextVoyage)&&chapters.length>0&&<button type="button" onClick={()=>setAtlas(true)}
+            aria-label={chartName} title={chartName} aria-haspopup="dialog"><MapIcon/></button>}
           <button type="button" disabled={!hud.status} aria-label={muted?'开启声音':'静音'}
             title={quiet?soundUnavailable:muted?'开启声音':'静音'}
             onClick={()=>{setMessage('');setMuted(!muted);control.current?.sound(muted);}}>{muted?<VolumeX/>:<Volume2/>}</button>
@@ -365,9 +422,19 @@ export default function ShortGame({moduleId,onClassic,paused,reducedMotion}:Prop
           </button>
           <button type="button" onClick={()=>control.current?.restart()}><RotateCcw/>再玩一次</button>
         </>:<span className={s.keyboard}>{moduleId==='mistbound-letters'?'方向键也能驾驶邮船':atHome?'按 1 至 4 拜访岛上伙伴':'方向键选伙伴，回车营救，空格合救，按 1 至 4 聚圈'}</span>}
+        {!atHome&&!nextVoyage&&chapters.length>0&&<button type="button" className={s.chartButton} onClick={()=>setAtlas(true)}
+          disabled={!hud.status} aria-haspopup="dialog" aria-label={chartName+'，当前'+activeChapter.name}>
+          <Miniature id={hud.chapter?activeChapter.id:featured?.id??activeChapter.id}/>
+          <span>{chartName}{!hud.chapter&&featured&&<span className={s.destination}> · {featured.highlight}</span>}</span>
+          <ChevronRight/>
+        </button>}
+        {nextGarden&&<button type="button" className={s.nextGarden} onClick={()=>control.current?.restart(hud.chapter+1)}
+          aria-label={'下一岛 · '+nextGarden.name}>下一岛<span> · {nextGarden.name}</span><ChevronRight/></button>}
         {atHome&&<button type="button" className={s.friend} title="换人挑战相同棋盘与补给顺序" onClick={()=>control.current?.restart('friend')}>好友同盘</button>}
         <button type="button" className={s.classic} disabled={!hud.status&&!message} onClick={onClassic}>原作与存档<ArrowUpRight/></button>
       </footer>
     </div>
+    {atlas&&<ShortAtlas moduleId={moduleId} chapters={chapters} chapter={hud.chapter} best={best} playing={hud.started&&!hud.result}
+      onPick={index=>{setAtlas(false);setFrozen(false);control.current?.restart(index);}} onClose={()=>setAtlas(false)}/>}
   </section>;
 }

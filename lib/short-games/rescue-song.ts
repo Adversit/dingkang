@@ -29,7 +29,7 @@ export function islandSong(turns:readonly RescueTurn[]) {
     }
   }
   voice(0,67,.25,-.3,1.1,true);
-  for(const [index,{kind,total,loop,companion}] of turns.entries()) {
+  for(const [index,{kind,total,loop,companion,flowers=0}] of turns.entries()) {
     const t=1+index*4;
     const [bass,fifth,guide]=chords[index%chords.length];
     const side=[-.53,.44,-.25,.6][kind];
@@ -50,6 +50,10 @@ export function islandSong(turns:readonly RescueTurn[]) {
       voice(t+2.5,88,.22,-.6,.84,true);
       voice(t+3,91,.22,.6,.84,true);
       voice(t+3.5,96,.16,-.22,.84,true);
+    }
+    // Opening petals answer in the space just behind the lead mallet.
+    for(let j=0;j<flowers;j++){
+      voice(t+.42+j*.42,bells[(kind+j)%4]+12,.18,j%2?-.7:.7,.93);
     }
   }
   voice(end,48,.42,0,1.7);

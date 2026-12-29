@@ -11,7 +11,9 @@ export function resultCard(game:ShortDefinition,round:ShortRound,layer:HTMLCanva
   if(!round.result)throw new Error('请先完成这一局');
   const page=document.createElement('canvas');
   page.width=width;page.height=height;
-  const c=page.getContext('2d');
+  // This print surface is immediately read back for PNG. A CPU raster also
+  // keeps translucent sea gradients stable across repeated exports.
+  const c=page.getContext('2d',{willReadFrequently:true});
   if(!c)throw new Error('当前浏览器无法生成图片');
   c.fillStyle='#fff8e4';
   c.fillRect(0,0,width,height);
