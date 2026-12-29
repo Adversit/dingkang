@@ -5,7 +5,7 @@ import {Archery} from './games/archery.mjs';
 
 export const chapters = [
   {id:'conquest',name:'数字群岛',seconds:20,hint:'点选或连划三座岛，凑出目标数。'},
-  {id:'night',name:'追星海湾',seconds:45,hint:'点金星就会飞过去。黑影靠近时点冻结。'},
+  {id:'night',name:'追星海湾',seconds:45,hint:'一笔连星，松手出发。也可按 1 到 4 连星。'},
   {id:'archery',name:'林间风铃',seconds:25,hint:'点亮着的铃，光标进金区再点有和声。'},
 ];
 export {chartNames} from './art.mjs';

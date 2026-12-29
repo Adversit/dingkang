@@ -312,9 +312,15 @@ function paint() {
     text('#game-hint',guide);
   } else if(run.index===1) {
     goal=g.collected+' / 12 '+'♥'.repeat(g.hp);
-    description=chartNames[g.chart]+'，点金星收集音符，方向键移动，空格冻结夜影。';
-    text('#game-hint',!g.started?run.chapter.hint:g.ice?'趁夜影冻住，连点附近的星星。':
-      g.charged?'黑影靠近时点冻结，每幅星图能用一次。':'再收 '+(4-g.collected%4)+' 颗星，冻结就能充能。');
+    const remaining=g.stars.filter(star=>!star.lit).map(star=>star.number);
+    description=chartNames[g.chart]+'，剩余 '+remaining.join('、')+' 号星。按 1 到 4 连星，退格撤回，方向键移动，空格冻结夜影。';
+    if(g.plan.length)description+='航线 '+g.plan.map(star=>star.number).join('、')+'。';
+    const hint=g.trace.length?'划回上一颗可改线，在星星上松手出发。':
+      !g.started?run.chapter.hint:
+      g.ice?'趁夜影冻住，一笔连星让和声响起。':
+      g.charged?'黑影靠近时点冻结，每幅星图能用一次。':
+        '再收 '+remaining.length+' 颗星，冻结就能充能。';
+    text('#game-hint',hint);
     const pulse=$('[data-action=pulse]');
     pulse.toggleAttribute('disabled',!g.started||!g.charged);
     if (!g.charged) text('[data-action=pulse]',g.ice?'夜影已冻结':'点亮本图后充能');
@@ -403,7 +409,7 @@ canvas.addEventListener('pointerdown',event=>{
 canvas.addEventListener('pointermove',event=>{
   if(mode!=='play'||pointer!==event.pointerId)return;
   run.game.onPointer('move',...point(event));
-  if(run.index===0&&reducedMotion())paint();
+  if(run.index!==2&&reducedMotion())paint();
 });
 for(const name of ['pointerup','pointercancel','lostpointercapture']) {
   canvas.addEventListener(name,event=>{
@@ -432,8 +438,12 @@ canvas.addEventListener('keydown',event=>{
     const n=g.nodes[Math.max(0,keyboardIsland)+1];
     g.onPointer('down',n.x,n.y);g.onPointer('up',n.x,n.y);
   } else if(run.index===1) {
-    if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ','a','s','d','w'].includes(key))return;
-    g.keys[key]=true;
+    if (/^[1-4]$/.test(key)||key==='Backspace'||key===' ') {
+      if(!event.repeat)g.action(key===' '?'pulse':key==='Backspace'?'undo':key);
+    } else {
+      if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','a','s','d','w'].includes(key))return;
+      g.keys[key]=true;
+    }
   } else {
     if (!/^[1-3]$/.test(key)||event.repeat||!syncBells())return;
     g.action(String(+key-1));

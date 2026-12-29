@@ -1,5 +1,4 @@
 .game {
-  --scene:url('/apps/mistbound-letters/assets/harbor.webp');
   position:absolute;
   inset:0;
   container-type:size;
@@ -8,15 +7,6 @@
   background:var(--paper);
   color:#153738;
   font:16px/1.5 "Microsoft YaHei",system-ui,sans-serif;
-}
-.game[data-short-game='starfall-creature-isles'] {--scene:url('/apps/starfall-creature-isles/assets/world-map.webp')}
-.game::before {
-  content:"";
-  position:absolute;
-  inset:0;
-  z-index:-1;
-  background:linear-gradient(160deg,#fff4d46b 2%,#dffff0a8 48%,#063c4873),var(--scene) center/cover;
-  opacity:.79;
 }
 .layout {
   box-sizing:border-box;
@@ -124,7 +114,6 @@
 }
 
 /* Surround the shared canvas with the active workspace's controls. */
-:global(.theme-classic) .game::before{opacity:.28}
 :global(.theme-classic) .summary{
   border:1px solid #ceddea;
   border-radius:10px;
@@ -133,10 +122,6 @@
 }
 :global(.theme-classic) .board{border-radius:12px;box-shadow:0 0 0 2px #fff,0 6px 20px #16416130}
 :global(.theme-classic) .summary button,:global(.theme-classic) .classic{border-radius:8px}
-:global(.theme-night-harbor) .game::before{
-  opacity:1;
-  background:linear-gradient(175deg,#02112546,#09263bd6),var(--scene) center/cover;
-}
 :global(.theme-night-harbor) .summary{
   background:#081f2ef0;
   border:1px solid #a3ebf54f;
@@ -157,10 +142,6 @@
   background:#0a2035db;
   border:1px solid #d0f7ff61;
 }
-:global(.theme-kinetic) .game::before{
-  background:radial-gradient(circle at 15% 90%,#88a2fa78,transparent 55%),
-    linear-gradient(120deg,#f2ebffcd,#edf6ffe8),var(--scene) center/cover;
-}
 :global(.theme-kinetic) .summary{
   background:#ffffffeb;
   border-radius:32px;
@@ -169,9 +150,6 @@
 }
 :global(.theme-kinetic) .summary button,:global(.theme-kinetic) .classic{color:#3b43b2;background:#edf0ff}
 :global(.theme-kinetic) .board{border-radius:32px;box-shadow:0 0 0 4px white,0 9px 28px #3856b447}
-:global(.theme-cozy) .game::before{
-  background:linear-gradient(150deg,#ffeed493,#ffe4b1c2),var(--scene) center/cover;
-}
 :global(.theme-cozy) .summary{
   background:repeating-linear-gradient(0deg,#fff9e7 0 28px,#efe4cb 29px);
   color:#36281b;
@@ -278,4 +256,244 @@
   .layout[data-island]{width:min(100%,340px);grid-template-columns:minmax(0,1fr);gap:5px;padding-block:2px}
   .layout[data-island] .board{width:min(100%,max(204px,calc((100cqh - 284px)*.857)));justify-self:center}
   .game .album p{min-height:2.6em;line-height:1.3;margin:2px 0 4px}
+}
+
+/* The atlas pauses the current round. Chapter buttons use the same landscape
+   in the small in-game tab and the larger modal, with no image requests. */
+.footer button{vertical-align:middle}
+.game .chartButton,.game .nextGarden{
+  height:46px;
+  overflow:hidden;
+  padding-right:9px;
+  margin-right:8px;
+  border-radius:13px;
+  border:1px solid #ffffff96;
+  color:#fffef5;
+  background:var(--accent);
+  box-shadow:0 3px 12px #11313a59;
+  white-space:nowrap;
+}
+.game .chartButton:hover,.game .nextGarden:hover{background:#164e57}
+.game .chartButton .miniature{width:61px;height:100%;border-radius:0}
+.game .chartButton svg:last-child,.game .nextGarden svg{width:17px;height:17px}
+.game .nextGarden{padding-left:12px;gap:0}
+.game .nextGarden span{white-space:pre}
+:global(.theme-night-harbor) :is(.chartButton,.nextGarden) {
+  color:#092637;background:#ffdf96;
+}
+:global(.theme-night-harbor) .game :is(.chartButton,.nextGarden):hover{background:#fff1c1}
+:global(.theme-classic) .game :is(.chartButton,.nextGarden){border-radius:8px}
+:global(.theme-kinetic) .game :is(.chartButton,.nextGarden){border-radius:28px;background:#443bb7}
+:global(.theme-kinetic) .game :is(.chartButton,.nextGarden):hover{background:#2e278e}
+:global(.theme-cozy) .game :is(.chartButton,.nextGarden){border-radius:9px 9px 4px 4px;background:#803b20}
+:global(.theme-cozy) .game :is(.chartButton,.nextGarden):hover{background:#602a11}
+@container (max-width:520px) or (max-height:520px) {
+  .game .chartButton,.game .nextGarden{padding-right:4px;gap:2px}
+  .game .nextGarden{padding-left:9px}
+  .game .nextGarden span{display:none}
+  .game .chartButton .miniature{width:48px;margin-right:4px}
+  .game .friend,.game .classic{gap:2px;padding-inline:8px}
+  .game .classic svg{width:17px}
+  .game :is([data-island],[data-voyage]) .summary{padding-inline:8px}
+  .game :is([data-island],[data-voyage]) .row{gap:4px;flex-wrap:nowrap}
+  .game :is([data-island],[data-voyage]) h2{font-size:20px}
+  .game :is([data-island],[data-voyage]) .score{font-size:19px}
+}
+@container (max-width:380px) or (max-height:675px) {
+  .game .chartButton .destination{display:none}
+  .game .chartButton,.game .friend,.game .nextGarden{margin-right:5px}
+  .game .friend,.game .classic{padding-inline:6px}
+  [data-island] .classic svg{display:none}
+  .game :is([data-island],[data-voyage]) .row{gap:2px}
+  .game :is([data-island],[data-voyage]) h2{font-size:18px;letter-spacing:0}
+  .game :is([data-island],[data-voyage]) .score{font-size:17px}
+}
+
+.game .atlas{
+  --ink:#143936;
+  --muted:#415958;
+  --card:#fffefa;
+  --stroke:#17525336;
+  --mark:var(--accent);
+  --highlight:#e2f4e6;
+  color:var(--ink);
+  padding:0;
+  width:min(470px,calc(100vw - 20px));
+  max-width:none;
+  max-height:none;
+  border:1px solid var(--stroke);
+  background:#f5f9ef;
+  box-shadow:0 14px 64px #04152888;
+  border-radius:22px;
+  margin:auto;
+  line-height:1.38;
+  overflow:hidden;
+}
+.atlas::backdrop{background:#02192c9e;backdrop-filter:blur(6px)}
+.sheet{
+  max-height:calc(100dvh - 20px);
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr) auto;
+}
+.atlasTop,.atlasBottom{display:flex;align-items:center;gap:10px;padding:12px 16px}
+.atlasTop h3{color:var(--ink);font-size:22px;line-height:1.25;margin:0 auto 0 0}
+.game .atlas button{background:var(--card);color:var(--ink);border:1px solid var(--stroke)}
+.game .atlas button:hover{background:var(--highlight)}
+.game .atlas button:focus-visible{outline:3px solid var(--mark);outline-offset:1px}
+.routes{
+  padding:5px 14px;
+  display:grid;
+  gap:8px;
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+.game .routes button{
+  display:grid;
+  grid-template-columns:88px 1fr auto;
+  text-align:left;
+  border-radius:14px;
+  overflow:hidden;
+  gap:11px;
+  align-items:center;
+  padding-right:11px;
+  min-height:78px;
+}
+.game .routes button[aria-current]{
+  background:var(--highlight);
+  border-color:var(--mark);
+  box-shadow:inset 0 0 0 1px var(--mark);
+}
+.routes .miniature{width:100%;height:100%;min-height:76px;overflow:hidden}
+.routeText{padding-block:6px}
+.routeText strong{display:flex;flex-wrap:wrap;align-items:center;gap:1px 8px;font-size:17px;margin-bottom:2px}
+.routeText strong span{display:inline-flex;align-items:center;gap:2px;font-weight:600;font-size:14px;color:var(--mark)}
+.routeText strong svg{width:14px;height:14px;stroke-width:3}
+.routeText>span,.atlasBottom>span{display:block;font-size:14px;color:var(--muted);font-weight:400}
+.here{color:var(--mark);font-size:14px}
+.atlasBottom{justify-content:space-between;flex-wrap:wrap;gap:4px}
+.game .atlasBottom button{border-radius:12px;padding:0 9px;font-size:15px;color:var(--mark)}
+.atlasBottom input{width:100%;height:44px;border-radius:8px;border:1px solid var(--stroke);color:var(--ink);background:var(--card);font-size:16px;padding:0 10px}
+:global(.theme-night-harbor) .game .atlas{
+  --ink:#f3fffc;
+  --muted:#b3d5df;
+  --card:#102f44;
+  --stroke:#d2fff342;
+  --mark:#ffdf8e;
+  --highlight:#194053;
+  background:linear-gradient(155deg,#1d485e,#091d2e 72%);
+}
+:global(.theme-kinetic) .game .atlas{
+  --ink:#28265d;
+  --mark:#443bb7;
+  --muted:#434776;
+  --highlight:#eeebff;
+  --stroke:#5744db54;
+  background:#f9faff;
+  border-radius:32px;
+}
+:global(.theme-cozy) .game .atlas{
+  --ink:#402810;
+  --mark:#803b20;
+  --muted:#684721;
+  --highlight:#ffedc3;
+  --stroke:#b6703869;
+  background:repeating-linear-gradient(0deg,#fff8e6 0 29px,#faedc8 30px);
+  border-radius:10px 22px;
+}
+:global(.theme-classic) .game .atlas,:global(.theme-classic) .game .routes button{border-radius:9px}
+@media (min-width:820px) and (min-height:470px) {
+  .game .atlas{width:min(820px,calc(100vw - 44px))}
+  .routes{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .game .routes button{grid-template-columns:100px 1fr auto;min-height:104px}
+  .routeText>span{font-size:16px}
+}
+@media (max-width:360px),(max-height:600px){
+  .atlasTop,.atlasBottom{padding:7px 10px}
+  .routes{padding:5px 8px;gap:6px}
+  .game .routes button{grid-template-columns:64px 1fr auto;gap:8px;padding-right:6px;min-height:72px}
+  .routes .miniature{min-height:70px}
+  .routeText strong{font-size:16px}
+  .game .atlasBottom button{padding-inline:6px;font-size:14px}
+}
+
+.game .summary .tapSail{font-size:16px;padding-inline:9px;border-radius:12px;gap:3px}
+.game .summary .tapSail[aria-pressed=true]{background:var(--accent);color:#fff}
+:global(.theme-night-harbor) .game .summary .tapSail[aria-pressed=true]{color:#163e4a;background:#fada96}
+@container (max-width:390px) or (max-height:510px) {
+  .game .summary .tapSail{padding-inline:6px;gap:0}
+  .game .summary .tapSail svg{display:none}
+  .game .summary .row:has(.quiet){gap:3px}
+  .row .quiet{width:3em}
+  .row:has(.quiet) .score{font-size:17px}
+}
+
+.game .landscape {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+  z-index:-1;
+  --sky-opacity:.12;
+}
+.landscape[data-dark]{--sky-opacity:.96}
+.landscape[data-dark] .clouds{opacity:.1}
+.stars{opacity:var(--sky-opacity)}
+.clouds{opacity:.41}
+.birds{opacity:.84}
+.waterLights{opacity:.37}
+.fireflies{opacity:.76}
+.landscape .sail,.landscape .beam{transform-box:fill-box}
+:global(.theme-night-harbor) .landscape{--sky-opacity:1}
+:global(.theme-night-harbor) .landscape .skyTop{stop-color:#07192c}
+:global(.theme-night-harbor) .landscape .skyHaze{stop-color:#304973}
+:global(.theme-night-harbor) .landscape .clouds{opacity:.13}
+:global(.theme-night-harbor) .landscape .birds{stroke:#fbefcc}
+:global(.theme-night-harbor) .landscape .sun{opacity:.78}
+:global(.theme-kinetic) .landscape:not([data-dark]) .skyTop{stop-color:#8877e7}
+:global(.theme-kinetic) .landscape:not([data-dark]) .skyHaze{stop-color:#ffc2c8}
+:global(.theme-cozy) .landscape:not([data-dark]) .skyTop{stop-color:#ef9a68}
+:global(.theme-cozy) .landscape:not([data-dark]) .skyHaze{stop-color:#fff3ad}
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes drift{from{transform:translateX(-16px)}to{transform:translateX(37px)}}
+  @keyframes nest{from{transform:translate(-17px,8px)}to{transform:translate(41px,-9px)}}
+  @keyframes bob{from{transform:translateY(1px) rotate(-2deg)}to{transform:translateY(-4px) rotate(3deg)}}
+  @keyframes sweep{from{transform:rotate(-6deg)}to{transform:rotate(17deg)}}
+  @keyframes pollen{from{transform:translateY(7px);opacity:.44}to{transform:translateY(-17px);opacity:.94}}
+  .landscape .clouds{animation:drift 32s ease-in-out infinite alternate}
+  .landscape .birds{animation:nest 14s ease-in-out infinite alternate}
+  .landscape .sail{transform-origin:bottom center;animation:bob 3.1s ease-in-out infinite alternate}
+  .landscape .beam{transform-origin:right;animation:sweep 8s ease-in-out infinite alternate}
+  .landscape .fireflies{animation:pollen 5.6s ease-in-out infinite alternate}
+  .landscape[data-still] *{animation-play-state:paused}
+}
+
+.game .summary .mission{display:block;white-space:nowrap;font-size:clamp(18px,4.7cqw,24px);margin-right:6px}
+.game .summary .row:has(.quiet) .mission{display:none}
+.game[data-short-game='starfall-creature-isles'] .summary p[aria-live]{
+  display:flex;
+  align-items:center;
+  min-height:2.7em;
+  line-height:1.35;
+  margin-block:6px;
+}
+.game .summary .stats{font-variant-numeric:tabular-nums}
+.routes{grid-auto-rows:max-content;align-content:start}
+@container (max-height:595px) and (max-aspect-ratio:6/5) {
+  .game .layout:not([data-island],[data-voyage]){width:min(100%,336px);padding:2px 13px;gap:5px}
+  .game .layout:not([data-island],[data-voyage]) .board{
+    width:min(100%,max(220px,calc((100cqh - 178px)*.857)));
+    justify-self:center;
+  }
+  .game .layout:not([data-island],[data-voyage]) .summary{padding:2px 8px 4px}
+  .game[data-short-game] .summary p[aria-live]{margin-block:2px;line-height:1.27}
+  .game[data-short-game='starfall-creature-isles'] .summary p[aria-live]{min-height:2.54em}
+  .game .layout:not([data-island],[data-voyage]) .stats{line-height:1.3}
+  .game .row{gap:5px}
+  .game .score{font-size:20px}
+  .game .layout:not([data-island],[data-voyage]) .chartButton{height:44px}
+}
+@media (min-width:690px) and (max-height:470px){
+  .game .atlas{width:min(760px,calc(100vw - 30px))}
+  .routes{grid-template-columns:repeat(2,minmax(0,1fr))}
 }

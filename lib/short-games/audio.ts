@@ -174,6 +174,32 @@ export function soundtrack(game:ShortDefinition, unavailable:()=>void) {
       const start=ctx.currentTime, step=30/game.bpm;
       notes.forEach((key,i)=>horn(key,start+step*i,step));
     },
+    whaleSong(pitch:number) {
+      if(!ctx||!enabled)return;
+      const start=ctx.currentTime;
+      const base=440*2**((pitch-69-24)/12);
+      // A low sliding call under the signal note. The delayed answer travels
+      // in the opposite direction, as if heard through the hull.
+      for(const [multiple,offset,level,side] of [[1,0,.116,-.5],[2,.03,.055,-.3],[3.01,.28,.023,.63]]){
+        const voice=ctx.createOscillator(),gain=ctx.createGain(),position=ctx.createStereoPanner();
+        const t=start+offset,hz=base*multiple;
+        voice.frequency.setValueAtTime(hz*.82,t);
+        voice.frequency.exponentialRampToValueAtTime(hz*1.18,t+.27);
+        voice.frequency.exponentialRampToValueAtTime(hz,t+.65);
+        voice.frequency.exponentialRampToValueAtTime(hz*.75,t+1.45);
+        gain.gain.setValueAtTime(0,t);
+        gain.gain.linearRampToValueAtTime(level,t+.18);
+        gain.gain.exponentialRampToValueAtTime(.0001,t+1.52);
+        position.pan.setValueAtTime(side,t);
+        position.pan.linearRampToValueAtTime(-side,t+1.43);
+        voice.connect(gain).connect(position).connect(ctx.destination);
+        track(voice);
+        voice.start(t);
+        voice.stop(t+1.55);
+      }
+      tone(pitch,start+.09,.065,.8,'sine');
+      tone(pitch+7,start+.24,.057,.79,'sine');
+    },
     voyageSong(notes:readonly number[],beat:number) {
       if(!ctx || !enabled)return;
       quietSea();

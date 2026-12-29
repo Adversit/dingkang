@@ -143,11 +143,11 @@ export async function createHarbor(canvas: HTMLCanvasElement, signal: AbortSigna
       if (!w || !h) return false;
       if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false);
       towers.forEach((t, i) => {
-        t.visible = i !== delivered || !docked;
+        t.visible = (i !== delivered || !docked)&&(!view.escort||Math.hypot(ports[i].x-pos.x,ports[i].y-pos.y)>26);
         place(t, ports[i]);
         t.rotation.y = i % 2 ? -.53 : .48;
       });
-      lamp.visible = delivered < 3;
+      lamp.visible = delivered < 3&&(!view.escort||view.buoys[delivered].lit);
       if (lamp.visible) place(lamp, ports[delivered + 1], 40);
       reefs.forEach((r, i) => {
         place(r, view.reefs[i]);
@@ -156,7 +156,7 @@ export async function createHarbor(canvas: HTMLCanvasElement, signal: AbortSigna
       });
       signals.forEach((signal,i)=>{
         const mark=view.buoys[i];
-        signal.visible=!!mark && (i===delivered||mark.lit) && Math.hypot(mark.x-pos.x,mark.y-pos.y)>25;
+        signal.visible=!view.escort&&!!mark && (i===delivered||mark.lit) && Math.hypot(mark.x-pos.x,mark.y-pos.y)>25;
         if(!signal.visible)return;
         const drift=reducedMotion||snapshot?0:Math.sin(time*2.6+i);
         place(signal,mark,drift*.95);
