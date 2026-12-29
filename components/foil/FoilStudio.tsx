@@ -3,16 +3,18 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  ArrowLeft, BookOpenText, Check, Download, FileImage, LoaderCircle, RotateCw, X,
+  ArrowLeft, BookOpenText, Check, Download, FileImage, LoaderCircle, X,
 } from 'lucide-react';
 import { FeedbackTrigger } from '@/components/FeedbackEntry';
 import { useHydrated } from '@/components/use-hydrated';
+import { invitationPreset } from '@/lib/astra/launch';
 import { calendarFile } from '@/lib/hub/calendar-file';
 import { downloadFile } from '@/lib/hub/tide-media';
 import {
-  assets, buildTemplate, cleanCard, designs, editIssue, eventForCalendar, fields,
-  invitationDocument, invitationFile, lengthOf, previewCard, sampleCard, sides, type Field, type Invitation, type Side,
+  cleanCard, designs, editIssue, eventForCalendar, fields,
+  invitationFile, lengthOf, sampleCard, sides, type Field, type Invitation, type Side,
 } from './contract';
+import Player, {type PrintLink} from './Player';
 import { Batch } from './Batch';
 import css from './FoilStudio.module.css';
 
@@ -78,87 +80,48 @@ function Emblem({ design }: { design: Invitation['design'] }) {
 type Pending = { id: number; side: Side; timer: number };
 
 function Editor() {
-  const [card,setCard] = useState(() => sampleCard());
+  const [card,setCard] = useState(() => ({
+    ...sampleCard(), ...invitationPreset(window.location.search,designs),
+  }));
   const [side,setSide] = useState<Side>('front');
-  const [template,setTemplate] = useState('');
-  const [attempt,retry] = useState(0);
-  const [state,setState] = useState<'loading'|'ready'|'failed'>('loading');
+  const [link,setLink] = useState<PrintLink | null>(null);
   const [busy,setBusy] = useState(false);
   const [notice,setNotice] = useState('');
   const [error,setError] = useState('');
-  const port = useRef<MessagePort | null>(null);
   const pending = useRef<Pending | null>(null);
   const counter = useRef(0);
-  const timeout = useRef(0);
   const issue = editIssue(card);
-  const disabled = busy || state !== 'ready' || !!issue;
+  const disabled = busy || !link || !!issue;
 
-  useEffect(() => {
-    const controller = new AbortController();
-    timeout.current = window.setTimeout(() => {
-      setState('failed');
-      controller.abort();
-    }, 25000);
-    void Promise.all(assets.map(async name => {
-      const response = await fetch('/assets/foil/' + name, {
-        credentials: 'omit', redirect: 'error', signal: controller.signal,
-      });
-      if (!response.ok) throw Error('未能取得请柬模板');
-      return response.text();
-    })).then(resources => {
-      if (!controller.signal.aborted) setTemplate(buildTemplate(resources));
-    }).catch(() => {
-      if (!controller.signal.aborted) setState('failed');
-    });
-    return () => {
-      controller.abort();
-      window.clearTimeout(timeout.current);
-      if (pending.current) window.clearTimeout(pending.current.timer);
-      port.current?.close();
-    };
-  },[attempt]);
+  useEffect(() => () => {
+    if (pending.current) window.clearTimeout(pending.current.timer);
+  },[]);
 
-  useEffect(() => {
-    if (state === 'ready') port.current?.postMessage({type:'update', card:previewCard(card), side});
-  },[card,side,state]);
+  function connect(next:PrintLink | null) {
+    setLink(next);
+    if (!next && pending.current) {
+      window.clearTimeout(pending.current.timer);
+      pending.current = null;
+      setBusy(false);
+    }
+  }
 
-  function connect(frame: HTMLIFrameElement) {
-    port.current?.close();
-    const channel = new MessageChannel();
-    port.current = channel.port1;
-    channel.port1.onmessage = ({data}) => {
-      if (data.type === 'ready') {
-        window.clearTimeout(timeout.current);
-        setState('ready');
-      } else if (data.type === 'failure') {
-        if (pending.current) {
-          window.clearTimeout(pending.current.timer);
-          pending.current = null;
-          setBusy(false);
-        }
-        setState('failed');
-      } else if (data.type === 'side') {
-        setSide(data.side);
-      } else if (data.type === 'image' && pending.current && data.id === pending.current.id) {
-        const {side,timer} = pending.current;
-        window.clearTimeout(timer);
-        pending.current = null;
-        setBusy(false);
-        if (data.blob?.type !== 'image/png' || !data.blob.size) {
-          setError('图片生成失败，请重试或下载互动请柬。');
-          return;
-        }
-        try {
-          downloadFile(data.blob,'流金请柬-' + faceName[side] + '.png');
-          setNotice('已生成' + faceName[side] + '图片，1440 × 2016 像素。');
-        } catch {
-          setError('无法下载图片，请允许浏览器下载后重试。');
-        }
-      }
-    };
-    // Only the port is transferred to this opaque, network-disabled sandbox.
-    // No invitation or title is sent over the global message channel.
-    frame.contentWindow?.postMessage('foil:connect-v1', '*', [channel.port2]);
+  function receive(id:number, blob:Blob) {
+    if (!pending.current || id !== pending.current.id) return;
+    const {side,timer} = pending.current;
+    window.clearTimeout(timer);
+    pending.current = null;
+    setBusy(false);
+    if (blob?.type !== 'image/png' || !blob.size) {
+      setError('图片生成失败，请重试或下载互动请柬。');
+      return;
+    }
+    try {
+      downloadFile(blob,'流金请柬-' + faceName[side] + '.png');
+      setNotice('已生成' + faceName[side] + '图片，1440 × 2016 像素。');
+    } catch {
+      setError('无法下载图片，请允许浏览器下载后重试。');
+    }
   }
 
   function change(patch: Partial<Invitation>) {
@@ -176,7 +139,7 @@ function Editor() {
     if (disabled) return;
     setError('');
     try {
-      downloadFile(invitationFile(template,edition()),'流金请柬.html');
+      downloadFile(invitationFile(link.template,edition()),'流金请柬.html');
       setNotice('请用浏览器打开 HTML。两面内容和日历都在文件里。');
     } catch {
       setError('无法下载请柬，请检查下载权限或先保存图片。');
@@ -184,7 +147,7 @@ function Editor() {
   }
 
   function saveImage() {
-    if (disabled || pending.current || !port.current) return;
+    if (disabled || pending.current) return;
     setError('');
     setBusy(true);
     const id = ++counter.current;
@@ -194,7 +157,7 @@ function Editor() {
       setError('生成图片超时，请重试或下载互动请柬。');
     },25000);
     pending.current = {id,side,timer};
-    port.current.postMessage({type:'image', id, side, card:cleanCard(card)});
+    link.port.postMessage({type:'image', id, side, card:cleanCard(card)});
   }
 
   function locate(field: Field) {
@@ -203,20 +166,7 @@ function Editor() {
   }
 
   return <div className={css.layout}>
-    <section className={css.stage} aria-label="互动预览" aria-busy={state === 'loading'}>
-      {state === 'failed' ? <div className={css.fault} role="alert">
-        <p>请柬未能载入，已保留你的文字。</p>
-        <button type="button" onClick={() => {
-          setTemplate('');
-          setState('loading');
-          retry(v => v + 1);
-        }}><RotateCw size={17} aria-hidden="true"/>重新载入</button>
-      </div> : <>
-        {state === 'loading' && <div className={css.preparing} role="status">正在铺纸…</div>}
-        {template && <iframe title="请柬预览" referrerPolicy="no-referrer" sandbox="allow-scripts"
-          onLoad={event => connect(event.currentTarget)} srcDoc={invitationDocument(template)}/>}
-      </>}
-    </section>
+    <Player card={card} side={side} onSide={setSide} onConnect={connect} onImage={receive}/>
     <section className={css.editor} aria-label="制作请柬">
       <div className={css.patterns} role="group" aria-label="选择图案">
         {designs.map(({id,label}) => <button type="button" key={id} data-design={id} aria-pressed={card.design === id}
@@ -258,7 +208,7 @@ function Editor() {
           {busy ? <LoaderCircle size={18} aria-hidden="true"/> : <FileImage size={18} aria-hidden="true"/>}
           {busy ? '生成中…' : '保存' + faceName[side] + '图'}
         </button>
-        <Batch template={template} edition={edition} disabled={disabled} onSaved={count => {
+        <Batch template={link?.template ?? ''} edition={edition} disabled={disabled} onSaved={count => {
           setError('');
           setNotice('已打包 ' + count + ' 份请柬。请解压后分别发送。');
         }}/>

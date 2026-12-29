@@ -192,6 +192,17 @@ export default function AstraStudio({entrySearch, onClose, motion = true}: Props
     setCatalog(view);
   }
 
+  // A one-shot fragment leaves the workbench's saved query and music recipe intact.
+  useEffect(() => {
+    if (location.hash !== '#issue=launch') return;
+    // The shell restores heading focus after hydration. Open the modal on its first visible frame.
+    const frame = requestAnimationFrame(() => {
+      history.replaceState(history.state,'',location.pathname+location.search);
+      setCatalog('works');
+    });
+    return () => cancelAnimationFrame(frame);
+  },[]);
+
   function show() {
     if (canvas.current?.dataset.state !== 'ready') {
       setNotice('请先载入一张镜片，再开始展陈。');
@@ -473,7 +484,7 @@ export default function AstraStudio({entrySearch, onClose, motion = true}: Props
           </div>
         </div>
       </AstraDialog> :
-      catalog && <AstraWorks view={catalog} paper={musicBoxPath(lens)} onClose={() => setCatalog(null)}
+      catalog && <AstraWorks view={catalog} paper={musicBoxPath(lens)} motion={motion && !reduced} onClose={() => setCatalog(null)}
         onTry={action => {
           setCatalog(null);
           if(action.type==='arrange'&&mode!=='persistent')dispatch({type:'mode',mode:'persistent'});

@@ -114,6 +114,14 @@
       .delivered .tools { gap:0 }
       .delivered #flip svg { display:none }
     }
+    @media (max-width:305px) {
+      .hint svg, #flip svg { display:none }
+    }
+    @media (max-width:250px) {
+      .tools { flex-wrap:wrap }
+      .hint { width:100%; justify-content:center; min-height:24px }
+      .hint::after { display:none }
+    }
     @media (max-height:490px) and (min-width:601px) {
       .slab { min-height:348px; grid-template-columns:1fr auto; grid-template-rows:none; row-gap:0; padding:0 6vw }
       .stage { --w:min(52vw,max(202px,calc((100svh - 58px)*.714286))) }
@@ -396,12 +404,22 @@ function start() {
     dialog.onclose = () => { onscreen = true; pauseIfHidden(); };
     show('front');
   } else if (parent !== window) {
+    // A sandboxed srcdoc has an opaque origin but inherits the embedding document's base URL.
+    const host = new URL(document.baseURI).origin;
     addEventListener('message',function connect(event) {
-      if (event.source !== parent || event.data !== 'foil:connect-v1' || !event.ports[0]) return;
+      if (event.source !== parent || host === 'null' || event.origin !== host) return;
+      if (event.data !== 'foil:connect-v1' || !event.ports[0]) return;
       removeEventListener('message',connect);
       port = event.ports[0];
+      // Keyboard events in a focused iframe do not bubble to its owner's dialog.
+      addEventListener('keydown',e => {
+        if (e.key === 'Escape' && !e.repeat) port.postMessage({type:'escape'});
+      });
       port.onmessage = ({data}) => {
-        if (data.type === 'update') {
+        if (data.type === 'motion' && typeof data.auto === 'boolean') {
+          auto = data.auto;
+          lighting();
+        } else if (data.type === 'update') {
           card = data.card;
           dataChanged = true;
           show(data.side);
