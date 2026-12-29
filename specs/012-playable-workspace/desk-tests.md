@@ -93,3 +93,30 @@ node_modules/.bin/eslint.cmd app/api/hub/calendar/route.ts components/WorkspaceC
 - 01:23–01:25　`python -B -X utf8 scripts/verify-desk.py http://127.0.0.1:49421` 28/28（verify），复核新建草稿、空档与登录边界。`python -B -X utf8 scripts/verify-desk-schedule.py http://127.0.0.1:49421` 全流程 26/26（flow-full），包括四套共 12 组布局与实际下载、10 组异常、2 组版本与保护项、2 组追加。查看 `schedule/member-*-preview.png` 与对应撤销截图。合成用户测试由脚本在浏览器内拦截请求。
 
 - 01:26　停止本树 Vite，`pnpm typecheck` 退出 0（types-full）。本批未操作外部登录、真实设备、线上数据或部署。模拟器的手势、真实本地接口与用户手动验收分开记录，正式环境由主控合并后核查。
+
+## 第三批　作品集四种阅读布局
+
+北京时间 2026 年 12 月 30 日，本地分支 `codex/v10-desk` 基于 `f168d21`。日志位于 `outputs/v10/desk/d3-*.log`。
+
+- 01:26–01:28　对照主树已合入的四张 390 宽截图，先在本分支加载两个合成作品入口。执行 `python -B -X utf8 scripts/verify-desk-editions.py http://127.0.0.1:49421 --theme classic --width 390 --area layout --out outputs/v10/desk/pre-editions`。重启开发服的首次导航超出原脚本 15 秒（layout-red）。同一命令再次加载，复现预期布局失败 `classic-390-2`（layout-red-warm），第二项只占 x=16–192，右半行空置。工具借用本页 Vite 模块，在隔离浏览器中临时替换只读目录的运行时副本，不改源码登记或共享链接。
+
+- 01:33–01:34　`python -B -X utf8 scripts/verify-desk-editions.py http://127.0.0.1:49421 --width 390 320 1440 --area layout` 新布局 4 主题 × 1、2、3 项 × 3 个宽度共 36 个组合通过初查（layout-a）。本轮以分享视图打开。查看 `d3-layout-390-3.png`、`d3-layout-320-3.png`、`d3-layout-1440-3.png`，确认目录、全景插画、轨道和书架的实际布局差异。初次局部 `node_modules/.bin/tsc.cmd -p work/v10/tsconfig.json --pretty false` 与 `node_modules/.bin/eslint.cmd components/portfolio/PublicWorks.tsx components/portfolio/StoryCover.tsx` 均退出 0（ts-a、lint-a）。
+
+- 01:35–01:37　注册脚本模拟第四项「镜头展台」后，`python -B -X utf8 scripts/verify-desk-editions.py http://127.0.0.1:49421 --area layout` 在经典普通视图 812 像素出现「十七秒的雪」末字折行（layout-b）。减少目录两侧内边距和间隙，给书名留足单行空间。再跑 `python -B -X utf8 work/v10/ed-size.py`，4 主题 × 普通／分享 × 53 个宽度共 424 组四项导航通过（boundary-a）。
+- 01:37–01:38　`python -B -X utf8 work/v10/ed-jump.py` 逐本测量切换前后书名、目录、阅读按钮与模块高度。受摘录长短影响，部分尺寸按钮纵向偏移 16–32 像素（jump-a）。将相同字体和宽度下的三个短篇字号、换行高度以 CSS 网格统一测量，当前页面向读者公开选中一段。
+
+- 01:40–01:41　重复 `python -B -X utf8 work/v10/ed-jump.py`，每主题 17 个窗口宽度，按容器宽度去重后 63 组读数，目录、上下本和读全文按钮相对位置与模块高度的切换偏差均为 0 像素（jump-b）。`python -B -X utf8 scripts/verify-desk-editions.py http://127.0.0.1:49421 --area motion` 四主题通过，逐本确认动态开关和系统减弱动态生效（motion-a）。
+- 01:41–01:43　`--area read` 初版在 320 宽经典界面，极速合成横划紧接的点击未打开新窗口（interact-a）。`python -B -X utf8 work/v10/ed-debug.py` 追踪到有效的触摸与抬手，但首次未发出 click；用 `work/v10/ed-pacing.py` 将六次连续触摸移动改成逐帧减速，首次点按有真实 click 和读者窗口（debug-a、debug-b）。验收脚本沿用逐帧手势，增加纵划及按钮定位检查，保留一次点按即打开的断言。产品页面未加入点击重试。
+- 01:43–01:44　`python -B -X utf8 scripts/verify-desk-editions.py http://127.0.0.1:49421 --area read` 共 12/12 通过（read-c）。Chrome 159 在 320 和 390 宽触屏下试读，横划循环、轻触与纵划不误选，点书后核对书名、第一章及窗口隔离；1440 宽用鼠标、键盘方向键、Home、End 和 Enter。每组验证四项导航受阻手动复制和成功复制、预览按钮位置、切换四种主题与返回。查看 `d3-final-390-read-scale.png`，四种页面均显示了木头秤正文与目标。
+
+- 01:44–01:45　`python -B -X utf8 scripts/verify-desk-editions.py http://127.0.0.1:49421 --area layout` 第一轮完成 512 个组合的目录位置、字号、满行、无越界、关闭动效和最小点击面积检查（layout-c），4 主题 × 工作台及分享 × 1 至 4 项入口 × 16 种宽度。查看 `d3-final-320-4-shared.png`、`d3-final-390-4-portal.png` 和 `d3-final-1440-4-portal.png`。最后一张经典工作台有一部分新作导航被顶部工具栏挡住，原脚本缺少固定导航遮挡断言，继续追查。
+- 01:44–01:45　`node_modules/.bin/eslint.cmd components/portfolio/PublicWorks.tsx components/portfolio/StoryCover.tsx` 退出 0（lint-final），下列 17 文件 Node 回归 134/134（node-final）。
+```powershell
+node --experimental-strip-types --test tests/calendar-daybook.test.mjs tests/calendar-intent.test.mjs tests/calendar-overnight.test.mjs tests/calendar-review.test.mjs tests/desk-calendar.test.mjs tests/desk-public-works.test.mjs tests/hub-launchpad.test.mjs tests/hub-theme.test.mjs tests/lantern-share-qr.test.mjs tests/meeting-card.test.mjs tests/personal-time.test.mjs tests/portfolio-route.test.mjs tests/portfolio-take.test.mjs tests/portfolio-touch.test.mjs tests/portfolio.test.mjs tests/v9-portfolio.test.mjs tests/workspace-calendar.test.mjs
+```
+- 01:45–01:46　`python -B -X utf8 work/v10/tab3.py` Chrome 真实前后台标签切换，个人与作品四主题共 8/8，隐藏时循环数均为零，恢复正常（tabs）。`python -B -X utf8 scripts/verify-desk-works.py http://127.0.0.1:49421 --out outputs/v10/desk/d3-origin --mode read` 8/8（origin-read），含三本书 24 次 PNG 下载、OpenCV 4.13.0 两种解码器对每张图五档宽度，240 次解码验证目标 URL。本条覆盖本树 49421 端口的原导出实现，主控另行验证不同链接内容和实际集成的二维码。
+- 01:46　`python -B -X utf8 work/v10/ed-margin.py` 在 390 或 1440 初始窗口按「新作」后，以 16 个宽度依次重复点击。两种初始窗口的经典工作台均定位在固定顶栏下，390 时为 y=110，顶栏最下缘为 100；1440 时为 y=76，顶栏最下缘为 66（margin-a）。补充布局用例走实际「新作」按钮，增加顶栏遮挡与焦点断言。
+- 01:46–01:48　`python -B -X utf8 scripts/verify-desk-works.py http://127.0.0.1:49421 --out outputs/v10/desk/d3-origin --mode search` 8/8（origin-search），含 390 触摸和 1440 键盘下的工作台搜索、命令面板、输入法、草稿与读写小说分流。将 `--mode` 换成 `layout` 后原测试 56/56（origin-layout），四主题 14 组普通入口尺寸。核对 `d3-classic-click.png`，脚本依次改变宽度并点「新作」和重新打开页面后直接点「新作」两种方式，1440 经典页均显示完整标题与导航。
+- 01:49　逐字节比较 `outputs/v10/desk/d3-origin` 与 `outputs/v10/desk/public` 内按「主题-宽度-read-书名.png」命名的 24 张书卡（Python `Path.read_bytes()`），24/24 完全一致。本批更换页面中 SVG 的使用方式，保留第一批实际下载的完整二维码、中文书名及原文画面。
+- 01:47–01:49　`python -B -X utf8 scripts/verify-desk-editions.py http://127.0.0.1:49421 --area all` 最终复验（all-d），4 主题、普通和分享两种视图、1 至 4 项、16 个宽度共 512/512 个布局均以实际按钮定位并检查焦点、顶栏下完整显示及导航满行。12/12 交互与 4/4 动效检查通过，桌面按 Tab 从新作依次进入四个链接与各自复制按钮。查看 `d3-checked-320-4-shared.png`、`d3-checked-390-4-portal.png` 和 `d3-checked-1440-4-portal.png`。桌面和触控均采用本机 Chrome 159.0.8154.113，手机宽度使用模拟触摸和 Chrome 的触摸事件。2 至 4 个作品使用隔离浏览器临时列表，只验真实导航、链接属性和复制，未验证新增作品站点内部行为。
+- 01:49–01:50　结束本树 49421 开发服务，`pnpm typecheck` 退出 0（types）。本批只交付本地分支，等待主控合并后验证全量登记、分享来源及线上部署。真实手机与用户验收由实际结果另记。
