@@ -17,6 +17,16 @@ export type Desk = Review | Excerpts;
 export const excerptLimit = 100;
 export const textLimits = 'TXT、MD 请用 UTF-8，每份最多 2 MiB、30 万字符。';
 
+// Only the original bytes identify teaching material, including after a rename or handoff.
+export const readingExample={
+  name:'retrace-v1.pdf',
+  title:'六次改稿，还能找到原句吗？',
+  label:'教学示例 · 构造数据',
+  hash:'521f231b400056c5818a5fec7f9f1421782abc4351b07f05bf1d5132c16250c2',
+};
+const defaultTitle=(source:ExcerptSource)=>source.hash===readingExample.hash?readingExample.title:'';
+const sourceName=(source:ExcerptSource)=>source.file.name+(source.hash===readingExample.hash?' · '+readingExample.label:'');
+
 export async function fingerprint(buffer:ArrayBuffer) {
   if (!globalThis.crypto?.subtle) throw new Error('此页面无法核验文件指纹。请使用 HTTPS 打开工作台。');
   const digest=await crypto.subtle.digest('SHA-256',buffer);
@@ -68,7 +78,13 @@ export function textSource(file:File, bytes:ArrayBuffer, hash:string):TextSource
 }
 
 export function excerptsFrom(source:ExcerptSource):Excerpts {
-  return {source,title:'',notes:new Map(),edited:false};
+  return {source,title:defaultTitle(source),notes:new Map(),edited:false};
+}
+
+export function editExcerpts(sheet:Excerpts, changes:Partial<Pick<Excerpts,'title'|'notes'>>):Excerpts {
+  const {title=sheet.title,notes=sheet.notes}=changes;
+  const edited=!!notes.size||!!title.trim()&&title!==defaultTitle(sheet.source);
+  return {...sheet,title,notes,edited};
 }
 
 const normalize=(value:string)=>value.normalize('NFKC').toLowerCase().replace(/\s+/gu,'');
@@ -161,7 +177,20 @@ export function selection(sheet:Excerpts, index:number, note:string|null):Excerp
     if (notes.size>=excerptLimit && !notes.has(index)) throw new Error('每份摘录单最多 100 段。');
     notes.set(index,note);
   }
-  return {...sheet,notes,edited:!!notes.size || !!sheet.title.trim()};
+  return editExcerpts(sheet,{notes});
+}
+
+/** Add original passage ids together, without rewriting an earlier annotation. */
+export function addExcerpts(sheet:Excerpts, indices:readonly number[]):Excerpts {
+  const missing=[...new Set(indices)].filter(index=>!sheet.notes.has(index));
+  if (!missing.length) return sheet;
+  if (missing.some(index=>!Number.isInteger(index)||!sheet.source.passages[index])) {
+    throw new Error('请重新核对需要摘录的原文。');
+  }
+  if (missing.length+sheet.notes.size>excerptLimit) throw new Error('每份摘录单最多 100 段。');
+  const notes=new Map(sheet.notes);
+  for (const index of missing) notes.set(index,'');
+  return editExcerpts(sheet,{notes});
 }
 
 export function positionLabel(p:TextPassage | Passage) {
@@ -195,7 +224,7 @@ export function excerptDocument({source,notes,title}:Excerpts) {
   const count=source.kind==='pdf'?source.pages.length+' 页':source.lines+' 行';
   const report={
     design:'evidence' as const, label:'原文摘录单', title:title.trim()||'资料摘录',
-    context:source.file.name+'\n'+locationKey(source)+'\nSHA-256　'+source.hash,
+    context:sourceName(source)+'\n'+locationKey(source)+'\nSHA-256　'+source.hash,
     facts:[rows.length+' 段摘录',rows.filter(row=>row.note).length+' 条批注','原件 '+count],
     rows,
   };
@@ -246,7 +275,7 @@ export async function excerptArchive(sheet:Excerpts, render:typeof import('@/com
     }),
   };
   const {report}=excerptDocument(sheet);
-  report.context=source.file.name;
+  report.context=sourceName(source);
   const footer='<footer style="margin-top:24px;break-inside:avoid;color:#35574d">'+
     '<strong>继续批注</strong><p>在知证选择「重开摘录单」，同时选中这份 HTML 和原件。</p>'+
     '<small>'+locationKey(source)+'</small><small>原件 SHA-256　'+source.hash+'</small></footer>';

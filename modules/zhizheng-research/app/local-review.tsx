@@ -11,14 +11,14 @@ import styles from './local-review.module.css';
 import {ExcerptDesk} from './local-excerpts';
 import {ReadingLamp} from './reading-lamp';
 import {demoFiles} from '../lib/demo';
-import {readArchive, restoreExcerpts, textLimits, type Desk, type ExcerptArchive} from '../lib/local-excerpts';
+import {readingExample, readArchive, restoreExcerpts, textLimits, type Desk, type ExcerptArchive} from '../lib/local-excerpts';
 
 type Change = (review:Desk|null)=>void;
 const isArchive=(file:File)=>/\.html?$/i.test(file.name)||file.type==='text/html';
 const archiveTypes='.html,.htm,text/html';
 const excerptTypes='.pdf,.txt,.md,application/pdf,text/plain,text/markdown,'+archiveTypes;
-const example=demoFiles[0];
-const examplePath='/assets/zhizheng-research/'+encodeURIComponent(example.name);
+const examples={paper:readingExample,brief:demoFiles[0]};
+const examplePath=(filename:string)=>'/assets/zhizheng-research/'+encodeURIComponent(filename);
 export const deskDirty=(desk:Desk)=>'source' in desk ? desk.edited : reviewDirty(desk);
 
 /** Separate input from the library attachment picker. This path never opens a server project. */
@@ -47,8 +47,9 @@ export function LocalPicker({onReview,current,onBusy,children,singleOnly=false,s
     onBusy?.(false);
   }
 
-  async function choose(files:File[],mode:'pair'|'single'|'example'='pair') {
-    if ((!files.length&&mode!=='example')||job.current) return;
+  async function choose(files:File[],mode:'pair'|'single'|keyof typeof examples='pair') {
+    const example=mode==='brief'||mode==='paper'?examples[mode]:null;
+    if ((!files.length&&!example)||job.current) return;
     setError('');
     if (mode==='pair') {
       if (first) files.unshift(first);
@@ -79,9 +80,9 @@ export function LocalPicker({onReview,current,onBusy,children,singleOnly=false,s
       if (files.length-reports.length>1||reports.length>1)
         throw new Error('请选择一份原件，或同时选中一份原件和一份 HTML 摘录单。');
       let original=files.find(f=>f!==reports[0]);
-      if (mode==='example') {
+      if (example) {
         setProgress('正在打开示例 PDF…');
-        const response=await fetch(examplePath,{signal,credentials:'omit',mode:'same-origin'});
+        const response=await fetch(examplePath(example.name),{signal,credentials:'omit',mode:'same-origin'});
         if (!response.ok) throw new Error();
         original=new File([await response.arrayBuffer()],example.name,{type:'application/pdf'});
       }
@@ -92,12 +93,12 @@ export function LocalPicker({onReview,current,onBusy,children,singleOnly=false,s
         :current&&'source' in current?current:null;
       signal.throwIfAborted();
       if (!sheet) {setPending(packet);return;}
-      if (mode==='example'&&sheet.source.hash!==example.hash) throw new Error();
+      if (example&&sheet.source.hash!==example.hash) throw new Error();
       const next=packet?restoreExcerpts(sheet.source,packet):sheet;
       if (packet&&!canReplace()) return;
       onReview(next);
     } catch(reason) {
-      if(!controller.signal.aborted) setError(mode==='example'?'示例 PDF 暂时无法验证或读取。请重试，或使用自己的资料。':
+      if(!controller.signal.aborted) setError(example?'示例 PDF 暂时无法验证或读取。请重试，或使用自己的资料。':
         (reason as Error).message||'暂时无法读取文件，请重选或粘贴原文。');
     } finally {
       if(job.current===controller) {
@@ -108,16 +109,21 @@ export function LocalPicker({onReview,current,onBusy,children,singleOnly=false,s
     }
   }
 
+  const examplesAction=!current&&!first&&!pending&&!singleOnly&&<div className={styles.examples}>
+    <button type="button" disabled={!!progress} onClick={()=>void choose([],'paper')}
+      title={'教学短文 · '+readingExample.title}>试读示例 PDF <ChevronRight size={17}/></button>
+    {study&&<button type="button" disabled={!!progress} onClick={()=>void choose([],'brief')}
+      title="原创设计说明 · 离线写作的保存时机">读设计说明</button>}
+  </div>;
   const sourceAction=current?'更换资料':first?'摘录这一份':pending?'选择原件':'制作摘录单';
   return <div className={styles.filePicker} data-compact={!!current} data-reopening={!!pending} data-study={study}>
     {study&&<div className={styles.intro}>
       <ReadingLamp/>
-      <h2>{first?'再选一份资料':pending?'核对原件':'打开资料，摘录原文'}</h2>
-      <p>文件在本机读取。导出批注时附上出处和页码或行号。</p>
-      {!first&&!pending&&<button type="button" disabled={!!progress} onClick={()=>void choose([],'example')}>
-        试读示例 PDF <ChevronRight size={18}/>
-      </button>}
+      <h2>{first?'再选一份资料':pending?'核对原件':'读论文，找原句'}</h2>
+      <p>本机查找研究问题、方法、结果和局限。摘录会附上原文位置。</p>
+      {examplesAction}
     </div>}
+    {!study&&examplesAction}
     {(!current||singleOnly)&&<>
       <input ref={single} type="file" multiple accept={excerptTypes} hidden
         aria-label="本机摘录文件" data-local-single
@@ -204,10 +210,13 @@ function Contents({review,toggle,activate,open,selectAll}:{
 export function LocalReview({review,onReview}:{review:Desk;onReview:Change}) {
   const [busy,setBusy]=useState(false);
   const [edition,setEdition]=useState(0);
-  if ('source' in review) return <ExcerptDesk key={edition} sheet={review} busy={busy} onChange={onReview}>
-    {review.source.hash===example.hash&&<a className={styles.original} href={examplePath} download={example.name}>下载示例原件</a>}
-    <LocalPicker current={review} onReview={next=>{setEdition(i=>i+1);onReview(next);}} onBusy={setBusy} singleOnly/>
-  </ExcerptDesk>;
+  if ('source' in review) {
+    const example=Object.values(examples).find(doc=>review.source.hash===doc.hash);
+    return <ExcerptDesk key={edition} sheet={review} busy={busy} onChange={onReview}>
+      {example&&<a className={styles.original} href={examplePath(example.name)} download={example.name}>下载示例原件</a>}
+      <LocalPicker current={review} onReview={next=>{setEdition(i=>i+1);onReview(next);}} onBusy={setBusy} singleOnly/>
+    </ExcerptDesk>;
+  }
   return <PDFReview review={review} onReview={onReview}/>;
 }
 
