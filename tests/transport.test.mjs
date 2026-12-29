@@ -6,6 +6,9 @@ import ts from 'typescript';
 import pg from 'pg';
 import * as zod from 'zod';
 import * as calendar from '../lib/hub/workspace-calendar.ts';
+import * as intent from '../lib/hub/calendar-intent.ts';
+import * as openings from '../lib/hub/calendar-openings.ts';
+import * as review from '../lib/hub/calendar-review.ts';
 import * as contract from '../lib/hub/state-contract.ts';
 import * as modules from '../lib/hub/state-modules.ts';
 import * as adapter from '../lib/platform/sqlite-query.ts';
@@ -56,6 +59,14 @@ function load(path,imports){
   return exports;
 }
 
+function calendarRoute(DB){
+  const server=load('lib/hub/server',{'cloudflare:workers':{env:{DB}},'./state-contract':contract,'./state-modules':modules});
+  const schedule=load('lib/hub/calendar-day',{'./workspace-calendar':calendar,
+    './calendar-intent':intent,'./calendar-openings':openings,'./calendar-review':review});
+  return load('app/api/hub/calendar/route',{'@/lib/hub/server':server,
+    '@/lib/hub/workspace-calendar':calendar,'@/lib/hub/calendar-day':schedule,zod});
+}
+
 test('calendar GET binds revision first through PostgresStatement, with owner and module isolation',async()=>{
   // Real adapter, no connection. Run its exact SQL and $n bindings against a private SQLite fixture.
   const sqlite=new DatabaseSync(':memory:');
@@ -74,8 +85,7 @@ test('calendar GET binds revision first through PostgresStatement, with owner an
   }};
   const {PostgresStatement}=load('lib/platform/postgres-binding',{pg,'./sqlite-query':adapter});
   const DB={prepare:sql=>new PostgresStatement(pool,sql)};
-  const server=load('lib/hub/server',{'cloudflare:workers':{env:{DB}},'./state-contract':contract,'./state-modules':modules});
-  const {GET}=load('app/api/hub/calendar/route',{'@/lib/hub/server':server,'@/lib/hub/workspace-calendar':calendar,zod});
+  const {GET}=calendarRoute(DB);
   for(const [owner,revision,status] of [['A',4,204],['A',2,200],['A',5,409],['B',4,200],['C',0,204]]){
     const response=await GET(new Request('https://local.invalid/api/hub/calendar',{headers:{
       'oai-authenticated-user-id':owner,'oai-authenticated-user-email':owner+'@local.invalid',
@@ -88,4 +98,54 @@ test('calendar GET binds revision first through PostgresStatement, with owner an
     else if(rows.length)assert.equal(rows[0].values_json,null);
   }
   sqlite.close();
+});
+
+test('calendar PATCH and undo bind one owner and revision across state and archive queries',async t=>{
+  const db=new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  db.exec('CREATE TABLE hub_states(owner_id TEXT,module_id TEXT,revision INTEGER,updated_at TEXT,values_json TEXT,PRIMARY KEY(owner_id,module_id));'+
+    'CREATE TABLE hub_state_versions(owner_id TEXT,module_id TEXT,revision INTEGER,updated_at TEXT,values_json TEXT,PRIMARY KEY(owner_id,module_id,revision))');
+  const id=calendar.WORKSPACE_CALENDAR_MODULE_ID;
+  const date='2098-01-02';
+  const original={'month:2098-01':JSON.stringify({plans:[{date,id:'x',title:'返稿',note:'只给自己',status:'todo'}],records:[]})};
+  for(const owner of ['A','B'])db.prepare('INSERT INTO hub_states VALUES(?,?,?,?,?)').run(owner,id,6,'before',JSON.stringify(original));
+  const pool={async query({text,values}){
+    const statement=db.prepare(text);
+    const params=Object.fromEntries(values.map((v,i)=>['$'+(i+1),v]));
+    const command=text.split(' ')[0];
+    if(command==='SELECT')return {rows:statement.all(params),command};
+    return {rows:[],command,rowCount:statement.run(params).changes};
+  }};
+  const {PostgresStatement}=load('lib/platform/postgres-binding',{pg,'./sqlite-query':adapter});
+  const {PATCH}=calendarRoute({
+    prepare:sql=>new PostgresStatement(pool,sql),
+    async batch(statements){
+      const rows=[];
+      for(const s of statements)rows.push(await s.execute(pool,rows.at(-1)?.meta.changes));
+      return rows;
+    },
+  });
+  const op={type:'schedule-day',date,duration:30,slots:[{id:'x',start:'09:00',end:'09:30'}]};
+  function patch(expectedRevision,direction,claim=true){
+    return PATCH(new Request('https://local.invalid/api/hub/calendar',{method:'PATCH',headers:{
+      'content-type':'application/json',origin:'https://local.invalid',
+      'oai-authenticated-user-id':'A','oai-authenticated-user-email':'A@local.invalid',
+      ...(claim?{'X-Hub-User-Id':'A'}:{}),
+    },body:JSON.stringify({expectedRevision,operation:{...op,direction}})}));
+  }
+  assert.equal((await patch(6,'assign',false)).status,401);
+  const saved=await (await patch(6,'assign')).json();
+  assert.equal(saved.revision,7);
+  assert.equal(JSON.parse(saved.values['month:2098-01']).plans[0].title,'09:00–09:30 返稿');
+  assert.equal((await patch(6,'undo')).status,409);
+  const restored=await (await patch(7,'undo')).json();
+  assert.equal(restored.revision,8);
+  const item=JSON.parse(restored.values['month:2098-01']).plans[0];
+  assert.equal(item.title,'返稿');
+  assert.equal(item.note,'只给自己');
+  const versions=db.prepare('SELECT owner_id,revision FROM hub_state_versions ORDER BY revision').all();
+  assert.deepEqual(versions.map(v=>[v.owner_id,v.revision]),[['A',6],['A',7]]);
+  const other=db.prepare("SELECT * FROM hub_states WHERE owner_id='B'").get();
+  assert.equal(other.revision,6);
+  assert.deepEqual(JSON.parse(other.values_json),original);
 });

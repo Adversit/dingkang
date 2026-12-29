@@ -5,10 +5,12 @@ import {CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Circle, Clo
   History, Moon, Pencil, RefreshCw, Search, Trash2, X} from 'lucide-react';
 import {buildMonthGrid, calendarTarget, formatDateHeading, formatMonthHeading, getAllPlans, getAllRecords,
   getDayItems, monthKeyOf, type CalendarCell, type WorkPlan} from '@/lib/hub/workspace-calendar';
+import {chronologicalPlans} from '@/lib/hub/calendar-day';
 import {calendarEntry} from '@/lib/hub/calendar-review';
 import type {useWorkspaceCalendar} from '@/lib/hub/use-workspace-calendar';
 import type {HubThemeId} from '@/lib/hub/theme';
 import WorkspaceCalendarComposer, {CalendarFields,composerReview,downloadCalendar,statusText} from './WorkspaceCalendarComposer';
+import WorkspaceDaySchedule from './WorkspaceDaySchedule';
 import WorkspaceCalendarOpenings from './WorkspaceCalendarOpenings';
 import styles from './WorkspaceCalendar.module.css';
 
@@ -108,7 +110,7 @@ function Dates({calendar,choose,locked,nights}:DatesProps) {
 
 function CalendarComparison({conflict}:{conflict:NonNullable<Controller['conflict']>}) {
   const {operation,latest,sourceDraft}=conflict;
-  if (operation.type==='create-plans') return null;
+  if (operation.type==='create-plans'||operation.type==='schedule-day') return null;
   const remote=calendarTarget(latest.months,operation);
   const proposed='input' in operation?operation.input:undefined;
   const editing=sourceDraft?.mode==='edit'||(operation.type==='upsert-plan'&&operation.input.sourceDate);
@@ -132,12 +134,13 @@ function CalendarComparison({conflict}:{conflict:NonNullable<Controller['conflic
 function Feedback({calendar}:{calendar:Controller}) {
   const {error,conflict,readError,series,saving,loading}=calendar;
   const decision=useRef<HTMLDivElement>(null);
+  const needsDecision=!!(conflict||calendar.pendingDay||readError||(error&&!calendar.draft));
   useLayoutEffect(()=>{
-    if (!conflict) return;
+    if (!needsDecision) return;
     decision.current?.focus({preventScroll:true});
     decision.current?.scrollIntoView({block:'nearest'});
-  },[conflict]);
-  if (readError) return <div role="alert" className={styles.alert}>
+  },[needsDecision,error,readError]);
+  if (readError) return <div role="alert" className={styles.alert} ref={decision} tabIndex={-1}>
     <p>{readError}</p>
     <button type="button" disabled={loading||saving} className={styles.outline} onClick={()=>void calendar.reload()}>重新读取日历</button>
   </div>;
@@ -155,16 +158,19 @@ function Feedback({calendar}:{calendar:Controller}) {
         onClick={calendar.resolveConflictAdoptCloud}>{series?'载入云端，重新核对清单':'重新载入云端'}</button>
         {calendar.resolveConflictOverwrite?<button type="button" className={styles.primary} disabled={saving||loading}
           onClick={()=>void calendar.resolveConflictOverwrite?.()}>在最新版上重新应用本次修改</button>
-          :<p>部分计划已在别处改动，先对照最新内容。</p>}
+          :conflict.operation.type!=='schedule-day'&&<p>部分计划已在别处改动，先对照最新内容。</p>}
       </>:calendar.retryFailedOperation&&<button type="button" className={styles.outline} disabled={saving||loading}
         onClick={()=>void calendar.retryFailedOperation?.()}>重试</button>}
+      {calendar.pendingDay&&<button type="button" className={styles.outline} disabled={saving||loading}
+        onClick={()=>void calendar.reload()}>重新读取日历</button>}
     </div>
   </div>;
 }
 
-function Entries({calendar,locked,kind}: {calendar:Controller;locked:boolean;kind:EntryKind}) {
+function Entries({calendar,locked,kind,data}: {
+  calendar:Controller;locked:boolean;kind:EntryKind;data:ReturnType<typeof getDayItems>;
+}) {
   const {draft,selectedDate}=calendar;
-  const data=getDayItems(calendar.months,selectedDate);
   const entries=kind==='plan'?data.plans:data.records;
   const editing=draft?.mode==='edit'&&draft.kind===kind?draft:null;
   if (!entries.length&&!editing) return null;
@@ -272,8 +278,11 @@ export default function WorkspaceCalendar({calendar,theme,authenticated,onSignIn
   const historyRef=useRef<HTMLButtonElement>(null);
   const agendaRef=useRef<HTMLHeadingElement>(null);
   const {selectedDate,today,months,draft,saving,loading,saveNotice,conflict,series,readError}=calendar;
-  const locked=!!(saving||loading||conflict||series);
-  const day=getDayItems(months,selectedDate);
+  const locked=!!(saving||loading||conflict||series||calendar.pendingDay);
+  const day=useMemo(()=>{
+    const items=getDayItems(months,selectedDate);
+    return {...items,plans:chronologicalPlans(items.plans)};
+  },[months,selectedDate]);
   const all=useMemo(()=>getAllPlans(months),[months]);
   const review=composerReview(calendar,all);
   const nights=useMemo(()=>overnightPlans(all),[all]);
@@ -358,8 +367,10 @@ export default function WorkspaceCalendar({calendar,theme,authenticated,onSignIn
               <ChevronRight aria-hidden="true"/>
             </button>)}
           </section>}
-          {hasDay?<><Entries calendar={calendar} locked={locked} kind="plan"/>
-            <Entries calendar={calendar} locked={locked} kind="record"/>
+          {hasDay?<>
+            <WorkspaceDaySchedule key={selectedDate} theme={theme} calendar={calendar} plans={day.plans}/>
+            <Entries data={day} calendar={calendar} locked={locked} kind="plan"/>
+            <Entries data={day} calendar={calendar} locked={locked} kind="record"/>
             {!!day.plans.length&&<button type="button" className={styles.exportDay}
               title="下载本日计划，识别出的时刻按北京时间导入" onClick={()=>downloadCalendar(day.plans)}>
               <Download/>下载当天计划</button>}

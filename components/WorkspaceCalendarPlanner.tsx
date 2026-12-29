@@ -3,6 +3,7 @@
 import {useEffect, useMemo, useState} from 'react';
 import {CalendarPlus2, ChevronRight, ListChecks, Undo2} from 'lucide-react';
 import {arrangePlans, halfHours, nowInBeijing, type MeetingSlot} from '@/lib/hub/calendar-openings';
+import {scheduleDurations} from '@/lib/hub/workspace-calendar';
 import {calendarEntry, type ReviewedLine} from '@/lib/hub/calendar-review';
 import type {CalendarDraft, useWorkspaceCalendar} from '@/lib/hub/use-workspace-calendar';
 import type {HubThemeId} from '@/lib/hub/theme';
@@ -106,33 +107,33 @@ export function PlanTimes({rows,existing,draft,setDraft,disabled}:ArrangeProps) 
       return;
     }
     setAlert(undefined);
-    setDraft({...draft,arrangement:result,downloaded:false});
+    const arrangement=auto?{...result,edits:{...auto.edits,...result.edits}}:result;
+    setDraft({...draft,arrangement,downloaded:false});
   }
 
-  if (auto) {
-    const active=chosen.filter(row=>auto.edits[row.key]&&!draft.edits?.[row.key]);
-    return <div className={s.controls} data-applied="true">
+  const active=chosen.filter(row=>auto?.edits[row.key]&&!draft.edits?.[row.key]);
+  const canFill=chosen.some(row=>!row.slot&&!draft.edits?.[row.key])&&
+    !chosen.some(row=>!!row.problem||row.context);
+  if (!auto&&!canFill) return null;
+  return <div className={s.controls} data-applied={!!auto}>
+    {auto&&<>
       <strong role="status"><ListChecks aria-hidden="true"/>{active.length?'已排 '+active.length+' 项':'已调整清单'}</strong>
       <button type="button" disabled={disabled} onClick={()=>setDraft({...draft,arrangement:undefined,downloaded:false})}>
         <Undo2 aria-hidden="true"/>撤回排时
       </button>
-    </div>;
-  }
-  const free=chosen.filter(row=>!row.slot&&!draft.edits?.[row.key]);
-  if (!free.length||chosen.some(row=>!!row.problem||row.context)) return null;
-  return <div className={s.controls}>
-    <label>默认
+    </>}
+    {canFill&&<><label>默认
       <select value={duration} aria-label="默认时长" disabled={disabled} onChange={event=>{
         setDuration(Number(event.target.value));
         setAlert(undefined);
       }}>
-        {[15,30,45,60,90].map(value=><option key={value} value={value}>{value} 分钟</option>)}
+        {scheduleDurations.map(value=><option key={value} value={value}>{value} 分钟</option>)}
       </select>
     </label>
-    <button disabled={disabled} type="button" onClick={()=>arrange()}><ListChecks aria-hidden="true"/>排进空档</button>
+    <button disabled={disabled} type="button" onClick={()=>arrange()}><ListChecks aria-hidden="true"/>{auto?'接着排':'排进空档'}</button>
     {issue?<div className={s.issue} role="alert">
       <span>{issue.problem}</span>
       {issue.canMove&&<button type="button" disabled={disabled} onClick={()=>arrange(true)}>允许顺延到工作日</button>}
-    </div>:<small>优先用写明的时长，自动避开午休和已有安排。</small>}
+    </div>:<small>{auto?'保留已排与手动改动，继续安排未定时的项目。':'优先用写明的时长，自动避开午休和已有安排。'}</small>}</>}
   </div>;
 }

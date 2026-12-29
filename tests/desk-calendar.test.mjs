@@ -143,3 +143,18 @@ test('the search example and pasted Chinese times with spaces become real hours,
   assert.deepEqual(entry.slot,{start:'09:30',end:'10:20',title:'开会'});
   assert.ok(review('明天 9 点').rows[0].problem);
 });
+
+test('attached Chinese duration suffixes are explicit estimates and do not override a named clock',()=>{
+  const request=arrange('写信15分钟；听课半小时；演示1小时15分钟；复盘一小时；看稿一刻钟；15:30 签收');
+  assert.deepEqual(Object.values(request.edits).map(item=>[item.title,item.start,item.end]),[
+    ['写信','09:00','09:15'],['听课','09:15','09:45'],['演示','09:45','11:00'],
+    ['复盘','11:00','12:00'],['看稿','14:00','14:15'],
+  ]);
+  assert.ok(arrange('访谈1小时88分钟').problem);
+  assert.ok(arrange('听课1.5小时15分钟').problem);
+  assert.ok(arrange('晚课-10分钟').problem);
+  assert.ok(arrange('晚课1200分钟').problem);
+  for(const detail of ['会议密码985123','会议ID823455','入会码为380124','口令是 abc','会议号 123456789','Passcode#567900']) {
+    assert.ok(isMeetingDetail(detail),detail);
+  }
+});

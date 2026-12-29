@@ -12,6 +12,7 @@ import {
   parseCalendarValues,
   shiftMonth,
   type CalendarOperation,
+  type DaySchedule,
   type CalendarStateMap,
   type NewCalendarPlan,
   type PlanStatus,
@@ -19,6 +20,7 @@ import {
   type WorkRecord,
 } from './workspace-calendar';
 import type {CalendarArrangement,CalendarEdit} from './calendar-review';
+import {matchesDaySchedule} from './calendar-day';
 import {calendarRequest, parseCalendarNote} from './calendar-intent';
 
 export type CalendarSession = {
@@ -77,6 +79,7 @@ type PendingChange = {
   expectedRevision: number;
   operation: CalendarOperation;
   sourceDraft: CalendarDraft | null;
+  beforeDay?: CalendarStateMap;
 };
 
 type ConflictState = PendingChange & {latest: Snapshot};
@@ -96,6 +99,7 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
   const [saveNotice, setSaveNotice] = useState('');
   const [draft, setDraft] = useState<CalendarDraft | null>(null);
   const [failedChange, setFailedChange] = useState<PendingChange | null>(null);
+  const [dayUndo,setDayUndo]=useState<{operation:DaySchedule;revision:number}|null>(null);
   const [conflict, setConflict] = useState<ConflictState | null>(null);
   const [checkNumber,setCheckNumber] = useState(0);
   const [checkIssue,setCheckIssue] = useState('');
@@ -127,6 +131,7 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
     setCheckIssue('');
     setSeries(null);
     setFailedChange(null);
+    setDayUndo(null);
     setMonths({});
     setDraft(null);
     setConflict(null);
@@ -143,6 +148,7 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
     revisionRef.current=0;
     editBase.current=null;
     setSaving(false);
+    setDayUndo(null);
     setMonths({});
     setLoading(false);
     setTimelineTab('upcoming');
@@ -184,6 +190,7 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
       revisionRef.current = latest.revision;
       setReadError('');
       setCheckIssue('');
+      setDayUndo(null);
       setMonths(latest.months);
       // A same-owner refresh updates the conflict target and leaves the choice to the user.
       setConflict(previous => previous && {...previous,latest});
@@ -237,9 +244,12 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
   },[userId,checkUpdates]);
 
   // Keep an editor attached to its original row even if another tab moves or deletes it.
-  const canCheck=hubReady && !!userId && !loading && !saving && !series && !conflict &&
+  const pendingDay=failedChange?.operation.type==='schedule-day';
+  const canCheck=!pendingDay && hubReady && !!userId && !loading && !saving && !series && !conflict &&
     !readError && draft?.mode!=='edit';
   const checking=!!checkNumber && canCheck;
+  const canScheduleDay=canCheck&&!checking&&!checkIssue&&!failedChange&&
+    !(draft&&(draft.title.trim()||draft.note.trim()||draft.manual||draft.kind==='record'||draft.status!=='todo'));
   useLayoutEffect(()=>{
     if (!checking || !userId) return;
     const base=revisionRef.current;
@@ -262,6 +272,7 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
           if (!current()) return;
           if (latest.revision<=base) throw Error();
           revisionRef.current=latest.revision;
+          setDayUndo(null);
           setMonths(latest.months);
           flashNotice('已载入最新日历');
         }
@@ -275,7 +286,7 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
     return ()=>request.abort();
   },[checking,checkNumber,userId,expireSession,flashNotice]);
 
-  const unsaved = !!(saving || conflict || series ||
+  const unsaved = !!(saving || conflict || series || pendingDay ||
     (draft && (userId || !draft.downloaded) && (draft.title.trim() || draft.note.trim())));
   useEffect(() => {
     if (!unsaved) return;
@@ -287,10 +298,16 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
     return () => window.removeEventListener('beforeunload',guard);
   },[unsaved]);
 
-  function reload() {
-    if (!userId) return Promise.resolve(false as const);
+  async function reload() {
+    if (!userId) return false as const;
     setLoading(true);
-    return loadCalendar();
+    const latest=await loadCalendar();
+    if (pendingDay&&latest&&ownerRef.current===userId) {
+      setFailedChange(null);
+      setError('');
+      flashNotice('已重新读取日历');
+    }
+    return latest;
   }
 
   const commitOperation = useCallback(
@@ -304,6 +321,7 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
       const signal=AbortSignal.any([request.signal,AbortSignal.timeout(calendarDeadline)]);
       savingRequestRef.current = request;
       const retrying=failedChange?.operation===operation && failedChange.expectedRevision===expectedRevision;
+      const beforeDay=retrying&&failedChange.beforeDay?failedChange.beforeDay:months;
       setSaving(true);
       setSaveNotice('');
       setFailedChange(null);
@@ -325,16 +343,25 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
         signal.throwIfAborted();
         const stale = response.status===409;
         if (!response.ok&&!stale) {
+          if (operation.type==='schedule-day'&&[400,404,422].includes(response.status)) {
+            setError(typeof body?.error==='string'?body.error:'排时条件有变，请重新预览。');
+            setDayUndo(null);
+            return false;
+          }
           throw new Error(typeof body?.error==='string'?body.error:'保存失败，请保留当前输入后重试。');
         }
         const latest = snapshot(stale?body?.current:body);
-        const applied=matchesCalendarChange(latest.months,operation);
+        const applied=operation.type==='schedule-day'
+          ? latest.revision===expectedRevision+1&&matchesDaySchedule(beforeDay,latest.months,operation)
+          : matchesCalendarChange(latest.months,operation);
         if (latest.revision<revisionRef.current || (stale && latest.revision<=expectedRevision)) {
           throw new Error('回执版本不一致，请先核对云端内容。');
         }
         if (stale && !((operation.type==='create-plans'||retrying)&&applied)) {
           setConflict({latest,expectedRevision,operation,sourceDraft});
-          setError('另一处更新了日历数据，已保留你的当前输入。请确认如何处理。');
+          setError(operation.type==='schedule-day'
+            ? '日历有变化，请载入最新日历后重新核对安排。'
+            : '另一处更新了日历数据，已保留你的当前输入。请确认如何处理。');
           return false;
         }
         if (!applied || latest.revision<expectedRevision || (!stale&&latest.revision>expectedRevision+1)) {
@@ -346,15 +373,20 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
         if (sourceDraft?.mode === 'edit' && editBase.current?.id === sourceDraft.id) {
           editBase.current.revision = latest.revision;
         }
+        setDayUndo(operation.type==='schedule-day'&&operation.direction==='assign'
+          ? {operation:{...operation,direction:'undo'},revision:latest.revision} : null);
         setMonths(latest.months);
         setCheckIssue('');
         setConflict(null);
         peers.current?.postMessage('changed');
-        flashNotice(stale?'已核对云端记录':'已保存到云端');
+        flashNotice(operation.type==='schedule-day'
+          ? (operation.direction==='assign'?'已排入':'已撤销排时，共')+' '+operation.slots.length+' 项'
+          : stale?'已核对云端记录':'已保存到云端');
         return true;
       } catch (cause) {
         if (!request.signal.aborted && ownerRef.current === userId) {
-          setFailedChange({ operation, sourceDraft, expectedRevision });
+          setFailedChange({ operation, sourceDraft, expectedRevision,
+            beforeDay:operation.type==='schedule-day'?beforeDay:undefined });
           setError(signal.aborted?'等待保存回执超时，重试将核对原提交。':
             cause instanceof Error && !(cause instanceof TypeError)?cause.message:'未能确认保存，请保留当前输入后重试。');
         }
@@ -366,7 +398,7 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
         }
       }
     },
-    [flashNotice, hubReady, loading, readError, userId,expireSession,failedChange],
+    [flashNotice, hubReady, loading, readError, userId,expireSession,failedChange,months],
   );
 
   const selectDate = useCallback((date: string) => {
@@ -375,11 +407,11 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
   }, []);
 
   const goToday = useCallback(() => {
-    if (draft?.mode==='edit' || series || conflict || saving) return;
+    if (draft?.mode==='edit' || series || conflict || saving || pendingDay) return;
     const nowToday = getTodayDate();
     if (draft && draft.date===selectedDate) setDraft({...draft,date:nowToday,downloaded:false,arrangement:nowToday===selectedDate?draft.arrangement:undefined});
     selectDate(nowToday);
-  }, [draft, series, conflict, saving, selectedDate, selectDate]);
+  }, [draft, series, conflict, saving, selectedDate, selectDate, pendingDay]);
 
   const stepMonth = useCallback((delta: number) => {
     setCurrentMonth(prev => shiftMonth(prev, delta));
@@ -559,13 +591,14 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
     ? () => replayChange(failedChange, failedChange.expectedRevision) : null;
 
   const collision=!!(conflict&&series&&batchStatus(conflict.latest.months,series.plans)==='collision');
-  const resolveConflictOverwrite = collision?null:async () => {
+  const resolveConflictOverwrite = collision||conflict?.operation.type==='schedule-day'?null:async () => {
     if (conflict) await replayChange(conflict, conflict.latest.revision);
   };
 
   function resolveConflictAdoptCloud() {
     if (!conflict) return;
     revisionRef.current = conflict.latest.revision;
+    setDayUndo(null);
     setMonths(conflict.latest.months);
     setConflict(null);
     setFailedChange(null);
@@ -592,6 +625,17 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
     checkIssue,
     delayedCheck:!!checkNumber && draft?.mode==='edit',
     submitPlans,
+    pendingDay,
+    canScheduleDay,
+    dayUndo:dayUndo?.operation,
+    scheduleDay(operation:DaySchedule) {
+      if (!canScheduleDay||operation.date!==selectedDate) return;
+      if (operation.direction==='undo') {
+        if (operation!==dayUndo?.operation) return;
+        return commitOperation(operation,null,dayUndo.revision);
+      }
+      return commitOperation(operation);
+    },
     stopSeries() {
       if (!series || loading || conflict || savingRequestRef.current) return;
       setFailedChange(null);

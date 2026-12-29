@@ -28,7 +28,16 @@ export type WorkPlan = {
 
 type CalendarEntryInput = { id: string; date: string; title: string; note: string };
 export type NewCalendarPlan = Pick<CalendarEntryInput,'id'|'date'|'title'>;
+export const scheduleDurations = [15,30,45,60,90];
+export type DaySchedule = {
+  type:'schedule-day';
+  direction:'assign'|'undo';
+  date:string;
+  duration:number;
+  slots:{id:string;start:string;end:string}[];
+};
 export type CalendarOperation =
+  | DaySchedule
   | { type: 'create-plans'; input: NewCalendarPlan[] }
   | { type: 'upsert-record'; input: CalendarEntryInput }
   | { type: 'upsert-plan'; input: CalendarEntryInput & { sourceDate?: string; status: PlanStatus } }
@@ -351,13 +360,13 @@ export function createCalendarPlans(months: CalendarStateMap, input: readonly Ne
   return {months:next,touched:[...touched]};
 }
 
-export function calendarTarget(months: CalendarStateMap, operation: Exclude<CalendarOperation,{type:'create-plans'}>) {
+export function calendarTarget(months: CalendarStateMap, operation: Exclude<CalendarOperation,DaySchedule|{type:'create-plans'}>) {
   const plan=operation.type==='upsert-plan'||operation.type==='delete-plan';
   const id='input' in operation?operation.input.id:operation.id;
   return plan?originalEntry(months,bucket=>bucket.plans,id):originalEntry(months,bucket=>bucket.records,id);
 }
 
-export function matchesCalendarChange(months: CalendarStateMap, operation: CalendarOperation) {
+export function matchesCalendarChange(months: CalendarStateMap, operation: Exclude<CalendarOperation,DaySchedule>) {
   if (operation.type==='create-plans') return batchStatus(months,operation.input)==='saved';
   const entry=calendarTarget(months,operation);
   if (!('input' in operation)) return !entry;
