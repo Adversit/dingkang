@@ -7,6 +7,7 @@ import {buildMonthGrid, calendarTarget, formatDateHeading, formatMonthHeading, g
   getDayItems, monthKeyOf, type CalendarCell, type WorkPlan} from '@/lib/hub/workspace-calendar';
 import {calendarEntry} from '@/lib/hub/calendar-review';
 import type {useWorkspaceCalendar} from '@/lib/hub/use-workspace-calendar';
+import type {HubThemeId} from '@/lib/hub/theme';
 import WorkspaceCalendarComposer, {CalendarFields,composerReview,downloadCalendar,statusText} from './WorkspaceCalendarComposer';
 import WorkspaceCalendarOpenings from './WorkspaceCalendarOpenings';
 import styles from './WorkspaceCalendar.module.css';
@@ -260,8 +261,9 @@ function Timeline({calendar,plans,go,close}:{calendar:Controller;plans:WorkPlan[
   </section>;
 }
 
-export default function WorkspaceCalendar({calendar,authenticated,onSignIn,signInLabel}:{
+export default function WorkspaceCalendar({calendar,theme,authenticated,onSignIn,signInLabel}:{
   calendar:Controller;
+  theme:HubThemeId;
   authenticated:boolean;
   onSignIn:()=>void;
   signInLabel?:string;
@@ -290,7 +292,7 @@ export default function WorkspaceCalendar({calendar,authenticated,onSignIn,signI
       calendar.setError('');
     }
     if (draft?.mode==='create'&&draft.date===selectedDate&&date!==selectedDate) {
-      calendar.setDraft({...draft,date,downloaded:false});
+      calendar.setDraft({...draft,date,downloaded:false,arrangement:undefined});
     }
     calendar.selectDate(date);
     return true;
@@ -343,7 +345,7 @@ export default function WorkspaceCalendar({calendar,authenticated,onSignIn,signI
             <span role="status" className={styles.status}>{loading?'正在读取…':saving?'保存中…':calendar.checking?'核对中…':saveNotice||'北京时间'}</span>
           </div>
           <Feedback calendar={calendar}/>
-          <WorkspaceCalendarComposer calendar={calendar} authenticated={authenticated} review={review} onSignIn={onSignIn} signInLabel={signInLabel}/>
+          <WorkspaceCalendarComposer calendar={calendar} theme={theme} existing={all} authenticated={authenticated} review={review} onSignIn={onSignIn} signInLabel={signInLabel}/>
         </div>
         {authenticated&&!loading&&!readError&&<div className={styles.list} data-calendar-surface="true">
           {carried&&<section aria-label="前日延续" className={styles.carry}>

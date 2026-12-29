@@ -18,7 +18,8 @@ import {
   type WorkPlan,
   type WorkRecord,
 } from './workspace-calendar';
-import type {CalendarEdit} from './calendar-review';
+import type {CalendarArrangement,CalendarEdit} from './calendar-review';
+import {calendarRequest, parseCalendarNote} from './calendar-intent';
 
 export type CalendarSession = {
   authenticated: boolean;
@@ -49,6 +50,8 @@ export type CalendarDraft = (
   choices?: Record<string,boolean>;
   edits?: Record<string,CalendarEdit>;
   downloaded?: boolean;
+  fromSearch?: boolean;
+  arrangement?: CalendarArrangement;
 };
 
 function operationFor(draft: CalendarDraft): CalendarOperation {
@@ -374,7 +377,7 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
   const goToday = useCallback(() => {
     if (draft?.mode==='edit' || series || conflict || saving) return;
     const nowToday = getTodayDate();
-    if (draft && draft.date===selectedDate) setDraft({...draft,date:nowToday,downloaded:false});
+    if (draft && draft.date===selectedDate) setDraft({...draft,date:nowToday,downloaded:false,arrangement:nowToday===selectedDate?draft.arrangement:undefined});
     selectDate(nowToday);
   }, [draft, series, conflict, saving, selectedDate, selectDate]);
 
@@ -400,10 +403,34 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
     setError('');
   }, []);
 
-  const openNewPlan = useCallback((date: string) => {
-    setDraft({ kind: 'plan', mode: 'create', id: createEntryId('plan'), date, title: '', note: '', status: 'todo' });
+  const openNewPlan = useCallback((date: string, title='') => {
+    setDraft({ kind: 'plan', mode: 'create', id: createEntryId('plan'), date, title, note: '', status: 'todo' });
     setError('');
   }, []);
+
+  function prepareCapture(raw:string) {
+    if (!calendarRequest(raw)) return;
+    if (!hubReady || !session || loading) return {label:'请等待日历加载完成'};
+    if (readError) return {label:'请先在个人管理中重读日历'};
+    if (saving || series || conflict || failedChange) return {label:'请先完成日历中的保存或核对'};
+    if (draft&&(draft.mode==='edit'||draft.kind==='record'||draft.manual||draft.note.trim()||draft.status!=='todo')) {
+      return {label:'请先完成日历中的编辑'};
+    }
+    const append=draft?.title.trim()?draft:null;
+    const date=append?.date??getTodayDate();
+    const title=append ? append.title+'\n'+raw.trim() : raw.trim();
+    if (parseCalendarNote(title,today,date).problem) return {label:'清单太长，请分批带入日历'};
+    return {
+      label:append?'追加到日历草稿':'带入日历预览',
+      apply() {
+        if (userId!==ownerRef.current) return;
+        selectDate(date);
+        setDraft(append?{...append,title,downloaded:false,fromSearch:true}
+          :{kind:'plan',mode:'create',id:createEntryId('plan'),date,title,note:'',status:'todo',fromSearch:true});
+        setError('');
+      },
+    };
+  }
 
   const openEditPlan = useCallback((plan: WorkPlan) => {
     editBase.current = { id: plan.id, revision: revisionRef.current };
@@ -590,6 +617,7 @@ export function useWorkspaceCalendar(session: CalendarSession, hubReady: boolean
     openNewRecord,
     openEditRecord,
     openNewPlan,
+    prepareCapture,
     openEditPlan,
     submitDraft,
     removeRecord,

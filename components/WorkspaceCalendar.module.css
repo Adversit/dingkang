@@ -303,8 +303,17 @@
 :global(.theme-night-harbor) .next {order:3}
 :global(.theme-night-harbor) .quick>textarea {background:#071418}
 
+@container daybook (min-width:920px) {
+  :global(.theme-night-harbor) .grid[data-personal=false] .quick:has(>[data-clock]) {
+    display:grid;grid-template-columns:minmax(0,1.1fr) minmax(380px,1fr);column-gap:24px;
+  }
+  :global(.theme-night-harbor) .grid[data-personal=false] .quick>[data-clock] {
+    grid-column:2;grid-row:1/4;margin-top:0;flex-direction:column;justify-content:center;align-items:flex-start;
+  }
+}
+
 /* Kinetic has a real seven-day orbit. The fine outer arcs track finished items. */
-:global(.theme-kinetic) .workspace {--radius:26px;--paper:#ffffffeb;--raised:#e9edff;--rule:#3e53b024}
+:global(.theme-kinetic) .workspace {margin-top:8px;--radius:26px;--paper:#ffffffeb;--raised:#e9edff;--rule:#3e53b024}
 :global(.theme-kinetic) .grid {grid-template-columns:minmax(368px,42fr) minmax(0,58fr)}
 :global(.theme-kinetic) :is(.dates,.agenda,.history,.next) {box-shadow:0 11px 25px -17px #263a8c39}
 :global(.theme-kinetic) .dates {background:radial-gradient(ellipse at center,#fff 9%,#f0efff 63%,#fff9 110%);padding:8px}
@@ -397,26 +406,20 @@
   .workspace .grid .weekDays b {font-size:18px}
   .workspace .grid .weekDays {gap:3px}
   .workspace .grid .weekNav button {min-height:40px}
-  :global(.theme-kinetic) .workspace .grid .weekNav button span {display:inline}
   .workspace .grid .dateHead h3 {font-size:19px}
   .header {margin-bottom:10px}
-  :global(.theme-kinetic) .workspace .grid .week {height:auto;justify-items:stretch}
-  :global(.theme-kinetic) .workspace .grid .weekDays {
-    position:relative;display:grid;width:100%;padding-block:6px 19px;
-  }
-  :global(.theme-kinetic) .workspace .grid .weekDays::before {
-    inset:5% 1% 25%;border:0;border-bottom:1px dashed #537bdc7a;outline:none;
-  }
+  :global(.theme-kinetic) .workspace .grid .week {display:grid;height:clamp(193px,58cqw,274px)}
+  :global(.theme-kinetic) .workspace .grid .dates {padding:11px 7px 8px}
   :global(.theme-kinetic) .workspace .grid .weekDays button {
-    position:relative;inset:auto;aspect-ratio:auto;
-    padding:4px 0;width:100%;border-radius:40px;transform:none;min-height:62px;
+    width:clamp(48px,15.8cqw,64px);min-height:0;padding:0;gap:0;
   }
-  :global(.theme-kinetic) .workspace .weekDays button:nth-child(2n) {translate:0 8px}
-  :global(.theme-kinetic) .workspace .weekDays button:is(:nth-child(3),:nth-child(5)) {translate:0 14px}
-  :global(.theme-kinetic) .workspace .weekDays button:nth-child(4) {translate:0 16px}
-  :global(.theme-kinetic) .workspace .weekDays b::after {inset:-2px;mask:none;border-radius:15px;top:auto;height:3px;background:linear-gradient(90deg,#148283 var(--day-progress),transparent 0)}
-  :global(.theme-kinetic) .workspace .grid .weekNav {width:100%;justify-content:space-between}
-  :global(.theme-kinetic) .workspace .grid .weekNav button {width:auto;font-size:14px}
+  :global(.theme-kinetic) .workspace .grid .weekDays b {line-height:1.03}
+  :global(.theme-kinetic) .workspace .grid .weekDays i {position:absolute;bottom:4px}
+  :global(.theme-kinetic) .workspace .grid .weekNav {margin-top:0;gap:0}
+  :global(.theme-kinetic) .workspace .grid .weekNav button {padding-inline:2px;font-size:14px;gap:3px}
+  :global(.theme-kinetic) .workspace .grid .weekNav button:not([aria-expanded]) {width:32px}
+  :global(.theme-night-harbor) .workspace .grid .dates {order:1}
+  :global(.theme-night-harbor) .workspace .grid .list {order:2}
   :global(.theme-cozy) .workspace .grid .agenda {display:contents}
   :global(.theme-cozy) .workspace .agenda::after {display:none}
   :global(.theme-cozy) .workspace :is(.compose,.list) {
@@ -467,6 +470,7 @@
 }
 @container daybook (max-width:335px) {
   .workspace .header h2 {font-size:19px}
+  :global(.theme-kinetic) .workspace .compose {padding-top:10px}
   .heading svg {display:none}
   .workspace .headerActions>button {padding-inline:6px}
   .workspace .grid .dates {padding-inline:7px}

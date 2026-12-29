@@ -1,4 +1,4 @@
-import type {CalendarTime} from './calendar-review';
+import type {CalendarArrangement, CalendarEdit, CalendarTime, ReviewedLine} from './calendar-review';
 
 /** Work locally in Beijing calendar minutes. Only dates and clock ranges leave this calculation. */
 export type MeetingSlot={date:string;start:string;end:string};
@@ -85,4 +85,58 @@ export function meetingText(slots:readonly MeetingSlot[]) {
     return year+'年'+month+'月'+day+'日 周'+weekday+' '+start+'–'+end;
   });
   return (dates.length===1?'这个时间方便吗？':'以下哪个时间方便？')+'（北京时间）\n'+dates.join('\n');
+}
+
+export const nowInBeijing=()=>new Date(Date.now()+8*3600000).toISOString().slice(0,19);
+
+type ArrangementOptions = {
+  now:string;
+  duration:number;
+  later?:boolean;
+  edits?:Record<string,CalendarEdit>;
+};
+type Proposal=CalendarArrangement | {problem:string;canMove?:boolean};
+
+const estimate=/(?:\s+|[（(])([+-]?\d+(?:\.\d+)?)\s*(分钟|min|小时)[）)]?$/i;
+const periodsOnly=/^(?:全天|中午|凌晨|傍晚|晚上|今晚|午间|午后|早晨|早上|下午|上午)/;
+const embeddedClock=/(?:\d{1,2}[:：]\d{1,2}|[零〇一二三四五六七八九十两\d]+点)/;
+
+/** Keep existing and explicitly timed rows fixed. Fill each free interval in input order.
+ * A proposal is a reversible overlay on the draft, never a mutation of saved plans. */
+export function arrangePlans(rows:readonly ReviewedLine[],existing:readonly Commitment[],options:ArrangementOptions):Proposal {
+  const {now,duration,later=false}=options;
+  const chosen=rows.filter(row=>row.checked);
+  if (chosen.some(row=>!!row.problem||!!row.context)) return {problem:'请先修正或取消勾选有问题的事项和通知说明。'};
+  const edits:Record<string,CalendarEdit>={};
+  const fixed=(row:ReviewedLine)=>!!row.slot||!!options.edits?.[row.key];
+  const occupied=[...existing,...chosen.filter(fixed)];
+  for (const row of chosen) {
+    if (fixed(row)) continue;
+    const match=row.title.match(estimate);
+    const title=match ? row.title.slice(0,match.index).trim() : row.title;
+    const length=match ? Number(match[1])*(match[2]==='小时'?60:1) : duration;
+    if (!title||title.length+12>120) return {problem:'排时需要标题，标题请控制在 108 个字符内。'};
+    if (!Number.isInteger(length)||length<1||length>240) return {problem:'请把每项时长写成 1 至 240 的整数分钟。'};
+    const period=/^(?:上午|早晨|早上)/.test(title)?'am':title.startsWith('下午')?'pm':'day';
+    if ((period==='day'&&periodsOnly.test(title))||embeddedClock.test(title)) {
+      return {problem:'有指定时间的事项，请先在行首写清时刻，或手动调整。'};
+    }
+    const days=availableDays(occupied,{now,first:row.date,period,duration:length,weekends:true});
+    const day=days.find(day=>day.choices.length&&
+      (day.date===row.date||(later&&day.weekday!==0&&day.weekday!==6)));
+    if (!day) return later
+      ? {problem:'七天内没有足够的连续空档，请缩短时长或减少勾选。'}
+      : {problem:row.date<now.slice(0,10)?'有日期已经过去。':'当天空档不够，已保留原清单。',canMove:true};
+    const slot=day.choices[0];
+    edits[row.key]={...slot,title};
+    occupied.push({date:slot.date,slot});
+  }
+  if (!Object.keys(edits).length) return {problem:'请勾选至少一件还没定时的事。'};
+  return {edits,skipped:rows.filter(row=>!row.checked).map(row=>row.key)};
+}
+
+/** One suggestion per half day. Keep the same availability rules as the invitation dialog. */
+export function halfHours(plans:readonly Commitment[],first:string,now:string) {
+  return availableDays(plans,{first,now,duration:30,period:'day',weekends:true,futureOnly:true})
+    .flatMap(day=>day.choices);
 }

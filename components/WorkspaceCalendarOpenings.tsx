@@ -2,7 +2,7 @@
 
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {CalendarClock, Check, ChevronLeft, ChevronRight, Copy, Download, ImageDown, Link2, RefreshCw, X} from 'lucide-react';
-import {availableDays, meetingDay, meetingText, selectSuggestions, type MeetingPeriod, type MeetingSlot} from '@/lib/hub/calendar-openings';
+import {availableDays, meetingDay, meetingText, nowInBeijing, selectSuggestions, type MeetingPeriod, type MeetingSlot} from '@/lib/hub/calendar-openings';
 import {calendarEntry, type reviewCalendar} from '@/lib/hub/calendar-review';
 import {downloadMeeting} from '@/lib/hub/calendar-download';
 import {meetingHash} from '@/lib/hub/meeting-card';
@@ -21,7 +21,6 @@ type Props={
 };
 type Day=ReturnType<typeof availableDays>[number];
 
-const nowInBeijing=()=>new Date(Date.now()+8*3600000).toISOString().slice(0,19);
 const id=(slot:MeetingSlot)=>slot.date+' '+slot.start;
 const label=(date:string)=>Number(date.slice(5,7))+'月'+Number(date.slice(-2))+'日';
 const dayMinute=(time:string)=>Number(time.slice(0,2))*60+Number(time.slice(3));

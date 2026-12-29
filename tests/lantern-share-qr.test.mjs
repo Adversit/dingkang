@@ -8,6 +8,7 @@ import {build} from 'vite';
 import * as instrument from '../lib/astra/instrument.ts';
 import * as meetingCard from '../lib/hub/meeting-card.ts';
 import * as theme from '../lib/hub/theme.ts';
+import * as publications from '../lib/hub/public-works.ts';
 import {portfolioPath,works} from '../lib/hub/portfolio.ts';
 
 function compile(path) {
@@ -65,6 +66,7 @@ function painter(origin=production) {
     if(key==='../astra/music-box-link')return musicBox;
     if(key==='./theme')return theme;
     if(key==='./meeting-card')return meetingCard;
+    if(key==='./public-works')return publications;
     assert.equal(key,'./vendor/qrcodegen');
     return vendor;
   }});
@@ -76,6 +78,26 @@ function painter(origin=production) {
   };
   return {links,tiles,ctx,draw:(path,x=16,y=20,size=120)=>adapter.drawShareQr(ctx,path,x,y,size)};
 }
+
+test('a reading card can encode exactly one published first chapter without page or identity fields',()=>{
+  for(const origin of [production,'http://127.0.0.1:49421']){
+    const {draw,links}=painter(origin);
+    for(const book of publications.sampleBooks){
+      assert.equal(draw(book.href),true,book.name);
+      assert.equal(links.at(-1),origin+'/apps/novel-studio/shelf.html?book='+book.id);
+    }
+    const path='/apps/novel-studio/shelf.html';
+    const book=path+'?book=whale';
+    const wrong=[path,path+'?book=mine',path+'?book=%77hale',path+'?book=Whale',
+      path+'?book=whale&book=snow',book+'#',book+'#first',book+'&owner=1',book+'&style=classic',
+      'https://outside.example'+book,origin.replace('://','://name@')+book];
+    const blocked=painter(origin);
+    for(const href of wrong)assert.equal(blocked.draw(href),false,href);
+    assert.deepEqual(blocked.links,[]);
+    assert.deepEqual(blocked.tiles,[]);
+    assert.equal(painter('https://preview.example').draw(book),false);
+  }
+});
 
 test('QR works only for specific public product URLs and a finite set of fields',()=>{
   const {draw,links}=painter();

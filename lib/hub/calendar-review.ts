@@ -3,6 +3,7 @@ import type {CalendarLine,CalendarPreview} from './calendar-intent';
 type Entry = {date:string;title:string};
 export type CalendarTime = {start:string;end:string;nextDay?:boolean};
 export type CalendarEdit = Entry & CalendarTime;
+export type CalendarArrangement = {edits:Record<string,CalendarEdit>;skipped:string[]};
 type Slot = Omit<CalendarEdit,'date'>;
 export type ReviewedLine = CalendarLine & {
   edit:CalendarEdit;
@@ -13,7 +14,7 @@ export type ReviewedLine = CalendarLine & {
   rollover?:CalendarEdit;
 };
 
-const point=/^(?:(凌晨|上午|早上|早晨|中午|下午|傍晚|晚上)\s*)?(?:(\d{1,2})[:：](\d{1,2})(?!\d)|(\d{1,2}|[零〇一二三四五六七八九十两]{1,3})点(半|一刻|三刻|(?:\d{1,2}|[零〇一二三四五六七八九十两]{1,3})分)?)\s*/;
+const point=/^(?:(凌晨|上午|早上|早晨|中午|下午|傍晚|晚上)\s*)?(?:(\d{1,2})\s*[:：]\s*(\d{1,2})(?!\d)|(\d{1,2}|[零〇一二三四五六七八九十两]{1,3})\s*点(?:\s*(半|一刻|三刻|(?:\d{1,2}|[零〇一二三四五六七八九十两]{1,3})\s*分))?)\s*/;
 const separator=/^(?:[-–—－~～至到])\s*/;
 const tomorrow=/^(?:次日|翌日|第二天)\s*/;
 const hhmm=/^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -38,7 +39,7 @@ function readClock(source:string,inherit='',nextDay=false) {
   const [,specified,digits,minutes,spoken,part]=match;
   let hour=number(digits||spoken);
   const period=specified||(hour>0&&hour<12?inherit:'');
-  const m=minutes?Number(minutes):!part?0:part==='半'?30:part==='一刻'?15:part==='三刻'?45:number(part.slice(0,-1));
+  const m=minutes?Number(minutes):!part?0:part==='半'?30:part==='一刻'?15:part==='三刻'?45:number(part.slice(0,-1).trim());
   if (/下午|傍晚|晚上/.test(period)&&hour<12) hour+=12;
   if (period==='中午'&&hour>=1&&hour<=2) hour+=12;
   if (period==='凌晨'&&hour===12) hour=0;
@@ -130,8 +131,15 @@ function checkWindow(row:ReviewedLine, busy:Window[]) {
 }
 
 export function reviewCalendar(note:CalendarPreview,existing:readonly Entry[]=[],choices:Record<string,boolean>={},
-  edits:Record<string,CalendarEdit>={}) {
-  const prepared=note.rows.map(row=>revise(row,edits[row.key]));
+  edits:Record<string,CalendarEdit>={}, arrangement?:CalendarArrangement) {
+  const prepared=note.rows.map(row=>revise(row,edits[row.key]??arrangement?.edits[row.key]));
+  // After filling gaps, present a chronological agenda. Each row keeps its source
+  // offsets and key, so undo and edits still address the original clause.
+  if (arrangement) prepared.sort((a,b)=>{
+    const left=a.slot?a.date+a.slot.start:'~';
+    const right=b.slot?b.date+b.slot.start:'~';
+    return left===right?0:left<right?-1:1;
+  });
   const dates=new Set<number>();
   for (const row of prepared) {
     if (!row.date) continue;
@@ -151,7 +159,8 @@ export function reviewCalendar(note:CalendarPreview,existing:readonly Entry[]=[]
   const rows=prepared.map<ReviewedLine>((row,index)=>{
     const id=token(row);
     const duplicate=stored.has(id)?'existing':seen.has(id)?'draft':undefined;
-    const checked=choices[row.key]??(!duplicate&&!row.context);
+    // Assigning time changes a row's duplicate token. Keep previously excluded rows out.
+    const checked=choices[row.key]??(!duplicate&&!row.context&&!arrangement?.skipped.includes(row.key));
     if (!row.problem) {
       seen.add(id);
       if (checked&&row.slot) busy.push(interval({...row,slot:row.slot},'第 '+(index+1)+' 项「'+row.slot.title+'」',row.key));

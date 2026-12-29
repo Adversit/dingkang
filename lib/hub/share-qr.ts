@@ -2,6 +2,7 @@ import {musicBoxPath, readMusicBox} from '../astra/music-box-link';
 import {porcelainPath, readRecipe} from '../porcelain/recipe';
 import {Ecc, QrCode, QrSegment} from './vendor/qrcodegen';
 import {readMeeting} from './meeting-card';
+import {sampleBooks} from './public-works';
 import {hometownId,parseMapPlace} from './theme';
 
 const styles = new Set(['classic', 'kinetic', 'cozy', 'night-harbor']);
@@ -28,6 +29,7 @@ function shareTarget(href: string | URL) {
   try { target = new URL(href, location.origin); } catch { return null; }
   if (target.origin !== location.origin || target.username || target.password) return null;
   if (target.pathname === '/meet' && !target.search && readMeeting(target.hash)) return target.origin + '/meet' + target.hash;
+  if (sampleBooks.some(book => target.href === target.origin + book.href)) return target.href;
   if (target.pathname !== '/' || target.hash) return null;
   const query = target.searchParams;
   const keys = [...query.keys()];
@@ -79,8 +81,8 @@ export function drawShareQr(ctx: CanvasRenderingContext2D, href: string | URL, x
   const brief = url.searchParams.get('space') === 'portfolio';
   // Keep the public address intact. Two consecutive segments avoid the dense
   // patterns seen on these closely related URLs, while retaining automatic masking.
-  const qr = brief
-    ? QrCode.encodeSegments([url.origin, url.pathname + url.search].flatMap(part => QrSegment.makeSegments(part)), Ecc.QUARTILE)
+  const qr = brief || url.searchParams.has('book')
+    ? QrCode.encodeSegments([url.origin, url.pathname + url.search].flatMap(part => QrSegment.makeSegments(part)), brief ? Ecc.QUARTILE : Ecc.MEDIUM)
     : QrCode.encodeText(link, url.searchParams.get('demo') === 'porcelain' ? Ecc.QUARTILE : Ecc.MEDIUM);
   let step = Math.floor(side / (qr.size + 8));
   // WorkBrief embeds a 360px square at 120px. Give each module whole pixels at both scales.
