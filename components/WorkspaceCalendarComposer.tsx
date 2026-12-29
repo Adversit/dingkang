@@ -6,6 +6,9 @@ import {parseCalendarNote} from '@/lib/hub/calendar-intent';
 import {calendarEntry, reviewCalendar, type CalendarEdit, type ReviewedLine} from '@/lib/hub/calendar-review';
 import {saveCalendarFile} from '@/lib/hub/calendar-download';
 import {calendarFile} from '@/lib/hub/calendar-file';
+import type {MeetingSlot} from '@/lib/hub/calendar-openings';
+import type {HubThemeId} from '@/lib/hub/theme';
+import {NextHalfHour,PlanTimes} from './WorkspaceCalendarPlanner';
 import {createEntryId, formatDateHeading, type PlanStatus} from '@/lib/hub/workspace-calendar';
 import type {CalendarDraft, useWorkspaceCalendar} from '@/lib/hub/use-workspace-calendar';
 import styles from './WorkspaceCalendar.module.css';
@@ -131,6 +134,8 @@ function ReviewList({rows,today,blocked,draft,setDraft,selectSource}:ReviewProps
 
 type Props = {
   calendar:Controller;
+  theme:HubThemeId;
+  existing:readonly Entry[];
   authenticated:boolean;
   review:ReturnType<typeof composerReview>;
   onSignIn:()=>void;
@@ -145,17 +150,17 @@ export function composerReview({draft,selectedDate,today}:Controller,existing:re
     (draft.kind==='plan'&&draft.status!=='todo'));
   const quick=kind==='plan'&&!manual&&!hasDetails;
   const preview=quick ? reviewCalendar(parseCalendarNote(text,today,draft?.date||selectedDate),
-    existing,draft?.choices,draft?.edits) : null;
+    existing,draft?.choices,draft?.edits,draft?.arrangement) : null;
   return {kind,text,manual,hasDetails,quick,preview};
 }
 
-export default function WorkspaceCalendarComposer({calendar,authenticated,review,onSignIn,signInLabel='登录工作空间'}:Props) {
+export default function WorkspaceCalendarComposer({calendar,theme,existing,authenticated,review,onSignIn,signInLabel='登录工作空间'}:Props) {
   const {draft,series,selectedDate,today,loading,saving,conflict,readError}=calendar;
   const input=useRef<HTMLTextAreaElement>(null);
   const {kind,text,manual,hasDetails,quick,preview}=review;
   const blocked=!!(loading||saving||conflict);
   const readOnly=!!readError;
-  const showPreview=!!(preview && (preview.assisted||(!authenticated&&text.trim())));
+  const showPreview=!!(preview && (preview.assisted||draft?.fromSearch||(!authenticated&&text.trim())));
   const chosen=preview?.chosen??[];
   const canUse=!!chosen.length&&!preview?.problem&&chosen.every(row=>!row.problem);
   const overlaps=chosen.filter(row=>row.collision).length;
@@ -174,8 +179,20 @@ export default function WorkspaceCalendarComposer({calendar,authenticated,review
 
   function change(value:string) {
     if (!draft) begin(kind);
-    calendar.setDraft(current=>current ? {...current,title:value,downloaded:false} : null);
+    calendar.setDraft(current=>current ? {...current,title:value,downloaded:false,arrangement:undefined,fromSearch:false} : null);
     if (calendar.error&&!conflict) calendar.setError('');
+  }
+
+  function reserve(slot:MeetingSlot) {
+    const label='专注';
+    const text=slot.start+'–'+slot.end+' '+label;
+    input.current?.focus({preventScroll:true});
+    calendar.selectDate(slot.date);
+    calendar.openNewPlan(slot.date,text);
+    requestAnimationFrame(()=>{
+      input.current?.setSelectionRange(text.length-label.length,text.length);
+      input.current?.scrollIntoView({block:'nearest'});
+    });
   }
 
   function toggleManual() {
@@ -184,7 +201,7 @@ export default function WorkspaceCalendarComposer({calendar,authenticated,review
       if (!current) return null;
       if (current.manual) return {...current,manual:false};
       const line=first && !first.problem ? {date:first.date,title:first.title} : {};
-      return {...current,...line,manual:true,choices:undefined,edits:undefined};
+      return {...current,...line,manual:true,choices:undefined,edits:undefined,arrangement:undefined,fromSearch:false};
     });
   }
 
@@ -224,7 +241,7 @@ export default function WorkspaceCalendarComposer({calendar,authenticated,review
     <textarea ref={input} rows={quick?2:1} required autoComplete="off"
       data-calendar-quick-add aria-label={authenticated?'快速新增标题':'试填日程'}
       aria-describedby={showPreview?'calendar-preview':'calendar-tip'}
-      placeholder={quick?'粘贴通知，或写「明天 9:00–10:00 评审」':kind==='record'?'记下今天做了什么':'写下计划标题'}
+      placeholder={quick?'明天 9:30–10:00 开会；校稿 45分钟':kind==='record'?'记下今天做了什么':'写下计划标题'}
       value={text} disabled={blocked} onFocus={()=>begin(kind)} onChange={e=>change(e.target.value)}
       onKeyDown={event=>{
         if (event.key!=='Enter' || event.nativeEvent.isComposing || event.shiftKey || !authenticated || showPreview) return;
@@ -232,6 +249,9 @@ export default function WorkspaceCalendarComposer({calendar,authenticated,review
         event.currentTarget.form?.requestSubmit();
       }}/>
     {draft&&manual&&<fieldset disabled={blocked}><CalendarFields draft={draft} calendar={calendar}/></fieldset>}
+    {quick&&draft&&preview&&!preview.problem&&text.trim()&&<PlanTimes key={draft.id}
+      draft={draft} rows={preview.rows} existing={existing} setDraft={calendar.setDraft}
+      disabled={blocked||readOnly||calendar.checking||!!calendar.checkIssue}/>}
     {showPreview&&preview&&draft?<div className={styles.preview}>
       <div id="calendar-preview" role="status">
         {preview.problem || '本机识别 · 已选 '+chosen.length+' / '+preview.rows.length+' 项'}
@@ -267,5 +287,7 @@ export default function WorkspaceCalendarComposer({calendar,authenticated,review
           onClick={()=>change('明天 09:00–10:00 产品评审，09:40–10:10 拍摄；后天交稿')}>填入示例</button>}
       </div>
     </div>}
+    {quick&&!text.trim()&&!readOnly&&!calendar.checkIssue&&!loading&&<NextHalfHour key={selectedDate}
+      theme={theme} date={selectedDate} existing={existing} disabled={blocked||calendar.checking} onReserve={reserve}/>}
   </form>;
 }

@@ -1,0 +1,150 @@
+.slot {
+  position:relative;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:flex-start;
+  gap:14px 20px;
+  isolation:isolate;
+  overflow:hidden;
+  margin-top:16px;
+  min-width:0;
+  min-height:128px;
+  padding:16px min(30%,186px) 16px 20px;
+  border-radius:var(--radius);
+  color:var(--hub-text);
+}
+.slot .art {
+  position:absolute;
+  z-index:-1;
+  right:0;
+  top:50%;
+  transform:translateY(-50%);
+  pointer-events:none;
+  width:min(36%,186px);
+  height:auto;
+}
+.stamp {
+  display:grid;gap:3px;
+  line-height:1.3;
+  font-size:16px;font-weight:600;
+}
+.stamp strong {font-size:clamp(22px,2.4cqw,30px);letter-spacing:.005em;font-weight:740;font-variant-numeric:tabular-nums}
+.slotButtons {display:flex;gap:6px;align-items:center}
+.slot .reserve, .slot .next {min-height:44px;font-size:16px;white-space:nowrap}
+.slot .next {width:44px}
+.slot .slotButtons button:focus-visible {outline-color:currentColor}
+.slot .slotButtons .next svg {width:20px;height:20px}
+.slot small {flex-basis:100%;color:inherit}
+.slot[data-clock=classic] {
+  color:white;
+  background-color:#193e72;
+  background-image:linear-gradient(90deg,#173d72 20%,#20518d55),
+    linear-gradient(#b6d4f826 1px,transparent 1px),linear-gradient(90deg,#b6d4f826 1px,transparent 1px);
+  background-size:auto,15px 15px,15px 15px;
+  border-radius:7px;
+}
+.slot[data-clock=classic] .art {color:#c7e7ff}
+.slot[data-clock=classic] .reserve {background:white;color:#123d70}
+.slot[data-clock=classic] .reserve:focus-visible {outline-color:#ffe47f}
+.slot[data-clock=classic] .next {border-color:#83a8d6}
+.slot[data-clock=night-harbor] {
+  color:#fff6dc;
+  background:linear-gradient(130deg,#0a242f,#123949);
+  border:1px solid #9ab8af40;
+}
+.slot[data-clock=night-harbor] .art {
+  position:absolute;
+  height:100%;width:auto;
+  mask-image:linear-gradient(to right,transparent,#000 50%);
+}
+.slot[data-clock=night-harbor] .stamp strong {font-family:Georgia,"Times New Roman",serif;font-size:28px;letter-spacing:.01em;font-weight:600;text-shadow:0 1px 5px #08202b}
+.slot[data-clock=night-harbor] .slotButtons button {color:#ffe5a7;border-color:#d8bc7b8c;background:#07181bd4}
+.slot[data-clock=kinetic] {
+  background:radial-gradient(ellipse at 80% 20%,#fff 0%,#ffffff50 34%,transparent 72%),linear-gradient(125deg,#f5f9ff,#e6eaff);
+  border:1px solid #fff;
+  box-shadow:0 5px 14px #3b429d16,inset 0 0 10px #909ed933;
+  color:#263584;
+}
+.slot[data-clock=kinetic] .art {filter:drop-shadow(0 9px 6px #3e32cd22)}
+.slot[data-clock=kinetic] .slotButtons button {
+  border-radius:30px;
+  background:linear-gradient(155deg,#4554d7,#2439b4);
+  color:#fff;
+  box-shadow:inset 0 2px 1px #fff6,0 3px 6px #8785dc4d;
+}
+.slot[data-clock=kinetic] .reserve:focus-visible {outline-color:#432ea4}
+.slot[data-clock=kinetic] .slotButtons .next {background:linear-gradient(#fff,#eff2ff);color:#3945ab}
+.slot[data-clock=cozy] {
+  background:linear-gradient(130deg,#fff8de,#fbe7bc);
+  border:1px solid #e6c68b;
+  box-shadow:0 2px 1px #a26c3926;
+  color:#583716;border-radius:2px 10px 3px 4px;
+}
+.slot[data-clock=cozy] .stamp {font-family:var(--cozy-hand)}
+.slot[data-clock=cozy] .stamp time {font-size:18px}
+.slot[data-clock=cozy] .slotButtons button {border-radius:4px;background:#fffcf4;border-color:#b8935e}
+.slot[data-clock=cozy] .slotButtons .reserve {background:#395743;color:#fffaf0;border-color:#395743}
+.slot[data-clock=cozy] .slotButtons .reserve:focus-visible {outline-color:#7d3519}
+
+.controls {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:6px;
+  margin-top:10px;
+  padding:10px 0;
+}
+.controls label, .controls strong {display:flex;align-items:center;gap:6px;font-size:16px;font-weight:620}
+.controls label {white-space:nowrap}
+.controls label select[aria-label] {width:auto;min-height:44px;padding:5px 7px;font-size:16px}
+.controls button[type=button] {background:var(--raised);border:1px solid var(--rule);color:var(--accent);min-height:44px;font-size:16px}
+.controls small {flex-basis:100%}
+.controls[data-applied=true] strong {color:var(--accent)}
+.controls .issue {display:flex;align-items:center;flex:1 1 100%;flex-wrap:wrap;justify-content:space-between;gap:4px;color:var(--hub-text)}
+.controls .issue button[type=button] {color:var(--ink);background:var(--accent)}
+.note {padding-top:14px;color:var(--muted);font-size:16px}
+:global(.theme-kinetic) .controls button {border-radius:25px}
+:global(.theme-night-harbor) .controls button {border-color:#d8bc7b77}
+:global(.theme-cozy) .controls button {border-style:dashed;border-color:#527c5f}
+@media (hover:hover) {
+  .slot .slotButtons button:hover {box-shadow:inset 0 0 0 2px currentColor}
+  .controls button[type=button]:hover {border-color:currentColor}
+}
+@media (prefers-reduced-motion:no-preference) {
+  :global([data-motion=on]) .planet {animation:drift 3.7s ease-in-out infinite alternate}
+  :global([data-motion=on]) .steam {animation:warm 3.1s ease-in-out infinite}
+  :global([data-motion=on]) .beam {transform-origin:255px 35px;animation:watch 6s ease-in-out infinite alternate}
+  :global([data-motion=on]) .ripple {animation:drift 3s ease-in-out infinite alternate-reverse}
+  :global([data-motion=on]) .slot .next svg {transition:translate .2s}
+  :global([data-motion=on]) .slot .next:hover svg {translate:3px 0}
+}
+@keyframes drift {to{translate:6px -2px}}
+@keyframes warm {0%,100%{opacity:.3;translate:0 1px}70%{opacity:1;translate:-3px -4px}}
+@keyframes watch {from{rotate:-5deg;opacity:.3}to{rotate:9deg;opacity:1}}
+
+@container daybook (min-width:761px) and (max-width:1030px) {
+  .slot {align-content:center;gap:8px;padding:12px 32% 14px 14px}
+  .slot[data-clock=night-harbor] .art {mask-image:linear-gradient(to right,transparent 23%,#000 70%)}
+}
+@container daybook (max-width:560px) {
+  .slot {gap:9px;padding:12px 28% 14px 14px}
+  .slot .art {width:44%;right:-2px}
+  .slot[data-clock=night-harbor] .art {right:-31px;mask-image:linear-gradient(to right,transparent 28%,#000 71%)}
+  .slot[data-clock=night-harbor] .stamp strong {font-size:24px}
+  .moon {translate:28px -8px}
+  .slot .slotButtons button {padding-inline:9px}
+  .slot .slotButtons .next {width:44px}
+  .slot[data-clock=cozy] .art {right:-5px}
+  .controls label, .controls strong {font-size:15px;gap:4px}
+  .controls label select[aria-label], .controls button[type=button] {padding-inline:7px}
+}
+@container daybook (max-width:357px) {
+  .slot {align-content:center;gap:8px;padding-inline:10px 27%}
+  .slot[data-clock=night-harbor] .stamp strong {font-size:21px}
+  .moon {translate:59px -7px}
+  .slot[data-clock=night-harbor] .art {right:-36px}
+  .slot .slotButtons .reserve svg, .controls button svg {display:none}
+  .controls label select[aria-label], .controls button[type=button] {padding-inline:4px}
+}

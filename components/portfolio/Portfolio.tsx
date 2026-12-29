@@ -13,6 +13,7 @@ import CozyPresentation from './CozyPresentation';
 import WorkPreview from './WorkPreview';
 import WorkBrief from './WorkBrief';
 import ProjectDetails from './ProjectDetails';
+import PublicWorks from './PublicWorks';
 import {usePreviewSession} from './PreviewSession';
 import type {PresentationProps} from './types';
 import box from '../MusicBoxStudio.module.css';
@@ -61,6 +62,7 @@ export default function Portfolio({theme,shared,motion,disabled,selectedWork,onS
         trial={trial} update={update} lens={lens} onTune={next=>update({lens:next})}/>}
       onSelect={id=>{setPanel(undefined);onSelectWork(id);}} onOpen={open}
       onBrief={()=>setPanel({generation,content:'brief'})} onShare={onShare}/>
+    <PublicWorks key={'published-'+generation} theme={theme} disabled={disabled} motion={moving}/>
     <ProjectDetails key={generation} work={work} theme={theme} disabled={disabled}/>
     {content==='brief'&&<WorkBrief work={work} theme={theme} onClose={()=>setPanel(undefined)}/>}
     {MusicBoxHum&&<div className={box.studio} style={{display:'contents'}}>

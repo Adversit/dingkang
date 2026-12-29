@@ -604,6 +604,16 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
   const theme=themeById(appearance.theme),moving=appearance.motion&&!reducedMotion&&pageVisible&&!open&&theme.motion.supported;
   const recentModules=recents.map(moduleById).filter((m):m is HubModule=>Boolean(m&&!m.archived));
   const calendar=useWorkspaceCalendar(session,ready);
+  function calendarShortcut(text:string){
+    const capture=calendar.prepareCapture(text);
+    if(!capture?.apply)return capture&&{label:capture.label};
+    const apply=capture.apply;
+    return {label:capture.label,async open(){
+      if(!await navigateTo(null,'personal')||sessionRef.current?.userId!==session?.userId)return;
+      apply();
+      setCalendarFocusRequest(value=>value+1);
+    }};
+  }
   async function openToday(){
     if(section!=='personal'||search.trim())if(!await navigateTo(null,'personal'))return;
     calendar.goToday();
@@ -685,7 +695,7 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
       </nav>
     </header>}
     {!open&&!inExhibition&&commandsOpen&&<HubCommandPalette disabled={controlsDisabled} recentIds={recents} currentTheme={theme.id} onTheme={changeTheme}
-      onToday={()=>void openToday()} onMotion={toggleMotion} motionDisabled={reducedMotion} onClose={()=>setCommandsOpen(false)} onLaunch={launch} onSection={selectSection}/>}
+      calendarShortcut={calendarShortcut} onToday={()=>void openToday()} onMotion={toggleMotion} motionDisabled={reducedMotion} onClose={()=>setCommandsOpen(false)} onLaunch={launch} onSection={selectSection}/>}
     {!open&&!inExhibition&&(error||healthError)&&<div className="hub-error" role="alert"><AlertCircle size={21}/><p>{error||healthError}</p><button onClick={()=>void initialize()} disabled={!ready}><RefreshCw size={16}/>重新连接</button>{error&&<button className="hub-icon-button" onClick={()=>setError('')} aria-label="关闭提示"><X size={18}/></button>}</div>}
 
     <main id="hub-main">
@@ -753,8 +763,8 @@ export default function Hub({searchParams}:{searchParams:Promise<RouteParams>}){
             disabled={controlsDisabled} allowPublicStudios={!ready&&!busy} hidden={cozyHome&&!cozyDirectoryOpen} onCloseDirectory={()=>setCozyDirectoryOpen(false)} onExplore={exploreCatalog}
             selectedWork={selectedWork} onSelectWork={chooseWork} onShareWorks={shareCollection}
             onEditArtwork={keepArtwork} onInstrument={tryInstrument} instrumentReturn={instrumentReturn}
-            onSearch={setSearch} onSection={selectSection} onLaunch={launch} onFavorite={toggleFavorite} onShare={share} authenticated={!!session?.authenticated}/>
-          {section==='personal'&&!search.trim()&&session&&<div id="hub-workspace-calendar" data-kinetic-section="true"><WorkspaceCalendar calendar={calendar} signInLabel={signInLabel} authenticated={session.authenticated} onSignIn={()=>void leaveFor(accountPath())}/></div>}
+            calendarShortcut={calendarShortcut} onSearch={setSearch} onSection={selectSection} onLaunch={launch} onFavorite={toggleFavorite} onShare={share} authenticated={!!session?.authenticated}/>
+          {section==='personal'&&!search.trim()&&session&&<div id="hub-workspace-calendar" data-kinetic-section="true"><WorkspaceCalendar calendar={calendar} theme={theme.id} signInLabel={signInLabel} authenticated={session.authenticated} onSignIn={()=>void leaveFor(accountPath())}/></div>}
           {(section==='all'||section==='portfolio')&&!search.trim()&&(!cozyHome||cozyDirectoryOpen)&&<div className="hub-content"><HubArchive disabled={controlsDisabled} onLaunch={launch}/></div>}
         </>}
         {!inExhibition&&<footer className="hub-footer"><span className="hub-footer-name">丁康 · {theme.identity}</span><FeedbackTrigger/><button onClick={()=>selectSection('data')}>管理文件与存档<ArrowUpRight size={18}/></button></footer>}

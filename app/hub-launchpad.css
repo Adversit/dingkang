@@ -147,7 +147,7 @@ html:is([data-theme="night-harbor"],[data-theme="kinetic"]),
  .hub-topnav button{padding:0 4px}
  .hub-account-trigger{display:none}
  .hub-mobile-menu-trigger{display:inline-flex}
- .hub-launchpad{padding-top:16px;scroll-margin-top:106px}
+ .hub-launchpad{padding-top:16px;scroll-margin-top:106px;--work-offset:110px}
  .hub-launchpad-head{align-items:flex-start;flex-direction:column;margin-bottom:16px;gap:12px}
  .hub-launchpad-intro,.has-scene .hub-launchpad-intro{align-items:flex-start;flex-direction:column;gap:14px}
  .hub-launchpad-head.has-scene{min-height:182px;padding:24px 16px;border-radius:18px}
@@ -193,6 +193,12 @@ html:is([data-theme="night-harbor"],[data-theme="kinetic"]),
 .hub-command-surface [cmdk-group-heading] {padding: 7px 10px; font-size: 14px; font-weight: 600; color: var(--hub-muted)}
 .hub-command-surface [cmdk-item] {display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 8px 12px; border-radius: 10px; font-size: 16px; cursor: pointer}
 .hub-command-surface [cmdk-item] > span {display: inline-flex; align-items: center; gap: 9px}
+.hub-command-surface .hub-calendar-example {margin-left:auto; color:var(--hub-muted); font-size:14px}
+@media(max-width:420px) {
+  .hub-command-surface [cmdk-item][data-value="记下今日计划"] {display:grid; grid-template-columns:1fr auto; gap:4px}
+  .hub-command-surface .hub-calendar-example {grid-column:1; grid-row:2; margin-left:25px}
+  .hub-command-surface [cmdk-item][data-value="记下今日计划"] > svg {grid-column:2; grid-row:1}
+}
 .hub-command-surface [cmdk-item][data-selected="true"] {background: color-mix(in srgb,var(--hub-accent) 16%,transparent); box-shadow: inset 3px 0 var(--hub-accent)}
 .hub-command-surface [cmdk-item][data-disabled="true"] {opacity: .55; pointer-events: none}
 .hub-command-surface [cmdk-empty] {padding: 30px 16px; text-align: center; font-size: 16px}
@@ -242,7 +248,7 @@ html:is([data-theme="night-harbor"],[data-theme="kinetic"]),
 .works-directory {display:flex;align-items:center;justify-content:space-between;gap:16px;margin:36px 0 20px}
 .works-directory h2{font-size:24px;margin:0;letter-spacing:-.04em}
 .works-directory .hub-catalog-search {max-width:445px}
-.hub-shell[data-exhibition=true] .hub-launchpad {padding-bottom:32px}
+.hub-shell[data-exhibition=true] .hub-launchpad {padding-bottom:32px;--work-offset:18px}
 @media(min-width:1510px) {
   .hub-shell .hub-works-link{width:auto;padding-inline:14px}
   .hub-works-link span{display:inline}

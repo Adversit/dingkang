@@ -1,13 +1,15 @@
 'use client';
 
 import {lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type RefObject} from 'react';
-import {ArrowRight, ArrowUpRight, ChevronDown, Gamepad2, LoaderCircle, Search, Share2, Sparkles, Star, X} from 'lucide-react';
+import {ArrowRight, ArrowUpRight, CalendarPlus2, ChevronDown, Gamepad2, LoaderCircle, Search, Share2, Sparkles, Star, X} from 'lucide-react';
 import {modules, moduleById, type HubModule} from '@/lib/hub/catalog';
 import {isShowcase, porcelainReturn} from '@/lib/hub/space-navigation';
 import type {WorkId} from '@/lib/hub/portfolio';
 import {moduleArtwork, type HubTheme} from '@/lib/hub/theme';
 import {shortGames} from '@/lib/short-games/registry';
 import {directoryResults} from '@/lib/hub/launchpad';
+import {findPublication} from '@/lib/hub/public-works';
+import {isMeetingDetail, type CalendarShortcut} from '@/lib/hub/calendar-intent';
 import PersonalStage from './hub-scenes/PersonalStage';
 import ClassicStage from './hub-scenes/ClassicStage';
 import NightHarborStage from './hub-scenes/NightHarborStage';
@@ -56,6 +58,7 @@ type Props = {
   onShare(module?:HubModule):Promise<boolean>;
   onCloseDirectory(): void;
   onExplore(): void;
+  calendarShortcut: CalendarShortcut;
   onSearch(search: string): void;
   onSection(section: string): void;
   onLaunch(module: HubModule,query?:string): void;
@@ -75,7 +78,7 @@ export function HubArchive({disabled,onLaunch}: Pick<Props,'disabled'|'onLaunch'
 
 export default function HubLaunchpad({
   theme, motion, section, search, searchRef, studioRequest, favorites, recents, disabled, allowPublicStudios, hidden,
-  entrySearch, selectedWork, onSelectWork, onShareWorks, onInstrument, onEditArtwork, instrumentReturn, onCloseDirectory, onExplore, onSearch, onSection, onLaunch, onFavorite, onShare, authenticated,
+  entrySearch, selectedWork, onSelectWork, onShareWorks, onInstrument, onEditArtwork, instrumentReturn, onCloseDirectory, onExplore, calendarShortcut, onSearch, onSection, onLaunch, onFavorite, onShare, authenticated,
 }: Props) {
   const query=search.trim();
   const exhibition=section==='show';
@@ -83,6 +86,9 @@ export default function HubLaunchpad({
   const favoriteView=section==='favorites';
   const play=section==='play';
   const personal=section==='personal';
+  const capture=favoriteView?undefined:calendarShortcut(query);
+  const publication=favoriteView||capture?undefined:findPublication(query);
+  const publicLink=useRef<HTMLAnchorElement>(null);
   const directory=section==='all'&&theme.id==='cozy';
   const scope=section==='all'&&!directory?'portfolio':section;
   const lookup=(text:string)=>directoryResults(modules,scope,text,favorites,shortGames);
@@ -122,7 +128,7 @@ export default function HubLaunchpad({
     return ()=>controller.abort();
   },[authenticated]);
   async function suggest(){
-    if(!query||busy)return;
+    if(!query||capture||isMeetingDetail(query)||busy)return;
     if(!authenticated||!aiReady)return;
     const controller=new AbortController();
     current.current=controller;
@@ -176,10 +182,21 @@ export default function HubLaunchpad({
   const Stage=stageFor[theme.id];
   const searchBox=<div className="hub-catalog-search" role="search">
           <Search size={20}/><input type="search" ref={searchRef} aria-label="搜索应用" maxLength={200}
-            placeholder={favoriteView?'搜索收藏':personal?'搜索应用或操作':play?'试试「去赶集」或「灯塔邮航」':'想做什么？试试「我想查论文」'} defaultValue={search}
+            placeholder={favoriteView?'搜索收藏':personal?(theme.id==='classic'?'搜索应用':'搜索应用或操作'):play?'试试「去赶集」或「灯塔邮航」':'想做什么？试试「我想查论文」'} defaultValue={search}
             onKeyDown={event=>{
               if(event.key!=='Enter'||event.nativeEvent.isComposing||event.keyCode===229||disabled)return;
               const value=event.currentTarget.value.trim();
+              const shortcut=favoriteView?undefined:calendarShortcut(value);
+              if(shortcut){
+                event.preventDefault();
+                shortcut.open?.();
+                return;
+              }
+              if(publicLink.current&&query===value){
+                event.preventDefault();
+                publicLink.current.click();
+                return;
+              }
               const {target}=lookup(value);
               if(!target)return;
               event.preventDefault();
@@ -187,7 +204,7 @@ export default function HubLaunchpad({
               else onLaunch(target,value);
             }} onChange={event=>onSearch(event.target.value)}/>
           {search&&<button aria-label="清除搜索" onClick={clearSearch}><X size={17}/></button>}
-          {query&&!favoriteView&&authenticated&&aiReady&&<button className="hub-suggest" disabled={disabled||busy} onClick={()=>void suggest()}
+          {query&&!capture&&!publication&&!isMeetingDetail(query)&&!favoriteView&&authenticated&&aiReady&&<button className="hub-suggest" disabled={disabled||busy} onClick={()=>void suggest()}
             title="将输入交给模型推荐应用">{busy?<LoaderCircle className="hub-spin" size={16}/>:<Sparkles size={16}/>}AI 推荐</button>}
         </div>;
   return <section id="hub-catalog" className="hub-launchpad" data-section={section} aria-label="应用目录">
@@ -205,16 +222,23 @@ export default function HubLaunchpad({
       searchBox={searchBox} recentModules={recent} onLaunch={onLaunch} onSection={onSection} onExplore={onExplore}/>}
     {directory&&<button className="hub-button" onClick={onCloseDirectory}>收起目录<X size={16}/></button>}
     {favoriteView&&<button className="hub-button" onClick={()=>onSection('personal')}>返回个人管理</button>}
-    {query&&<div className="hub-results" role="status">
+    {publication&&<div className="hub-results" role="status" inert={disabled}>
+      <a className="hub-button primary" href={publication.href} ref={publicLink} target="_blank" rel="noopener noreferrer">
+        {publication.label}<ArrowUpRight size={18} aria-hidden="true"/>
+      </a>
+    </div>}
+    {query&&!publication&&<div className="hub-results" role="status">
+      {capture&&<button type="button" className="hub-button primary" disabled={disabled||!capture.open}
+        onClick={capture.open}><CalendarPlus2 size={18}/>{capture.label}{capture.open&&<ArrowRight size={16}/>}</button>}
       {message&&<p>{message}</p>}
       {suggestion&&<button className="hub-button primary" onClick={()=>onLaunch(suggestion)}>AI 推荐 · {suggestion.name}<ArrowRight size={16}/></button>}
-      {actions.map(item=><button type="button" className="hub-button" disabled={disabled} key={item.section}
+      {actions.filter(item=>!capture||item.section!=='personal').map(item=><button type="button" className="hub-button" disabled={disabled} key={item.section}
         onClick={()=>onSection(item.section)}>{item.label}</button>)}
     </div>}
     {play&&<GameHall entrySearch={entrySearch} searching={!!query} studioRequest={studioRequest} favorites={favorites} recentIds={recents} disabled={disabled} allowPublicStudios={allowPublicStudios} theme={theme.id} onSection={onSection}
         onLaunch={onLaunch} onToggleFavorite={onFavorite} onShare={onShare}/>
     }
-    {!exhibition&&(!(personal||play)||query)&&<div className="hub-launch-grid">
+    {!exhibition&&!publication&&(!(personal||play)||query)&&<div className="hub-launch-grid">
       {entries.map((module,index)=>{
         const project=projects[module.id];
         return <article key={module.id} data-module={module.id} className="hub-launch-card" data-kinetic-interactive="true"
@@ -234,7 +258,7 @@ export default function HubLaunchpad({
         </article>;
       })}
       {showHallLink&&<button className="hub-button" onClick={()=>onSection('play')}><Gamepad2 size={20}/>进入游戏大厅<ArrowRight size={18}/></button>}
-      {!entries.length&&!showHallLink&&!actions.length&&!suggestion&&<div className="hub-launch-empty" role="status">
+      {!entries.length&&!showHallLink&&!actions.length&&!capture&&!suggestion&&<div className="hub-launch-empty" role="status">
         <h2>{query?'没有找到匹配的应用':'还没有收藏应用'}</h2>
         {!query&&<p>点应用上的星标，把它放到这里。</p>}
         <button className="hub-button" onClick={()=>query?clearSearch():onSection('portfolio')}>{query?'清除搜索':'查看技术作品'}</button>
