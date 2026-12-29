@@ -154,11 +154,18 @@ function Scale({id}:{id:string}) {
 
 const covers={whale:Whale,snow:Snow,scale:Scale};
 
-export default function StoryCover({book}:{book:SampleBook}) {
+const frames={whale:'0 36 184 144',snow:'0 50 184 144',scale:'0 56 184 144'};
+
+export function StoryArt({book,wide=false}:{book:SampleBook;wide?:boolean}) {
   const id=useId();
   const Picture=covers[book.id];
+  return <svg viewBox={wide?frames[book.id]:'0 0 184 252'} preserveAspectRatio="xMidYMid slice"
+    aria-hidden="true" data-cover-art={!wide} className={wide?s.scenery:s.picture}><Picture id={id}/></svg>;
+}
+
+export default function StoryCover({book}:{book:SampleBook}) {
   return <span className={s.binding}>
-    <svg viewBox="0 0 184 252" aria-hidden="true" className={s.picture}><Picture id={id}/></svg>
+    <StoryArt book={book}/>
     <span className={s.coverTitle}>{book.name}</span>
   </span>;
 }
