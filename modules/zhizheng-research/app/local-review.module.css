@@ -15,7 +15,7 @@
 .pickFiles svg {flex:none}
 .filePicker :global(.zz-paste[open]) {display:block;min-width:100%;font-weight:400}
 .filePicker :global(.zz-paste:not([open])) {padding:0}
-.filePicker :global(.zz-paste:not([open]) summary) {width:100%;height:100%;align-content:center;text-align:center}
+.filePicker :global(.zz-paste:not([open]) summary) {width:100%;height:100%;min-height:44px;align-content:center;text-align:center}
 .filePicker[data-compact=true] {margin:0;max-width:100%}
 .filePicker[data-compact=true] .pickFiles {background:none;border:0;padding:4px;min-height:36px;justify-content:flex-end;white-space:nowrap}
 .filePicker .load {
@@ -231,7 +231,7 @@
 
 @media (max-height:520px) and (orientation:landscape) {
   .travel,.controls {margin-bottom:3px}
-  .desk .travel button:not(:global(.zz-btn)),.desk .controls button:not(:global(.zz-btn)) {min-height:33px}
+  .desk:not(.excerpts) .travel button:not(:global(.zz-btn)),.desk .controls button:not(:global(.zz-btn)) {min-height:33px}
   .heading label {flex:1;min-width:0}
   .heading label input {font-size:20px}
   .heading>div {width:auto}
@@ -280,7 +280,15 @@
 .intro h2 {font:700 clamp(24px,2.2vw,32px)/1.3 "STSong","SimSun",serif;margin:0}
 .intro p {flex-basis:100%;order:1;font-size:16px;line-height:1.6;color:#daebdf;margin:0}
 .intro button {display:inline-flex;align-items:center;gap:3px;color:#ffda91;font-size:16px;min-height:38px;text-underline-offset:5px}
-.intro button:hover {text-decoration:underline}
+.examples {display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.examples button {min-height:44px}
+.examples button:hover {text-decoration:underline}
+.filePicker>.examples {flex-basis:100%;color:var(--zz-primary)}
+.filePicker>.examples button {display:inline-flex;align-items:center;gap:4px;font-weight:650}
+.filePicker[data-study=true] .examples button {
+  font-size:16px;min-height:44px;
+  text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;
+}
 .filePicker[data-study=true] .pickFiles,.filePicker[data-study=true] :global(.zz-paste:not([open])) {
   color:#fffbea;background:#ffffff0c;border-color:#85a89b;box-shadow:none;
   border-radius:6px;min-height:68px;padding-inline:8px;font-size:16px;
@@ -307,14 +315,20 @@
   .intro h2 {font-size:20px}
   .intro p {display:none}
   .intro button {font-size:15px;min-height:42px}
-  .intro>svg {height:90px;width:44%;right:0}
+  .intro>svg {height:88px;width:34%;right:0}
+  .intro .examples {gap:10px}
+  .intro .examples button svg {display:none}
   .filePicker[data-study=true] .pickFiles,.filePicker[data-study=true] :global(.zz-paste:not([open])) {padding-inline:3px;min-height:58px}
 }
 @media(max-width:359px) {
-  .intro>svg {width:36%}
+  .intro>svg {width:27%}
   .intro h2 {font-size:18px}
 }
 .filePicker[data-compact=true] .pickFiles.single {background:none;color:#1f5348;border:0}
+.excerpts .travel>button,.excerpts .travel .pickFiles,.excerpts .travel .original {
+  display:inline-flex;align-items:center;min-height:44px;
+}
+.excerpts .heading>div button {min-height:44px}
 .excerpts .heading input::placeholder {color:#2a4e40;opacity:1}
 .fileInfo,.searchLine,.searchLine label,.browse,.clippings header,.clippings li>div {
   display:flex;align-items:center;gap:10px
@@ -322,6 +336,13 @@
 .fileInfo {margin:13px 0 18px;font-size:14px;color:#395847}
 .fileInfo strong {font-size:16px;min-width:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .fileInfo span {flex:none}
+@media(max-height:619px) {
+  /* Reserve the fixed workspace menu when a short screen opens at the evidence. */
+  :global([data-hub-theme]) .excerpts .fileInfo {padding-inline-start:max(0px,62px - (100vw - 100%) / 2)}
+}
+@media(max-height:619px) and (max-width:540px) {
+  :global([data-hub-theme]) .excerpts .fileInfo>svg {display:none}
+}
 .fileInfo span::before {content:'/';margin-right:10px;color:#79958b}
 .binder {
   display:grid;grid-template-columns:minmax(0,1.38fr) minmax(0,1fr);align-items:start;gap:clamp(16px,2vw,34px)
@@ -404,4 +425,163 @@
   .searchLine button {min-width:65px;padding:6px 8px}
   .binder .material {padding:12px}
   .browse {min-height:41px}
+}
+
+/* The public reading room and the single-source desk inherit the host's appearance. */
+.intro [data-art=archive],.intro [data-art=field] {display:none}
+:global([data-hub-theme=classic]) .intro [data-art=archive],
+:global([data-hub-theme=kinetic]) .intro [data-art=field] {display:block}
+:global([data-hub-theme=classic]) .intro [data-art=desk],
+:global([data-hub-theme=kinetic]) .intro [data-art=desk] {display:none}
+:global([data-hub-theme=classic]) body:has(.excerpts,.filePicker[data-study=true]) {
+  --zz-primary:#154879;--zz-primary-hover:#0a375d;--zz-primary-soft:#dfedff;
+  --zz-bg:#eef4fa;--zz-ink:#163453;--zz-muted:#45617d;
+}
+:global([data-hub-theme=classic]) .filePicker[data-study=true] {
+  background:
+    linear-gradient(115deg,#13345f,transparent 85%),
+    repeating-linear-gradient(0deg,#6DA3DA2A 0 1px,transparent 1px 25px),
+    repeating-linear-gradient(90deg,#6DA3DA2A 0 1px,transparent 1px 25px),
+    #22548b;border-radius:6px;
+}
+:global([data-hub-theme=classic]) .intro h2 {font-family:var(--zz-font)}
+:global([data-hub-theme=classic]) .intro p {color:#ecf7ff}
+:global([data-hub-theme=classic]) .filePicker[data-study=true] .pickFiles.single {background:#fff;color:#12376b;border-color:white}
+:global([data-hub-theme=classic]) .filePicker[data-study=true] .pickFiles.single small {color:#385477}
+:global([data-hub-theme=classic]) .filePicker[data-study=true] :is(.pickFiles,:global(.zz-paste)) {border-color:#96b9df}
+:global([data-hub-theme=classic]) .excerpts .material {border-color:#bad1e4;background:#fff}
+:global([data-hub-theme=classic]) .excerpts .clippings {background:#f8fbff;border-color:#7193c3;box-shadow:0 3px #dce8fa}
+:global([data-hub-theme=classic]) .excerpts .clippings header {color:#184475}
+:global([data-hub-theme=classic]) .excerpts .sheetTabs {background:#dce7f7}
+:global([data-hub-theme=classic]) .excerpts .sheetTabs button {color:#194974}
+:global([data-hub-theme=classic]) .excerpts .directory select {background:#f4f8ff;border-color:#bfd1e4}
+:global([data-hub-theme=classic]) .excerpts .passages li[data-picked=true] {background:#e4f0ff}
+
+:global([data-hub-theme=night-harbor]) body:has(.excerpts,.filePicker[data-study=true]) {
+  --zz-bg:#0b252c;
+  background:radial-gradient(ellipse at 82% 18%,#194047,transparent 62%),var(--zz-bg);
+}
+:global([data-hub-theme=night-harbor]) .filePicker[data-study=true] {
+  background:linear-gradient(110deg,#05171d,#082d36);
+  border:1px solid #9c8c5c;
+  padding-inline:clamp(286px,28vw,380px) 20px;
+}
+:global([data-hub-theme=night-harbor]) .intro>svg {left:0}
+:global([data-hub-theme=night-harbor]) .intro :is(h2,button) {color:#ffe0a1}
+:global([data-hub-theme=night-harbor]) .excerpts :is(.travel>button,.travel .pickFiles,.travel .original,.heading label,.fileInfo) {
+  color:#fce9bb;
+}
+:global([data-hub-theme=night-harbor]) .excerpts .heading input,
+:global([data-hub-theme=night-harbor]) .excerpts .heading input::placeholder {color:#fff5d6}
+:global([data-hub-theme=night-harbor]) .excerpts .heading label {border-color:#b09866}
+:global([data-hub-theme=night-harbor]) .excerpts .heading>div button:disabled {opacity:.84}
+:global([data-hub-theme=night-harbor]) .excerpts .heading>div :global(.is-primary) {background:#ebc787;color:#0d242b}
+:global([data-hub-theme=night-harbor]) .excerpts .sheetTabs {background:#193d42;border:1px solid #577072}
+:global([data-hub-theme=night-harbor]) .excerpts .sheetTabs button {color:#fff7e2}
+:global([data-hub-theme=night-harbor]) .excerpts .sheetTabs button[aria-pressed=true] {background:#fce1a5;color:#112e38}
+:global([data-hub-theme=night-harbor]) .excerpts :is(.filePicker .load,.filePicker .load button) {color:#24473d}
+
+:global([data-hub-theme=kinetic]) body:has(.excerpts,.filePicker[data-study=true]) {
+  --zz-bg:#f0f2ff;--zz-primary:#3e41bd;--zz-primary-hover:#32349b;--zz-primary-soft:#d7dafe;
+  --zz-ink:#15275b;--zz-muted:#474e7e;
+  background:radial-gradient(ellipse at top right,#dbedff,transparent 50%),linear-gradient(115deg,#fbfbff,#e9e9ff);
+}
+:global([data-hub-theme=kinetic]) .filePicker[data-study=true] {
+  background:radial-gradient(ellipse at 90% 50%,#e3e3ff,transparent 65%),#fafbff;
+  box-shadow:0 12px 28px -19px #5455c78c,inset 0 0 0 1px #b5c1ff;
+  border-radius:24px;
+}
+:global([data-hub-theme=kinetic]) .intro {color:#242773}
+:global([data-hub-theme=kinetic]) .intro h2 {font-family:var(--zz-font)}
+:global([data-hub-theme=kinetic]) .intro p {color:#495276}
+:global([data-hub-theme=kinetic]) .intro button {color:#343bb2}
+:global([data-hub-theme=kinetic]) .filePicker[data-study=true] :is(.pickFiles,:global(.zz-paste:not([open]))) {
+  border-color:#b2baf7;color:#303987;background:white;border-radius:30px;
+}
+:global([data-hub-theme=kinetic]) .filePicker[data-study=true] .pickFiles.single {background:#464ecd;color:#fff}
+:global([data-hub-theme=kinetic]) .filePicker[data-study=true] .pickFiles.single small {color:white}
+:global([data-hub-theme=kinetic]) .filePicker[data-study=true] :is(button,summary):focus-visible {outline-color:#344fc8}
+:global([data-hub-theme=kinetic]) .excerpts .material {background:#fff;border-radius:18px;border-color:#c2c9f4}
+:global([data-hub-theme=kinetic]) .excerpts .clippings {background:#f5f7ff;border-color:#596aca;border-radius:18px;box-shadow:0 6px 18px -12px #7479c6}
+:global([data-hub-theme=kinetic]) .excerpts .clippings header {color:#414fa1}
+:global([data-hub-theme=kinetic]) .excerpts .sheetTabs {border-radius:28px;background:#dfe4ff}
+:global([data-hub-theme=kinetic]) .excerpts .sheetTabs button {border-radius:26px;color:#393eb2;box-shadow:none}
+:global([data-hub-theme=kinetic]) .excerpts .heading :is(input,input::placeholder) {font-family:var(--zz-font);color:#192f68}
+
+:global([data-hub-theme=cozy]) body:has(.excerpts,.filePicker[data-study=true]) {
+  --zz-bg:#f8f1df;--zz-primary:#634020;--zz-primary-hover:#523017;--zz-ink:#413019;--zz-muted:#76563b;
+  background:linear-gradient(105deg,#fcf5e6,#f2e6c9);
+}
+:global([data-hub-theme=cozy]) .filePicker[data-study=true] {
+  background:repeating-linear-gradient(2deg,#5b342608 0 4px,#3118080a 4px 6px),#6d422c;
+  box-shadow:0 3px #512d17,inset 0 0 0 3px #b87d50;
+}
+:global([data-hub-theme=cozy]) .filePicker[data-study=true] .pickFiles,
+:global([data-hub-theme=cozy]) .filePicker[data-study=true] :global(.zz-paste:not([open])) {border-color:#d2af83}
+:global([data-hub-theme=cozy]) .filePicker[data-study=true] .pickFiles.single {background:#fff5cf;color:#633b1f}
+:global([data-hub-theme=cozy]) .filePicker[data-study=true] .intro p {color:#f8e9ce}
+:global([data-hub-theme=cozy]) .filePicker[data-study=true] .intro svg {border-radius:40% 0 0 45%}
+:global([data-hub-theme=cozy]) .excerpts .sheetTabs {background:#ead4af}
+:global([data-hub-theme=cozy]) .excerpts .sheetTabs button {color:#623815}
+
+.excerpts[data-sample=true] .heading label {container-type:inline-size}
+.excerpts[data-sample=true] .heading input {font-size:clamp(18px,6.5cqw,31px)}
+.excerpts .sheetTabs button {font-size:16px;min-height:44px}
+@media(max-width:1100px) {
+  :global([data-hub-theme=night-harbor]) .filePicker[data-study=true] {padding-inline:18px}
+  :global([data-hub-theme=night-harbor]) .intro>svg {left:auto}
+}
+@media(max-width:760px) {
+  :global([data-hub-theme=night-harbor]) .filePicker[data-study=true] {padding-inline:12px}
+  .excerpts .travel:not(:has(.load))>.filePicker {display:contents}
+  .excerpts .travel {gap:8px}
+  .excerpts .travel .pickFiles {padding:0}
+  .excerpts .heading {gap:7px}
+}
+@media(max-width:389px) {
+  .excerpts .travel>button:first-child {margin:0}
+  .excerpts .travel {gap:7px}
+  .excerpts .travel>button svg,.excerpts .travel .pickFiles svg {display:none}
+}
+
+:global([data-hub-theme=night-harbor]) body:has(.excerpts,.filePicker[data-study=true]) :is(
+  :global(.zz-brand),:global(.zz-brand-title) span,:global(.zz-tab),:global(.zz-alert.is-demo),:global(.zz-alert.is-demo) a,
+  :global(.zz-spread)>header h2,:global(.zz-spread)>header>span,:global(.zz-add-another),:global(.zz-project-options) summary
+) {color:#f6edd5}
+:global([data-hub-theme=night-harbor]) body:has(.excerpts,.filePicker[data-study=true]) :global(.zz-topline) :is(
+  :global(.zz-tab.is-active),:global(.zz-brand-icon),:global(.zz-tab:hover)
+) {background:#ffd594;color:#122e33}
+:global([data-hub-theme=night-harbor]) body:has(.excerpts,.filePicker[data-study=true]) :global(.zz-tab) :global(.zz-count) {
+  color:inherit;
+}
+:global([data-hub-theme=kinetic]) body:has(.excerpts,.filePicker[data-study=true]) :is(
+  :global(.zz-tab),:global(.zz-btn),:global(.zz-brand-icon)
+) {border-radius:26px}
+:global([data-hub-theme=kinetic]) body:has(.excerpts,.filePicker[data-study=true]) :global(.zz-sheets)>article {border-radius:18px}
+:global([data-hub-theme=classic]) body:has(.excerpts,.filePicker[data-study=true]) :global(.zz-sheets)>article {
+  border-top:3px solid #254b7b;border-radius:3px;
+}
+
+/* The main action is prominent even when there is also a pending second PDF. */
+@media(max-width:760px) {
+  :global([data-hub-theme=night-harbor]) .filePicker[data-study=true] .pickFiles.single {
+    flex-basis:100%;gap:10px;
+  }
+  :global([data-hub-theme=night-harbor]) .filePicker[data-study=true] .single span {
+    display:flex;gap:10px;align-items:center;
+  }
+  :global([data-hub-theme=night-harbor]) .filePicker[data-study=true] :global(.zz-paste:not([open])) {
+    flex-basis:100%;padding:0;min-height:44px;border:0;background:transparent;color:#ffe2b0;
+  }
+  :global([data-hub-theme=cozy]) .filePicker[data-study=true] {
+    display:grid;grid-template-columns:1fr 1fr;gap:8px;
+  }
+  :global([data-hub-theme=cozy]) .filePicker[data-study=true] :is(.intro,.load,:global(.zz-paste)) {grid-column:1/-1}
+  :global([data-hub-theme=cozy]) .filePicker[data-study=true] .pickFiles.single:not(:last-child) {
+    grid-row:span 2;
+    flex-direction:column;
+  }
+  :global([data-hub-theme=cozy]) .filePicker[data-study=true] .single svg {display:block;width:34px;height:34px}
+  :global([data-hub-theme=cozy]) .filePicker[data-study=true] :global(.zz-paste:not([open])) {min-height:44px}
+  :global([data-hub-theme=cozy]) .filePicker[data-reopening=true] .single {grid-column:1/-1}
 }

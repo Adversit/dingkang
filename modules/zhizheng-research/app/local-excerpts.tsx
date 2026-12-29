@@ -3,8 +3,10 @@ import {ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Copy, Download, F
   Highlighter, ListChecks, PencilLine, Search, Trash2} from 'lucide-react';
 import {downloadText} from '@/components/tool-draft';
 import {renderReport} from '@/components/tool-report';
-import {excerptArchive, excerptDocument, excerptLimit, excerptMarkdown, marked, matchingIds, positionLabel, readingSections, selection, sourceQuote,
+import {editExcerpts, excerptArchive, excerptDocument, excerptLimit, excerptMarkdown, marked, matchingIds, positionLabel, readingExample, readingSections, selection, sourceQuote,
   type Excerpts, type TextSource} from '../lib/local-excerpts';
+import {readingGuide} from '../lib/reading-guide';
+import {ReadingGuide} from './reading-guide';
 import {Dialog, OriginalPage} from './local-reader';
 import styles from './local-review.module.css';
 
@@ -33,6 +35,9 @@ export function ExcerptDesk({sheet,busy,onChange,children}:Props) {
   const {source,notes}=sheet;
   const ids=Array.from(notes.keys()).sort((a,b)=>a-b);
   const [query,setQuery]=useState('');
+  const sample=source.hash===readingExample.hash;
+  const guide=useMemo(()=>readingGuide(source),[source]);
+  const guideHeading=useRef<HTMLHeadingElement>(null);
   const sections=useMemo(()=>readingSections(source),[source]);
   const [section,setSection]=useState(-1);
   const [numbers,setNumbers]=useState(false);
@@ -45,7 +50,13 @@ export function ExcerptDesk({sheet,busy,onChange,children}:Props) {
   const announcement=useRef<HTMLParagraphElement>(null);
   const copy=useRef<Excerpts|null>(null);
   useEffect(()=>{
-    if (document.activeElement?.getAttribute('role')!=='tab') (announcement.current||search.current)?.focus({preventScroll:true});
+    if (document.activeElement?.getAttribute('role')!=='tab') {
+      const target=announcement.current||guideHeading.current||search.current;
+      target?.focus({preventScroll:true});
+      if (target===guideHeading.current&&window.innerHeight<620) {
+        target?.closest('section')?.scrollIntoView({block:'start'});
+      }
+    }
     return ()=>{copy.current=null;};
   },[source]);
   const matches=useMemo(()=>matchingIds(source,query,numbers),[source,query,numbers]);
@@ -113,7 +124,7 @@ export function ExcerptDesk({sheet,busy,onChange,children}:Props) {
     search.current?.scrollIntoView({block:'center'});
   }
   const close=()=>setOriginal(null);
-  return <section className={styles.desk+' '+styles.excerpts} aria-label="本机单份摘录" spellCheck={false}>
+  return <section className={styles.desk+' '+styles.excerpts} aria-label="本机单份摘录" data-sample={sample} spellCheck={false}>
     <div className={styles.travel}>
       <button type="button" onClick={exit} disabled={busy}><ArrowLeft size={17}/>退出摘录</button>
       {children}
@@ -122,7 +133,7 @@ export function ExcerptDesk({sheet,busy,onChange,children}:Props) {
       <header className={styles.heading}>
         <label><input aria-label="摘录单标题" autoComplete="off" maxLength={120}
           placeholder="资料摘录" value={sheet.title}
-          onChange={e=>update({...sheet,title:e.target.value,edited:!!notes.size||!!e.target.value.trim()})}/>
+          onChange={e=>update(editExcerpts(sheet,{title:e.target.value}))}/>
           <PencilLine size={18}/></label>
         <div>
           <button className="zz-btn" type="button" onClick={copyText} disabled={!notes.size}><Copy size={16}/>复制引用</button>
@@ -131,11 +142,13 @@ export function ExcerptDesk({sheet,busy,onChange,children}:Props) {
         </div>
       </header>
       <div className={styles.fileInfo}>
-        <FileText size={18}/><strong title={source.file.name}>{source.file.name}</strong>
+        <FileText size={18}/><strong title={source.file.name}>{sample?readingExample.label:source.file.name}</strong>
         <span>{count} · 本机读取</span>
       </div>
       {emptyPages>0&&<p className={styles.caution} role="status">有 {emptyPages} 页无文字层。扫描内容请先在本地做 OCR 文字识别。</p>}
       {notice&&<p role="status" ref={announcement} tabIndex={-1} className={styles.notice}>{notice}</p>}
+      {guide.length>0&&<ReadingGuide sheet={sheet} heading={guideHeading} picks={guide}
+        onOpen={setOriginal} onEdit={annotate} onChange={update}/>}
       <div className={styles.sheetTabs}>
         <button type="button" aria-pressed={!selected} onClick={()=>setSelected(false)}><BookOpen size={17}/>原文</button>
         <button type="button" aria-pressed={selected} onClick={()=>setSelected(true)}><ListChecks size={17}/>已选 {ids.length}</button>

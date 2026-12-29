@@ -6,6 +6,47 @@ export function ReadingLamp() {
         <stop offset="1" stopColor="#ffce7c" stopOpacity=".07"/>
       </linearGradient>
     </defs>
+    <g data-art="archive" strokeLinejoin="round">
+      <path fill="#11315B" d="M44 161 203 88l153 62-157 52z"/>
+      <g transform="translate(52 40) rotate(-10 90 60)">
+        <rect x="13" y="24" width="172" height="121" rx="8" fill="#3479B4"/>
+        <path d="M13 68V14q0-8 8-8h57l20 18h78q9 0 9 9v35" fill="#F2BD57"/>
+        <rect x="29" y="33" width="143" height="104" rx="6" fill="#FFF0B2"/>
+        <path d="M26 55h146" stroke="#CA8550" strokeWidth="5"/>
+        <path d="m7 89 174-25 16 72-178 12z" fill="#629FDC"/>
+      </g>
+      <g transform="rotate(9 254 98)">
+        <rect x="182" y="20" width="132" height="154" rx="6" fill="#E8EEF6"/>
+        <path d="M282 19v32h33" fill="#91BBED"/>
+        <path stroke="#5592C6" strokeWidth="6" d="M199 51h54m-54 18h85m-85 17h60m-60 18h84m-84 17h79m-79 18h57"/>
+        <path d="M194 97h99v13h-99z" fill="#FFB956" opacity=".8"/>
+      </g>
+      <path stroke="#123663" strokeWidth="19" strokeLinecap="round" d="m278 126 40 42"/>
+      <path stroke="#F1BC57" strokeWidth="11" strokeLinecap="round" d="m278 126 40 42"/>
+      <circle cx="246" cy="98" r="47" fill="#D8F2FF" stroke="#183B62" strokeWidth="10"/>
+      <path stroke="#3570B2" strokeWidth="7" d="M218 82h53m-53 16h44m-44 16h52"/>
+      <path d="M215 104h64v15h-64z" fill="#FFA333" opacity=".74"/>
+    </g>
+    <g data-art="field">
+      <g transform="translate(40 12)">
+        <circle cx="148" cy="91" r="81" fill="#CFD6FF"/>
+        <ellipse cx="148" cy="91" rx="142" ry="58" transform="rotate(-19 148 91)" stroke="#8384EB" strokeWidth="2"/>
+        <ellipse cx="148" cy="91" rx="152" ry="61" transform="rotate(20 148 91)" stroke="#7078DA" strokeDasharray="11 5" strokeWidth="2"/>
+        <circle cx="63" cy="152" r="10" fill="#513ABA"/>
+        <circle cx="64" cy="14" r="6" fill="#16BFA5"/>
+        <circle cx="283" cy="144" r="8" fill="#6B63EF"/>
+        <g transform="rotate(-10 156 93)">
+          <rect x="93" y="32" width="109" height="137" rx="10" fill="#8772E3" transform="rotate(-10 147 101)"/>
+          <rect x="99" y="20" width="109" height="135" rx="10" fill="white" stroke="#555DCD" strokeWidth="3"/>
+          <path stroke="#A0A6EF" strokeWidth="6" d="M118 46h44m-44 18h67m-67 15h51m-51 15h75m-75 17h55m-55 18h36"/>
+          <path d="M115 87h79v14h-79z" fill="#CCF552" opacity=".84"/>
+        </g>
+        <circle cx="238" cy="75" r="35" fill="#6860DD"/>
+        <circle cx="233" cy="69" r="35" fill="#FFAC58"/>
+        <path d="m218 69 10 10 18-24" stroke="white" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"/>
+      </g>
+    </g>
+    <g data-art="desk">
     <path fill="#0d3633" d="M0 183h400v21H0zM199 0h201v151H199z"/>
     <path fill="#46726a" d="M210 7h83v65h-83zm90 0h88v65h-88zm-90 72h83v61h-83zm90 0h88v61h-88z"/>
     <circle fill="#f4daa0" cx="330" cy="39" r="20"/>
@@ -49,6 +90,7 @@ export function ReadingLamp() {
       <path stroke="#186054" strokeWidth="6" d="m228 172 48-61"/>
       <path fill="#e46845" d="m272 111 6-6 5 4-6 6z"/>
       <path fill="#c08b4d" d="m226 170 4 4-10 5z"/>
+    </g>
     </g>
   </svg>;
 }
