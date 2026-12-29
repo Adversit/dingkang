@@ -3,3 +3,6 @@ public/apps/novel-studio/prompt-sources/*.txt -text
 
 # Keep the downloadable map identical in Windows checkouts and production.
 public/apps/xilizhuang-koutou/data/route.kml text eol=lf
+
+# Keep delivered book text identical on Windows and in production.
+public/apps/novel-studio/stories/*.md text eol=lf

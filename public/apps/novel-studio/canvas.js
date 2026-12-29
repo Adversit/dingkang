@@ -439,6 +439,10 @@
       ${mark('focus')}<span>${focusWriting ? '退出专注' : '专注写作'}</span></button>`;
   }
 
+  function shelfLink() {
+    return `<a class="nv-shelf" href="shelf.html" target="_blank" rel="noopener" title="新窗口打开短篇书架">${mark('book')}短篇书架</a>`;
+  }
+
   function studioShell(content) {
     const p = getProject();
     const s = getScene();
@@ -448,7 +452,7 @@
           title: p ? p.name : 'AI 小说工坊',
           content,
           status: s ? `<span class="nv-top-status">${chapterStatus()}</span>` : '',
-          actions: s ? focusButton() : '',
+          actions: s ? shelfLink()+focusButton() : '',
         })
       : `<main>${content}</main>`;
   }
@@ -601,6 +605,53 @@
     showToast('已请求下载当前章节');
   }
 
+  async function handleManuscript(action, file) {
+    const trigger=root.querySelector('[data-nv-act="'+action+'"]');
+    const body=draftBody, title=draftTitle;
+    const sameDraft=()=>localMode && body===draftBody && title===draftTitle;
+    const cursor=reading ? writingCursor : root.querySelector('#nv-draft-body').selectionStart;
+    trigger.disabled=true;
+    try {
+      const tools=await import('./original.mjs');
+      const picked=file ? await tools.openFile(file,dirty,()=>{
+        if (!sameDraft()) return false;
+        downloadChapter(true);
+        return true;
+      }) : await tools.openDirectory(body,cursor);
+      if (!picked) return;
+      if (!sameDraft()) return showToast('原稿有改动，已保留本页内容。');
+      if (file) {
+        draftTitle=picked.title;
+        draftBody=picked.body;
+        exportedDraft=JSON.stringify([draftTitle,draftBody]);
+        dirty=false;
+        approvedLeave=false;
+        lastTrial=null;
+      }
+      if (reading || proofing || file) {
+        reading=proofing=false;
+        render();
+      }
+      const field=root.querySelector('#nv-draft-body');
+      if (file) {
+        tools.revealLine(field,0,0);
+        showToast('已在本页打开，修改后请下载新稿。');
+      } else if (picked.append) {
+        field.setRangeText(picked.append,body.length,body.length,'end');
+        field.dispatchEvent(new Event('input',{bubbles:true}));
+        field.focus();
+        field.scrollTop=field.scrollHeight;
+      } else {
+        tools.revealLine(field,picked.start,picked.end);
+      }
+    } catch (error) {
+      showToast(error instanceof TypeError || error instanceof DOMException
+        ? '未能打开，请重新选择本机文件或刷新工具。' : error.message);
+    } finally {
+      trigger.disabled=false;
+    }
+  }
+
   function inspiration() {
     return `<aside class="nv-cover" aria-label="开篇灵感">
       <div class="nv-night" aria-hidden="true"></div>
@@ -609,6 +660,7 @@
           <button type="button" data-nv-act="next-opening">${mark('shuffle')}换一句</button></div>
         <p id="nv-opening-text" aria-live="polite">${openings[opening]}</p>
         <button type="button" data-nv-act="use-opening">插入正文${mark('insert')}</button>
+        ${shelfLink()}
       </div>
     </aside>`;
   }
@@ -626,7 +678,12 @@
         ${inspiration()}
         <section class="nv-paper" aria-label="章节写作">
           <div class="nv-paper-toolbar">
-            <span class="nv-local-note">${mark('page')}草稿只留在此页，离开前请下载。</span>
+            <div class="nv-file-bar">
+              <span class="nv-local-note">${mark('page')}草稿只留在此页</span>
+              <input type="file" id="nv-open-file" hidden accept=".txt,.md">
+              <button type="button" title="选择 TXT 或 MD 文件" data-nv-act="open-file">打开原稿</button>
+              <button type="button" aria-haspopup="dialog" data-nv-act="directory">章节目录</button>
+            </div>
             ${writingTools()}
           </div>
           ${manuscript()}
@@ -1286,6 +1343,11 @@
 
   root.addEventListener('change', (e) => {
     const t = e.target;
+    if (t.id==='nv-open-file' && localMode && t.files.length) {
+      void handleManuscript('open-file',t.files[0]);
+      t.value='';
+      return;
+    }
     if (t.id === 'nv-project-select') {
       if (busy || pending || conflict) { t.value = projectId; return; }
       if (dirty && !confirm('当前章节尚未写入云端。继续切换作品？')) {
@@ -1309,6 +1371,11 @@
     if (!btn) return;
     const act = btn.dataset.nvAct;
 
+    if (localMode && act==='open-file') {
+      root.querySelector('#nv-open-file').click();
+      return;
+    }
+    if (localMode && act==='directory') return handleManuscript(act);
     if (act === 'trial') return openTrial(btn);
     if (act === 'undo-trial') {
       if (canUndoTrial()) {

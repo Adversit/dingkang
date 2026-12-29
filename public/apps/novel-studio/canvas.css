@@ -739,7 +739,7 @@
 .nv-mast h1 {padding-left: 16px; border-left: 1px solid #74888977}
 .nv-mast > span {color: var(--nv-muted)}
 .nv-mast .nv-top-status {padding: 0; background: none; font-variant-numeric: tabular-nums}
-.nv-mast button, .nv-tools button, .nv-downloads button, .nv-cover button, .nv-trial button {
+.nv-mast button, .nv-tools button, .nv-file-bar button, .nv-downloads button, .nv-cover button, .nv-trial button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -829,7 +829,7 @@
   font-size: 14px;
 }
 .nv-local-note,.nv-version-badge {display: inline-flex; align-items: center; gap: 8px; color: var(--nv-muted)}
-.nv-paper-toolbar > span svg {fill: var(--nv-rust); color: var(--nv-rust); flex: none}
+.nv-paper-toolbar > span svg,.nv-file-bar svg {fill: var(--nv-rust); color: var(--nv-rust); flex: none}
 .nv-tools {gap: 2px; color: var(--nv-primary)}
 .nv-tools button {padding-inline: 10px}
 .nv-tools button:disabled, .nv-downloads button:disabled, .nv-trial button:disabled {
@@ -1019,6 +1019,33 @@ button.nv-solid:hover:not(:disabled) {background: #09353e; color: white}
 .nv-trial header {justify-content: space-between; flex-wrap: wrap}
 .nv-trial h2 {font: 700 27px/1.5 var(--nv-serif); margin: 0}
 .nv-trial span {font-size: 14px; color: var(--nv-muted)}
+.nv-folder {width: min(540px,94vw)}
+.nv-folder [hidden] {display:none}
+.nv-folder nav {display:grid; max-height:42dvh; overflow:auto; padding:3px}
+.nv-folder nav button {justify-content:flex-start; white-space:normal; text-align:left; font-size:16px;
+  padding:12px 8px; border:0; border-bottom:1px solid var(--nv-line); border-radius:0; overflow-wrap:anywhere}
+.nv-folder [aria-current] {color:var(--nv-primary); background:var(--nv-primary-soft); font-weight:700}
+.nv-folder h3 {margin:20px 0 10px; font-size:18px; overflow-wrap:anywhere}
+.nv-folder label {display:flex; gap:8px; align-items:center; cursor:pointer; min-height:36px; font-size:16px}
+.nv-folder input[type=checkbox] {height:18px; width:18px; accent-color:var(--nv-primary)}
+.nv-file-excerpt {max-height:36dvh; overflow:auto; background:#f4f1e7; font:16px/1.8 var(--nv-serif);
+  padding:16px; border-radius:8px; white-space:pre-wrap; overflow-wrap:anywhere}
+.nv-folder-tip {font-size:14px; margin:15px 0; color:var(--nv-muted)}
+.nv-add-section {display:flex; gap:8px; flex-wrap:wrap; margin-top:22px}
+.nv-add-section input {font-size:16px; flex:1 1 170px; padding:8px 12px; min-width:0;
+  color:var(--nv-ink); border:1px solid var(--nv-line); border-radius:7px; background:var(--nv-surface)}
+.nv-folder p[role=status] {margin:8px 0 0; color:var(--nv-rust); font-size:14px}
+.nv-folder p:empty {display:none}
+.nv-folder footer span {flex-basis:100%}
+.nv-shelf {display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  min-height:40px; text-decoration:none; font-size:14px; white-space:nowrap}
+.nv-opening .nv-shelf {color:#ffdfb5; margin-inline-start:12px}
+.nv-shelf:hover {text-decoration:underline; text-underline-offset:4px}
+.nv-file-bar {display:flex; align-items:center; flex-wrap:wrap; color:var(--nv-primary); gap:4px}
+.nv-file-bar button {padding-inline:6px}
+.nv-file-bar button:hover {background:var(--nv-primary-soft)}
+.nv-file-bar span {margin-right:auto}
+.nv-file-bar button:disabled {opacity:.6; cursor:wait}
 .nv-versions {display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; margin: 24px 0}
 .nv-versions h3,.nv-versions label {font: 600 16px/1.6 var(--nv-font); margin: 0}
 .nv-versions p, .nv-versions textarea {
@@ -1042,9 +1069,15 @@ button.nv-solid:hover:not(:disabled) {background: #09353e; color: white}
 .nv-versions textarea:focus {outline: 2px solid var(--nv-primary); outline-offset: 1px}
 .nv-trial footer {justify-content: flex-end; flex-wrap: wrap}
 .nv-trial footer span {margin-right: auto}
+@container (max-width: 660px) {
+  .nv-file-bar {width:100%; gap:0}
+  .nv-file-bar button {padding:4px; min-height:36px}
+  .nv-file-bar .nv-local-note {gap:4px}
+  .nv-file-bar + .nv-tools {width:100%; justify-content:space-between}
+  .nv-paper-toolbar:has(.nv-file-bar) {flex-direction:column; gap:0; align-items:flex-start; padding-bottom:6px}
+}
 @container (max-width: 590px) {
-  .nv-local-note + .nv-tools {justify-content: space-between; width: 100%}
-  .nv-paper-toolbar:has(.nv-local-note) {flex-direction: column; gap: 6px; align-items: flex-start; padding-bottom: 7px}
+
   .nv-tools button {padding-inline: 5px}
   .nv-downloads {gap: 6px; padding-top: 12px}
   .nv-downloads button {padding-inline: 9px}
@@ -1061,7 +1094,7 @@ button.nv-solid:hover:not(:disabled) {background: #09353e; color: white}
   .nv-paper > textarea, .nv-read p {font-size: 18px}
 }
 @container (max-width: 310px) {
-  .nv-tools svg, .nv-downloads svg {display: none}
+  .nv-tools svg, .nv-downloads svg, .nv-file-bar svg {display: none}
   .nv-downloads {gap: 4px}
   .nv-downloads button, .nv-downloads button.nv-solid {padding-inline: 5px}
 }
@@ -1085,7 +1118,9 @@ button.nv-solid:hover:not(:disabled) {background: #09353e; color: white}
   .nv-opening h2 {font-size: 14px}
   .nv-opening > div button {padding-inline: 2px}
   .nv-opening p {font-size: 18px; margin: 0 0 8px; min-height: 0; line-height: 1.58}
-  .nv-opening > button {padding: 6px 12px; gap: 8px}
+  .nv-opening > button {padding: 6px 9px; gap: 5px}
+  .nv-opening .nv-shelf {margin-inline-start:5px}
+  .nv-opening .nv-shelf svg {display:none}
   .nv-paper {padding: 20px 24px; gap: 12px}
   .nv-paper > textarea, .nv-read {min-height: 252px}
   .nv-studio .studio-content:has(.nv-start) {padding: 10px 12px 30px}
@@ -1116,7 +1151,9 @@ button.nv-solid:hover:not(:disabled) {background: #09353e; color: white}
   .nv-studio .nv-mast {flex-wrap: wrap; padding-block: 8px; row-gap: 1px; min-height: 58px}
   .nv-mast .nv-switcher {font-size: 19px; max-width: calc(100% - 160px); padding-left: 0}
   .nv-mast:not(:has([data-nv-act=focus-writing])) .nv-switcher {max-width: calc(100% - 58px)}
-  .nv-top-status {order: 1; width: 100%; text-align: right}
+  .nv-top-status {order: 2; flex:1 0 calc(100% - 104px); text-align: right}
+  .nv-studio .nv-shelf {order:1; min-height:32px; padding-left:6px}
+  .nv-studio .nv-mast .nv-switcher {margin-right:auto}
   #nv-menu {inset: 52px auto auto 20px}
   .nv-editor-actions {justify-content: space-between; margin-bottom: 10px; gap: 2px}
   .nv-editor-actions .nv-mode-toggle {gap: 0; padding: 2px; margin-right: 0}

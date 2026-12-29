@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#102634">
+  <title>短篇书架 · 小说工坊</title>
+  <link rel="stylesheet" href="shelf.css">
+  <link rel="modulepreload" href="stories/catalog.mjs">
+  <script defer src="vendor/fflate-0.8.3.js"></script>
+  <script type="module" src="shelf.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#chapter">跳到正文</a>
+  <header class="bar">
+    <a class="home" href="/?space=portfolio" aria-label="回到工作台">
+      <svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg>
+    </a>
+    <h1>短篇书架</h1>
+    <a class="write" href="/?app=novel-studio">去写作<svg viewBox="0 0 24 24"><path d="m7 17 11-11M7 6h11v11"/></svg></a>
+  </header>
+  <main>
+    <aside class="gallery" aria-label="换一本书">
+      <div class="feature">
+        <button id="plate" type="button" aria-label="触动插画">
+          <canvas aria-hidden="true"></canvas>
+        </button>
+        <div class="cover-info">
+          <h2 id="name"></h2>
+          <span id="by"></span>
+        </div>
+        <div class="playback">
+          <button type="button" id="music" aria-label="配乐" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path d="M9 17V6l11-3v12M9 10l11-3"/><ellipse cx="5.6" cy="17.8" rx="3.4" ry="2.7"/><ellipse cx="16.6" cy="15.2" rx="3.4" ry="2.7"/></svg>
+            <span>配乐</span>
+          </button>
+          <button type="button" id="pause" aria-label="暂停插画">
+            <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></svg>
+          </button>
+        </div>
+      </div>
+      <nav id="shelf" aria-label="切换小说"></nav>
+    </aside>
+    <section class="paper" aria-label="阅读器">
+      <header id="controls">
+        <button type="button" id="index" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.8M3 12h.8M3 19h.8"/></svg>
+          目录 <span id="position"></span>
+        </button>
+        <button type="button" id="format" aria-haspopup="dialog" aria-label="字号与明暗">Aa</button>
+        <button type="button" id="share" aria-label="复制本章链接">
+          <svg viewBox="0 0 24 24"><path d="M9.5 14.5 14.5 9.5M12.7 6.4l2-2a3.8 3.8 0 0 1 5.4 5.4l-3.4 3.4a3.8 3.8 0 0 1-5.3 0M11.3 17.6l-2 2a3.8 3.8 0 0 1-5.4-5.4l3.4-3.4a3.8 3.8 0 0 1 5.3 0"/></svg><span>分享</span>
+        </button>
+        <button type="button" id="download" aria-haspopup="dialog">下载</button>
+        <div id="progress" aria-hidden="true"></div>
+      </header>
+      <div id="contents" tabindex="0">
+        <article id="chapter" tabindex="-1"></article>
+        <section id="status" role="status">
+          <p>正在打开作品…</p>
+          <button type="button" id="retry" hidden>重新打开</button>
+        </section>
+        <nav class="paging" aria-label="翻章" hidden>
+          <button id="previous" type="button">上一章</button>
+          <button id="next" type="button"></button>
+        </nav>
+      </div>
+    </section>
+  </main>
+  <dialog id="menu" aria-labelledby="menu-heading">
+    <header>
+      <h2 id="menu-heading"></h2>
+      <form method="dialog"><button aria-label="关闭" autofocus><svg viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg></button></form>
+    </header>
+    <nav id="chapters" hidden aria-label="前往章节"></nav>
+    <section id="settings" hidden>
+      <div class="size">
+        <button id="smaller" type="button" aria-label="减小字号">小</button>
+        <output id="type-size"></output>
+        <button id="larger" type="button" aria-label="增大字号">大</button>
+      </div>
+      <button class="choice" id="lights" type="button">切换夜读</button>
+    </section>
+    <section id="files" hidden>
+      <button class="choice" id="epub" type="button">电子书 <span>EPUB · 含插画封面</span></button>
+      <a class="choice" id="original">原稿 <span>Markdown · 可在工坊编辑</span></a>
+      <button class="choice" id="jacket" type="button">封面 <span>JPG · 1200 × 1800</span></button>
+      <p role="status" id="export-status"></p>
+    </section>
+    <section id="manual" hidden>
+      <label>长按或选中链接复制<input id="link" type="text" readonly></label>
+    </section>
+  </dialog>
+  <div role="status" id="toast" hidden></div>
+  <noscript>请启用 JavaScript 以打开短篇书架。</noscript>
+</body>
+</html>

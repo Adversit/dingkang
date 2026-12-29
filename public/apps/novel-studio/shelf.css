@@ -1,0 +1,196 @@
+/* The left page carries the moving picture. The right page has one reading column. */
+:root {
+  --type-size:20px;
+  --cover:#102634;
+  --paper:#fbf8f0;
+  --text:#282721;
+  --ink:#233431;
+  --muted:#736956;
+  --rule:#ddd9ce;
+  --tint:#eeeade;
+  --accent:var(--book-color,#165e60);
+  --serif:"Songti SC","Noto Serif CJK SC","SimSun",serif;
+  --sans:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  color-scheme:light;
+  color:var(--text);
+  background:var(--paper);
+  font:16px/1.6 var(--sans);
+  -webkit-text-size-adjust:100%;
+}
+:root[data-dark] {
+  color-scheme:dark;
+  --paper:#161e23;
+  --text:#e6dfce;
+  --ink:#eee7d4;
+  --muted:#beb8ab;
+  --rule:#344246;
+  --tint:#233135;
+  --accent:#9ad7cc;
+}
+* {box-sizing:border-box}
+body,h1,h2,h3,p {margin:0}
+button,input {border:0; font:inherit; color:inherit}
+button,a {display:inline-flex; align-items:center; justify-content:center; gap:7px; color:inherit;
+  min-height:43px; padding:7px 11px; border-radius:6px; background:none; font-size:15px;
+  text-decoration:none; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent}
+button:disabled {cursor:default; opacity:.45}
+svg {width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; stroke-linecap:round}
+[hidden] {display:none!important}
+:is(button,a):focus-visible {outline:3px solid #e5913c; outline-offset:-2px}
+:focus:not(:focus-visible) {outline:none}
+.skip {position:absolute; z-index:5; background:var(--paper); left:5px; top:5px; transform:translateY(-140%)}
+.skip:focus {transform:none}
+.bar {position:fixed; top:0; left:0; width:44%; z-index:2; color:#fff3df; display:flex; gap:9px;
+  align-items:center; padding:calc(14px + env(safe-area-inset-top)) clamp(18px,3vw,54px) 12px;
+  background:linear-gradient(#04121f7d,transparent); text-shadow:0 1px 3px #08142375}
+.home {padding:7px; margin-left:-7px}
+.bar h1 {margin-right:auto; font:600 19px/1.4 var(--serif); letter-spacing:.11em}
+.write {font-size:14px; padding-inline:9px 0}
+.write svg {width:18px}
+main {display:grid; grid-template-columns:minmax(0,44%) minmax(0,1fr); height:100dvh}
+.gallery {position:relative; min-height:0; display:flex; flex-direction:column;
+  background:var(--cover); color:#fff4dc; isolation:isolate}
+.feature {position:relative; flex:1; min-height:0}
+.feature::after {content:""; pointer-events:none; position:absolute; inset:0;
+  background:linear-gradient(#020a1a47 0%,transparent 36%,transparent 76%,#0214215e);}
+#plate {position:absolute; inset:0; width:100%; height:100%; overflow:hidden; border-radius:0; padding:0; touch-action:pan-y}
+#plate:disabled {opacity:1}
+#plate canvas {width:100%;height:100%;display:block;pointer-events:none}
+.cover-info {position:absolute; inset: 13% 20px auto; z-index:1; text-align:center;
+  color:#fff9e5; text-shadow:0 1px 7px #071729bd,0 2px 22px #052039a8; pointer-events:none}
+.cover-info h2 {font:700 clamp(32px,min(5vw,8dvh),96px)/1.3 "STKaiti","KaiTi",var(--serif);
+  letter-spacing:.085em; padding-left:.085em}
+.cover-info span {display:block; font-size:14px; letter-spacing:.08em; margin-top:12px}
+.playback {display:flex; gap:7px; position:absolute; z-index:1; right:24px; bottom:18px}
+.playback button {background:#0418228c; color:#fff7ed; border-radius:30px; border:1px solid #ffffff50;
+  font-size:14px; backdrop-filter:blur(8px); height:43px; line-height:1}
+.playback button[aria-pressed=true] {color:#211c12; background:#fff0c2}
+#music {padding-inline:16px}
+#pause {width:43px; padding:0}
+#shelf {display:flex; background:#06142452; justify-content:center; padding-bottom:env(safe-area-inset-bottom)}
+#shelf a {position:relative; flex:1; flex-direction:column; gap:3px; font:600 clamp(17px,1.46vw,24px)/1.28 var(--serif);
+  padding:19px 5px; letter-spacing:.035em; color:#f1e5d1bf; border-radius:0; text-align:center}
+#shelf small {font:400 14px/1.45 var(--sans); opacity:.88}
+#shelf [aria-current] {background:#fff1b311; color:#fff0cb}
+#shelf [aria-current]::before {content:""; position:absolute; inset:0 17% auto; height:3px;
+  background:#f6c986; box-shadow:0 4px 20px #f9bd5661}
+.paper {--pad:clamp(27px,5vw,104px); display:flex; flex-direction:column; min-height:0}
+#controls,dialog header,.size {display:flex; align-items:center; gap:7px}
+#controls {position:relative; padding:16px max(calc((100% - 711px)/2),var(--pad)) 14px; color:var(--ink)}
+#position {color:var(--muted); font-size:14px; font-variant-numeric:tabular-nums}
+#index {margin-right:auto; padding-inline-start:0; white-space:nowrap}
+#format {font:600 21px/1 Georgia,serif}
+#download {border:1px solid var(--rule); padding-inline:17px}
+#progress {position:absolute; bottom:0; height:2px; left:0; right:0; background:var(--rule)}
+#progress:before {content:""; display:block; height:100%; background:var(--accent); transform-origin:0; transform:scaleX(var(--read,0))}
+#contents {overflow:auto; padding:0 var(--pad) calc(62px + env(safe-area-inset-bottom));
+  scrollbar-color:var(--rule) transparent; flex:1; scroll-padding-block:28px}
+#contents:focus-visible {outline:2px solid var(--accent); outline-offset:-2px}
+#chapter {max-width:700px; margin:auto; color:var(--text); font:var(--type-size)/2.02 var(--serif);
+  letter-spacing:.022em; padding-top:clamp(35px,6dvh,82px); overflow-wrap:anywhere; outline:none}
+#chapter:empty {display:none}
+#chapter h2 {font:700 clamp(28px,2.45vw,44px)/1.48 var(--serif); text-wrap:balance; color:var(--ink);
+  margin:0 0 clamp(30px,4dvh,54px); letter-spacing:.035em}
+#chapter h2 span {display:block; color:var(--accent); font:600 16px/1.6 var(--sans); margin-bottom:5px; letter-spacing:.12em}
+#chapter p {text-align:justify; text-indent:2em; margin-bottom:.68em; line-break:strict}
+#chapter ::selection {color:#132925; background:#c2e7d7}
+.paging {max-width:700px; margin:48px auto 0; display:flex; justify-content:space-between; gap:14px;
+  border-top:1px solid var(--rule); padding-top:27px}
+.paging button,#retry {background:var(--tint); padding:13px 21px; font-size:16px; color:var(--ink)}
+.paging #next {margin-left:auto; background:var(--ink); color:var(--paper)}
+#status {padding-block:98px; text-align:center}
+#status p {margin:0 0 18px; color:var(--muted)}
+html:has(dialog[open]) {overflow:hidden}
+dialog {width:min(470px,94vw); margin:auto; border:0; border-radius:14px; color:var(--ink); padding:24px;
+  background:var(--paper); max-height:83dvh; box-shadow:0 24px 80px #0004}
+dialog::backdrop {background:#09162585; backdrop-filter:blur(4px)}
+dialog h2 {font:700 25px/1.4 var(--serif); margin-right:auto}
+dialog header {padding-bottom:12px}
+#chapters {display:grid; max-height:min(56dvh,550px); overflow:auto}
+#chapters button, .choice {font-size:16px; padding:14px 10px; min-height:52px;
+  justify-content:flex-start; width:100%; text-align:left; border-top:1px solid var(--rule); border-radius:0}
+#chapters [aria-current] {font-weight:700; color:var(--accent); background:var(--tint)}
+.size {justify-content:space-between; margin-block:12px 24px}
+.size button {flex:1; background:var(--tint); font-size:18px}
+.size output {font-size:var(--type-size); min-width:90px; text-align:center}
+#larger {font-size:25px}
+#lights {justify-content:center}
+.choice span {color:var(--muted); font-size:14px; margin-left:auto}
+#manual input {padding:14px; width:100%; background:var(--tint); margin-top:12px}
+#export-status {font-size:14px; color:var(--muted)}
+#toast {position:fixed; z-index:5; bottom:32px; left:50%; transform:translateX(-50%); max-width:85%;
+  padding:12px 24px; border-radius:10px; background:#123438; color:#fff; font-size:15px; box-shadow:0 12px 52px #16242643}
+
+@media (hover:hover) {
+  #controls button:not(:disabled):hover, dialog :is(button,a):hover {background:var(--tint)}
+  #shelf a:hover {background:#ffffff14; color:white}
+  .playback button:hover,.bar a:hover {background:#132d41}
+  #music[aria-pressed=true]:hover {background:white}
+  .paging button:hover {box-shadow:0 4px 18px #59291a26}
+}
+@media (max-width:1050px) and (min-width:801px) {
+  .paper {--pad:28px}
+  #controls {gap:2px}
+  #controls button {padding-inline:9px}
+  #shelf a {font-size:16px; letter-spacing:0}
+}
+@media (min-width:660px) and (max-height:515px) {
+  .bar {padding:0 12px; gap:5px}
+  .bar h1 {font-size:16px}
+  #shelf a {font-size:16px; padding:10px 2px}
+  #shelf small, #music span, #share span {display:none}
+  .feature::after {background:linear-gradient(#060f1dcf 0%, #091c309c 24%, transparent 42%, transparent 71%, #0817296b)}
+  .cover-info {top:13%; text-shadow:0 1px 4px #161517}
+  .cover-info h2 {font-size:24px}
+  .cover-info span {font-size:14px; margin:0}
+  #controls {padding:4px 16px}
+  .paper {--pad:24px}
+  #chapter {padding-top:16px; font-size:var(--type-size)}
+  #chapter h2 {font-size:24px; margin-bottom:16px}
+  .playback {right:11px; bottom:12px}
+  #music {padding-inline:10px}
+}
+@media (max-width:800px) and (min-height:516px), (max-width:659px), (max-aspect-ratio:10/11) {
+  :root {--type-size:19px}
+  .bar {position:absolute; top:0; width:100%; padding:calc(3px + env(safe-area-inset-top)) 15px 4px;
+    background:linear-gradient(#041421ab,transparent)}
+  .bar h1 {font-size:17px}
+  .home {margin-left:-5px}
+  main {display:block; height:auto}
+  .feature {height:clamp(235px,67vw,585px); flex:none}
+  .feature::after {background:linear-gradient(transparent 61%,#001329c9)}
+  .cover-info {top:auto; bottom:12px; left:19px; right:auto; text-align:left}
+  .cover-info h2 {font-size:clamp(27px,7vw,43px); letter-spacing:.04em; padding:0}
+  .cover-info span {font-size:14px; letter-spacing:0; margin-top:1px}
+  .playback {right:14px; bottom:16px}
+  .playback button {background:#0d1c2aa1; height:41px; min-height:41px}
+  #music {padding-inline:10px}
+  #pause {width:41px}
+  #shelf {padding-bottom:0}
+  #shelf a {padding:13px 3px; font-size:16px}
+  #shelf small {display:none}
+  .paper {--pad:clamp(19px,6vw,50px); display:block}
+  #controls {position:sticky; top:0; z-index:1; padding:calc(5px + env(safe-area-inset-top)) var(--pad) 5px;
+    gap:4px; background:var(--paper)}
+  #controls button {min-height:42px; padding:4px 9px}
+  #controls #index {padding-left:0}
+  #contents {overflow:visible; padding-bottom:calc(48px + env(safe-area-inset-bottom))}
+  #chapter {padding-top:26px; line-height:1.94; letter-spacing:.014em; scroll-margin-top:58px}
+  #chapter h2 {margin-bottom:24px; font-size:26px}
+  #chapter p {margin-bottom:.59em}
+  .paging {margin-top:30px}
+  #toast {width:max-content}
+}
+@media (max-width:374px) {
+  #controls #share span,.playback #music span {display:none}
+  #shelf a {letter-spacing:0}
+  #controls #share {padding-inline:11px}
+  .cover-info {left:12px}
+  .playback {right:9px}
+  .paging button {padding:12px}
+  dialog {padding:17px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  #chapter.reveal {animation:page .24s ease-out}
+  @keyframes page {from {transform:translateY(5px)}}
+}

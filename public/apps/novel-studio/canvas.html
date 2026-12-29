@@ -14,6 +14,7 @@
   <link rel="modulepreload" href="edition-book.mjs">
   <link rel="modulepreload" href="edition-cover.mjs">
   <link rel="modulepreload" href="trial.mjs">
+  <link rel="modulepreload" href="original.mjs">
 </head>
 <body>
   <div id="root"><div class="loading" role="status">正在打开创作画布…</div></div>
@@ -39,6 +40,41 @@
       </footer>
     </form>
   </dialog>
+  <template id="nv-file-template">
+    <dialog class="nv-trial nv-folder" aria-labelledby="nv-file-heading">
+      <form method="dialog">
+        <header>
+          <h2 id="nv-file-heading">打开原稿</h2>
+          <button value="cancel" autofocus>取消</button>
+        </header>
+        <h3 id="nv-filename"></h3>
+        <label><input name="useTitle" type="checkbox">把首行作为标题</label>
+        <p class="nv-file-excerpt"></p>
+        <footer>
+          <span role="status"></span>
+          <button type="button" name="backup">下载当前稿</button>
+          <button value="read" class="nv-solid">打开这份</button>
+        </footer>
+      </form>
+    </dialog>
+  </template>
+  <template id="nv-directory-template">
+    <dialog class="nv-trial nv-folder" aria-labelledby="nv-directory-heading">
+      <form method="dialog">
+        <header>
+          <h2 id="nv-directory-heading">章节目录</h2>
+          <button type="button" name="cancel" autofocus>返回写作</button>
+        </header>
+        <p class="nv-folder-tip">用单独一行写「第一章　出发」或「## 出发」即可分章。</p>
+        <nav aria-label="跳到正文"></nav>
+        <div class="nv-add-section">
+          <input name="chapter" type="text" aria-label="新章名称" placeholder="章节名（可不填）" maxlength="80" autocomplete="off">
+          <button type="submit" class="nv-solid">在末尾新建一章</button>
+        </div>
+        <p role="status"></p>
+      </form>
+    </dialog>
+  </template>
   <template id="nv-edition-template">
     <dialog class="nv-edition" aria-labelledby="ed-heading">
       <header class="ed-head">
