@@ -266,9 +266,20 @@ menu.onclose=()=>{
 };
 byId('download').onclick=()=>{
   byId('export-status').textContent='';
-  byId('original').href=new URL('stories/'+story.file,import.meta.url);
-  byId('original').download=story.title+'.md';
   show('files',story.title);
+};
+
+function downloadAs(file,name) {
+  const link=element('a');
+  link.href=URL.createObjectURL(file);
+  link.download=name;
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1600);
+  byId('export-status').textContent='已请求下载 '+name;
+}
+
+byId('original').onclick=()=>{
+  downloadAs(new Blob([story.source],{type:'text/markdown;charset=utf-8'}),story.title+'.md');
 };
 
 // A single raster supplies both downloads. Repainting independently on a GPU
@@ -299,12 +310,7 @@ async function save(coverOnly) {
       ...book, cover:new Uint8Array(await image.arrayBuffer()),
     },window.fflate)],{type:'application/epub+zip'});
     if(!menu.open || token!==download) return;
-    const link=element('a');
-    link.href=URL.createObjectURL(file);
-    link.download=book.title+(coverOnly?'.jpg':'.epub');
-    link.click();
-    setTimeout(()=>URL.revokeObjectURL(link.href),1600);
-    status.textContent='已请求下载 '+link.download;
+    downloadAs(file,book.title+(coverOnly?'.jpg':'.epub'));
   } catch(error) {
     if(token===download) status.textContent=error instanceof TypeError?'制书工具加载失败，请先下载原稿。':error.message;
   } finally {

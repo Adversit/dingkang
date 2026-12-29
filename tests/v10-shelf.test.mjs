@@ -20,6 +20,7 @@ test('三个公开的稿件能整书分章，无法用另一篇正文或错误�
     const source=await readFile(new URL('../public/apps/novel-studio/stories/'+entry.file,import.meta.url),'utf8');
     const story=readStory(entry,source);
     assert.equal(story.title,entry.title);
+    assert.ok(story.source===source,'download the exact manuscript the reader opened');
     assert.ok(story.count>=5000);
     assert.equal(story.chapters.length,entry.length);
     assert.ok(story.chapters.every(ch=>ch.paragraphs.length && ch.title.startsWith('第')));

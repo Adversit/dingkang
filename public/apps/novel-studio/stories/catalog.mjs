@@ -21,7 +21,7 @@ export function readStory(entry,text) {
   if (title!==entry.title || chapters.length!==entry.length || !text.startsWith('# '+title+'\n')) {
     throw new Error('没有读到完整的作品，请重新打开。');
   }
-  return {...entry,title,author:'AI 创作',chapters,
+  return {...entry,source:text,title,author:'AI 创作',chapters,
     count:chapters.reduce((sum,ch)=>sum+ch.paragraphs.join('').replace(/\s/gu,'').length,0)};
 }
 

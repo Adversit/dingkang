@@ -86,7 +86,8 @@ def inspect_files(page, out, slug, act):
             act('#'+key)
         got = ready.value
         saved = out/got.suggested_filename
-        assert saved.stem == title
+        assert saved.stem == title, (key,title,got.suggested_filename)
+        assert got.url.startswith('blob:'), 'offline download went to the network'
         got.save_as(saved)
         assert not got.failure()
         files[key] = saved
