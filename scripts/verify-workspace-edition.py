@@ -60,7 +60,7 @@ def visit(browser, args, width, theme):
         navigation = area.get_by_role('navigation', name='已发布的作品')
         targets = [link.get_attribute('href') for link in navigation.get_by_role('link').all()]
         trailer = '/apps/novel-studio/trailer.html'
-        assert works.SHELF in targets and '/studio/foil' in targets and trailer in targets
+        assert {works.SHELF, '/studio/foil', trailer, '/studio/aperture'}.issubset(targets), targets
         for path in targets:
             assert path.startswith(('/apps/', '/studio/')) and urlsplit(path).path == path
             if path == works.SHELF:
@@ -78,6 +78,13 @@ def visit(browser, args, width, theme):
             if path == '/studio/foil':
                 expect(child.locator('iframe').first).to_be_attached()
                 expect(child.locator('body')).to_contain_text('下载互动请柬')
+            if path == '/studio/aperture':
+                expect(child.get_by_role('heading', name='镜头展台', exact=True)).to_be_visible()
+                detach = child.get_by_role('button', name='拆开镜头')
+                expect(detach).to_be_enabled()
+                gallery.click(detach, width)
+                expect(child.get_by_role('button', name='装回镜头')).to_be_visible()
+                assert child.evaluate("window.opener===null&&document.referrer===''")
             child.close()
             page.bring_to_front()
         covers = area.get_by_role('navigation', name='直读短篇')

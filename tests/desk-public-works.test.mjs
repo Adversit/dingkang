@@ -18,6 +18,7 @@ test('public work links are clean origin-relative destinations and contain no cu
   }
   assert.equal(publicWorks.find(item=>item.symbol==='shelf').href,'/apps/novel-studio/shelf.html');
   assert.deepEqual(findPublication('打开小说预告片'),{label:'打开小说预告片',href:'/apps/novel-studio/trailer.html'});
+  assert.deepEqual(findPublication('打开镜头展台'),{label:'打开镜头展台',href:'/studio/aperture'});
   assert.deepEqual(findPublication('流金请柬'),{label:'打开流金请柬',href:'/studio/foil'});
 });
 

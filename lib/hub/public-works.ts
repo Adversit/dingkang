@@ -1,7 +1,7 @@
 type PublicWork = {
   name:string;
   href:`/${string}`;
-  symbol:'shelf'|'foil'|'trailer';
+  symbol:'shelf'|'foil'|'trailer'|'aperture';
 };
 
 const shelf={name:'短篇书架',href:'/apps/novel-studio/shelf.html',symbol:'shelf'} as const;
@@ -11,6 +11,7 @@ export const publicWorks:readonly PublicWork[]=[
   shelf,
   {name:'流金请柬',href:'/studio/foil',symbol:'foil'},
   {name:'小说预告片',href:'/apps/novel-studio/trailer.html',symbol:'trailer'},
+  {name:'镜头展台',href:'/studio/aperture',symbol:'aperture'},
 ];
 
 // Editorial selections from the actual first chapters, checked against the reading room.
