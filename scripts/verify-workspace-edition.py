@@ -110,6 +110,55 @@ def visit(browser, args, width, theme):
         ctx.close()
 
 
+def paper(browser, args, width, theme):
+    ctx, errors = tab(browser, args, width)
+    page = ctx.new_page()
+    tag = 'paper-' + theme + '-' + str(width)
+    event = verifier('reading-guide')
+    try:
+        page.goto(args.base + '/?app=zhizheng-research&style=' + theme, wait_until='domcontentloaded')
+        root = page.frame_locator('iframe[data-module=zhizheng-research]').locator('body')
+
+        def press(scope, name):
+            gallery.click(scope.get_by_role('button', name=name, exact=True), width)
+
+        expect(page.locator('.hub-frame-loading')).to_be_hidden(timeout=32000)
+        press(root, '试读示例 PDF')
+        sheet = root.get_by_role('region', name='本机单份摘录')
+        guide = sheet.get_by_role('region', name='论文速读')
+        expect(guide).to_be_visible(timeout=28000)
+        expect(guide).to_contain_text('未调用 AI')
+        expect(guide.locator('blockquote')).to_have_text(event.PICKS['结果'][1])
+        expect(guide.get_by_role('heading')).to_be_focused()
+        gallery.shot(page, tag + '-guide')
+        press(guide, '核对结果原文，PDF 第 2 页')
+        modal = root.get_by_role('dialog')
+        expect(modal.locator('mark')).to_have_text(event.PICKS['结果'][1])
+        press(modal, '查看 PDF 版面')
+        expect(modal.get_by_label('物理页码')).to_have_value('2')
+        expect(modal.locator('canvas').first).to_be_visible(timeout=15000)
+        gallery.shot(page, tag + '-original')
+        press(modal, '关闭窗口')
+        press(guide, '摘录 4 段')
+        expect(sheet).to_contain_text('已选 4 段')
+        with page.expect_download() as request:
+            press(sheet, '下载 MD')
+        doc = args.out / (tag + '.md')
+        request.value.save_as(doc)
+        notes = doc.read_text('utf-8')
+        assert '教学示例 · 构造数据' in notes
+        assert all(quote in notes for _, quote in event.PICKS.values())
+        assert not errors, errors
+        print('PASS', tag, 'public PDF page 2 and four excerpts')
+        return {'theme': theme, 'width': width, 'paper': 2, 'excerpts': 4}
+    except Exception:
+        gallery.shot(page, tag + '-error')
+        print('problems', errors)
+        raise
+    finally:
+        ctx.close()
+
+
 def games(browser, args, width, theme):
     ctx, errors = tab(browser, args, width)
     ctx.add_init_script(indigo.OBSERVE)
@@ -187,7 +236,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base', required=True)
     parser.add_argument('--out', required=True, type=Path)
-    parser.add_argument('--areas', nargs='+', choices=['works', 'games'], default=['works', 'games'])
+    parser.add_argument('--areas', nargs='+', choices=['works', 'games', 'paper'], default=['works', 'games', 'paper'])
     parser.add_argument('--widths', nargs='+', type=int, default=[390, 1440], choices=[390, 1440])
     parser.add_argument('--themes', nargs='+', choices=['classic', 'kinetic', 'cozy', 'night-harbor'])
     args = parser.parse_args()
@@ -203,7 +252,7 @@ if __name__ == '__main__':
         for area in args.areas:
             for width in args.widths:
                 for theme in args.themes or ['night-harbor' if width == 390 else 'classic']:
-                    result = (visit if area == 'works' else games)(chrome, args, width, theme)
+                    result = {'works': visit, 'games': games, 'paper': paper}[area](chrome, args, width, theme)
                     report.append({'area': area, 'origin': args.base, **result})
                     (args.out / 'results.json').write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding='utf8')
         chrome.close()
